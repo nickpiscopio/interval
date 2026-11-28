@@ -392,7 +392,7 @@ export default function SelectTimerScreen({
                       testID={`ai-badge-${item.id}`}
                       accessible
                       accessibilityLabel={t("selectTimer.aiGeneratedBadge", {
-                        defaultValue: "Generated workout",
+                        defaultValue: "Generated Timer",
                       })}
                       style={[styles.badge, styles.aiBadge]}
                     >

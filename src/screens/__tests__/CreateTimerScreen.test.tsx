@@ -11,7 +11,6 @@ import { Timer } from "../../model/Timer";
 
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
-import { SHADOWS } from "../../constants/Spacing";
 
 function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
   const mockNavigation: any = {
@@ -716,7 +715,6 @@ describe("CreateTimerScreen", () => {
       const activeStyle = StyleSheet.flatten(activeRow.props.style);
       expect(activeStyle.backgroundColor).toBe(Colors.surface.tintActive);
       expect(activeStyle.borderColor).toBe(Colors.primary);
-      expect(activeStyle.elevation).toBe(SHADOWS.floating.elevation);
 
       // Tapping the actively dragged row must NOT open the Edit Interval modal
       fireEvent.press(getByText("High Interval"));

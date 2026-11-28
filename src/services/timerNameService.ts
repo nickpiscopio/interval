@@ -32,14 +32,13 @@ const LANGUAGE_LABELS: Record<SupportedLocale, string> = {
   fr: "French",
 };
 
-const GOAL_PROMPT_DESCRIPTIONS: Record<string, string> = {
+const GOAL_PROMPT_DESCRIPTIONS: Record<GeneratorParams["goal"], string> = {
   weight_loss: "fat burning and calorie scorching",
   tone: "toning and sculpting",
-  toned: "toning and sculpting",
   bulk: "strength and muscle building",
 };
 
-const AREA_PROMPT_DESCRIPTIONS: Record<string, string> = {
+const AREA_PROMPT_DESCRIPTIONS: Record<GeneratorParams["area"], string> = {
   total: "full body",
   abs: "core and abs",
   lower: "legs and glutes",

@@ -204,7 +204,10 @@ describe("AwardsScreen", () => {
       expect(getByTestId("badge-medal-rehab_rookie")).toBeTruthy();
     });
 
-    // Unlocked card renders SVG emblem; locked card renders recessed vector padlock
+    // Grid card medals are 60px; unlocked card renders SVG emblem, locked card renders recessed padlock
+    expect(
+      StyleSheet.flatten(getByTestId("badge-medal-first_step_hero").props.style)
+    ).toEqual(expect.objectContaining({ width: 60, height: 60 }));
     expect(getByTestId("badge-medal-emblem-sneaker")).toBeTruthy();
     expect(getByTestId("badge-medal-lock-rehab_rookie")).toBeTruthy();
 
@@ -213,11 +216,21 @@ describe("AwardsScreen", () => {
     const statsCardStyle = StyleSheet.flatten(statsCard.props.style);
     expect(statsCardStyle.borderRadius).toBe(RADIUS.md);
 
-    // Invite banner uses solid Colors.primary (no gradient) and 16px corner radius
+    // Invite banner uses Pressable with solid Colors.primary -> Colors.primaryDark on press and 16px radius
     const inviteBanner = getByTestId("awards-invite-banner");
-    const inviteBannerStyle = StyleSheet.flatten(inviteBanner.props.style);
+    const inviteBannerStyle = StyleSheet.flatten(
+      typeof inviteBanner.props.style === "function"
+        ? inviteBanner.props.style({ pressed: false })
+        : inviteBanner.props.style
+    );
     expect(inviteBannerStyle.backgroundColor).toBe(Colors.primary);
     expect(inviteBannerStyle.borderRadius).toBe(RADIUS.md);
+    if (typeof inviteBanner.props.style === "function") {
+      const pressedInviteStyle = StyleSheet.flatten(
+        inviteBanner.props.style({ pressed: true })
+      );
+      expect(pressedInviteStyle.backgroundColor).toBe(Colors.primaryDark);
+    }
 
     // Open unlocked badge modal and verify 96px SVG medal + solid blue 48px 16px-radius Share button
     fireEvent.press(getByText("First Step Hero"));
@@ -232,9 +245,19 @@ describe("AwardsScreen", () => {
     );
 
     const shareBtn = getByTestId("awards-modal-share-btn");
-    const shareBtnStyle = StyleSheet.flatten(shareBtn.props.style);
+    const shareBtnStyle = StyleSheet.flatten(
+      typeof shareBtn.props.style === "function"
+        ? shareBtn.props.style({ pressed: false })
+        : shareBtn.props.style
+    );
     expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
     expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    if (typeof shareBtn.props.style === "function") {
+      const pressedShareStyle = StyleSheet.flatten(
+        shareBtn.props.style({ pressed: true })
+      );
+      expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
+    }
   });
 });

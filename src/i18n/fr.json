@@ -42,7 +42,7 @@
     "doneReorder": "Terminé",
     "deleteConfirmTitle": "Supprimer les Minuteurs",
     "deleteConfirmMessage": "Es-tu sûr de vouloir supprimer le(s) minuteur(s) sélectionné(s) ?",
-    "aiGeneratedBadge": "Entraînement généré"
+    "aiGeneratedBadge": "Minuteur généré"
   },
   "createTimer": {
     "titleCreate": "Créer un Minuteur",

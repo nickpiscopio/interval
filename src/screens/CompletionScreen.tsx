@@ -365,7 +365,7 @@ export default function CompletionScreen({
                   setActiveModalBadge(badge);
                 }}
               >
-                <BadgeMedal badge={badge} size={48} locked={false} />
+                <BadgeMedal badge={badge} size={44} locked={false} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
@@ -471,15 +471,17 @@ export default function CompletionScreen({
               <Text style={styles.modalBadgeTagline}>{activeModalBadge.tagline}</Text>
               <Text style={styles.modalBadgeDesc}>{activeModalBadge.description}</Text>
 
-              <TouchableOpacity
+              <Pressable
                 testID="completion-modal-share-btn"
-                style={styles.modalShareBtn}
-                activeOpacity={0.9}
+                style={({ pressed }) => [
+                  styles.modalShareBtn,
+                  { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
+                ]}
                 onPress={() => handleShareBadge(activeModalBadge)}
               >
-                <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Ionicons name="share-social" size={20} color={Colors.white} />
                 <Text style={styles.modalShareText}>{t("completion.shareBadge")}</Text>
-              </TouchableOpacity>
+              </Pressable>
 
               <TouchableOpacity
                 testID="completion-modal-continue-btn"
@@ -780,6 +782,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
+    gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     minHeight: TOUCH_TARGET.min,

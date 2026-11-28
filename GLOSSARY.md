@@ -115,3 +115,7 @@ _Avoid_: Anti-Cheat Lockout, Completion Penalty, Skip Disqualification
 **Approved Interval Color Palette**:
 The single shared set of seven approved colors available for Intervals across default, custom, quick-start, AI-generated, and imported Timers, matching the color options in the Interval Edit Bottom Sheet with legacy off-palette colors normalized automatically.
 _Avoid_: Custom Color Picker, Freeform Hex Colors, Unconstrained Interval Colors
+
+**SVG Achievement Medals**:
+Halo-Infinite-inspired composable SVG medals (`BadgeMedal`) rendered across Achievements cards, Completion lists, and detail modals—combining 7 category silhouettes, 4 metallic tiers (Bronze, Silver, Gold, Mythic), a dark recessed plate, custom vector emblems with zero raw OS emojis, and dimmed dark-metal locked silhouettes.
+_Avoid_: Raw Emoji Badges, Flat Icon Circles, Raster Medal Images

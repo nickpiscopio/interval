@@ -616,8 +616,8 @@ describe("SelectTimerScreen", () => {
     }, { timeout: 3500 });
 
     const aiBadge = getByTestId(`ai-badge-${firstAiTimer.id}`);
-    expect(aiBadge.props.accessibilityLabel).toBe("Generated workout");
-    expect(getAllByLabelText("Generated workout").length).toBeGreaterThan(0);
+    expect(aiBadge.props.accessibilityLabel).toBe("Generated Timer");
+    expect(getAllByLabelText("Generated Timer").length).toBeGreaterThan(0);
     expect(queryByText("AI")).toBeNull();
 
     const badgeStyle = StyleSheet.flatten(aiBadge.props.style);

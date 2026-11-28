@@ -799,7 +799,6 @@ const styles = StyleSheet.create({
   intervalItemActive: {
     backgroundColor: Colors.surface.tintActive,
     borderColor: Colors.primary,
-    ...SHADOWS.floating,
   },
   intervalDragHandle: {
     paddingRight: Spacing.xs,

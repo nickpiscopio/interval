@@ -590,9 +590,9 @@ describe("CompletionScreen", () => {
       expect(getByTestId("modal-badge-medal-first_step_hero")).toBeTruthy();
     });
 
-    // List card medal is 48px, modal medal is 96px
+    // List card medal is 44px, modal medal is 96px
     expect(StyleSheet.flatten(getByTestId("badge-medal-first_step_hero").props.style)).toEqual(
-      expect.objectContaining({ width: 48, height: 48 })
+      expect.objectContaining({ width: 44, height: 44 })
     );
     expect(StyleSheet.flatten(getByTestId("modal-badge-medal-first_step_hero").props.style)).toEqual(
       expect.objectContaining({ width: 96, height: 96 })
@@ -604,12 +604,22 @@ describe("CompletionScreen", () => {
     expect(celebrationStyle.borderBottomLeftRadius).toBe(RADIUS.md);
     expect(celebrationStyle.borderBottomRightRadius).toBe(RADIUS.md);
 
-    // Modal Share button uses solid Colors.primary (no gradient), 16px radius, 48px height
+    // Modal Share button uses Pressable with solid Colors.primary -> Colors.primaryDark on press, 16px radius, 48px height
     const shareBtn = getByTestId("completion-modal-share-btn");
-    const shareBtnStyle = StyleSheet.flatten(shareBtn.props.style);
+    const shareBtnStyle = StyleSheet.flatten(
+      typeof shareBtn.props.style === "function"
+        ? shareBtn.props.style({ pressed: false })
+        : shareBtn.props.style
+    );
     expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
     expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    if (typeof shareBtn.props.style === "function") {
+      const pressedShareStyle = StyleSheet.flatten(
+        shareBtn.props.style({ pressed: true })
+      );
+      expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
+    }
 
     // Modal Continue/OK button uses 16px radius and 48px height
     const continueBtn = getByTestId("completion-modal-continue-btn");

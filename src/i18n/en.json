@@ -42,7 +42,7 @@
     "doneReorder": "Done",
     "deleteConfirmTitle": "Delete Timers",
     "deleteConfirmMessage": "Are you sure you want to delete the selected timer(s)?",
-    "aiGeneratedBadge": "Generated workout"
+    "aiGeneratedBadge": "Generated Timer"
   },
   "createTimer": {
     "titleCreate": "Create Timer",

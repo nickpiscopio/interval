@@ -42,7 +42,7 @@
     "doneReorder": "Listo",
     "deleteConfirmTitle": "Eliminar Temporizadores",
     "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar el o los temporizadores seleccionados?",
-    "aiGeneratedBadge": "Rutina generada"
+    "aiGeneratedBadge": "Temporizador generado"
   },
   "createTimer": {
     "titleCreate": "Crear Temporizador",

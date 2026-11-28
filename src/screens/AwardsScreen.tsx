@@ -151,7 +151,7 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         onPress={() => handleSelectBadge(badge)}
       >
         <View style={styles.badgeMedalWrap}>
-          <BadgeMedal badge={badge} size={64} locked={!isUnlocked} />
+          <BadgeMedal badge={badge} size={60} locked={!isUnlocked} />
         </View>
 
         <Text style={[styles.badgeName, !isUnlocked && styles.badgeNameLocked]} numberOfLines={2}>
@@ -246,14 +246,16 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         </LinearGradient>
 
         {/* Invite Friends & Viral Rewards Banner */}
-        <TouchableOpacity
+        <Pressable
           testID="awards-invite-banner"
-          style={styles.inviteBanner}
-          activeOpacity={0.9}
+          style={({ pressed }) => [
+            styles.inviteBanner,
+            { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
+          ]}
           onPress={handleShareApp}
         >
           <View style={styles.inviteBannerIconWrap}>
-            <Ionicons name="gift" size={22} color="#FFFFFF" />
+            <Ionicons name="gift" size={22} color={Colors.white} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.inviteBannerTitle}>{t("awards.inviteBannerTitle")} 🚀</Text>
@@ -261,8 +263,8 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
               {t("awards.inviteBannerSubtitle")}
             </Text>
           </View>
-          <Ionicons name="share-social" size={18} color="#FFFFFF" />
-        </TouchableOpacity>
+          <Ionicons name="share-social" size={18} color={Colors.white} />
+        </Pressable>
 
         {/* Badges Collection Grid */}
         <View style={styles.gridSection}>
@@ -326,15 +328,17 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
               <Text style={styles.modalBadgeDesc}>{selectedBadge.description}</Text>
 
               {selectedBadge.unlockedAt && (
-                <TouchableOpacity
+                <Pressable
                   testID="awards-modal-share-btn"
-                  style={styles.modalShareBtn}
-                  activeOpacity={0.9}
+                  style={({ pressed }) => [
+                    styles.modalShareBtn,
+                    { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
+                  ]}
                   onPress={() => handleShareBadge(selectedBadge)}
                 >
-                  <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Ionicons name="share-social" size={20} color={Colors.white} />
                   <Text style={styles.modalShareText}>{t("awards.shareBadge")}</Text>
-                </TouchableOpacity>
+                </Pressable>
               )}
             </Pressable>
           </Pressable>
@@ -634,8 +638,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
+    gap: Spacing.sm,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     minHeight: TOUCH_TARGET.min,
     ...SHADOWS.card,
   },
@@ -643,6 +648,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
-    color: "#FFFFFF",
+    color: Colors.white,
   },
 });
