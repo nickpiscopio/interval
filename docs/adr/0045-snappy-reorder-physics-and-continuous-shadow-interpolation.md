@@ -12,9 +12,9 @@ When reordering timer cards on `SelectTimerScreen` or intervals on `CreateTimerS
    - Established tuned, balanced spring physics in `src/constants/Spacing.ts`:
      ```ts
      export const REORDER_SPRING_CONFIG = {
-       damping: 24,
-       mass: 0.15,
-       stiffness: 180,
+       damping: 28,
+       mass: 0.6,
+       stiffness: 220,
        overshootClamping: true,
        restSpeedThreshold: 0.5,
        restDisplacementThreshold: 0.5,

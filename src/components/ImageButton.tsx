@@ -1,14 +1,11 @@
 import { View, ViewStyle, Pressable, StyleSheet } from "react-native";
 
 import { IntervalImage } from "../enum/IntervalImage";
-import { LinearGradient } from "expo-linear-gradient";
 import Spacing from "../constants/Spacing";
-import { IntervalImageGradient } from "../enum/IntervalImageGradient";
 import Colors from "../constants/Colors";
 
 export function ImageButton({
   intervalImage,
-  gradientColors,
   backgroundColor,
   onPress,
   style,
@@ -29,22 +26,6 @@ export function ImageButton({
       : Colors.background.button.image.unpressed;
   }
 
-  function getGradientColors(): [string, string, ...string[]] {
-    return (
-      gradientColors
-        ? gradientColors
-        : IntervalImageGradient.colors.transparent.asStrings
-    ) as [string, string, ...string[]];
-  }
-
-  function getButtonView() {
-    return (
-      <View style={[styles.image, { backgroundColor: getBackgroundColor() }]}>
-        {intervalImage}
-      </View>
-    );
-  }
-
   return (
     <View style={style}>
       <Pressable onPress={onPressHandler}>
@@ -55,18 +36,11 @@ export function ImageButton({
               pressed && styles.pressedBackground,
             ]}
           >
-            <LinearGradient
-              colors={getGradientColors()}
-              start={IntervalImageGradient.start}
-              end={IntervalImageGradient.end}
-              style={[
-                styles.gradient,
-                { display: gradientColors ? "flex" : "none" },
-              ]}
+            <View
+              style={[styles.image, { backgroundColor: getBackgroundColor() }]}
             >
-              {getButtonView()}
-            </LinearGradient>
-            {!gradientColors && getButtonView()}
+              {intervalImage}
+            </View>
           </View>
         )}
       </Pressable>
@@ -81,9 +55,6 @@ const styles = StyleSheet.create({
   },
   pressedBackground: {
     opacity: 0.8,
-  },
-  gradient: {
-    borderRadius: Spacing.button.borderRadius,
   },
   image: {
     borderRadius: Spacing.button.borderRadius,

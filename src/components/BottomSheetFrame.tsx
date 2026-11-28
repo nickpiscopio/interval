@@ -159,28 +159,28 @@ export function BottomSheetFrame({
 
 const styles = StyleSheet.create({
   sheetModal: {
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
     overflow: "hidden",
   },
   background: {
     backgroundColor: Colors.surface.card,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
     ...SHADOWS.modal,
   },
   content: {
     paddingTop: Spacing.md,
     paddingHorizontal: Spacing.md,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
     overflow: "hidden",
   },
   noPadding: {
     paddingTop: 0,
     paddingHorizontal: 0,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: RADIUS.md,
+    borderTopRightRadius: RADIUS.md,
     overflow: "hidden",
   },
   fullHeight: {

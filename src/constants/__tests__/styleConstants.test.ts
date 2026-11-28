@@ -23,6 +23,14 @@ describe("Style Constants", () => {
     expect(Spacing.input.labelMargin).toBe(4);
   });
 
+  it("enforces standardized 48px CTA button height, 16px button radius, and stabilized reorder spring", () => {
+    expect(Spacing.touchTarget.cta).toBe(48);
+    expect(Spacing.button.minHeight).toBe(48);
+    expect(Spacing.button.borderRadius).toBe(16);
+    expect(Spacing.reorderSpring.mass).toBeGreaterThanOrEqual(0.5);
+    expect(Spacing.reorderSpring.overshootClamping).toBe(true);
+  });
+
   it("exports valid font sizes and line heights", () => {
     expect(FontSize.xs).toBeGreaterThan(0);
     expect(FontSize.sm).toBeGreaterThan(0);

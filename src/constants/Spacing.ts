@@ -21,7 +21,7 @@ export const RADIUS = {
 export const TOUCH_TARGET = {
   icon: 44,
   min: 48,
-  cta: 56,
+  cta: 48,
 } as const;
 
 export const SHADOWS = {
@@ -56,9 +56,9 @@ export const SHADOWS = {
 } as const;
 
 export const REORDER_SPRING_CONFIG = {
-  damping: 24,
-  mass: 0.15,
-  stiffness: 180,
+  damping: 28,
+  mass: 0.6,
+  stiffness: 220,
   overshootClamping: true,
   restSpeedThreshold: 0.5,
   restDisplacementThreshold: 0.5,
@@ -82,9 +82,9 @@ export default {
     small: SPACING.sm,   // 8
   },
   button: {
-    vertical: SPACING.md,     // 16
+    vertical: SPACING.sm,     // 8
     horizontal: SPACING.lg,   // 24
-    borderRadius: RADIUS.lg,  // 24
+    borderRadius: RADIUS.md,  // 16
     minHeight: TOUCH_TARGET.min,
   },
   input: {

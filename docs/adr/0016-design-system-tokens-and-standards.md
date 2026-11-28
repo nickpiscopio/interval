@@ -3,8 +3,8 @@
 We decided to establish a comprehensive, single-source-of-truth design system covering color tokens, typography scales, spacing aliases, surface semantics, shadow presets, corner radii hierarchy, and modal/bottom sheet transitions with 100% token enforcement (zero hardcoded values).
 
 1. **Color Palette & Actions**:
-   - **Primary Brand**: `#1A6CCC` for positive primary CTAs, active highlights, and header actions.
-   - **AI Features**: Left-to-Right linear gradient (`["#1A6CCC", "#1ACC6C"]`, `start: { x: 0, y: 0 }`, `end: { x: 1, y: 0 }`).
+   - **Primary Brand**: Solid `#1A6CCC` (`Colors.primary`) for all primary blue CTAs, active highlights, and header actions (no gradients on standard primary blue buttons).
+   - **AI Features**: Left-to-Right linear gradient (`["#1A6CCC", "#1ACC6C"]`, `start: { x: 0, y: 0 }`, `end: { x: 1, y: 0 }`) reserved exclusively for Generate Timer buttons.
    - **Destructive**: `#E63946` border/text with `#FFF5F5` surface (`Colors.destructiveSurface`).
    - **Neutral Action**: `#4B5563` text/icon with `#D1D5DB` border and `#F3F4F6` surface (`Colors.neutralAction.surface`).
    - **Semantic Text Scale**: `primary: "#1F2937"`, `heading: "#374151"`, `secondary: "#6B7280"`, `muted: "#9CA3AF"`, `inactive: "#D1D5DB"`, `inverse: "#FFFFFF"`.
@@ -14,12 +14,11 @@ We decided to establish a comprehensive, single-source-of-truth design system co
 2. **Spacing & 4-Tier Corner Radii Hierarchy**:
    - **Scale**: Multiples of 8 (`xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `2xl: 40`, `3xl: 48`, `4xl: 56`, `5xl: 64`).
    - **Layout Aliases**: `Spacing.screen: 16` (`Spacing.md`), `Spacing.cardGap: 8` (`Spacing.sm`).
-   - **4-Tier Radii Rules**:
+   - **Corner Radii Rules**:
      - `RADIUS.sm` (**8px**): Interactive controls (Inputs, Text Fields, standard 44x44 icon buttons, chips).
-     - `RADIUS.md` (**16px**): Content cards, dialogs, floating cards, grouped containers, CTA buttons.
-     - `RADIUS.lg` (**24px**): Bottom sheets and drawer modals (top corners).
-     - `RADIUS.full` (**9999px / Circular**): Floating tab bar, hero FABs, status pills, circular navigation buttons, badges.
-   - **Touch Targets**: `touchTarget.icon: 44`, `touchTarget.min: 48`, `touchTarget.cta: 56`.
+     - `RADIUS.md` (**16px**): Universal standard for all content cards, banners, dialogs, bottom sheets, floating navigation bar, stacked create/generate FABs, grouped containers, and primary/secondary CTA buttons.
+     - `RADIUS.full` (**9999px / Circular**): Status pills and circular header navigation icons.
+   - **Touch Targets**: `touchTarget.icon: 44`, `touchTarget.min: 48`, `touchTarget.cta: 48`.
 
 3. **Standardized Shadow Presets (`SHADOWS`)**:
    - `SHADOWS.card`: Ambient directional elevation for surface cards (`shadowOffset: { width: 2, height: 2 }`, `shadowOpacity: 0.05`, `shadowRadius: 4`, `elevation: 1`).
@@ -30,7 +29,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
 4. **Component Primitives Standards**:
    - **Universal Bold Button Typography**: 100% of buttons with text (primary CTAs, secondary action cards, text/ghost links, dialog buttons, modal actions) must use bold lettering (`fontFamily: "Poppins-Bold"` / `fontWeight: "700"`).
    - **Icon + Text Button Padding**: Buttons containing both an icon and text must maintain enhanced internal breathing room with `gap: Spacing.sm` (8px) or `marginRight: Spacing.sm` between icon and label, `paddingHorizontal: Spacing.lg` (24px), and `paddingVertical: Spacing.md` (16px).
-   - **Primary CTA Buttons**: `minHeight: TOUCH_TARGET.cta` (56px) or `TOUCH_TARGET.min` (48px), `borderRadius: RADIUS.md` (16px), `fontFamily: "Poppins-Bold"`, white text.
+   - **Primary & Secondary CTA Buttons**: Standardized `minHeight: TOUCH_TARGET.cta` (**48px**, matching `TOUCH_TARGET.min`), `borderRadius: RADIUS.md` (**16px**), `fontFamily: "Poppins-Bold"`. Primary blue buttons use solid `Colors.primary` (zero gradients; gradients are reserved exclusively for Generate Timer buttons). Paired secondary buttons match the exact `48px` height with an `8px` (`Spacing.sm`) vertical gap.
    - **Header Back Buttons**: Left-aligned, transparent background (`backgroundColor: "transparent"`), 44x44 touch target (`TOUCH_TARGET.icon`), `activeOpacity: 0.6` press feedback (no haptic trigger), with standard arrow icon (`name="arrow-back"`, 24px, `Colors.textScale.primary`). Applies an optical alignment offset (`marginLeft: -10`, calculated as `-(TOUCH_TARGET.icon - 24) / 2`) so the arrow glyph aligns flush to the 16px screen content grid while preserving vertical centering with adjacent header titles.
    - **Icon Buttons**: Fixed `TOUCH_TARGET.icon` (44px) or `TOUCH_TARGET.min` (48px) with `borderRadius: RADIUS.sm` (8px) for control panels (or `RADIUS.full` for circular navigation/floating buttons). Header edge action buttons apply optical offset (`marginRight: -10`) to align outer glyph edges flush with the 16px content margin. Touch targets must never use spillover `hitSlop` that leaks into header whitespace. 4 standard variants: `primary`, `neutral`, `destructive`, `ghost`.
    - **Cards & Containers**: Clean borderless surface cards with `backgroundColor: Colors.surface.card`, `borderRadius: RADIUS.md`, `padding: Spacing.md`, `...SHADOWS.card` (no outer border). In scrollable lists, items own `marginHorizontal: Spacing.md` (16px) and item-level boundary margins (first/last element spacing) within an unclipped scroll container, ensuring drop shadows (`SHADOWS.card`) render without left/right boundary clipping and scroll cleanly under headers.
@@ -45,7 +44,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
 6. **Bottom Sheets & Modals Standard**:
    - **Backdrop**: Translucent darkened overlay (`Colors.surface.overlay`) with animated opacity fade-in.
    - **Sheet Transitions**: Slide-up transition (`animationType="slide"`).
-   - **Top Corners**: Rounded top corners (`borderTopLeftRadius: RADIUS.lg`, `borderTopRightRadius: RADIUS.lg`).
+   - **Top Corners**: Rounded top corners (`borderTopLeftRadius: RADIUS.md`, `borderTopRightRadius: RADIUS.md`, 16px).
    - **Single Implementation**: All sheets render through one shared sheet frame component that owns the backdrop, surface, corners, shadow, sizing, gestures, padding, and back handling. Each sheet owns its own header.
    - **No Drag Handle**: Sheets render no drag handle. Users never resize a sheet.
    - **Automatic Sizing**: Every sheet sizes to its content, capped at 90% of screen height; content beyond the cap scrolls. Size changes animate.

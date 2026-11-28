@@ -1,31 +1,24 @@
-import { LinearGradient } from "expo-linear-gradient";
-
 import { View, StyleSheet, Pressable, Text, ViewStyle } from "react-native";
 
-import Colors from '../constants/Colors';
+import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
 
 export function PrimaryButton({
   title,
   onPress,
-  styles
+  styles,
 }: {
   title: string;
   onPress: Function;
-  styles?: ViewStyle
+  styles?: ViewStyle;
 }) {
   function onPressHandler() {
     onPress();
   }
 
-  // https://www.cssfontstack.com/oldsites/hexcolortool/
   function getPrimaryColor(isPressed: boolean): string {
     return isPressed ? Colors.primaryDark : Colors.primary;
-  }
-
-  function getPrimaryGradientColor(isPressed: boolean): string {
-    return isPressed ? Colors.gradientPrimaryDark : Colors.gradientPrimary;
   }
 
   function getShadowStyles(isPressed: boolean): ViewStyle[] {
@@ -38,21 +31,16 @@ export function PrimaryButton({
     <View style={styles}>
       <Pressable onPress={onPressHandler}>
         {({ pressed }) => (
-          <LinearGradient
-            colors={[
-              getPrimaryColor(pressed),
-              getPrimaryGradientColor(pressed),
-            ]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+          <View
+            testID="primary-button-surface"
             style={[
-              componentStyles.linearGradient,
               componentStyles.button,
+              { backgroundColor: getPrimaryColor(pressed) },
               getShadowStyles(pressed),
             ]}
           >
             <Text style={componentStyles.buttonText}>{title}</Text>
-          </LinearGradient>
+          </View>
         )}
       </Pressable>
     </View>
@@ -64,6 +52,7 @@ const componentStyles = StyleSheet.create({
     paddingHorizontal: Spacing.button.horizontal,
     paddingVertical: Spacing.button.vertical,
     minHeight: Spacing.touchTarget.cta,
+    borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -72,9 +61,6 @@ const componentStyles = StyleSheet.create({
     fontFamily: "Poppins-Bold",
     fontSize: FontSize.button.title,
     textAlign: "center",
-  },
-  linearGradient: {
-    borderRadius: RADIUS.md,
   },
   shadowProp: {
     ...SHADOWS.card,

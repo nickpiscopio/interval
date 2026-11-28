@@ -184,7 +184,7 @@ describe("BottomSheetFrame", () => {
     expect(style.borderTopRightRadius).toBeDefined();
   });
 
-  it("applies top corner radius and overflow hidden to preserve rounded corners", () => {
+  it("applies 16px top corner radius and overflow hidden to preserve rounded corners", () => {
     const { getByTestId } = render(
       <BottomSheetFrame visible onClose={jest.fn()}>
         <Text>content</Text>
@@ -193,8 +193,8 @@ describe("BottomSheetFrame", () => {
     const content = getByTestId("bottom-sheet-content");
     const style = StyleSheet.flatten(content.props.style);
     expect(style.overflow).toBe("hidden");
-    expect(style.borderTopLeftRadius).toBeDefined();
-    expect(style.borderTopRightRadius).toBeDefined();
+    expect(style.borderTopLeftRadius).toBe(Spacing.radius.md);
+    expect(style.borderTopRightRadius).toBe(Spacing.radius.md);
   });
 
   it("does not report dismiss when initially mounted with visible=false", () => {
