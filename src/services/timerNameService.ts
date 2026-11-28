@@ -1,12 +1,28 @@
-import {
-  download,
-  createLLMChatSession,
-  models,
-  type LLMChatSession,
-  type LLMModel,
-} from "react-native-executorch";
+import type { LLMChatSession, LLMModel } from "react-native-executorch";
 import { getLocale } from "../i18n";
 import type { GeneratorParams } from "./timerGenerator";
+
+type ExecuTorchModule = typeof import("react-native-executorch");
+
+function loadExecuTorchModule(): ExecuTorchModule | null {
+  try {
+    // Lazy-load so importing this service never crashes at app startup when
+    // the RNExecutorch native TurboModule is not linked in the current binary.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require("react-native-executorch") as ExecuTorchModule;
+    if (
+      !mod ||
+      typeof mod.download !== "function" ||
+      typeof mod.createLLMChatSession !== "function" ||
+      !mod.models?.llm?.SMOLLM2_135M?.DEFAULT
+    ) {
+      return null;
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Hard timeout (in milliseconds) for on-device ExecuTorch model download,
@@ -305,10 +321,18 @@ export async function generateWhimsicalTimerName(
 
   const inferencePromise = (async (): Promise<string | null> => {
     try {
+      const executorch = loadExecuTorchModule();
+      if (!executorch) {
+        return null;
+      }
+
       if (!cachedLocalModel) {
-        const downloaded = await download(models.llm.SMOLLM2_135M.DEFAULT, {
-          signal: abortController.signal,
-        });
+        const downloaded = await executorch.download(
+          executorch.models.llm.SMOLLM2_135M.DEFAULT,
+          {
+            signal: abortController.signal,
+          }
+        );
         if (timedOut) {
           return null;
         }
@@ -316,7 +340,7 @@ export async function generateWhimsicalTimerName(
       }
 
       if (!cachedSession) {
-        const session = await createLLMChatSession(cachedLocalModel, {
+        const session = await executorch.createLLMChatSession(cachedLocalModel, {
           resetOnTurn: true,
           generationConfig: {
             maxNewTokens: 24,

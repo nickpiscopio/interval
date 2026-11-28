@@ -351,4 +351,30 @@ describe("timerNameService", () => {
     expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
     expect(name.split(" ").length).toBeLessThanOrEqual(4);
   });
+
+  it("falls back gracefully when the RNExecutorch native TurboModule is unavailable", async () => {
+    jest.isolateModules(() => {
+      jest.doMock("react-native-executorch", () => {
+        throw new Error(
+          "TurboModuleRegistry.getEnforcing(...): 'RNExecutorch' could not be found."
+        );
+      });
+    });
+
+    let isolatedGenerate: typeof generateWhimsicalTimerName | undefined;
+    jest.isolateModules(() => {
+      jest.doMock("react-native-executorch", () => {
+        throw new Error(
+          "TurboModuleRegistry.getEnforcing(...): 'RNExecutorch' could not be found."
+        );
+      });
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      isolatedGenerate = require("../timerNameService").generateWhimsicalTimerName;
+    });
+
+    const name = await isolatedGenerate!(defaultParams, { locale: "en" });
+    expect(name).toBeTruthy();
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+  });
 });
