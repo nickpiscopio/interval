@@ -443,3 +443,47 @@ jest.mock("@react-native-firebase/crashlytics", () => {
     __mockCrashlyticsInstance: mockCrashlyticsInstance,
   };
 });
+
+// Mock react-native-executorch
+jest.mock("react-native-executorch", () => {
+  const defaultLocalModel = {
+    modelPath: "/mock/cache/smollm2_135m.pte",
+    tokenizerPath: "/mock/cache/tokenizer.json",
+    tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+  };
+
+  const createMockSession = () => ({
+    sendMessage: jest.fn(async () => ({
+      messages: [
+        { role: "assistant", content: "Spaghetti Leg Express" },
+      ],
+      stats: [],
+      finishReason: "stop",
+    })),
+    stop: jest.fn(),
+    dispose: jest.fn(),
+    getHistory: jest.fn(() => []),
+    getKVCacheState: jest.fn(() => ({
+      pos: 0,
+      maxContextLen: 2048,
+      remainingTokens: 2048,
+      usageRatio: 0,
+    })),
+  });
+
+  return {
+    download: jest.fn(async () => defaultLocalModel),
+    createLLMChatSession: jest.fn(async () => createMockSession()),
+    models: {
+      llm: {
+        SMOLLM2_135M: {
+          DEFAULT: {
+            modelPath: "https://mock.executorch/smollm2_135m.pte",
+            tokenizerPath: "https://mock.executorch/tokenizer.json",
+            tokenizerConfigPath: "https://mock.executorch/tokenizer_config.json",
+          },
+        },
+      },
+    },
+  };
+});

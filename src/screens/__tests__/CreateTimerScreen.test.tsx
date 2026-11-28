@@ -1,14 +1,17 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { FlatList, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import CreateTimerScreen from "../CreateTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { Timer } from "../../model/Timer";
 
+import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
+import { SHADOWS } from "../../constants/Spacing";
 
 function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
   const mockNavigation: any = {
@@ -587,6 +590,144 @@ describe("CreateTimerScreen", () => {
     );
 
     expect(contentContainerStyle.paddingBottom).toBe(48);
+  });
+
+  it("renders the Intervals section header stably outside DraggableFlatList without extraData or duplicate onScroll", () => {
+    const DraggableFlatListModule = require("react-native-draggable-flatlist");
+    let capturedProps: any = null;
+    const originalRender = DraggableFlatListModule.default.render;
+    const renderSpy = jest
+      .spyOn(DraggableFlatListModule.default, "render")
+      .mockImplementation((props: any, ref: any) => {
+        capturedProps = props;
+        return originalRender(props, ref);
+      });
+
+    try {
+      const { getByTestId, getByText } = renderCreateTimerScreen();
+
+      expect(capturedProps.ListHeaderComponent).toBeUndefined();
+      expect(capturedProps.extraData).toBeUndefined();
+      expect(capturedProps.onScrollOffsetChange).toEqual(expect.any(Function));
+      expect(capturedProps.onScroll).toBeUndefined();
+
+      const header = getByTestId("interval-list-header");
+      expect(header).toBeTruthy();
+      expect(getByText("Intervals")).toBeTruthy();
+      expect(getByTestId("btn-add-interval")).toBeTruthy();
+
+      // Scroll offset change toggles scrolled state cleanly
+      act(() => {
+        capturedProps.onScrollOffsetChange(24);
+      });
+      act(() => {
+        capturedProps.onScrollOffsetChange(0);
+      });
+    } finally {
+      renderSpy.mockRestore();
+    }
+  });
+
+  it("triggers haptics only in onDragBegin and reorders intervals cleanly on drop", () => {
+    const DraggableFlatListModule = require("react-native-draggable-flatlist");
+    const mockDrag = jest.fn();
+    const renderSpy = jest
+      .spyOn(DraggableFlatListModule.default, "render")
+      .mockImplementation(({ renderItem, data, ...props }: any, ref: any) =>
+        React.createElement(FlatList, {
+          ref,
+          data,
+          renderItem: ({ item, index }: any) =>
+            renderItem({
+              item,
+              getIndex: () => index,
+              drag: mockDrag,
+              isActive: false,
+            }),
+          ...props,
+        })
+      );
+
+    try {
+      const { getByTestId, getAllByTestId } = renderCreateTimerScreen();
+      const intervalList = getByTestId("interval-list");
+      const initialData = intervalList.props.data;
+      expect(initialData.map((i: any) => i.name)).toEqual([
+        "High Interval",
+        "Low Interval",
+      ]);
+
+      // Pressing the drag handle invokes drag() without triggering duplicate haptics
+      const dragHandles = getAllByTestId("icon-drag-indicator");
+      fireEvent(dragHandles[0], "pressIn");
+      expect(mockDrag).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+
+      // Haptics fires once in onDragBegin
+      act(() => {
+        intervalList.props.onDragBegin(0);
+      });
+      expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+      expect(Haptics.impactAsync).toHaveBeenCalledWith(
+        Haptics.ImpactFeedbackStyle.Light
+      );
+
+      // Dropping updates the interval sequence cleanly
+      const reordered = [initialData[1], initialData[0]];
+      act(() => {
+        intervalList.props.onDragEnd({ data: reordered, from: 0, to: 1 });
+      });
+      expect(getByTestId("interval-list").props.data.map((i: any) => i.name)).toEqual([
+        "Low Interval",
+        "High Interval",
+      ]);
+    } finally {
+      renderSpy.mockRestore();
+    }
+  });
+
+  it("disables row edit tap and shows active visual feedback while an interval is actively dragging", () => {
+    const DraggableFlatListModule = require("react-native-draggable-flatlist");
+    const renderSpy = jest
+      .spyOn(DraggableFlatListModule.default, "render")
+      .mockImplementation(({ renderItem, data, ...props }: any, ref: any) =>
+        React.createElement(FlatList, {
+          ref,
+          data,
+          renderItem: ({ item, index }: any) =>
+            renderItem({
+              item,
+              getIndex: () => index,
+              drag: jest.fn(),
+              isActive: index === 0,
+            }),
+          ...props,
+        })
+      );
+
+    try {
+      const { getByTestId, getByText, queryByText } = renderCreateTimerScreen();
+      const intervalList = getByTestId("interval-list");
+      const firstId = intervalList.props.data[0].id;
+
+      const activeRow = getByTestId(`interval-row-${firstId}`);
+      expect(activeRow.props.accessibilityState?.disabled).toBe(true);
+
+      const activeStyle = StyleSheet.flatten(activeRow.props.style);
+      expect(activeStyle.backgroundColor).toBe(Colors.surface.tintActive);
+      expect(activeStyle.borderColor).toBe(Colors.primary);
+      expect(activeStyle.elevation).toBe(SHADOWS.floating.elevation);
+
+      // Tapping the actively dragged row must NOT open the Edit Interval modal
+      fireEvent.press(getByText("High Interval"));
+      expect(queryByText("Edit Interval")).toBeNull();
+
+      // Tapping an inactive row still opens the Edit Interval modal
+      fireEvent.press(getByText("Low Interval"));
+      expect(getByText("Edit Interval")).toBeTruthy();
+    } finally {
+      renderSpy.mockRestore();
+    }
   });
 
   it("emits timer_saved for create and edit modes without PII and records non-fatal on storage failure", async () => {

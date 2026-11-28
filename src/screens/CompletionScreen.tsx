@@ -31,6 +31,7 @@ import { t } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
+import BadgeMedal from "../components/BadgeMedal";
 
 const APP_STORE_LINK = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
 const PLAY_STORE_LINK = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
@@ -283,6 +284,7 @@ export default function CompletionScreen({
 
       {/* Pinned Top Celebration Banner */}
       <LinearGradient
+        testID="completion-celebration-banner"
         colors={["#FFFBEB", "#FEF3C7"]}
         style={styles.celebrationBg}
       >
@@ -363,12 +365,7 @@ export default function CompletionScreen({
                   setActiveModalBadge(badge);
                 }}
               >
-                <LinearGradient
-                  colors={badge.gradientColors}
-                  style={styles.unlockedBadgeBubble}
-                >
-                  <Text style={styles.unlockedBadgeEmoji}>{badge.emoji}</Text>
-                </LinearGradient>
+                <BadgeMedal badge={badge} size={48} locked={false} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
@@ -461,32 +458,31 @@ export default function CompletionScreen({
                 </Text>
               </View>
 
-              <LinearGradient
-                colors={activeModalBadge.gradientColors}
-                style={styles.modalBadgeIcon}
-              >
-                <Text style={styles.modalBadgeEmoji}>{activeModalBadge.emoji}</Text>
-              </LinearGradient>
+              <View style={styles.modalMedalWrap}>
+                <BadgeMedal
+                  badge={activeModalBadge}
+                  size={96}
+                  locked={false}
+                  testID={`modal-badge-medal-${activeModalBadge.id}`}
+                />
+              </View>
 
               <Text style={styles.modalBadgeName}>{activeModalBadge.name}</Text>
               <Text style={styles.modalBadgeTagline}>{activeModalBadge.tagline}</Text>
               <Text style={styles.modalBadgeDesc}>{activeModalBadge.description}</Text>
 
               <TouchableOpacity
+                testID="completion-modal-share-btn"
                 style={styles.modalShareBtn}
                 activeOpacity={0.9}
                 onPress={() => handleShareBadge(activeModalBadge)}
               >
-                <LinearGradient
-                  colors={["#3B82F6", "#1D4ED8"]}
-                  style={styles.modalShareGradient}
-                >
-                  <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.modalShareText}>{t("completion.shareBadge")}</Text>
-                </LinearGradient>
+                <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Text style={styles.modalShareText}>{t("completion.shareBadge")}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="completion-modal-continue-btn"
                 style={styles.modalContinueBtn}
                 activeOpacity={0.8}
                 onPress={() => setActiveModalBadge(null)}
@@ -524,8 +520,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: 54,
     paddingBottom: Spacing["2xl"],
-    borderBottomLeftRadius: RADIUS.lg,
-    borderBottomRightRadius: RADIUS.lg,
+    borderBottomLeftRadius: RADIUS.md,
+    borderBottomRightRadius: RADIUS.md,
     ...SHADOWS.card,
   },
   trophyContainer: {
@@ -674,16 +670,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     ...SHADOWS.card,
   },
-  unlockedBadgeBubble: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  unlockedBadgeEmoji: {
-    fontSize: 22,
-  },
   unlockedBadgeName: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
@@ -758,21 +744,10 @@ const styles = StyleSheet.create({
     color: "#D97706",
     letterSpacing: 1,
   },
-  modalBadgeIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    justifyContent: "center",
-    alignItems: "center",
+  modalMedalWrap: {
     marginBottom: Spacing.md,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  modalBadgeEmoji: {
-    fontSize: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   modalBadgeName: {
     fontSize: FontSize.xl,
@@ -801,18 +776,15 @@ const styles = StyleSheet.create({
   modalShareBtn: {
     width: "100%",
     borderRadius: RADIUS.md,
-    overflow: "hidden",
-    marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  modalShareGradient: {
+    backgroundColor: Colors.primary,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.cta,
-    gap: Spacing.sm,
+    minHeight: TOUCH_TARGET.min,
+    marginBottom: Spacing.sm,
+    ...SHADOWS.card,
   },
   modalShareText: {
     fontSize: FontSize.sm,
@@ -822,7 +794,7 @@ const styles = StyleSheet.create({
   },
   modalContinueBtn: {
     width: "100%",
-    minHeight: TOUCH_TARGET.cta,
+    minHeight: TOUCH_TARGET.min,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: RADIUS.md,

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -10,10 +10,12 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
 
 import { RootStackScreenProps } from "../types";
-import { generateWorkout, GeneratorParams } from "../services/timerGenerator";
+import {
+  generateWorkoutWithWhimsicalName,
+  GeneratorParams,
+} from "../services/timerGenerator";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
@@ -24,29 +26,44 @@ export default function GenerateTimerScreen({
   navigation,
 }: RootStackScreenProps<"GenerateTimer">) {
   const insets = useSafeAreaInsets();
+  const isMountedRef = useRef(true);
   // Survey Selections
   const [goal, setGoal] = useState<GeneratorParams["goal"]>("weight_loss");
   const [area, setArea] = useState<GeneratorParams["area"]>("total");
   const [experience, setExperience] = useState<GeneratorParams["experience"]>("beginner");
   const [generating, setGenerating] = useState(false);
 
-  // Run generation rules-engine and navigate
-  function handleGenerate() {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Run generation rules-engine + on-device whimsical naming and navigate
+  async function handleGenerate() {
+    if (generating) {
+      return;
+    }
     setGenerating(true);
-    // Simulate AI thinking for a premium feel
-    setTimeout(() => {
-      const generatedTimer = generateWorkout({ goal, area, experience });
-      void logEvent("timer_generated", {
-        goal,
-        area,
-        experience,
-        interval_count: generatedTimer.intervals.length,
-        rounds: generatedTimer.rounds,
-      });
-      setGenerating(false);
-      // Route to CreateTimer in preview state
-      navigation.navigate("CreateTimer", { timer: generatedTimer });
-    }, 1500);
+    const generatedTimer = await generateWorkoutWithWhimsicalName({
+      goal,
+      area,
+      experience,
+    });
+    if (!isMountedRef.current) {
+      return;
+    }
+    void logEvent("timer_generated", {
+      goal,
+      area,
+      experience,
+      interval_count: generatedTimer.intervals.length,
+      rounds: generatedTimer.rounds,
+    });
+    setGenerating(false);
+    // Route to CreateTimer in preview state
+    navigation.navigate("CreateTimer", { timer: generatedTimer });
   }
 
   if (generating) {
@@ -208,11 +225,13 @@ export default function GenerateTimerScreen({
 
       {/* Generate Action Button */}
       <TouchableOpacity
+        testID="generate-timer-button"
         style={styles.generateButtonContainer}
         activeOpacity={0.9}
         onPress={handleGenerate}
       >
         <LinearGradient
+          testID="generate-timer-gradient"
           colors={Colors.aiGradient}
           start={Colors.aiGradientCoordinates.start}
           end={Colors.aiGradientCoordinates.end}
@@ -313,7 +332,7 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Bold",
   },
   generateButtonContainer: {
-    minHeight: TOUCH_TARGET.cta,
+    minHeight: TOUCH_TARGET.min,
     borderRadius: RADIUS.md,
     overflow: "hidden",
     marginTop: Spacing.md,
@@ -321,7 +340,8 @@ const styles = StyleSheet.create({
   },
   generateButton: {
     width: "100%",
-    minHeight: TOUCH_TARGET.cta,
+    minHeight: TOUCH_TARGET.min,
+    borderRadius: RADIUS.md,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     flexDirection: "row",

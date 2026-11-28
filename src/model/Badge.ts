@@ -1,3 +1,14 @@
+export type BadgeShape =
+  | "shield"
+  | "hexagon"
+  | "diamond"
+  | "starburst"
+  | "pentagon"
+  | "octagon"
+  | "crest";
+
+export type BadgeTier = "bronze" | "silver" | "gold" | "mythic";
+
 export interface Badge {
   id: string;
   name: string;
@@ -7,6 +18,10 @@ export interface Badge {
   description: string;
   category: "streak" | "volume" | "feat" | "timing" | "sharing" | "discovery" | "corrective" | "variety";
   gradientColors: [string, string];
+  medalShape: BadgeShape;
+  medalTier: BadgeTier;
+  emblem: string;
+  tierLabel?: string;
   unlockedAt?: number;
 }
 

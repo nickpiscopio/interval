@@ -1,4 +1,9 @@
-import { generateWorkout } from "../timerGenerator";
+import { download, createLLMChatSession } from "react-native-executorch";
+import {
+  generateWorkout,
+  generateWorkoutWithWhimsicalName,
+} from "../timerGenerator";
+import { resetTimerNameServiceForTests } from "../timerNameService";
 import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
 
 describe("timerGenerator", () => {
@@ -85,5 +90,65 @@ describe("timerGenerator", () => {
         expect(INTERVAL_COLOR_PALETTE).toContain(interval.color);
       }
     }
+  });
+
+  it("applies an optional overrideName in synchronous generateWorkout", () => {
+    const timer = generateWorkout(
+      { goal: "weight_loss", area: "lower", experience: "beginner" },
+      "Spaghetti Leg Express"
+    );
+    expect(timer.name).toBe("Spaghetti Leg Express");
+    expect(timer.isAiGenerated).toBe(true);
+  });
+
+  it("generates a workout with a whimsical on-device LLM title", async () => {
+    resetTimerNameServiceForTests();
+    (createLLMChatSession as jest.Mock).mockResolvedValueOnce({
+      sendMessage: jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Cardio Chaos Goblin" }],
+        stats: [],
+        finishReason: "stop",
+      })),
+      stop: jest.fn(),
+      dispose: jest.fn(),
+    });
+
+    const timer = await generateWorkoutWithWhimsicalName({
+      goal: "weight_loss",
+      area: "cardio",
+      experience: "intermediate",
+    });
+
+    expect(timer.name).toBe("Cardio Chaos Goblin");
+    expect(timer.rounds).toBe(4);
+    expect(timer.intervals.length).toBeGreaterThan(0);
+    expect(timer.isAiGenerated).toBe(true);
+    resetTimerNameServiceForTests();
+  });
+
+  it("falls back to a curated whimsical name in generateWorkoutWithWhimsicalName when offline", async () => {
+    resetTimerNameServiceForTests();
+    (download as jest.Mock).mockRejectedValueOnce(new Error("Offline"));
+
+    const timer = await generateWorkoutWithWhimsicalName({
+      goal: "tone",
+      area: "abs",
+      experience: "beginner",
+    });
+
+    expect(timer.name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(timer.name.split(" ").length).toBeLessThanOrEqual(4);
+    expect(timer.isAiGenerated).toBe(true);
+    resetTimerNameServiceForTests();
+  });
+
+  it("fills remaining slots cleanly when a targeted area has fewer exercises than advanced workoutCount", () => {
+    const timer = generateWorkout({
+      goal: "tone",
+      area: "abs",
+      experience: "advanced",
+    });
+    expect(timer.rounds).toBe(4);
+    expect(timer.intervals.length).toBeGreaterThanOrEqual(11);
   });
 });

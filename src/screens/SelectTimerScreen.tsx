@@ -43,6 +43,7 @@ const STORAGE_KEY = "@hiit_timers";
 const INITIALIZED_KEY = "@hiit_initialized";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
+const GENERATE_FAB_SIZE = 56;
 
 export default function SelectTimerScreen({
   navigation,
@@ -387,9 +388,15 @@ export default function SelectTimerScreen({
                 <Text style={styles.cardTitle}>{item.name}</Text>
                 <View style={styles.badgeRow}>
                   {item.isAiGenerated && (
-                    <View style={[styles.badge, styles.aiBadge]}>
+                    <View
+                      testID={`ai-badge-${item.id}`}
+                      accessible
+                      accessibilityLabel={t("selectTimer.aiGeneratedBadge", {
+                        defaultValue: "Generated workout",
+                      })}
+                      style={[styles.badge, styles.aiBadge]}
+                    >
                       <Ionicons name="sparkles" size={12} color="#059669" />
-                      <Text style={[styles.badgeText, styles.aiBadgeText]}>AI</Text>
                     </View>
                   )}
                   <View style={styles.badge}>
@@ -671,7 +678,7 @@ export default function SelectTimerScreen({
             <Ionicons name="add" size={24} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <View style={styles.generateFabShadow}>
+          <View testID="generate-fab-shadow" style={styles.generateFabShadow}>
             <TouchableOpacity
               testID="btn-generate-ai"
               accessibilityLabel={t("selectTimer.generateAi")}
@@ -683,6 +690,7 @@ export default function SelectTimerScreen({
               }}
             >
               <LinearGradient
+                testID="generate-fab-gradient"
                 colors={["#1A6CCC", "#1ACC6C"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -697,6 +705,7 @@ export default function SelectTimerScreen({
 
       {/* Floating Translucent Tab Bar */}
       <View
+        testID="floating-tab-bar"
         style={[
           styles.floatingTabBar,
           {
@@ -968,15 +977,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#ECFDF5",
     borderWidth: 1,
     borderColor: "#A7F3D0",
+    alignSelf: "stretch",
+    justifyContent: "center",
   },
   badgeText: {
     fontSize: 11,
     fontWeight: "600",
     color: Colors.textScale.secondary,
-  },
-  aiBadgeText: {
-    color: "#059669",
-    fontWeight: "700",
   },
   durationBadge: {
     backgroundColor: Colors.surface.tintActive,
@@ -1006,29 +1013,29 @@ const styles = StyleSheet.create({
   createFab: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.full,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     ...SHADOWS.fab,
   },
   generateFabShadow: {
-    width: TOUCH_TARGET.cta,
-    height: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.full,
+    width: GENERATE_FAB_SIZE,
+    height: GENERATE_FAB_SIZE,
+    borderRadius: RADIUS.md,
     ...SHADOWS.fab,
     backgroundColor: "transparent",
   },
   generateFabTouchable: {
-    width: TOUCH_TARGET.cta,
-    height: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.full,
+    width: GENERATE_FAB_SIZE,
+    height: GENERATE_FAB_SIZE,
+    borderRadius: RADIUS.md,
     overflow: "hidden",
   },
   generateFabGradient: {
     width: "100%",
     height: "100%",
-    borderRadius: RADIUS.full,
+    borderRadius: RADIUS.md,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1038,7 +1045,7 @@ const styles = StyleSheet.create({
     right: Spacing.screen,
     flexDirection: "row",
     backgroundColor: Colors.surface.floatingNav,
-    borderRadius: RADIUS.full,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.borderDefault,
     padding: 4,
@@ -1048,7 +1055,7 @@ const styles = StyleSheet.create({
   floatingTab: {
     flex: 1,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.full,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

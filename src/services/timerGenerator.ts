@@ -3,6 +3,10 @@ import { Timer } from "../model/Timer";
 import { INTERVAL_COLORS, Interval, generateIntervalId } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { t } from "../i18n";
+import {
+  generateWhimsicalTimerName,
+  type GenerateWhimsicalNameOptions,
+} from "./timerNameService";
 
 export interface GeneratorParams {
   goal: "weight_loss" | "tone" | "bulk";
@@ -14,7 +18,7 @@ export interface GeneratorParams {
  * Intelligent client-side athletic rules engine.
  * Generates balanced, progressive bodyweight HIIT routines.
  */
-export function generateWorkout(params: GeneratorParams): Timer {
+export function generateWorkout(params: GeneratorParams, overrideName?: string): Timer {
   const { goal, area, experience } = params;
 
   // 1. Structure configuration by experience level
@@ -132,12 +136,14 @@ export function generateWorkout(params: GeneratorParams): Timer {
     advanced: t("timerGenerator.diffAdvanced", { defaultValue: "Pro" })
   };
 
-  const timerName = t("timerGenerator.timerName", {
-    difficulty: difficultyNames[experience],
-    area: areaNames[area],
-    goal: goalNames[goal],
-    defaultValue: `${difficultyNames[experience]} ${areaNames[area]} ${goalNames[goal]}`
-  });
+  const timerName =
+    overrideName?.trim() ||
+    t("timerGenerator.timerName", {
+      difficulty: difficultyNames[experience],
+      area: areaNames[area],
+      goal: goalNames[goal],
+      defaultValue: `${difficultyNames[experience]} ${areaNames[area]} ${goalNames[goal]}`
+    });
 
   return {
     id: `ai_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
@@ -147,4 +153,17 @@ export function generateWorkout(params: GeneratorParams): Timer {
     createdAt: Date.now(),
     isAiGenerated: true
   };
+}
+
+/**
+ * Generates a balanced bodyweight HIIT routine paired with a whimsical,
+ * localized 2–4 word title generated on-device via ExecuTorch (with a strict
+ * 6-second timeout fallback to a curated whimsical pool).
+ */
+export async function generateWorkoutWithWhimsicalName(
+  params: GeneratorParams,
+  options?: GenerateWhimsicalNameOptions
+): Promise<Timer> {
+  const whimsicalName = await generateWhimsicalTimerName(params, options);
+  return generateWorkout(params, whimsicalName);
 }

@@ -600,6 +600,113 @@ describe("SelectTimerScreen", () => {
       insetsSpy.mockRestore();
     }
   });
+
+  it("renders an icon-only sparkles badge with accessibility label and no 'AI' text on generated timers", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+
+    const { getByTestId, queryByText, getAllByLabelText } = renderWithAlert(
+      <SelectTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    const firstAiTimer = DEFAULT_AI_TIMERS.find((timer) => timer.isAiGenerated)!;
+    expect(firstAiTimer).toBeTruthy();
+
+    await waitFor(() => {
+      expect(getByTestId(`ai-badge-${firstAiTimer.id}`)).toBeTruthy();
+    }, { timeout: 3500 });
+
+    const aiBadge = getByTestId(`ai-badge-${firstAiTimer.id}`);
+    expect(aiBadge.props.accessibilityLabel).toBe("Generated workout");
+    expect(getAllByLabelText("Generated workout").length).toBeGreaterThan(0);
+    expect(queryByText("AI")).toBeNull();
+
+    const badgeStyle = StyleSheet.flatten(aiBadge.props.style);
+    expect(badgeStyle).toEqual(
+      expect.objectContaining({
+        backgroundColor: "#ECFDF5",
+        borderColor: "#A7F3D0",
+        alignSelf: "stretch",
+        justifyContent: "center",
+      })
+    );
+  });
+
+  it("uses rounded-rectangle Floating Navigation Bar (16px outer, 12px inner) and rounded-square FABs (44x44 and 56x56)", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+
+    const { getByTestId } = renderWithAlert(
+      <SelectTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("floating-tab-bar")).toBeTruthy();
+      expect(getByTestId("btn-create-custom")).toBeTruthy();
+      expect(getByTestId("btn-generate-ai")).toBeTruthy();
+    }, { timeout: 3500 });
+
+    const floatingTabBarStyle = StyleSheet.flatten(
+      getByTestId("floating-tab-bar").props.style
+    );
+    expect(floatingTabBarStyle).toEqual(
+      expect.objectContaining({
+        borderRadius: RADIUS.md,
+        padding: 4,
+      })
+    );
+
+    const workoutsTabStyle = StyleSheet.flatten(
+      getByTestId("tab-workouts").props.style
+    );
+    const libraryTabStyle = StyleSheet.flatten(
+      getByTestId("tab-library").props.style
+    );
+    expect(workoutsTabStyle.borderRadius).toBe(12);
+    expect(libraryTabStyle.borderRadius).toBe(12);
+
+    const createFabStyle = StyleSheet.flatten(
+      getByTestId("btn-create-custom").props.style
+    );
+    expect(createFabStyle).toEqual(
+      expect.objectContaining({
+        width: TOUCH_TARGET.icon,
+        height: TOUCH_TARGET.icon,
+        borderRadius: RADIUS.md,
+      })
+    );
+
+    const generateFabShadowStyle = StyleSheet.flatten(
+      getByTestId("generate-fab-shadow").props.style
+    );
+    expect(generateFabShadowStyle).toEqual(
+      expect.objectContaining({
+        width: 56,
+        height: 56,
+        borderRadius: RADIUS.md,
+      })
+    );
+
+    const generateFabTouchableStyle = StyleSheet.flatten(
+      getByTestId("btn-generate-ai").props.style
+    );
+    expect(generateFabTouchableStyle).toEqual(
+      expect.objectContaining({
+        width: 56,
+        height: 56,
+        borderRadius: RADIUS.md,
+      })
+    );
+
+    const generateFabGradient = getByTestId("generate-fab-gradient");
+    const generateFabGradientStyle = StyleSheet.flatten(
+      generateFabGradient.props.style
+    );
+    expect(generateFabGradientStyle).toEqual(
+      expect.objectContaining({
+        borderRadius: RADIUS.md,
+      })
+    );
+    expect(generateFabGradient.props.colors).toEqual(["#1A6CCC", "#1ACC6C"]);
+  });
 });
 
 

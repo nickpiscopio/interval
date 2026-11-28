@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { ExerciseDetailView } from "../ExerciseDetailView";
 import { Exercise } from "../../model/Exercise";
-import Spacing from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseDetailView Component", () => {
   const mockExercise: Exercise = {
@@ -121,5 +121,70 @@ describe("ExerciseDetailView Component", () => {
     expect(paddedStyle.paddingHorizontal).toBe(Spacing.md);
     expect(paddedStyle.paddingTop).toBe(16);
     expect(paddedStyle.paddingHorizontal).toBe(16);
+  });
+
+  it("renders text-only Body Part Focus chips without the generic body-outline icon", () => {
+    const { getByText, queryByTestId } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="library"
+        onBack={jest.fn()}
+      />
+    );
+
+    expect(getByText("Ankle & Feet")).toBeTruthy();
+    expect(getByText("Knees")).toBeTruthy();
+    expect(queryByTestId("icon-body-outline")).toBeNull();
+  });
+
+  it("standardizes action button heights to 48px, corner radius to 16px, and library actions gap to 8px", () => {
+    const { getByTestId, rerender } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="library"
+        onBack={jest.fn()}
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const actionsRowStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-library-actions").props.style
+    );
+    expect(actionsRowStyle.gap).toBe(Spacing.sm);
+    expect(actionsRowStyle.gap).toBe(8);
+
+    const quickStartStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-quick-start-btn").props.style
+    );
+    expect(quickStartStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(quickStartStyle.minHeight).toBe(48);
+    expect(quickStartStyle.borderRadius).toBe(RADIUS.md);
+    expect(quickStartStyle.borderRadius).toBe(16);
+
+    const createCustomStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-create-custom-btn").props.style
+    );
+    expect(createCustomStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(createCustomStyle.minHeight).toBe(48);
+    expect(createCustomStyle.borderRadius).toBe(RADIUS.md);
+    expect(createCustomStyle.borderRadius).toBe(16);
+
+    rerender(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        onBack={jest.fn()}
+        onSelectExercise={jest.fn()}
+      />
+    );
+
+    const selectBtnStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-add-to-timer-btn").props.style
+    );
+    expect(selectBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(selectBtnStyle.minHeight).toBe(48);
+    expect(selectBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(selectBtnStyle.borderRadius).toBe(16);
   });
 });

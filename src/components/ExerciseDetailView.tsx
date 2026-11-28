@@ -135,7 +135,6 @@ export function ExerciseDetailView({
             <View style={styles.bodyPartsWrap}>
               {exercise.bodyParts.map((bp: BodyPart) => (
                 <View key={bp} style={styles.bodyPartChip}>
-                  <Ionicons name="body-outline" size={13} color="#4B5563" />
                   <Text style={styles.bodyPartChipText}>
                     {getLocalizedBodyPartName(bp)}
                   </Text>
@@ -190,8 +189,9 @@ export function ExerciseDetailView({
         {/* Action Buttons Footer */}
         <View testID="exercise-detail-footer-actions" style={styles.footerActions}>
           {mode === "library" ? (
-            <View style={styles.libraryActionsRow}>
+            <View testID="exercise-detail-library-actions" style={styles.libraryActionsRow}>
               <TouchableOpacity
+                testID="exercise-detail-quick-start-btn"
                 style={styles.quickStartButton}
                 activeOpacity={0.85}
                 onPress={handleStartQuickRoutine}
@@ -203,6 +203,7 @@ export function ExerciseDetailView({
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="exercise-detail-create-custom-btn"
                 style={styles.createCustomButton}
                 activeOpacity={0.85}
                 onPress={handleCreateCustomTimer}
@@ -321,7 +322,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.sm,
-    gap: 5,
   },
   bodyPartChipText: {
     fontSize: FontSize.sm,
@@ -372,14 +372,14 @@ const styles = StyleSheet.create({
   },
   libraryActionsRow: {
     flexDirection: "column",
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   quickStartButton: {
     backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
+    minHeight: TOUCH_TARGET.min,
     borderRadius: RADIUS.md,
     gap: 8,
     ...SHADOWS.card,
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
+    minHeight: TOUCH_TARGET.min,
     borderRadius: RADIUS.md,
     gap: 8,
     ...SHADOWS.card,

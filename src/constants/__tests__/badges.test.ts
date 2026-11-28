@@ -73,4 +73,39 @@ describe("badges Constants", () => {
     const allLocalized = getLocalizedBadges();
     expect(allLocalized.length).toBe(BADGE_CATALOG.length);
   });
+
+  it("maps all 49 badges to valid category silhouettes, metallic tiers, and unique custom emblems", () => {
+    expect(BADGE_CATALOG).toHaveLength(49);
+
+    const expectedShapeByCategory: Record<string, string> = {
+      streak: "shield",
+      volume: "hexagon",
+      variety: "diamond",
+      feat: "starburst",
+      timing: "starburst",
+      sharing: "pentagon",
+      discovery: "octagon",
+      corrective: "crest",
+    };
+
+    const validTiers = new Set(["bronze", "silver", "gold", "mythic"]);
+    const seenShapes = new Set<string>();
+    const seenTiers = new Set<string>();
+    const seenEmblems = new Set<string>();
+
+    for (const badge of BADGE_CATALOG) {
+      expect(badge.medalShape).toBe(expectedShapeByCategory[badge.category]);
+      expect(validTiers.has(badge.medalTier)).toBe(true);
+      expect(badge.emblem).toBeTruthy();
+
+      seenShapes.add(badge.medalShape);
+      seenTiers.add(badge.medalTier);
+      seenEmblems.add(badge.emblem);
+    }
+
+    // All 7 shapes and all 4 tiers are represented across the catalog
+    expect(seenShapes.size).toBe(7);
+    expect(seenTiers.size).toBe(4);
+    expect(seenEmblems.size).toBe(49);
+  });
 });

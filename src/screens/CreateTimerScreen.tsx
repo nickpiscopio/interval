@@ -471,19 +471,20 @@ export default function CreateTimerScreen({
       return (
         <ScaleDecorator activeScale={1.03}>
           <TouchableOpacity
+            testID={`interval-row-${item.id}`}
+            disabled={isActive}
             activeOpacity={0.8}
             onPress={() => handleSelectInterval(item)}
             style={[
               styles.intervalItem,
               { borderLeftColor: item.color || Colors.primary },
+              isActive && styles.intervalItemActive,
             ]}
           >
             {/* 6-Dot Drag Handle on the Far Left */}
             <TouchableOpacity
-              onPressIn={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                drag();
-              }}
+              onPressIn={drag}
+              disabled={isActive}
               style={styles.intervalDragHandle}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
@@ -538,6 +539,20 @@ export default function CreateTimerScreen({
             <Text style={styles.importBannerText}>{t("createTimer.importBanner")}</Text>
           </View>
         )}
+
+        {/* Fixed Intervals Section Header (kept outside DraggableFlatList for stable drag offsets) */}
+        <View testID="interval-list-header" style={styles.intervalListHeader}>
+          <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
+          <TouchableOpacity
+            testID="btn-add-interval"
+            style={styles.addIntervalLink}
+            onPress={addInterval}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="add-circle" size={18} color={Colors.primary} />
+            <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {isScrolled && (
@@ -556,7 +571,6 @@ export default function CreateTimerScreen({
           data={intervals}
           keyExtractor={(item) => item.id}
           animationConfig={REORDER_SPRING_CONFIG}
-          extraData={intervals}
           keyboardShouldPersistTaps="handled"
           onDragBegin={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -568,27 +582,9 @@ export default function CreateTimerScreen({
             const nextScrolled = offsetY > 0;
             setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
           }}
-          onScroll={(e) => {
-            const nextScrolled = e.nativeEvent.contentOffset.y > 0;
-            setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-          }}
           scrollEventThrottle={16}
           renderItem={renderIntervalItem}
           contentContainerStyle={styles.scrollContent}
-          ListHeaderComponent={
-            <View style={styles.intervalListHeader}>
-              <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
-              <TouchableOpacity
-                testID="btn-add-interval"
-                style={styles.addIntervalLink}
-                onPress={addInterval}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="add-circle" size={18} color={Colors.primary} />
-                <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
-              </TouchableOpacity>
-            </View>
-          }
         />
       </View>
 
@@ -754,15 +750,18 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
   },
   scrollContent: {
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.xs,
     paddingBottom: Spacing.xl + RADIUS.md,
   },
   intervalListHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: Spacing.md + Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    backgroundColor: Colors.surface.screen,
   },
   sectionTitle: {
     fontSize: FontSize.md,
@@ -790,10 +789,17 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.md,
     marginBottom: Spacing.cardGap,
     borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: "transparent",
     borderLeftWidth: 6,
     borderLeftColor: Colors.primary,
     minHeight: TOUCH_TARGET.min,
     ...SHADOWS.card,
+  },
+  intervalItemActive: {
+    backgroundColor: Colors.surface.tintActive,
+    borderColor: Colors.primary,
+    ...SHADOWS.floating,
   },
   intervalDragHandle: {
     paddingRight: Spacing.xs,

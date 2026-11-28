@@ -12,6 +12,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed your very first workout. The hardest part is starting!",
     category: "streak",
     gradientColors: ["#3B82F6", "#1D4ED8"],
+    medalShape: "shield",
+    medalTier: "bronze",
+    emblem: "sneaker",
+    tierLabel: "I",
   },
   {
     id: "back_to_back_beast",
@@ -22,6 +26,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a 2-day workout streak. Day 1 was no accident—double trouble!",
     category: "streak",
     gradientColors: ["#06B6D4", "#0369A1"],
+    medalShape: "shield",
+    medalTier: "bronze",
+    emblem: "cycle_arrows",
+    tierLabel: "II",
   },
   {
     id: "spaghetti_legs",
@@ -32,6 +40,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Crushed a 3-day workout streak. Your legs may be pasta, but your spirit is iron!",
     category: "streak",
     gradientColors: ["#F59E0B", "#D97706"],
+    medalShape: "shield",
+    medalTier: "bronze",
+    emblem: "spaghetti",
+    tierLabel: "III",
   },
   {
     id: "workweek_warrior",
@@ -42,6 +54,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Achieved a 5-day workout streak. You conquered the entire working week with sweat!",
     category: "streak",
     gradientColors: ["#10B981", "#047857"],
+    medalShape: "shield",
+    medalTier: "bronze",
+    emblem: "briefcase",
+    tierLabel: "V",
   },
   {
     id: "sweat_monster",
@@ -52,6 +68,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Achieved a full 7-day workout streak. You are officially unstoppable.",
     category: "streak",
     gradientColors: ["#10B981", "#059669"],
+    medalShape: "shield",
+    medalTier: "silver",
+    emblem: "monster",
+    tierLabel: "7D",
   },
   {
     id: "fortnight_of_fire",
@@ -62,6 +82,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Maintained a 14-day workout streak. Two uninterrupted weeks of pure momentum!",
     category: "streak",
     gradientColors: ["#F97316", "#C2410C"],
+    medalShape: "shield",
+    medalTier: "silver",
+    emblem: "flame",
+    tierLabel: "14D",
   },
   {
     id: "habit_machine",
@@ -72,6 +96,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Reached a 21-day workout streak. Science says 21 days builds a habit—you are automatic!",
     category: "streak",
     gradientColors: ["#6366F1", "#4338CA"],
+    medalShape: "shield",
+    medalTier: "silver",
+    emblem: "robot",
+    tierLabel: "21D",
   },
   {
     id: "unstoppable_dynamo",
@@ -82,6 +110,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Maintained a 30-day workout streak. You've forged a superpower habit!",
     category: "streak",
     gradientColors: ["#8B5CF6", "#6D28D9"],
+    medalShape: "shield",
+    medalTier: "gold",
+    emblem: "lightning",
+    tierLabel: "30D",
   },
   {
     id: "iron_will",
@@ -92,6 +124,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Maintained a 60-day workout streak. Two solid months of relentless determination!",
     category: "streak",
     gradientColors: ["#475569", "#1E293B"],
+    medalShape: "shield",
+    medalTier: "gold",
+    emblem: "rhino",
+    tierLabel: "60D",
   },
   {
     id: "quarterly_crusher",
@@ -102,6 +138,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Reached a 90-day workout streak. 3 solid months of cardio supremacy!",
     category: "streak",
     gradientColors: ["#EAB308", "#A16207"],
+    medalShape: "shield",
+    medalTier: "gold",
+    emblem: "crown",
+    tierLabel: "90D",
   },
   {
     id: "half_year_hero",
@@ -112,6 +152,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Achieved a 180-day workout streak. 6 continuous months of crushing it daily!",
     category: "streak",
     gradientColors: ["#EC4899", "#BE185D"],
+    medalShape: "shield",
+    medalTier: "mythic",
+    emblem: "martial_belt",
+    tierLabel: "180D",
   },
   {
     id: "sun_god_of_sweat",
@@ -122,6 +166,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "A legendary 365-day workout streak. A full year without missing a beat—fitness deity status!",
     category: "streak",
     gradientColors: ["#F59E0B", "#B45309"],
+    medalShape: "shield",
+    medalTier: "mythic",
+    emblem: "sun",
+    tierLabel: "365D",
   },
   {
     id: "weekend_warrior",
@@ -132,6 +180,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed workouts on both Saturday and Sunday in the same weekend.",
     category: "streak",
     gradientColors: ["#EC4899", "#BE185D"],
+    medalShape: "shield",
+    medalTier: "silver",
+    emblem: "shield_check",
   },
 
   // --- Volume & Time ---
@@ -144,6 +195,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Clocked 10 total minutes of high-intensity sweat time.",
     category: "volume",
     gradientColors: ["#06B6D4", "#0891B2"],
+    medalShape: "hexagon",
+    medalTier: "bronze",
+    emblem: "tornado",
+    tierLabel: "I",
   },
   {
     id: "hour_of_power",
@@ -154,6 +209,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 60 total minutes of cumulative interval training.",
     category: "volume",
     gradientColors: ["#EAB308", "#CA8A04"],
+    medalShape: "hexagon",
+    medalTier: "silver",
+    emblem: "battery",
+    tierLabel: "II",
   },
   {
     id: "century_club",
@@ -164,6 +223,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Powered through 100 total individual workout intervals.",
     category: "volume",
     gradientColors: ["#EF4444", "#B91C1C"],
+    medalShape: "hexagon",
+    medalTier: "gold",
+    emblem: "century",
+    tierLabel: "III",
   },
 
   // --- Feats & Timing ---
@@ -176,6 +239,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a workout before 8:00 AM. Winning before the day even starts!",
     category: "timing",
     gradientColors: ["#F97316", "#EA580C"],
+    medalShape: "starburst",
+    medalTier: "bronze",
+    emblem: "sunrise",
   },
   {
     id: "night_owl",
@@ -186,6 +252,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a workout after 8:00 PM. Lighting up the night with sweat!",
     category: "timing",
     gradientColors: ["#6366F1", "#4338CA"],
+    medalShape: "starburst",
+    medalTier: "silver",
+    emblem: "owl",
   },
   {
     id: "iron_lungs",
@@ -196,6 +265,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a grueling workout session with 5 or more rounds.",
     category: "feat",
     gradientColors: ["#14B8A6", "#0D9488"],
+    medalShape: "starburst",
+    medalTier: "silver",
+    emblem: "lungs",
   },
   {
     id: "custom_creator",
@@ -206,6 +278,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Built and finished your own custom crafted interval timer.",
     category: "feat",
     gradientColors: ["#A855F7", "#7E22CE"],
+    medalShape: "starburst",
+    medalTier: "bronze",
+    emblem: "palette",
   },
   {
     id: "quick_double",
@@ -216,6 +291,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Started and completed a 2nd workout within 5 minutes of finishing the last one.",
     category: "feat",
     gradientColors: ["#06B6D4", "#2563EB"],
+    medalShape: "starburst",
+    medalTier: "silver",
+    emblem: "double_bolt",
+    tierLabel: "2X",
   },
   {
     id: "quick_triple",
@@ -226,6 +305,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Started and completed a 3rd consecutive workout within 5 minutes of finishing the second.",
     category: "feat",
     gradientColors: ["#F97316", "#DC2626"],
+    medalShape: "starburst",
+    medalTier: "gold",
+    emblem: "triple_flame",
+    tierLabel: "3X",
   },
   {
     id: "two_a_day",
@@ -236,6 +319,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 2 workouts on the same day spaced at least 1 hour apart.",
     category: "timing",
     gradientColors: ["#10B981", "#059669"],
+    medalShape: "starburst",
+    medalTier: "silver",
+    emblem: "victory_hand",
+    tierLabel: "2X",
   },
   {
     id: "three_a_day",
@@ -246,6 +333,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 3 workouts on the same day with each session spaced at least 1 hour apart.",
     category: "timing",
     gradientColors: ["#8B5CF6", "#6D28D9"],
+    medalShape: "starburst",
+    medalTier: "gold",
+    emblem: "trident",
+    tierLabel: "3X",
   },
   {
     id: "two_a_day_streak_2",
@@ -256,6 +347,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a Two-a-Day (2 workouts spaced at least 1 hour apart) on 2 consecutive days.",
     category: "streak",
     gradientColors: ["#EC4899", "#BE185D"],
+    medalShape: "shield",
+    medalTier: "silver",
+    emblem: "double_repeat",
+    tierLabel: "II",
   },
   {
     id: "two_a_day_streak_3",
@@ -266,6 +361,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a Two-a-Day (2 workouts spaced at least 1 hour apart) on 3 consecutive days.",
     category: "streak",
     gradientColors: ["#F59E0B", "#B45309"],
+    medalShape: "shield",
+    medalTier: "gold",
+    emblem: "twin_crown",
+    tierLabel: "III",
   },
   {
     id: "three_a_day_streak_2",
@@ -276,6 +375,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a Three-a-Day (3 workouts spaced at least 1 hour apart) on 2 consecutive days.",
     category: "streak",
     gradientColors: ["#8B5CF6", "#6D28D9"],
+    medalShape: "shield",
+    medalTier: "gold",
+    emblem: "trident_duo",
+    tierLabel: "II",
   },
   {
     id: "three_a_day_streak_3",
@@ -286,6 +389,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed a Three-a-Day (3 workouts spaced at least 1 hour apart) on 3 consecutive days.",
     category: "streak",
     gradientColors: ["#D946EF", "#86198F"],
+    medalShape: "shield",
+    medalTier: "mythic",
+    emblem: "triple_crown",
+    tierLabel: "III",
   },
 
   // --- Viral Sharing & Community ---
@@ -298,6 +405,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared your very first workout, timer, or badge with the world.",
     category: "sharing",
     gradientColors: ["#38BDF8", "#0284C7"],
+    medalShape: "pentagon",
+    medalTier: "bronze",
+    emblem: "megaphone",
+    tierLabel: "I",
   },
   {
     id: "squad_recruiter",
@@ -308,6 +419,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared a workout or custom timer directly to a friend via Messages/SMS.",
     category: "sharing",
     gradientColors: ["#34D399", "#059669"],
+    medalShape: "pentagon",
+    medalTier: "bronze",
+    emblem: "squad",
   },
   {
     id: "chain_letter_of_gains",
@@ -318,6 +432,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared an interval timer via Email or direct invite link.",
     category: "sharing",
     gradientColors: ["#FB923C", "#C2410C"],
+    medalShape: "pentagon",
+    medalTier: "bronze",
+    emblem: "envelope",
   },
   {
     id: "hype_machine",
@@ -328,6 +445,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared 5 workouts, badges, or timers with friends.",
     category: "sharing",
     gradientColors: ["#F43F5E", "#BE123C"],
+    medalShape: "pentagon",
+    medalTier: "silver",
+    emblem: "rocket",
+    tierLabel: "II",
   },
   {
     id: "sweat_influencer",
@@ -338,6 +459,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared 10 times across your fitness network. Influencer status unlocked!",
     category: "sharing",
     gradientColors: ["#EC4899", "#9D174D"],
+    medalShape: "pentagon",
+    medalTier: "silver",
+    emblem: "camera_flash",
+    tierLabel: "III",
   },
   {
     id: "chief_fitness_officer",
@@ -348,6 +473,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Shared 25 times! Leading the charge to get everyone moving.",
     category: "sharing",
     gradientColors: ["#6366F1", "#3730A3"],
+    medalShape: "pentagon",
+    medalTier: "gold",
+    emblem: "exec_badge",
+    tierLabel: "IV",
   },
   {
     id: "viral_phenomenon",
@@ -358,6 +487,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "50 total shares! You are officially breaking the fitness internet.",
     category: "sharing",
     gradientColors: ["#8B5CF6", "#5B21B6"],
+    medalShape: "pentagon",
+    medalTier: "gold",
+    emblem: "globe",
+    tierLabel: "V",
   },
   {
     id: "cult_leader_of_cardio",
@@ -368,6 +501,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "100 total shares! You've amassed a loyal following of cardio disciples.",
     category: "sharing",
     gradientColors: ["#D946EF", "#86198F"],
+    medalShape: "pentagon",
+    medalTier: "mythic",
+    emblem: "candle",
+    tierLabel: "VI",
   },
   {
     id: "galactic_ambassador",
@@ -378,6 +515,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "1,000 shares! Interstellar legend status achieved.",
     category: "sharing",
     gradientColors: ["#F59E0B", "#7C2D12"],
+    medalShape: "pentagon",
+    medalTier: "mythic",
+    emblem: "ufo",
+    tierLabel: "MAX",
   },
   {
     id: "imported_gains",
@@ -388,6 +529,9 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Successfully imported and completed a workout shared by a friend.",
     category: "sharing",
     gradientColors: ["#14B8A6", "#0F766E"],
+    medalShape: "pentagon",
+    medalTier: "bronze",
+    emblem: "mailbox",
   },
 
   // --- Discovery & Exploration ---
@@ -400,6 +544,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Searched the exercise library or filtered by body parts to discover custom exercises.",
     category: "discovery",
     gradientColors: ["#06B6D4", "#0891B2"],
+    medalShape: "octagon",
+    medalTier: "bronze",
+    emblem: "magnifier",
+    tierLabel: "I",
   },
   {
     id: "anatomical_master",
@@ -410,6 +558,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Explored exercises across at least 5 different body parts and joint areas.",
     category: "discovery",
     gradientColors: ["#3B82F6", "#1D4ED8"],
+    medalShape: "octagon",
+    medalTier: "silver",
+    emblem: "compass",
+    tierLabel: "II",
   },
   {
     id: "movement_scholar",
@@ -420,6 +572,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Inspected detailed form cues and instructions for 10 different exercises.",
     category: "discovery",
     gradientColors: ["#8B5CF6", "#6D28D9"],
+    medalShape: "octagon",
+    medalTier: "gold",
+    emblem: "microscope",
+    tierLabel: "III",
   },
 
   // --- Corrective & Physical Therapy ---
@@ -432,6 +588,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed your very first corrective or physical therapy exercise routine.",
     category: "corrective",
     gradientColors: ["#10B981", "#059669"],
+    medalShape: "crest",
+    medalTier: "bronze",
+    emblem: "bandage",
+    tierLabel: "I",
   },
   {
     id: "bulletproof_joints",
@@ -442,6 +602,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 5 corrective, mobility, or physical therapy workout sessions.",
     category: "corrective",
     gradientColors: ["#059669", "#047857"],
+    medalShape: "crest",
+    medalTier: "silver",
+    emblem: "joint_shield",
+    tierLabel: "II",
   },
   {
     id: "posture_perfectionist",
@@ -452,6 +616,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 15 physical therapy & corrective intervals targeting posture and joint stability.",
     category: "corrective",
     gradientColors: ["#F59E0B", "#B45309"],
+    medalShape: "crest",
+    medalTier: "gold",
+    emblem: "lotus_pose",
+    tierLabel: "III",
   },
   {
     id: "iron_alignment",
@@ -462,6 +630,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 10 full corrective or physical therapy workout routines.",
     category: "corrective",
     gradientColors: ["#6366F1", "#312E81"],
+    medalShape: "crest",
+    medalTier: "mythic",
+    emblem: "pillar",
+    tierLabel: "IV",
   },
 
   // --- Timer Variety ---
@@ -474,6 +646,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 5 different timers. Keeping your body guessing!",
     category: "variety",
     gradientColors: ["#14B8A6", "#0F766E"],
+    medalShape: "diamond",
+    medalTier: "bronze",
+    emblem: "dice",
+    tierLabel: "I",
   },
   {
     id: "variety_10",
@@ -484,6 +660,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 10 different timers. Built to adapt to any routine!",
     category: "variety",
     gradientColors: ["#22C55E", "#15803D"],
+    medalShape: "diamond",
+    medalTier: "silver",
+    emblem: "chameleon",
+    tierLabel: "II",
   },
   {
     id: "variety_25",
@@ -494,6 +674,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 25 different timers. A true aficionado of training variety!",
     category: "variety",
     gradientColors: ["#A855F7", "#6B21A8"],
+    medalShape: "diamond",
+    medalTier: "gold",
+    emblem: "masks",
+    tierLabel: "III",
   },
   {
     id: "variety_50",
@@ -504,6 +688,10 @@ export const BADGE_CATALOG: Badge[] = [
     description: "Completed 50 different timers. Unmatched range across every style of training!",
     category: "variety",
     gradientColors: ["#38BDF8", "#1D4ED8"],
+    medalShape: "diamond",
+    medalTier: "mythic",
+    emblem: "gem",
+    tierLabel: "IV",
   },
 ];
 
@@ -525,4 +713,3 @@ export function getLocalizedBadge(badge: Badge): Badge {
 export function getLocalizedBadges(): Badge[] {
   return BADGE_CATALOG.map(getLocalizedBadge);
 }
-

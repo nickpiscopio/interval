@@ -24,6 +24,7 @@ import { t, getLocale } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
+import BadgeMedal from "../components/BadgeMedal";
 
 export default function AwardsScreen({ navigation }: RootStackScreenProps<"Awards">) {
   const insets = useSafeAreaInsets();
@@ -149,18 +150,9 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         activeOpacity={0.85}
         onPress={() => handleSelectBadge(badge)}
       >
-        {isUnlocked ? (
-          <LinearGradient
-            colors={badge.gradientColors}
-            style={styles.badgeIconBubble}
-          >
-            <Text style={styles.badgeEmoji}>{badge.emoji}</Text>
-          </LinearGradient>
-        ) : (
-          <View style={styles.badgeIconLocked}>
-            <Ionicons name="lock-closed" size={28} color={Colors.textScale.muted} />
-          </View>
-        )}
+        <View style={styles.badgeMedalWrap}>
+          <BadgeMedal badge={badge} size={64} locked={!isUnlocked} />
+        </View>
 
         <Text style={[styles.badgeName, !isUnlocked && styles.badgeNameLocked]} numberOfLines={2}>
           {badge.name}
@@ -215,6 +207,7 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
       >
         {/* User Stats Overview Banner */}
         <LinearGradient
+          testID="awards-stats-card"
           colors={["#1F2937", "#111827"]}
           style={styles.statsCard}
         >
@@ -254,25 +247,21 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
         {/* Invite Friends & Viral Rewards Banner */}
         <TouchableOpacity
+          testID="awards-invite-banner"
           style={styles.inviteBanner}
           activeOpacity={0.9}
           onPress={handleShareApp}
         >
-          <LinearGradient
-            colors={["#3B82F6", "#1D4ED8"]}
-            style={styles.inviteBannerGradient}
-          >
-            <View style={styles.inviteBannerIconWrap}>
-              <Ionicons name="gift" size={22} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inviteBannerTitle}>{t("awards.inviteBannerTitle")} 🚀</Text>
-              <Text style={styles.inviteBannerSubtitle}>
-                {t("awards.inviteBannerSubtitle")}
-              </Text>
-            </View>
-            <Ionicons name="share-social" size={18} color="#FFFFFF" />
-          </LinearGradient>
+          <View style={styles.inviteBannerIconWrap}>
+            <Ionicons name="gift" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.inviteBannerTitle}>{t("awards.inviteBannerTitle")} 🚀</Text>
+            <Text style={styles.inviteBannerSubtitle}>
+              {t("awards.inviteBannerSubtitle")}
+            </Text>
+          </View>
+          <Ionicons name="share-social" size={18} color="#FFFFFF" />
         </TouchableOpacity>
 
         {/* Badges Collection Grid */}
@@ -323,18 +312,14 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
                 <Ionicons name="close" size={24} color="#6B7280" />
               </TouchableOpacity>
 
-              {selectedBadge.unlockedAt ? (
-                <LinearGradient
-                  colors={selectedBadge.gradientColors}
-                  style={styles.modalBadgeIcon}
-                >
-                  <Text style={styles.modalBadgeEmoji}>{selectedBadge.emoji}</Text>
-                </LinearGradient>
-              ) : (
-                <View style={styles.modalBadgeIconLocked}>
-                  <Ionicons name="lock-closed" size={48} color="#9CA3AF" />
-                </View>
-              )}
+              <View style={styles.modalMedalWrap}>
+                <BadgeMedal
+                  badge={selectedBadge}
+                  size={96}
+                  locked={!selectedBadge.unlockedAt}
+                  testID={`modal-badge-medal-${selectedBadge.id}`}
+                />
+              </View>
 
               <Text style={styles.modalBadgeName}>{selectedBadge.name}</Text>
               <Text style={styles.modalBadgeTagline}>{selectedBadge.tagline}</Text>
@@ -342,17 +327,13 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
               {selectedBadge.unlockedAt && (
                 <TouchableOpacity
+                  testID="awards-modal-share-btn"
                   style={styles.modalShareBtn}
                   activeOpacity={0.9}
                   onPress={() => handleShareBadge(selectedBadge)}
                 >
-                  <LinearGradient
-                    colors={["#3B82F6", "#1D4ED8"]}
-                    style={styles.modalShareGradient}
-                  >
-                    <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.modalShareText}>{t("awards.shareBadge")}</Text>
-                  </LinearGradient>
+                  <Ionicons name="share-social" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text style={styles.modalShareText}>{t("awards.shareBadge")}</Text>
                 </TouchableOpacity>
               )}
             </Pressable>
@@ -404,7 +385,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing["2xl"],
   },
   statsCard: {
-    borderRadius: Spacing.radius.lg,
+    borderRadius: RADIUS.md,
     padding: Spacing.lg,
     marginBottom: Spacing.lg,
     shadowColor: "#000",
@@ -469,17 +450,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   inviteBanner: {
-    borderRadius: RADIUS.md,
-    overflow: "hidden",
-    marginBottom: Spacing.lg,
-    ...SHADOWS.fab,
-  },
-  inviteBannerGradient: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
     gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: RADIUS.md,
+    overflow: "hidden",
+    marginBottom: Spacing.lg,
+    ...SHADOWS.fab,
   },
   inviteBannerIconWrap: {
     width: TOUCH_TARGET.icon,
@@ -533,26 +513,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.screen,
     opacity: 0.85,
   },
-  badgeIconBubble: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: "center",
-    alignItems: "center",
+  badgeMedalWrap: {
     marginBottom: Spacing.sm,
-    ...SHADOWS.fab,
-  },
-  badgeIconLocked: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Colors.borderDefault,
-    justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing.sm,
-  },
-  badgeEmoji: {
-    fontSize: 28,
+    justifyContent: "center",
   },
   badgeName: {
     fontSize: FontSize.sm,
@@ -608,28 +572,11 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
     zIndex: 10,
   },
-  modalBadgeIcon: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    justifyContent: "center",
-    alignItems: "center",
+  modalMedalWrap: {
     marginTop: Spacing.sm,
     marginBottom: Spacing.md,
-    ...SHADOWS.fab,
-  },
-  modalBadgeIconLocked: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: Colors.borderDefault,
-    justifyContent: "center",
     alignItems: "center",
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  modalBadgeEmoji: {
-    fontSize: 42,
+    justifyContent: "center",
   },
   modalBadgeName: {
     fontSize: FontSize.lg,
@@ -682,17 +629,15 @@ const styles = StyleSheet.create({
   },
   modalShareBtn: {
     width: "100%",
-    borderRadius: RADIUS.sm,
-    overflow: "hidden",
-    ...SHADOWS.card,
-  },
-  modalShareGradient: {
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    minHeight: Spacing.touchTarget.cta,
+    minHeight: TOUCH_TARGET.min,
+    ...SHADOWS.card,
   },
   modalShareText: {
     fontSize: FontSize.sm,

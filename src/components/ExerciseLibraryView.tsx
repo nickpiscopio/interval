@@ -349,12 +349,6 @@ export function ExerciseLibraryView({
                 ]}
                 onPress={() => handleBodyPartSelect(bp.id)}
               >
-                <Ionicons
-                  name={bp.iconName as any}
-                  size={13}
-                  color={isSelected ? "#FFFFFF" : "#4B5563"}
-                  style={{ marginRight: 4 }}
-                />
                 <Text
                   style={[
                     styles.bodyPartPillText,

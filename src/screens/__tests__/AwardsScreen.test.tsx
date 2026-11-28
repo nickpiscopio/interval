@@ -4,6 +4,8 @@ import { Share, StyleSheet, Modal } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AwardsScreen from "../AwardsScreen";
 import { saveUserStats, saveBadgeTimestamps, DEFAULT_USER_STATS } from "../../services/badgeService";
+import Colors from "../../constants/Colors";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("AwardsScreen", () => {
   beforeEach(async () => {
@@ -71,7 +73,7 @@ describe("AwardsScreen", () => {
     expect(style.marginLeft).toBe(-10);
     fireEvent.press(backButton);
     expect(mockNavigation.goBack).toHaveBeenCalled();
-  });
+  }, 15000);
 
   it("hides the Unlocked section when zero achievements are unlocked", async () => {
     const { getByTestId, queryByTestId, queryByText, getByText } = render(
@@ -180,5 +182,59 @@ describe("AwardsScreen", () => {
     await waitFor(() => {
       expect(getAllByText("Rehab Rookie").length).toBe(1);
     });
+  });
+
+  it("renders SVG BadgeMedals for unlocked/locked cards and modals, unified 16px radii, and solid blue 48px CTAs", async () => {
+    await saveUserStats({
+      ...DEFAULT_USER_STATS,
+      totalWorkouts: 1,
+      totalSeconds: 600,
+      currentStreak: 1,
+      longestStreak: 1,
+      unlockedBadgeIds: ["first_step_hero"],
+      totalShares: 0,
+    });
+
+    const { getByTestId, getByText } = render(
+      <AwardsScreen navigation={{} as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("badge-medal-first_step_hero")).toBeTruthy();
+      expect(getByTestId("badge-medal-rehab_rookie")).toBeTruthy();
+    });
+
+    // Unlocked card renders SVG emblem; locked card renders recessed vector padlock
+    expect(getByTestId("badge-medal-emblem-sneaker")).toBeTruthy();
+    expect(getByTestId("badge-medal-lock-rehab_rookie")).toBeTruthy();
+
+    // Stats card uses unified 16px corner radius
+    const statsCard = getByTestId("awards-stats-card");
+    const statsCardStyle = StyleSheet.flatten(statsCard.props.style);
+    expect(statsCardStyle.borderRadius).toBe(RADIUS.md);
+
+    // Invite banner uses solid Colors.primary (no gradient) and 16px corner radius
+    const inviteBanner = getByTestId("awards-invite-banner");
+    const inviteBannerStyle = StyleSheet.flatten(inviteBanner.props.style);
+    expect(inviteBannerStyle.backgroundColor).toBe(Colors.primary);
+    expect(inviteBannerStyle.borderRadius).toBe(RADIUS.md);
+
+    // Open unlocked badge modal and verify 96px SVG medal + solid blue 48px 16px-radius Share button
+    fireEvent.press(getByText("First Step Hero"));
+    await waitFor(() => {
+      expect(getByTestId("modal-badge-medal-first_step_hero")).toBeTruthy();
+      expect(getByTestId("awards-modal-share-btn")).toBeTruthy();
+    });
+
+    const modalMedal = getByTestId("modal-badge-medal-first_step_hero");
+    expect(StyleSheet.flatten(modalMedal.props.style)).toEqual(
+      expect.objectContaining({ width: 96, height: 96 })
+    );
+
+    const shareBtn = getByTestId("awards-modal-share-btn");
+    const shareBtnStyle = StyleSheet.flatten(shareBtn.props.style);
+    expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
+    expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
   });
 });

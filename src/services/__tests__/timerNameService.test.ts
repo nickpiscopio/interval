@@ -1,0 +1,354 @@
+import {
+  download,
+  createLLMChatSession,
+  models,
+} from "react-native-executorch";
+import { setLocale } from "../../i18n";
+import {
+  LLM_NAME_TIMEOUT_MS,
+  buildWhimsicalNamePrompt,
+  generateWhimsicalTimerName,
+  getFallbackWhimsicalName,
+  resetTimerNameServiceForTests,
+  resolveSupportedLocale,
+  sanitizeGeneratedName,
+} from "../timerNameService";
+import type { GeneratorParams } from "../timerGenerator";
+
+const mockDownload = download as jest.Mock;
+const mockCreateLLMChatSession = createLLMChatSession as jest.Mock;
+
+const defaultParams: GeneratorParams = {
+  goal: "weight_loss",
+  area: "lower",
+  experience: "intermediate",
+};
+
+function createSessionMock(sendMessageImpl?: jest.Mock) {
+  return {
+    sendMessage:
+      sendMessageImpl ??
+      jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Glute Apocalypse Now" }],
+        stats: [],
+        finishReason: "stop",
+      })),
+    stop: jest.fn(),
+    dispose: jest.fn(),
+    getHistory: jest.fn(() => []),
+    getKVCacheState: jest.fn(() => ({
+      pos: 0,
+      maxContextLen: 2048,
+      remainingTokens: 2048,
+      usageRatio: 0,
+    })),
+  };
+}
+
+describe("timerNameService", () => {
+  beforeEach(() => {
+    resetTimerNameServiceForTests();
+    jest.clearAllMocks();
+    setLocale("en");
+    mockDownload.mockResolvedValue({
+      modelPath: "/mock/cache/smollm2_135m.pte",
+      tokenizerPath: "/mock/cache/tokenizer.json",
+      tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+    });
+    mockCreateLLMChatSession.mockResolvedValue(createSessionMock());
+  });
+
+  afterEach(() => {
+    resetTimerNameServiceForTests();
+    jest.useRealTimers();
+    setLocale("en");
+  });
+
+  it("exposes a strict 6-second timeout constant", () => {
+    expect(LLM_NAME_TIMEOUT_MS).toBe(6000);
+  });
+
+  it("normalizes locale tags into supported locales (en, es, fr)", () => {
+    expect(resolveSupportedLocale("en-US")).toBe("en");
+    expect(resolveSupportedLocale("es-MX")).toBe("es");
+    expect(resolveSupportedLocale("fr_CA")).toBe("fr");
+    expect(resolveSupportedLocale("de-DE")).toBe("en");
+    expect(resolveSupportedLocale(undefined)).toBe("en");
+  });
+
+  it("sanitizes LLM responses by stripping quotes, markdown, labels, and punctuation", () => {
+    expect(sanitizeGeneratedName('"Spaghetti Leg Express!"')).toBe(
+      "Spaghetti Leg Express"
+    );
+    expect(sanitizeGeneratedName("**Title: Cardio Chaos Goblin.**\nExtra explanation")).toBe(
+      "Cardio Chaos Goblin"
+    );
+    expect(sanitizeGeneratedName("1. «Jambes en Spaghettis»")).toBe(
+      "Jambes en Spaghettis"
+    );
+    expect(sanitizeGeneratedName("Título: Piernas de Espagueti!")).toBe(
+      "Piernas de Espagueti"
+    );
+    expect(sanitizeGeneratedName("")).toBeNull();
+    expect(sanitizeGeneratedName("   \n  ")).toBeNull();
+    expect(sanitizeGeneratedName("Solo")).toBeNull();
+    expect(sanitizeGeneratedName("One Two Three Four Five")).toBeNull();
+    expect(
+      sanitizeGeneratedName("Supercalifragilisticexpialidocious Workout Title")
+    ).toBeNull();
+  });
+
+  it("builds localized prompts containing language, area, goal, and experience", () => {
+    const enPrompt = buildWhimsicalNamePrompt(defaultParams, "en");
+    expect(enPrompt).toContain("English");
+    expect(enPrompt).toContain("legs and glutes");
+    expect(enPrompt).toContain("intermediate");
+
+    const esPrompt = buildWhimsicalNamePrompt(
+      { goal: "tone", area: "abs", experience: "beginner" },
+      "es"
+    );
+    expect(esPrompt).toContain("Spanish");
+    expect(esPrompt).toContain("core and abs");
+
+    const frPrompt = buildWhimsicalNamePrompt(
+      { goal: "bulk", area: "upper", experience: "advanced" },
+      "fr"
+    );
+    expect(frPrompt).toContain("French");
+    expect(frPrompt).toContain("upper body");
+  });
+
+  it("provides whimsical 2–4 word fallback titles across en, es, and fr for every area", () => {
+    const locales = ["en", "es", "fr"] as const;
+    const areas: GeneratorParams["area"][] = [
+      "total",
+      "abs",
+      "lower",
+      "cardio",
+      "upper",
+      "surprise",
+    ];
+
+    for (const locale of locales) {
+      for (const area of areas) {
+        const title = getFallbackWhimsicalName(
+          { goal: "weight_loss", area, experience: "beginner" },
+          locale
+        );
+        const wordCount = title.split(" ").filter(Boolean).length;
+        expect(wordCount).toBeGreaterThanOrEqual(2);
+        expect(wordCount).toBeLessThanOrEqual(4);
+        expect(title.length).toBeLessThanOrEqual(40);
+      }
+    }
+  });
+
+  it("downloads SmolLM2 135M, initializes session, and generates a sanitized whimsical name", async () => {
+    const session = createSessionMock(
+      jest.fn(async () => ({
+        messages: [
+          { role: "user", content: "prompt" },
+          { role: "assistant", content: '"Wobbly Knee Derby!"' },
+        ],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+    const name = await generateWhimsicalTimerName(defaultParams, { locale: "en" });
+
+    expect(name).toBe("Wobbly Knee Derby");
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockDownload).toHaveBeenCalledWith(
+      models.llm.SMOLLM2_135M.DEFAULT,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
+    expect(mockCreateLLMChatSession).toHaveBeenCalledWith(
+      expect.objectContaining({ modelPath: "/mock/cache/smollm2_135m.pte" }),
+      expect.objectContaining({
+        resetOnTurn: true,
+        generationConfig: expect.objectContaining({
+          maxNewTokens: 24,
+          temperature: 0.9,
+        }),
+      })
+    );
+    expect(session.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("extracts text when assistant message content is an array of parts", async () => {
+    const session = createSessionMock(
+      jest.fn(async () => ({
+        messages: [
+          { role: "assistant", content: ["Turbo", "Sweat", "Stampede"] },
+        ],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+    const name = await generateWhimsicalTimerName(defaultParams, { locale: "en" });
+    expect(name).toBe("Turbo Sweat Stampede");
+  });
+
+  it("generates localized titles using the active i18n locale (es and fr)", async () => {
+    const esSession = createSessionMock(
+      jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Piernas de Espagueti" }],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(esSession);
+    setLocale("es");
+
+    const esName = await generateWhimsicalTimerName(defaultParams);
+    expect(esName).toBe("Piernas de Espagueti");
+    expect(esSession.sendMessage).toHaveBeenCalledWith(
+      expect.stringContaining("Spanish")
+    );
+
+    resetTimerNameServiceForTests();
+    const frSession = createSessionMock(
+      jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Jambes en Spaghettis" }],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(frSession);
+    setLocale("fr");
+
+    const frName = await generateWhimsicalTimerName(defaultParams);
+    expect(frName).toBe("Jambes en Spaghettis");
+    expect(frSession.sendMessage).toHaveBeenCalledWith(
+      expect.stringContaining("French")
+    );
+  });
+
+  it("reuses the cached model and session across subsequent generations without re-downloading", async () => {
+    const session = createSessionMock(
+      jest
+        .fn()
+        .mockResolvedValueOnce({
+          messages: [{ role: "assistant", content: "Squat Goblin Fiesta" }],
+          stats: [],
+          finishReason: "stop",
+        })
+        .mockResolvedValueOnce({
+          messages: [{ role: "assistant", content: "Noodle Arm Rescue" }],
+          stats: [],
+          finishReason: "stop",
+        })
+    );
+    mockCreateLLMChatSession.mockResolvedValue(session);
+
+    const first = await generateWhimsicalTimerName(defaultParams);
+    const second = await generateWhimsicalTimerName({
+      goal: "bulk",
+      area: "upper",
+      experience: "advanced",
+    });
+
+    expect(first).toBe("Squat Goblin Fiesta");
+    expect(second).toBe("Noodle Arm Rescue");
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
+    expect(session.sendMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts download and falls back cleanly after the 6-second timeout", async () => {
+    jest.useFakeTimers();
+
+    let capturedSignal: AbortSignal | undefined;
+    mockDownload.mockImplementationOnce(
+      (_source: unknown, opts?: { signal?: AbortSignal }) => {
+        capturedSignal = opts?.signal;
+        return new Promise(() => {
+          // Never resolves (simulating slow network)
+        });
+      }
+    );
+
+    const pendingName = generateWhimsicalTimerName(defaultParams, { locale: "en" });
+
+    jest.advanceTimersByTime(LLM_NAME_TIMEOUT_MS);
+    const name = await pendingName;
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+  });
+
+  it("stops active session generation and falls back cleanly when inference exceeds 6 seconds", async () => {
+    jest.useFakeTimers();
+
+    const session = createSessionMock(
+      jest.fn(
+        () =>
+          new Promise(() => {
+            // Never resolves (simulating slow inference)
+          })
+      )
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+    const pendingName = generateWhimsicalTimerName(defaultParams, { locale: "es" });
+
+    // Let download + createLLMChatSession microtasks settle before advancing timeout
+    await Promise.resolve();
+    await Promise.resolve();
+
+    jest.advanceTimersByTime(LLM_NAME_TIMEOUT_MS);
+    const name = await pendingName;
+
+    expect(session.stop).toHaveBeenCalledTimes(1);
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+  });
+
+  it("immediately falls back to curated localized title when offline or download fails", async () => {
+    mockDownload.mockRejectedValueOnce(new Error("Network offline"));
+
+    const name = await generateWhimsicalTimerName(defaultParams, { locale: "fr" });
+
+    expect(name).toBeTruthy();
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+    expect(mockCreateLLMChatSession).not.toHaveBeenCalled();
+  });
+
+  it("falls back when native session creation or inference throws", async () => {
+    mockCreateLLMChatSession.mockRejectedValueOnce(new Error("Native OOM"));
+
+    const name = await generateWhimsicalTimerName(defaultParams, { locale: "en" });
+    expect(name).toBeTruthy();
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("falls back when the LLM returns empty or unusable output", async () => {
+    const session = createSessionMock(
+      jest.fn(async () => ({
+        messages: [
+          {
+            role: "assistant",
+            content:
+              "Sure! Here is a super long rambling explanation instead of a short title.",
+          },
+        ],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+    const name = await generateWhimsicalTimerName(defaultParams, { locale: "en" });
+    expect(name).toBeTruthy();
+    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+  });
+});

@@ -10,6 +10,7 @@ import * as badgeService from "../../services/badgeService";
 import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/badgeService";
 import { BADGE_CATALOG } from "../../constants/badges";
 import Colors from "../../constants/Colors";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("CompletionScreen", () => {
   const mockTimer: Timer = {
@@ -574,5 +575,49 @@ describe("CompletionScreen", () => {
       shareSpy.mockRestore();
       openUrlSpy.mockRestore();
     }
+  });
+
+  it("renders SVG BadgeMedals in list and modal, unified 16px celebration corners, and solid blue 48px modal buttons", async () => {
+    const { getByTestId, getByText } = render(
+      <CompletionScreen
+        navigation={{} as any}
+        route={{ params: { timer: mockTimer } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("badge-medal-first_step_hero")).toBeTruthy();
+      expect(getByTestId("modal-badge-medal-first_step_hero")).toBeTruthy();
+    });
+
+    // List card medal is 48px, modal medal is 96px
+    expect(StyleSheet.flatten(getByTestId("badge-medal-first_step_hero").props.style)).toEqual(
+      expect.objectContaining({ width: 48, height: 48 })
+    );
+    expect(StyleSheet.flatten(getByTestId("modal-badge-medal-first_step_hero").props.style)).toEqual(
+      expect.objectContaining({ width: 96, height: 96 })
+    );
+
+    // Celebration banner uses unified 16px bottom corners
+    const celebrationBanner = getByTestId("completion-celebration-banner");
+    const celebrationStyle = StyleSheet.flatten(celebrationBanner.props.style);
+    expect(celebrationStyle.borderBottomLeftRadius).toBe(RADIUS.md);
+    expect(celebrationStyle.borderBottomRightRadius).toBe(RADIUS.md);
+
+    // Modal Share button uses solid Colors.primary (no gradient), 16px radius, 48px height
+    const shareBtn = getByTestId("completion-modal-share-btn");
+    const shareBtnStyle = StyleSheet.flatten(shareBtn.props.style);
+    expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
+    expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+
+    // Modal Continue/OK button uses 16px radius and 48px height
+    const continueBtn = getByTestId("completion-modal-continue-btn");
+    const continueBtnStyle = StyleSheet.flatten(continueBtn.props.style);
+    expect(continueBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(continueBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+
+    // Pressing OK closes modal
+    fireEvent.press(getByText("OK"));
   });
 });

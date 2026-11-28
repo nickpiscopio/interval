@@ -4,22 +4,21 @@ import { t } from "../i18n";
 export interface BodyPartItem {
   id: BodyPart;
   name: string;
-  iconName: string;
 }
 
 export const BODY_PART_CATALOG: BodyPartItem[] = [
-  { id: "ankle_feet", name: "Ankle & Feet", iconName: "footsteps-outline" },
-  { id: "knees", name: "Knees", iconName: "fitness-outline" },
-  { id: "pelvic_floor", name: "Pelvic Floor", iconName: "shield-checkmark-outline" },
-  { id: "lower_back", name: "Lower Back", iconName: "body-outline" },
-  { id: "upper_back_shoulders", name: "Upper Back & Shoulders", iconName: "barbell-outline" },
-  { id: "neck", name: "Neck", iconName: "person-outline" },
-  { id: "wrists_hands", name: "Wrists & Hands", iconName: "hand-left-outline" },
-  { id: "elbows_forearms", name: "Elbows & Forearms", iconName: "hand-right-outline" },
-  { id: "hips_glutes", name: "Hips & Glutes", iconName: "walk-outline" },
-  { id: "abs_core", name: "Abs & Core", iconName: "flame-outline" },
-  { id: "chest", name: "Chest", iconName: "heart-outline" },
-  { id: "arms", name: "Arms", iconName: "bicycle-outline" }
+  { id: "ankle_feet", name: "Ankle & Feet" },
+  { id: "knees", name: "Knees" },
+  { id: "pelvic_floor", name: "Pelvic Floor" },
+  { id: "lower_back", name: "Lower Back" },
+  { id: "upper_back_shoulders", name: "Upper Back & Shoulders" },
+  { id: "neck", name: "Neck" },
+  { id: "wrists_hands", name: "Wrists & Hands" },
+  { id: "elbows_forearms", name: "Elbows & Forearms" },
+  { id: "hips_glutes", name: "Hips & Glutes" },
+  { id: "abs_core", name: "Abs & Core" },
+  { id: "chest", name: "Chest" },
+  { id: "arms", name: "Arms" }
 ];
 
 export const EXERCISE_CATALOG: Exercise[] = [

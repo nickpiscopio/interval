@@ -148,6 +148,25 @@ describe("ExerciseLibraryView Component", () => {
     expect(bpStyle.paddingHorizontal).toBe(Spacing.md);
   });
 
+  it("renders text-only Body Part Focus filter pills with no icons", () => {
+    const { getByTestId, queryByTestId } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const bodyPartsCarousel = getByTestId("body-parts-carousel");
+    const iconsInBodyParts = bodyPartsCarousel.findAll(
+      (node) =>
+        typeof node.props?.testID === "string" &&
+        node.props.testID.startsWith("icon-")
+    );
+    expect(iconsInBodyParts).toHaveLength(0);
+    expect(queryByTestId("icon-footsteps-outline")).toBeNull();
+    expect(queryByTestId("icon-body-outline")).toBeNull();
+  });
+
   it("renders + Add button on cards and Add to Timer in detail modal when onSelect is provided (picker mode)", async () => {
     const onSelect = jest.fn();
     const { getByTestId, getByText } = render(

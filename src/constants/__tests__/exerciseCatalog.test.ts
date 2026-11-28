@@ -29,6 +29,11 @@ describe("exerciseCatalog", () => {
     expect(ids).toContain("wrists_hands");
     expect(ids).toContain("elbows_forearms");
     expect(ids).toContain("hips_glutes");
+    for (const bp of BODY_PART_CATALOG) {
+      expect(bp.id).toBeTruthy();
+      expect(bp.name).toBeTruthy();
+      expect("iconName" in bp).toBe(false);
+    }
   });
 
   it("localizes body part names and category names", () => {

@@ -41,7 +41,8 @@
     "reorderTitle": "Réorganiser les Minuteurs",
     "doneReorder": "Terminé",
     "deleteConfirmTitle": "Supprimer les Minuteurs",
-    "deleteConfirmMessage": "Es-tu sûr de vouloir supprimer le(s) minuteur(s) sélectionné(s) ?"
+    "deleteConfirmMessage": "Es-tu sûr de vouloir supprimer le(s) minuteur(s) sélectionné(s) ?",
+    "aiGeneratedBadge": "Entraînement généré"
   },
   "createTimer": {
     "titleCreate": "Créer un Minuteur",
