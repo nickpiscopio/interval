@@ -13,10 +13,9 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
-import DraggableFlatList, {
-  RenderItemParams,
-  ScaleDecorator,
-} from "react-native-draggable-flatlist";
+import ReorderableList, {
+  ReorderableListRenderItemParams,
+} from "../components/ReorderableList";
 
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
@@ -319,114 +318,109 @@ export default function SelectTimerScreen({
   }
 
   const renderTimerCard = React.useCallback(
-    ({ item, drag, isActive }: RenderItemParams<Timer>) => {
+    ({ item, drag, isActive }: ReorderableListRenderItemParams<Timer>) => {
       const isSelected = isSelectionActive && selectedTimerIds.includes(item.id);
 
       return (
-        <ScaleDecorator activeScale={1.03}>
-          <TouchableOpacity
-            testID={`timer-card-${item.id}`}
-            style={[
-              styles.card,
-              { marginBottom: Spacing.cardGap },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => {
-              if (isSelectionActive) {
-                toggleSelectTimer(item.id);
-              } else if (!isReorderMode) {
-                navigation.navigate("CreateTimer", { timer: item });
-              }
-            }}
-            onLongPress={() => {
-              if (isReorderMode) {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                drag();
-              } else if (!isSelectionActive) {
-                handleLongPressTimer(item);
-              }
-            }}
-            delayLongPress={250}
-          >
-            {isSelected && (
-              <View
-                testID="card-selected-border"
-                style={styles.cardSelectedBorder}
-                pointerEvents="none"
-              />
+        <TouchableOpacity
+          testID={`timer-card-${item.id}`}
+          style={[
+            styles.card,
+            { marginBottom: Spacing.cardGap },
+          ]}
+          activeOpacity={0.8}
+          onPress={() => {
+            if (isSelectionActive) {
+              toggleSelectTimer(item.id);
+            } else if (!isReorderMode) {
+              navigation.navigate("CreateTimer", { timer: item });
+            }
+          }}
+          onLongPress={() => {
+            if (isReorderMode) {
+              drag();
+            } else if (!isSelectionActive) {
+              handleLongPressTimer(item);
+            }
+          }}
+          delayLongPress={250}
+        >
+          {isSelected && (
+            <View
+              testID="card-selected-border"
+              style={styles.cardSelectedBorder}
+              pointerEvents="none"
+            />
+          )}
+
+          <View style={styles.cardHeader}>
+            {isSelectionActive && (
+              <View style={styles.selectIndicator}>
+                <Ionicons
+                  name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                  size={24}
+                  color={isSelected ? Colors.primary : Colors.textScale.muted}
+                />
+              </View>
             )}
 
-            <View style={styles.cardHeader}>
-              {isSelectionActive && (
-                <View style={styles.selectIndicator}>
-                  <Ionicons
-                    name={isSelected ? "checkmark-circle" : "ellipse-outline"}
-                    size={24}
-                    color={isSelected ? Colors.primary : Colors.textScale.muted}
-                  />
+            {isReorderMode && (
+              <TouchableOpacity
+                testID={`drag-handle-${item.id}`}
+                onPressIn={drag}
+                style={styles.dragHandle}
+                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+              >
+                <MaterialIcons
+                  name="drag-indicator"
+                  size={24}
+                  color={isActive ? Colors.primary : Colors.textScale.muted}
+                />
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.cardMetaContainer}>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <View style={styles.badgeRow}>
+                {item.isAiGenerated && (
+                  <View
+                    testID={`ai-badge-${item.id}`}
+                    accessible
+                    accessibilityLabel={t("selectTimer.aiGeneratedBadge", {
+                      defaultValue: "Generated Timer",
+                    })}
+                    style={[styles.badge, styles.aiBadge]}
+                  >
+                    <Ionicons name="sparkles" size={12} color="#059669" />
+                  </View>
+                )}
+                <View style={styles.badge}>
+                  <Ionicons name="repeat" size={12} color="#4B5563" />
+                  <Text style={styles.badgeText}>{item.rounds} {t("common.rounds")}</Text>
                 </View>
-              )}
-
-              {isReorderMode && (
-                <TouchableOpacity
-                  onPressIn={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    drag();
-                  }}
-                  style={styles.dragHandle}
-                  hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
-                >
-                  <MaterialIcons
-                    name="drag-indicator"
-                    size={24}
-                    color={isActive ? Colors.primary : Colors.textScale.muted}
-                  />
-                </TouchableOpacity>
-              )}
-
-              <View style={styles.cardMetaContainer}>
-                <Text style={styles.cardTitle}>{item.name}</Text>
-                <View style={styles.badgeRow}>
-                  {item.isAiGenerated && (
-                    <View
-                      testID={`ai-badge-${item.id}`}
-                      accessible
-                      accessibilityLabel={t("selectTimer.aiGeneratedBadge", {
-                        defaultValue: "Generated Timer",
-                      })}
-                      style={[styles.badge, styles.aiBadge]}
-                    >
-                      <Ionicons name="sparkles" size={12} color="#059669" />
-                    </View>
-                  )}
-                  <View style={styles.badge}>
-                    <Ionicons name="repeat" size={12} color="#4B5563" />
-                    <Text style={styles.badgeText}>{item.rounds} {t("common.rounds")}</Text>
-                  </View>
-                  <View style={[styles.badge, styles.durationBadge]}>
-                    <Ionicons name="time-outline" size={12} color="#1D4ED8" />
-                    <Text style={[styles.badgeText, styles.durationBadgeText]}>
-                      {formatTime(calculateTotalDuration(item))}
-                    </Text>
-                  </View>
+                <View style={[styles.badge, styles.durationBadge]}>
+                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
+                  <Text style={[styles.badgeText, styles.durationBadgeText]}>
+                    {formatTime(calculateTotalDuration(item))}
+                  </Text>
                 </View>
               </View>
-
-              {!isSelectionActive && !isReorderMode && (
-                <TouchableOpacity
-                  testID={`btn-play-timer-${item.id}`}
-                  accessibilityLabel={t("common.play")}
-                  style={styles.cardPlayButton}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  onPress={() => navigation.navigate("Timer", { timer: item })}
-                >
-                  <Ionicons name="play" size={20} color="#FFFFFF" />
-                </TouchableOpacity>
-              )}
             </View>
-          </TouchableOpacity>
-        </ScaleDecorator>
+
+            {!isSelectionActive && !isReorderMode && (
+              <TouchableOpacity
+                testID={`btn-play-timer-${item.id}`}
+                accessibilityLabel={t("common.play")}
+                style={styles.cardPlayButton}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => navigation.navigate("Timer", { timer: item })}
+              >
+                <Ionicons name="play" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </TouchableOpacity>
       );
     },
     [isSelectionActive, selectedTimerIds, isReorderMode, navigation]
@@ -456,14 +450,13 @@ export default function SelectTimerScreen({
             <Text style={styles.emptySubtitle}>{t("selectTimer.emptySubtitle")}</Text>
           </View>
         ) : (
-          <DraggableFlatList
+          <ReorderableList
+            testID="timer-reorderable-list"
             data={timers}
             keyExtractor={(item) => item.id}
             animationConfig={REORDER_SPRING_CONFIG}
+            activeScale={1.03}
             extraData={{ selectedTimerIds, isReorderMode, isSelectionActive }}
-            onDragBegin={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            }}
             onDragEnd={({ data }) => {
               setTimers(data);
               AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(
@@ -849,11 +842,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     minHeight: 36,
+    marginTop: 1,
   },
   doneReorderText: {
     fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
     color: Colors.white,
+    includeFontPadding: false,
   },
   headerTitles: {
     flex: 1,

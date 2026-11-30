@@ -1,17 +1,24 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { Share, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { GestureHandlerRootView, State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { DEFAULT_AI_TIMERS } from "../../constants/defaultTimers";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import FontSize from "../../constants/FontSize";
 import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
 
 function renderWithAlert(ui: React.ReactElement) {
-  return render(<AlertProvider>{ui}</AlertProvider>);
+  return render(
+    <GestureHandlerRootView>
+      <AlertProvider>{ui}</AlertProvider>
+    </GestureHandlerRootView>
+  );
 }
 
 describe("SelectTimerScreen", () => {
@@ -385,6 +392,117 @@ describe("SelectTimerScreen", () => {
 
     fireEvent.press(getByTestId("btn-header-done-reorder"));
     expect(queryByTestId("btn-header-done-reorder")).toBeNull();
+  });
+
+  it("reorders timers via the shared ReorderableList and persists the updated order to storage", async () => {
+    const customTimers = [
+      {
+        id: "timer-a",
+        name: "Alpha HIIT",
+        rounds: 2,
+        createdAt: 1000,
+        intervals: [{ id: "a1", name: "Work", duration: 30, color: "#3B82F6" }],
+      },
+      {
+        id: "timer-b",
+        name: "Beta Tabata",
+        rounds: 3,
+        createdAt: 2000,
+        intervals: [{ id: "b1", name: "Sprint", duration: 20, color: "#10B981" }],
+      },
+      {
+        id: "timer-c",
+        name: "Gamma Core",
+        rounds: 4,
+        createdAt: 3000,
+        intervals: [{ id: "c1", name: "Plank", duration: 45, color: "#F59E0B" }],
+      },
+    ];
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+    await AsyncStorage.setItem("@hiit_initialized", "true");
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify(customTimers));
+
+    const { getByTestId, getByText, getAllByTestId } = renderWithAlert(
+      <SelectTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByText("Alpha HIIT")).toBeTruthy();
+      expect(getByText("Gamma Core")).toBeTruthy();
+    }, { timeout: 3500 });
+
+    // Enter selection mode then reorder mode
+    fireEvent(getByTestId("timer-card-timer-a"), "longPress");
+    fireEvent.press(getByTestId("btn-header-reorder"));
+
+    // Measure row layouts in ReorderableList
+    for (let i = 0; i < customTimers.length; i++) {
+      fireEvent(getByTestId(`reorderable-item-${i}`), "layout", {
+        nativeEvent: { layout: { x: 0, y: i * 90, width: 343, height: 80 } },
+      });
+    }
+
+    // Drag first timer (Alpha HIIT) down past Beta and Gamma to the end
+    const dragHandles = getAllByTestId("icon-drag-indicator");
+    fireEvent(dragHandles[0], "pressIn");
+
+    act(() => {
+      fireGestureHandler(getByGestureTestId("timer-reorderable-list-pan"), [
+        { state: State.BEGAN, translationY: 0 },
+        { state: State.ACTIVE, translationY: 0 },
+        { translationY: 200 },
+        { state: State.END, translationY: 200 },
+      ]);
+    });
+
+    await waitFor(async () => {
+      const storedRaw = await AsyncStorage.getItem("@hiit_timers");
+      const stored = JSON.parse(storedRaw || "[]");
+      expect(stored.map((timer: { id: string }) => timer.id)).toEqual([
+        "timer-b",
+        "timer-c",
+        "timer-a",
+      ]);
+    });
+
+    // Exit reorder mode and verify updated order remains rendered
+    fireEvent.press(getByTestId("btn-header-done-reorder"));
+    expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+    expect(getByText("Beta Tabata")).toBeTruthy();
+  });
+
+  it("aligns the contextual reorder header Done button and bold label optically", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+
+    const { getByTestId, getByText } = renderWithAlert(
+      <SelectTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByText(DEFAULT_AI_TIMERS[0].name)).toBeTruthy();
+    }, { timeout: 3500 });
+
+    fireEvent(getByTestId(`timer-card-${DEFAULT_AI_TIMERS[0].id}`), "longPress");
+    fireEvent.press(getByTestId("btn-header-reorder"));
+
+    const doneButton = getByTestId("btn-header-done-reorder");
+    expect(StyleSheet.flatten(doneButton.props.style)).toEqual(
+      expect.objectContaining({
+        marginTop: 1,
+        justifyContent: "center",
+        alignItems: "center",
+      })
+    );
+
+    const doneLabel = getByText("Done");
+    expect(StyleSheet.flatten(doneLabel.props.style)).toEqual(
+      expect.objectContaining({
+        fontSize: FontSize.sm,
+        lineHeight: FontSize.lineHeight.sm,
+        fontFamily: "Poppins-Bold",
+        includeFontPadding: false,
+      })
+    );
   });
 
   it("shares selected timer from contextual header", async () => {
