@@ -65,7 +65,12 @@ export default function CreateTimerScreen({
   const listRef = useRef<any>(null);
 
   const editTimer = route.params?.timer;
-  const isImportMode = Boolean(editTimer && editTimer.id.startsWith("ai_") && !editTimer.createdAt);
+  const isImportMode = Boolean(
+    editTimer &&
+      typeof editTimer.id === "string" &&
+      editTimer.id.startsWith("ai_") &&
+      !editTimer.createdAt
+  );
 
   // Form State
   const [timerName, setTimerName] = useState("");
@@ -87,10 +92,24 @@ export default function CreateTimerScreen({
   // Initialize form if in edit/import mode
   useEffect(() => {
     if (editTimer) {
-      setTimerName(editTimer.name);
-      setRounds(editTimer.rounds);
-      setIsAiGenerated(Boolean(editTimer.isAiGenerated || editTimer.id?.startsWith("ai_")));
-      const normalized = editTimer.intervals.map((int, idx) => normalizeInterval(int, idx));
+      setTimerName(editTimer.name ?? "");
+      setRounds(
+        typeof editTimer.rounds === "number" && editTimer.rounds > 0
+          ? editTimer.rounds
+          : 1
+      );
+      setIsAiGenerated(
+        Boolean(
+          editTimer.isAiGenerated ||
+            (typeof editTimer.id === "string" && editTimer.id.startsWith("ai_"))
+        )
+      );
+      const rawIntervals = Array.isArray(editTimer.intervals)
+        ? editTimer.intervals
+        : [];
+      const normalized = rawIntervals.map((int, idx) =>
+        normalizeInterval(int, idx)
+      );
       setIntervals(normalized);
     } else {
       setTimerName("");
@@ -427,7 +446,7 @@ export default function CreateTimerScreen({
       name: timerName.trim(),
       rounds,
       intervals,
-      createdAt: editTimer?.createdAt || Date.now(),
+      createdAt: isImportMode ? 0 : editTimer?.createdAt || Date.now(),
       isAiGenerated: isAiGenerated ? true : undefined,
     };
 

@@ -7,7 +7,10 @@ import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import CreateTimerScreen from "../CreateTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
+import { INTERVAL_COLORS } from "../../model/Interval";
 import { Timer } from "../../model/Timer";
+import LinkingConfiguration from "../../navigation/LinkingConfiguration";
+import { buildTimerShareDeepLink } from "../../utils/timerSharing";
 
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -809,5 +812,109 @@ describe("CreateTimerScreen", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("opens a deep-link parsed shared Timer in import review mode, preserves metadata, and keeps import achievement eligibility on play", async () => {
+    const sharedSource: Timer = {
+      id: "timer_friend_1",
+      name: "Shared Tabata +/=",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        {
+          id: "orig_int_1",
+          name: "Pushups",
+          duration: 30,
+          color: INTERVAL_COLORS.green,
+          sound: "whistle",
+          exerciseId: "pushups",
+        },
+        {
+          id: "orig_int_2",
+          name: "Rest",
+          duration: 15,
+          color: INTERVAL_COLORS.blue,
+          sound: "none",
+        },
+      ],
+    };
+
+    const deepLink = buildTimerShareDeepLink(sharedSource);
+    const path = deepLink.replace("interval://", "");
+    const state = LinkingConfiguration.getStateFromPath!(
+      path,
+      LinkingConfiguration.config as any
+    );
+    const parsedTimer = (state?.routes?.[0]?.params as any)?.timer as Timer;
+    expect(parsedTimer).toBeDefined();
+
+    const { getByText, getByDisplayValue, getByTestId, mockNavigation } =
+      renderCreateTimerScreen({ timer: parsedTimer });
+
+    expect(getByDisplayValue("Shared Tabata +/=")).toBeTruthy();
+    expect(getByText("Review & Import Shared Timer")).toBeTruthy();
+    expect(getByText("Pushups")).toBeTruthy();
+    expect(getByText("Rest")).toBeTruthy();
+    expect(getByText("2m 15s")).toBeTruthy();
+
+    // Pressing Play directly preserves ai_shared_ ID and createdAt=0 for import badge tracking
+    fireEvent.press(getByTestId("icon-play"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "Timer",
+      expect.objectContaining({
+        timer: expect.objectContaining({
+          id: expect.stringMatching(/^ai_shared_/),
+          createdAt: 0,
+          name: "Shared Tabata +/=",
+          rounds: 3,
+          intervals: expect.arrayContaining([
+            expect.objectContaining({
+              name: "Pushups",
+              duration: 30,
+              color: INTERVAL_COLORS.green,
+              sound: "whistle",
+              exerciseId: "pushups",
+            }),
+          ]),
+        }),
+      })
+    );
+
+    // Saving persists the imported timer with preserved interval metadata
+    fireEvent.press(getByTestId("icon-save-outline"));
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalled();
+    });
+
+    const storedRaw = await AsyncStorage.getItem("@hiit_timers");
+    const storedTimers: Timer[] = storedRaw ? JSON.parse(storedRaw) : [];
+    expect(storedTimers).toHaveLength(1);
+    expect(storedTimers[0].id.startsWith("ai_shared_")).toBe(true);
+    expect(storedTimers[0].intervals[0]).toMatchObject({
+      name: "Pushups",
+      duration: 30,
+      color: INTERVAL_COLORS.green,
+      sound: "whistle",
+      exerciseId: "pushups",
+    });
+  });
+
+  it("renders safely without crashing when given a legacy imported timer missing an id", () => {
+    const legacyTimer = {
+      id: undefined as unknown as string,
+      name: "Legacy Shared Workout",
+      rounds: 2,
+      intervals: [
+        { id: "", name: "Burpees", duration: 30, color: INTERVAL_COLORS.green },
+      ],
+    } as Timer;
+
+    const { getByDisplayValue, getByText } = renderCreateTimerScreen({
+      timer: legacyTimer,
+    });
+
+    expect(getByDisplayValue("Legacy Shared Workout")).toBeTruthy();
+    expect(getByText("Burpees")).toBeTruthy();
+    expect(getByText("1m")).toBeTruthy();
   });
 });

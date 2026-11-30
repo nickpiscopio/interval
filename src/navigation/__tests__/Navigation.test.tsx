@@ -11,6 +11,9 @@ import Navigation from "../index";
 import LinkingConfiguration from "../LinkingConfiguration";
 import { AlertProvider } from "../../context/AlertContext";
 import { encodeBase64 } from "../../utils/base64";
+import { buildTimerShareDeepLink } from "../../utils/timerSharing";
+import { INTERVAL_COLORS } from "../../model/Interval";
+import { Timer } from "../../model/Timer";
 
 describe("Navigation Root Stack", () => {
   const originalDev = (global as any).__DEV__;
@@ -115,5 +118,99 @@ describe("Navigation Root Stack", () => {
     );
 
     warnSpy.mockRestore();
+  });
+
+  it("parses canonical ?timer= and legacy ?data= and ?t= deep links with URL-encoded Base64, ai_shared_ IDs, and full interval metadata", () => {
+    const sourceTimer: Timer = {
+      id: "timer_orig_1",
+      name: "HIIT >>>???~~~+++///",
+      rounds: 4,
+      createdAt: 1700000000000,
+      isAiGenerated: true,
+      intervals: [
+        {
+          id: "int_a",
+          name: "Pushups",
+          duration: 45,
+          color: INTERVAL_COLORS.green,
+          sound: "whistle",
+          exerciseId: "pushups",
+        },
+        {
+          id: "int_b",
+          name: "Rest",
+          duration: 15,
+          color: INTERVAL_COLORS.blue,
+          sound: "none",
+        },
+      ],
+    };
+
+    const deepLink = buildTimerShareDeepLink(sourceTimer);
+    const encodedParam = deepLink.slice("interval://import?timer=".length);
+    const rawBase64 = decodeURIComponent(encodedParam);
+    expect(rawBase64).toMatch(/\+/);
+    expect(rawBase64).toMatch(/\//);
+    expect(rawBase64).toMatch(/=/);
+
+    const getStateFromPath = LinkingConfiguration.getStateFromPath;
+    expect(getStateFromPath).toBeDefined();
+
+    // 1. Canonical ?timer= with URL-encoded Base64
+    const timerState = getStateFromPath!(
+      `import?timer=${encodedParam}`,
+      LinkingConfiguration.config as any
+    );
+    const timerRoute = timerState?.routes?.[0];
+    expect(timerRoute?.name).toBe("CreateTimer");
+    const parsedFromTimer = (timerRoute?.params as any)?.timer as Timer | undefined;
+    expect(parsedFromTimer).toBeDefined();
+    expect(parsedFromTimer?.id.startsWith("ai_shared_")).toBe(true);
+    expect(parsedFromTimer?.createdAt).toBe(0);
+    expect(parsedFromTimer?.name).toBe(sourceTimer.name);
+    expect(parsedFromTimer?.rounds).toBe(4);
+    expect(parsedFromTimer?.isAiGenerated).toBe(true);
+    expect(parsedFromTimer?.intervals).toHaveLength(2);
+    expect(parsedFromTimer?.intervals[0]).toMatchObject({
+      name: "Pushups",
+      duration: 45,
+      color: INTERVAL_COLORS.green,
+      sound: "whistle",
+      exerciseId: "pushups",
+    });
+    expect(parsedFromTimer?.intervals[0].id).toBeTruthy();
+    expect(parsedFromTimer?.intervals[1]).toMatchObject({
+      name: "Rest",
+      duration: 15,
+      color: INTERVAL_COLORS.blue,
+      sound: "none",
+    });
+    expect(parsedFromTimer?.intervals[1].id).toBeTruthy();
+
+    // 2. Legacy ?data= with raw unencoded Base64 containing +, /, =
+    const dataState = getStateFromPath!(
+      `import?data=${rawBase64}`,
+      LinkingConfiguration.config as any
+    );
+    const parsedFromData = (dataState?.routes?.[0]?.params as any)?.timer as Timer | undefined;
+    expect(parsedFromData?.name).toBe(sourceTimer.name);
+    expect(parsedFromData?.id.startsWith("ai_shared_")).toBe(true);
+    expect(parsedFromData?.intervals[0].exerciseId).toBe("pushups");
+
+    // 3. Legacy ?t= with URL-encoded Base64
+    const tState = getStateFromPath!(
+      `import?t=${encodedParam}`,
+      LinkingConfiguration.config as any
+    );
+    const parsedFromT = (tState?.routes?.[0]?.params as any)?.timer as Timer | undefined;
+    expect(parsedFromT?.name).toBe(sourceTimer.name);
+    expect(parsedFromT?.id.startsWith("ai_shared_")).toBe(true);
+    expect(parsedFromT?.intervals[0].sound).toBe("whistle");
+
+    // 4. Direct parse config supports timer, data, and t
+    const parseConfig = (LinkingConfiguration.config as any).screens.CreateTimer.parse;
+    expect(parseConfig.timer(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
+    expect(parseConfig.data(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
+    expect(parseConfig.t(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
   });
 });
