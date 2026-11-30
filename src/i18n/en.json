@@ -66,6 +66,8 @@
     "rounds": "Rounds",
     "intervals": "Intervals",
     "addInterval": "Add Interval",
+    "reorderTitle": "Reorder Intervals",
+    "doneReorder": "Done",
     "addFromLibrary": "Add Exercise",
     "intervalNameLabel": "Name",
     "nameLabel": "Name",

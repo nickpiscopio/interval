@@ -174,4 +174,14 @@ describe("i18n Localization Test Suite", () => {
       expect(dict.completion.shareBadgeStreakSuffix).toContain("%{streak}");
     }
   });
+
+  it("provides localized Interval Reorder Mode keys across EN, ES, and FR", () => {
+    expect(en.createTimer.reorderTitle).toBe("Reorder Intervals");
+    expect(es.createTimer.reorderTitle).toBe("Reordenar Intervalos");
+    expect(fr.createTimer.reorderTitle).toBe("Réorganiser les Intervalles");
+
+    expect(en.createTimer.doneReorder).toBe("Done");
+    expect(es.createTimer.doneReorder).toBe("Listo");
+    expect(fr.createTimer.doneReorder).toBe("Terminé");
+  });
 });
