@@ -21,6 +21,10 @@ import { getAllBadgesWithStatus, getUserStats, recordShare } from "../services/b
 import { logEvent } from "../services/analyticsService";
 import { getLocalizedBadge } from "../constants/badges";
 import { t, getLocale } from "../i18n";
+import {
+  buildAppShareMessage,
+  buildBadgeShareMessage,
+} from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -56,16 +60,10 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
   async function handleShareBadge(badge: Badge) {
     try {
-      const appStoreLink = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
-      const playStoreLink = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
-      
-      const streakText = stats && stats.currentStreak > 0 ? ` (🔥 ${stats.currentStreak}-Day Streak!)` : "";
-      const message = t("completion.shareBadgeMessage", {
+      const message = buildBadgeShareMessage({
         name: badge.name,
-        streakText,
         description: badge.description,
-        appStoreLink,
-        playStoreLink,
+        currentStreak: stats?.currentStreak,
       });
 
       const result = await Share.share({
@@ -93,12 +91,7 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
   async function handleShareApp() {
     try {
-      const appStoreLink = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
-      const playStoreLink = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
-      const message = t("awards.shareAppMessage", {
-        appStoreLink,
-        playStoreLink,
-      });
+      const message = buildAppShareMessage();
 
       const result = await Share.share({
         message,

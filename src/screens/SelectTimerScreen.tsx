@@ -22,7 +22,7 @@ import { Timer } from "../model/Timer";
 import { INTERVAL_COLORS, normalizeInterval } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { DEFAULT_AI_TIMERS } from "../constants/defaultTimers";
-import { encodeBase64 } from "../utils/base64";
+import { buildPreWorkoutShareMessage } from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -164,31 +164,10 @@ export default function SelectTimerScreen({
 
   async function handleShareTimer(timer: Timer) {
     try {
-      const sharePayload = {
-        name: timer.name,
-        rounds: timer.rounds,
-        intervals: timer.intervals.map((i) => ({
-          id: i.id,
-          name: i.name,
-          duration: i.duration,
-          color: i.color,
-          sound: i.sound,
-        })),
-        isAiGenerated: timer.isAiGenerated,
-      };
-
-      const base64Str = encodeBase64(JSON.stringify(sharePayload));
-      const shareUrl = `interval://import?t=${base64Str}`;
-      const message = t("selectTimer.shareMessage", {
-        name: timer.name,
-        url: shareUrl,
-        defaultValue: `Check out my HIIT workout "${timer.name}" on Interval Timer! \n\n${shareUrl}`,
-      });
-
+      const message = buildPreWorkoutShareMessage(timer);
       const result = await Share.share({
-        title: timer.name,
+        title: t("selectTimer.shareTimerTitle", { name: timer.name }),
         message,
-        url: shareUrl,
       });
 
       if (result.action === Share.sharedAction) {
