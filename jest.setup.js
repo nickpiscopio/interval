@@ -229,9 +229,75 @@ jest.mock("@expo/vector-icons", () => {
 
 // Mock React Native Reanimated
 jest.mock("react-native-reanimated", () => {
-  const Reanimated = require("react-native-reanimated/mock");
-  Reanimated.default.call = () => {};
-  return Reanimated;
+  const React = require("react");
+  const { View, Text, Image, ScrollView, FlatList } = require("react-native");
+
+  const useSharedValue = (initialValue) => {
+    const ref = React.useRef(null);
+    if (ref.current === null) {
+      ref.current = { value: initialValue };
+    }
+    return ref.current;
+  };
+
+  const useAnimatedStyle = (updater) => updater();
+  const useAnimatedRef = () => React.useRef(null);
+  const withSpring = (toValue, _config, callback) => {
+    if (typeof callback === "function") {
+      callback(true);
+    }
+    return toValue;
+  };
+  const withTiming = (toValue, _config, callback) => {
+    if (typeof callback === "function") {
+      callback(true);
+    }
+    return toValue;
+  };
+  const runOnJS = (fn) => fn;
+  const runOnUI = (fn) => fn;
+  const cancelAnimation = jest.fn();
+  const scrollTo = jest.fn();
+  const useHandler = () => ({ context: {}, doDependenciesDiffer: false });
+  const useEvent = (callback) => callback;
+  const useComposedEventHandler = (handlers) => (event) => {
+    for (const h of handlers) {
+      if (typeof h === "function") h(event);
+    }
+  };
+  const setGestureState = jest.fn();
+  const isSharedValue = (value) =>
+    Boolean(value && typeof value === "object" && "value" in value);
+
+  const Animated = {
+    View,
+    Text,
+    Image,
+    ScrollView,
+    FlatList,
+    createAnimatedComponent: (Component) => Component,
+    call: () => {},
+  };
+
+  return {
+    __esModule: true,
+    default: Animated,
+    ...Animated,
+    useSharedValue,
+    useAnimatedStyle,
+    useAnimatedRef,
+    withSpring,
+    withTiming,
+    runOnJS,
+    runOnUI,
+    cancelAnimation,
+    scrollTo,
+    useHandler,
+    useEvent,
+    useComposedEventHandler,
+    setGestureState,
+    isSharedValue,
+  };
 });
 
 // Mock React Native Draggable FlatList
