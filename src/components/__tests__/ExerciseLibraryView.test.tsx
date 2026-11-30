@@ -3,6 +3,7 @@ import { FlatList, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
+import Colors from "../../constants/Colors";
 import Spacing from "../../constants/Spacing";
 
 describe("ExerciseLibraryView Component", () => {
@@ -146,6 +147,83 @@ describe("ExerciseLibraryView Component", () => {
     const bodyPartsCarousel = getByTestId("body-parts-carousel");
     const bpStyle = StyleSheet.flatten(bodyPartsCarousel.props.contentContainerStyle);
     expect(bpStyle.paddingHorizontal).toBe(Spacing.md);
+  });
+
+  it("renders text-only category filter pills with no icons and neutral styling on unselected Physical Therapy pill", () => {
+    const { getByTestId, getAllByText, queryByTestId } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const categoriesCarousel = getByTestId("categories-carousel");
+    const iconsInCategories = categoriesCarousel.findAll(
+      (node) =>
+        typeof node.props?.testID === "string" &&
+        node.props.testID.startsWith("icon-")
+    );
+    expect(iconsInCategories).toHaveLength(0);
+    expect(queryByTestId("icon-medical")).toBeNull();
+
+    const ptPillText = getAllByText("Physical Therapy")[0];
+    const ptPillTextStyle = StyleSheet.flatten(ptPillText.props.style);
+    expect(ptPillTextStyle.color).toBe(Colors.textScale.secondary);
+    expect(ptPillTextStyle.fontWeight).toBe("600");
+
+    const ptPill = getByTestId("category-filter-pill-corrective");
+    const ptPillStyle = StyleSheet.flatten(ptPill.props.style);
+    expect(ptPillStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(ptPillStyle.borderColor).toBe(Colors.borderDefault);
+
+    // Matches another unselected category filter pill (Cardio)
+    const cardioPill = getByTestId("category-filter-pill-cardio");
+    const cardioPillStyle = StyleSheet.flatten(cardioPill.props.style);
+    expect(ptPillStyle.backgroundColor).toBe(cardioPillStyle.backgroundColor);
+    expect(ptPillStyle.borderColor).toBe(cardioPillStyle.borderColor);
+  });
+
+  it("styles exercise card category badges uniformly with neutral design-system tokens and no icons across categories", () => {
+    const { getByTestId } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    // Physical Therapy exercise card category badge
+    const ptBadge = getByTestId("exercise-card-category-badge-tibialis_raises");
+    const ptBadgeStyle = StyleSheet.flatten(ptBadge.props.style);
+    expect(ptBadgeStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(ptBadgeStyle.borderColor).toBe(Colors.borderDefault);
+
+    const ptBadgeIcons = ptBadge.findAll(
+      (node) =>
+        typeof node.props?.testID === "string" &&
+        node.props.testID.startsWith("icon-")
+    );
+    expect(ptBadgeIcons).toHaveLength(0);
+
+    const ptBadgeText = getByTestId("exercise-card-category-badge-text-tibialis_raises");
+    const ptBadgeTextStyle = StyleSheet.flatten(ptBadgeText.props.style);
+    expect(ptBadgeTextStyle.color).toBe(Colors.textScale.secondary);
+
+    // Filter to Cardio and verify a Cardio card uses the exact same neutral tokens
+    fireEvent.press(getByTestId("category-filter-pill-cardio"));
+    const list = getByTestId("exercise-list");
+    const firstCardioExercise = list.props.data[0];
+    expect(firstCardioExercise.category).toBe("cardio");
+
+    const cardioBadge = getByTestId(`exercise-card-category-badge-${firstCardioExercise.id}`);
+    const cardioBadgeStyle = StyleSheet.flatten(cardioBadge.props.style);
+    expect(cardioBadgeStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(cardioBadgeStyle.borderColor).toBe(Colors.borderDefault);
+
+    const cardioBadgeText = getByTestId(
+      `exercise-card-category-badge-text-${firstCardioExercise.id}`
+    );
+    const cardioBadgeTextStyle = StyleSheet.flatten(cardioBadgeText.props.style);
+    expect(cardioBadgeTextStyle.color).toBe(Colors.textScale.secondary);
   });
 
   it("renders text-only Body Part Focus filter pills with no icons", () => {

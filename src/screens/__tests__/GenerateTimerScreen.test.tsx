@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, fireEvent, act, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { download, createLLMChatSession } from "react-native-executorch";
 import GenerateTimerScreen from "../GenerateTimerScreen";
@@ -79,7 +79,64 @@ describe("GenerateTimerScreen", () => {
     expect(gradientStyle.borderRadius).toBe(RADIUS.md);
   });
 
+  it("renders all option chips with consistent Poppins-Bold typography and 2px border across selected and unselected states", () => {
+    const getChipContainerStyle = (node: any) => {
+      let current = node.parent;
+      while (current) {
+        const flat = StyleSheet.flatten(current.props?.style);
+        if (flat && flat.borderRadius !== undefined) {
+          return flat;
+        }
+        current = current.parent;
+      }
+      return {};
+    };
+
+    const { getByText } = render(
+      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    const selectedLabel = getByText("Total body");
+    const unselectedLabel = getByText("Lower body");
+
+    const selectedTextStyle = StyleSheet.flatten(selectedLabel.props.style);
+    const unselectedTextStyle = StyleSheet.flatten(unselectedLabel.props.style);
+    expect(selectedTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(unselectedTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(selectedTextStyle.color).toBe(Colors.primary);
+    expect(unselectedTextStyle.color).toBe(Colors.textScale.primary);
+
+    const selectedChipStyle = getChipContainerStyle(selectedLabel);
+    const unselectedChipStyle = getChipContainerStyle(unselectedLabel);
+    expect(selectedChipStyle.borderWidth).toBe(2);
+    expect(unselectedChipStyle.borderWidth).toBe(2);
+    expect(selectedChipStyle.borderColor).toBe(Colors.primary);
+    expect(selectedChipStyle.backgroundColor).toBe(Colors.surface.tintActive);
+    expect(unselectedChipStyle.borderColor).toBe(Colors.borderInput);
+    expect(unselectedChipStyle.backgroundColor).toBe(Colors.surface.card);
+
+    // Selecting another multi-word chip preserves bold font and 2px border on both chips
+    fireEvent.press(unselectedLabel);
+
+    const nextSelectedTextStyle = StyleSheet.flatten(getByText("Lower body").props.style);
+    const prevSelectedTextStyle = StyleSheet.flatten(getByText("Total body").props.style);
+    expect(nextSelectedTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(nextSelectedTextStyle.color).toBe(Colors.primary);
+    expect(prevSelectedTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(prevSelectedTextStyle.color).toBe(Colors.textScale.primary);
+
+    const nextSelectedChipStyle = getChipContainerStyle(getByText("Lower body"));
+    const prevSelectedChipStyle = getChipContainerStyle(getByText("Total body"));
+    expect(nextSelectedChipStyle.borderWidth).toBe(2);
+    expect(nextSelectedChipStyle.borderColor).toBe(Colors.primary);
+    expect(nextSelectedChipStyle.backgroundColor).toBe(Colors.surface.tintActive);
+    expect(prevSelectedChipStyle.borderWidth).toBe(2);
+    expect(prevSelectedChipStyle.borderColor).toBe(Colors.borderInput);
+    expect(prevSelectedChipStyle.backgroundColor).toBe(Colors.surface.card);
+  });
+
   it("selects options, triggers on-device whimsical naming, and navigates to CreateTimer", async () => {
+    jest.useFakeTimers();
     const mockNavigation: any = {
       navigate: jest.fn(),
     };
@@ -103,17 +160,19 @@ describe("GenerateTimerScreen", () => {
 
     fireEvent.press(getByText("Generate Timer"));
 
-    await waitFor(() => {
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(
-        "CreateTimer",
-        expect.objectContaining({
-          timer: expect.objectContaining({
-            name: "Spaghetti Leg Express",
-            isAiGenerated: true,
-          }),
-        })
-      );
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
     });
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "CreateTimer",
+      expect.objectContaining({
+        timer: expect.objectContaining({
+          name: "Spaghetti Leg Express",
+          isAiGenerated: true,
+        }),
+      })
+    );
   });
 
   it("shows loading indicator during generation and falls back cleanly after the 6-second timeout", async () => {
@@ -151,6 +210,116 @@ describe("GenerateTimerScreen", () => {
         }),
       })
     );
+  });
+
+  it("keeps the loading indicator visible for at least 1500ms when generation resolves immediately", async () => {
+    jest.useFakeTimers();
+
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+    };
+
+    const { getByText } = render(
+      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
+    );
+
+    fireEvent.press(getByText("Generate Timer"));
+
+    expect(getByText("Coaching Engine Active...")).toBeTruthy();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1499);
+    });
+
+    expect(getByText("Coaching Engine Active...")).toBeTruthy();
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "CreateTimer",
+      expect.objectContaining({
+        timer: expect.objectContaining({
+          name: "Spaghetti Leg Express",
+          isAiGenerated: true,
+        }),
+      })
+    );
+  });
+
+  it("keeps the loading indicator visible until slower generation completes beyond 1500ms", async () => {
+    jest.useFakeTimers();
+
+    let resolveDownload: ((value: unknown) => void) | undefined;
+    mockDownload.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+        })
+    );
+
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+    };
+
+    const { getByText } = render(
+      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
+    );
+
+    fireEvent.press(getByText("Generate Timer"));
+
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+
+    expect(getByText("Coaching Engine Active...")).toBeTruthy();
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveDownload?.({
+        modelPath: "/mock/cache/smollm2_135m.pte",
+        tokenizerPath: "/mock/cache/tokenizer.json",
+        tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+      });
+    });
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "CreateTimer",
+      expect.objectContaining({
+        timer: expect.objectContaining({
+          name: "Spaghetti Leg Express",
+          isAiGenerated: true,
+        }),
+      })
+    );
+  });
+
+  it("cancels pending navigation if unmounted during the 1500ms loading floor", async () => {
+    jest.useFakeTimers();
+
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+    };
+
+    const { getByText, unmount } = render(
+      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
+    );
+
+    fireEvent.press(getByText("Generate Timer"));
+
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    unmount();
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 
   it("does not navigate if unmounted while async generation is in flight", async () => {
@@ -207,6 +376,7 @@ describe("GenerateTimerScreen", () => {
     jest.clearAllMocks();
 
     try {
+      jest.useFakeTimers();
       const mockNavigation: any = {
         navigate: jest.fn(),
       };
@@ -220,19 +390,21 @@ describe("GenerateTimerScreen", () => {
       fireEvent.press(getByText("Intermediate"));
       fireEvent.press(getByText("Generate Timer"));
 
-      await waitFor(() => {
-        expect(firebaseLogEvent).toHaveBeenCalledWith(
-          expect.anything(),
-          "timer_generated",
-          expect.objectContaining({
-            goal: "tone",
-            area: "abs",
-            experience: "intermediate",
-            interval_count: expect.any(Number),
-            rounds: expect.any(Number),
-          })
-        );
+      await act(async () => {
+        jest.advanceTimersByTime(1500);
       });
+
+      expect(firebaseLogEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        "timer_generated",
+        expect.objectContaining({
+          goal: "tone",
+          area: "abs",
+          experience: "intermediate",
+          interval_count: expect.any(Number),
+          rounds: expect.any(Number),
+        })
+      );
     } finally {
       (global as any).__DEV__ = originalDev;
     }
