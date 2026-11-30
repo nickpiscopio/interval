@@ -161,15 +161,6 @@ export function ExerciseLibraryView({
     });
   }
 
-  const categoryColorMap: Record<string, string> = {
-    corrective: "#059669",
-    cardio: "#D97706",
-    upper: "#2563EB",
-    lower: "#7C3AED",
-    abs: "#DC2626",
-    total: "#0891B2",
-  };
-
   if (isSheetMode && selectedExercise) {
     return (
       <View style={[styles.container, styles.sheetContainer]}>
@@ -263,14 +254,13 @@ export function ExerciseLibraryView({
         >
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
-            const isCorrective = cat === "corrective";
             return (
               <TouchableOpacity
                 key={cat}
+                testID={`category-filter-pill-${cat}`}
                 style={[
                   styles.filterPill,
                   isSelected && styles.filterPillSelected,
-                  isCorrective && !isSelected && styles.correctivePillUnselected,
                 ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -281,19 +271,10 @@ export function ExerciseLibraryView({
                   });
                 }}
               >
-                {isCorrective && (
-                  <Ionicons
-                    name="medical"
-                    size={12}
-                    color={isSelected ? "#FFFFFF" : "#059669"}
-                    style={{ marginRight: 4 }}
-                  />
-                )}
                 <Text
                   style={[
                     styles.filterPillText,
                     isSelected && styles.filterPillTextSelected,
-                    isCorrective && !isSelected && { color: "#059669", fontWeight: "700" },
                   ]}
                 >
                   {cat === "all"
@@ -393,7 +374,6 @@ export function ExerciseLibraryView({
           }}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
         renderItem={({ item }) => {
-          const badgeColor = categoryColorMap[item.category] || Colors.primary;
           return (
             <TouchableOpacity
               testID={`exercise-card-${item.id}`}
@@ -406,12 +386,13 @@ export function ExerciseLibraryView({
                   <Text style={styles.cardTitle}>{item.name}</Text>
                   <View style={styles.cardTagsRow}>
                     <View
-                      style={[
-                        styles.cardCategoryBadge,
-                        { backgroundColor: badgeColor + "14", borderColor: badgeColor + "35" },
-                      ]}
+                      testID={`exercise-card-category-badge-${item.id}`}
+                      style={styles.cardCategoryBadge}
                     >
-                      <Text style={[styles.cardCategoryBadgeText, { color: badgeColor }]}>
+                      <Text
+                        testID={`exercise-card-category-badge-text-${item.id}`}
+                        style={styles.cardCategoryBadgeText}
+                      >
                         {getLocalizedCategoryName(item.category)}
                       </Text>
                     </View>
@@ -603,10 +584,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
-  correctivePillUnselected: {
-    borderColor: "#A7F3D0",
-    backgroundColor: "#ECFDF5",
-  },
   filterPillText: {
     fontSize: FontSize.xs,
     fontWeight: "600",
@@ -705,10 +682,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: RADIUS.full,
     borderWidth: 1,
+    backgroundColor: Colors.surface.card,
+    borderColor: Colors.borderDefault,
   },
   cardCategoryBadgeText: {
     fontSize: 10,
     fontWeight: "700",
+    color: Colors.textScale.secondary,
   },
   cardDifficultyBadge: {
     paddingHorizontal: 6,
