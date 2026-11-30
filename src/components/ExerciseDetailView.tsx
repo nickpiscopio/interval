@@ -28,15 +28,6 @@ export interface ExerciseDetailViewProps {
   inSheetPadding?: boolean;
 }
 
-const categoryColorMap: Record<string, string> = {
-  corrective: "#059669", // Emerald
-  cardio: "#D97706",     // Amber
-  upper: "#2563EB",      // Blue
-  lower: "#7C3AED",      // Purple
-  abs: "#DC2626",        // Red
-  total: "#0891B2",      // Cyan
-};
-
 export function ExerciseDetailView({
   exercise,
   mode = "picker",
@@ -74,8 +65,6 @@ export function ExerciseDetailView({
     handleBack();
   }
 
-  const badgeColor = categoryColorMap[exercise.category] || Colors.primary;
-
   return (
     <View
       testID="exercise-detail-sheet-container"
@@ -96,17 +85,13 @@ export function ExerciseDetailView({
           <Text testID="exercise-detail-title" style={styles.detailTitle}>{exercise.name}</Text>
           <View testID="exercise-detail-tags-row" style={styles.tagsRow}>
             <View
-              style={[
-                styles.categoryBadge,
-                { backgroundColor: badgeColor + "18", borderColor: badgeColor + "40" },
-              ]}
+              testID="exercise-detail-category-badge"
+              style={styles.categoryBadge}
             >
-              <Ionicons
-                name={exercise.category === "corrective" ? "medical" : "fitness"}
-                size={13}
-                color={badgeColor}
-              />
-              <Text style={[styles.categoryBadgeText, { color: badgeColor }]}>
+              <Text
+                testID="exercise-detail-category-badge-text"
+                style={styles.categoryBadgeText}
+              >
                 {getLocalizedCategoryName(exercise.category)}
               </Text>
             </View>
@@ -284,11 +269,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    gap: 4,
+    backgroundColor: Colors.surface.card,
+    borderColor: Colors.borderDefault,
   },
   categoryBadgeText: {
     fontSize: FontSize.xs,
     fontWeight: "700",
+    color: Colors.textScale.secondary,
   },
   difficultyBadge: {
     paddingHorizontal: 8,
