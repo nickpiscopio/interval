@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { ExerciseDetailView } from "../ExerciseDetailView";
 import { Exercise } from "../../model/Exercise";
+import Colors from "../../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseDetailView Component", () => {
@@ -135,6 +136,69 @@ describe("ExerciseDetailView Component", () => {
     expect(getByText("Ankle & Feet")).toBeTruthy();
     expect(getByText("Knees")).toBeTruthy();
     expect(queryByTestId("icon-body-outline")).toBeNull();
+  });
+
+  it("renders text-only neutral category badge with no icons in both library and picker modes across categories", () => {
+    const cardioExercise: Exercise = {
+      ...mockExercise,
+      id: "jumping_jacks",
+      name: "Jumping Jacks",
+      category: "cardio",
+    };
+
+    const { getByTestId, queryByTestId, rerender } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="library"
+        onBack={jest.fn()}
+      />
+    );
+
+    const assertNeutralIconFreeBadge = () => {
+      const tagsRow = getByTestId("exercise-detail-tags-row");
+      const iconsInTagsRow = tagsRow.findAll(
+        (node) =>
+          typeof node.props?.testID === "string" &&
+          node.props.testID.startsWith("icon-")
+      );
+      expect(iconsInTagsRow).toHaveLength(0);
+      expect(queryByTestId("icon-medical")).toBeNull();
+      expect(queryByTestId("icon-fitness")).toBeNull();
+
+      const badge = getByTestId("exercise-detail-category-badge");
+      const badgeStyle = StyleSheet.flatten(badge.props.style);
+      expect(badgeStyle.backgroundColor).toBe(Colors.surface.card);
+      expect(badgeStyle.borderColor).toBe(Colors.borderDefault);
+
+      const badgeText = getByTestId("exercise-detail-category-badge-text");
+      const badgeTextStyle = StyleSheet.flatten(badgeText.props.style);
+      expect(badgeTextStyle.color).toBe(Colors.textScale.secondary);
+    };
+
+    // 1. Library mode - corrective category
+    assertNeutralIconFreeBadge();
+
+    // 2. Picker mode (in-sheet) - corrective category
+    rerender(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        inSheetPadding={true}
+        onBack={jest.fn()}
+      />
+    );
+    assertNeutralIconFreeBadge();
+
+    // 3. Picker mode - non-corrective category (cardio)
+    rerender(
+      <ExerciseDetailView
+        exercise={cardioExercise}
+        mode="picker"
+        inSheetPadding={true}
+        onBack={jest.fn()}
+      />
+    );
+    assertNeutralIconFreeBadge();
   });
 
   it("standardizes action button heights to 48px, corner radius to 16px, and library actions gap to 8px", () => {

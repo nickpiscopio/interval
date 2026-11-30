@@ -4,8 +4,11 @@ import { Share, StyleSheet, Modal } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AwardsScreen from "../AwardsScreen";
 import { saveUserStats, saveBadgeTimestamps, DEFAULT_USER_STATS } from "../../services/badgeService";
+import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+const SafeAreaContext = require("react-native-safe-area-context");
 
 describe("AwardsScreen", () => {
   beforeEach(async () => {
@@ -260,4 +263,194 @@ describe("AwardsScreen", () => {
       expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
     }
   });
+
+  it("applies centered-dialog spacing, 340 maxWidth, safe-area overlay insets, accessible 48x48 close button, and zero bottom dead space on locked badges", async () => {
+    const insetsSpy = jest.spyOn(SafeAreaContext, "useSafeAreaInsets").mockReturnValue({
+      top: 44,
+      bottom: 34,
+      left: 12,
+      right: 12,
+    });
+
+    await saveUserStats({
+      ...DEFAULT_USER_STATS,
+      totalWorkouts: 1,
+      totalSeconds: 600,
+      currentStreak: 1,
+      longestStreak: 1,
+      unlockedBadgeIds: ["first_step_hero"],
+      totalShares: 0,
+    });
+
+    try {
+      const { getByText, getByTestId } = render(
+        <AwardsScreen navigation={{} as any} route={{} as any} />
+      );
+
+      await waitFor(() => {
+        expect(getByText("First Step Hero")).toBeTruthy();
+        expect(getByText("Rehab Rookie")).toBeTruthy();
+      });
+
+      // Open unlocked badge modal
+      fireEvent.press(getByText("First Step Hero"));
+
+      await waitFor(() => {
+        expect(getByTestId("awards-modal-content")).toBeTruthy();
+      });
+
+      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
+      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
+      expect(overlayStyle.paddingTop).toBe(44 + Spacing.lg);
+      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(overlayStyle.paddingLeft).toBe(12 + Spacing.lg);
+      expect(overlayStyle.paddingRight).toBe(12 + Spacing.lg);
+
+      // Centered-dialog card padding & maxWidth matching CustomAlertModal
+      const contentStyle = StyleSheet.flatten(getByTestId("awards-modal-content").props.style);
+      expect(contentStyle.maxWidth).toBe(340);
+      expect(contentStyle.paddingTop).toBe(32);
+      expect(contentStyle.paddingBottom).toBe(24);
+      expect(contentStyle.paddingHorizontal).toBe(24);
+      expect(contentStyle.padding).toBeUndefined();
+
+      // Accessible close button: 48x48 (TOUCH_TARGET.min) positioned at Spacing.sm (8) from top-right
+      const closeBtn = getByTestId("awards-modal-close-btn");
+      const closeStyle = StyleSheet.flatten(closeBtn.props.style);
+      expect(closeStyle.width).toBe(48);
+      expect(closeStyle.height).toBe(48);
+      expect(closeStyle.top).toBe(8);
+      expect(closeStyle.right).toBe(8);
+
+      // No extra top margin above medal
+      const medalWrapStyle = StyleSheet.flatten(
+        getByTestId("awards-modal-medal-wrap").props.style
+      );
+      expect(medalWrapStyle.marginTop).toBeUndefined();
+
+      // Unlocked description has no extra horizontal padding and retains spacing above Share button
+      const unlockedDescStyle = StyleSheet.flatten(
+        getByTestId("awards-modal-badge-desc").props.style
+      );
+      expect(unlockedDescStyle.paddingHorizontal).toBeUndefined();
+      expect(unlockedDescStyle.marginBottom).toBe(16);
+
+      // Close modal and open a locked badge
+      fireEvent.press(closeBtn);
+      fireEvent.press(getByText("Rehab Rookie"));
+
+      await waitFor(() => {
+        expect(getByTestId("awards-modal-badge-desc")).toBeTruthy();
+      });
+
+      // Locked description omits trailing bottom margin so bottom padding stays strictly 24px
+      const lockedDescStyle = StyleSheet.flatten(
+        getByTestId("awards-modal-badge-desc").props.style
+      );
+      expect(lockedDescStyle.paddingHorizontal).toBeUndefined();
+      expect(lockedDescStyle.marginBottom ?? 0).toBe(0);
+    } finally {
+      insetsSpy.mockRestore();
+    }
+  });
+
+  it("shares app invite using centralized Play Store link with localized title, no duplicate url prop, and no iOS placeholder URL", async () => {
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.dismissedAction,
+    });
+
+    try {
+      const { getByTestId } = render(
+        <AwardsScreen navigation={{} as any} route={{} as any} />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("awards-invite-banner")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("awards-invite-banner"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+      expect(payload.title).toBe("Join me on Interval");
+      expect("url" in payload).toBe(false);
+
+      const message = payload.message as string;
+      expect(message).toContain(
+        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      );
+      expect(message).not.toContain("[missing");
+      expect(message).not.toContain("apps.apple.com");
+    } finally {
+      shareSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["en", "First Step Hero", " (🔥 5-Day Streak!)"],
+    ["es", "Héroe del Primer Paso", " (🔥 ¡Racha de 5 Días!)"],
+    ["fr", "Héros du Premier Pas", " (🔥 Série de 5 Jours !)"],
+  ])(
+    "shares unlocked badge in %s locale with localized streak suffix and no placeholder iOS URL",
+    async (locale, localizedBadgeName, expectedStreakSuffix) => {
+      const originalLocale = getLocale();
+      setLocale(locale);
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        totalWorkouts: 5,
+        totalSeconds: 1800,
+        currentStreak: 5,
+        longestStreak: 5,
+        unlockedBadgeIds: ["first_step_hero"],
+        totalShares: 0,
+      });
+
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.dismissedAction,
+      });
+
+      try {
+        const { getByText, getByTestId } = render(
+          <AwardsScreen navigation={{} as any} route={{} as any} />
+        );
+
+        await waitFor(() => {
+          expect(getByText(localizedBadgeName)).toBeTruthy();
+        });
+
+        fireEvent.press(getByText(localizedBadgeName));
+
+        await waitFor(() => {
+          expect(getByTestId("awards-modal-share-btn")).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId("awards-modal-share-btn"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+        expect(payload.title).toBe(localizedBadgeName);
+        expect("url" in payload).toBe(false);
+
+        const message = payload.message as string;
+        expect(message).toContain(expectedStreakSuffix);
+        if (locale !== "en") {
+          expect(message).not.toContain("-Day Streak!");
+        }
+        expect(message).toContain(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        );
+        expect(message).not.toContain("[missing");
+        expect(message).not.toContain("apps.apple.com");
+      } finally {
+        setLocale(originalLocale);
+        shareSpy.mockRestore();
+      }
+    }
+  );
 });

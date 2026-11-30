@@ -69,7 +69,7 @@ An intelligent post-workout motivation generator that dynamically evaluates work
 _Avoid_: Static Victory Message, Generic Congratulations
 
 **Contextual Selection & Reorder Header Mode**:
-A clean timer card list interaction where cards have no permanent drag handles. Long-pressing (holding) any card activates a contextual header bar allowing sharing, dedicated list drag-and-drop reordering, and batch deletion.
+A clean list interaction with no permanent drag handles. On the Timer list, long-pressing any Timer activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval or tapping the reorder action enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar.
 _Avoid_: Permanent Drag Handles, Inline Delete Swipe Clutter
 
 **Snappy Reorder Physics & Continuous Shadow Interpolation**:

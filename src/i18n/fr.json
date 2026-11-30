@@ -22,7 +22,9 @@
     "back": "Retour",
     "start": "Démarrer",
     "play": "Lire",
-    "add": "Ajouter"
+    "add": "Ajouter",
+    "roundSingular": "%{count} tour",
+    "roundPlural": "%{count} tours"
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",
@@ -32,7 +34,7 @@
     "createCustom": "Créer Personnalisé",
     "generateAi": "Générer avec l'IA",
     "shareTimerTitle": "Partager le minuteur : %{name}",
-    "shareMessage": "🔥 Teste mon entraînement HIIT personnalisé \"%{name}\" sur Interval !\n\nDétails : %{rounds} tours, %{duration} au total.\n\n1. Télécharge Interval :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger le minuteur :\n%{deepLink}",
+    "shareMessage": "🔥 Teste mon entraînement HIIT personnalisé \"%{name}\" sur Interval !\n\nDétails : %{roundsLabel}, %{duration} au total.\n\n1. Télécharge Interval :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger le minuteur :\n%{deepLink}",
     "workoutsTab": "Entraînements",
     "libraryTab": "Bibliothèque",
     "emptyTitle": "Pas encore de minuteurs",
@@ -64,6 +66,8 @@
     "rounds": "Tours",
     "intervals": "Intervalles",
     "addInterval": "Ajouter un Intervalle",
+    "reorderTitle": "Réorganiser les Intervalles",
+    "doneReorder": "Terminé",
     "addFromLibrary": "Ajouter un Exercice",
     "intervalNameLabel": "Nom",
     "nameLabel": "Nom",
@@ -161,10 +165,11 @@
     "shareWorkout": "Partager l'Entraînement",
     "shareBadge": "Partager le Trophée",
     "shareWorkoutTitle": "Partager l'Entraînement : %{name}",
-    "shareMessage": "Je viens de terminer mon entraînement sur Interval ! ⚡️\n\nMinuteur : \"%{name}\" (%{rounds} tours, %{duration} de durée)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
+    "shareMessage": "Je viens de terminer mon entraînement sur Interval ! ⚡️\n\nMinuteur : \"%{name}\" (%{roundsLabel}, %{duration} de durée)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
     "shareStreakText": "\nSérie : 🔥 Série de %{streak} Jours",
+    "shareBadgeStreakSuffix": " (🔥 Série de %{streak} Jours !)",
     "shareBadgeText": "\nDébloqué : 🏆 %{badges}",
-    "shareBadgeMessage": "🏆 Je viens de remporter le badge \"%{name}\"%{streakText} sur Interval !\n\n\"%{description}\"\n\nAtteins tes objectifs sportifs avec des minuteurs HIIT personnalisés :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}",
+    "shareBadgeMessage": "🏆 Je viens de remporter le badge \"%{name}\"%{streakText} sur Interval !\n\n\"%{description}\"\n\nAtteins tes objectifs sportifs avec des minuteurs HIIT personnalisés :\nPlay Store : %{playStoreLink}",
     "motivations": {
       "monday": {
         "v1": "Lundi conquis avec %{rounds} superbes tours ! Tu donnes le ton pour une semaine épique. Repose-toi bien et à demain !",
@@ -227,7 +232,7 @@
     "howToUnlock": "Comment Débloquer",
     "shareBadge": "Partager le Succès",
     "shareAppTitle": "Rejoins-moi sur Interval",
-    "shareAppMessage": "🔥 Rejoins-moi sur Interval — le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}"
+    "shareAppMessage": "🔥 Rejoins-moi sur Interval — le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nPlay Store : %{playStoreLink}"
   },
   "notFound": {
     "title": "Oups !",

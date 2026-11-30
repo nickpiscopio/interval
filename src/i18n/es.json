@@ -22,7 +22,9 @@
     "back": "Atrás",
     "start": "Iniciar",
     "play": "Reproducir",
-    "add": "Añadir"
+    "add": "Añadir",
+    "roundSingular": "%{count} ronda",
+    "roundPlural": "%{count} rondas"
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
@@ -32,7 +34,7 @@
     "createCustom": "Crear Personalizado",
     "generateAi": "Generar con IA",
     "shareTimerTitle": "Compartir Temporizador: %{name}",
-    "shareMessage": "🔥 ¡Prueba mi rutina personalizada de HIIT \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{rounds} rondas, %{duration} tiempo total.\n\n1. Descarga Interval:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el temporizador:\n%{deepLink}",
+    "shareMessage": "🔥 ¡Prueba mi rutina personalizada de HIIT \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{roundsLabel}, %{duration} tiempo total.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el temporizador:\n%{deepLink}",
     "workoutsTab": "Entrenamientos",
     "libraryTab": "Biblioteca",
     "emptyTitle": "Aún no hay temporizadores",
@@ -64,6 +66,8 @@
     "rounds": "Rondas",
     "intervals": "Intervalos",
     "addInterval": "Añadir Intervalo",
+    "reorderTitle": "Reordenar Intervalos",
+    "doneReorder": "Listo",
     "addFromLibrary": "Añadir Ejercicio",
     "intervalNameLabel": "Nombre",
     "nameLabel": "Nombre",
@@ -161,10 +165,11 @@
     "shareWorkout": "Compartir Entrenamiento",
     "shareBadge": "Compartir Insignia",
     "shareWorkoutTitle": "Compartir Entrenamiento: %{name}",
-    "shareMessage": "¡Acabo de completar mi entrenamiento en Interval! ⚡️\n\nTemporizador: \"%{name}\" (%{rounds} rondas, %{duration} de duración)%{streakText}%{badgeText}\n\n1. Descarga la app:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar la rutina:\n%{deepLink}",
+    "shareMessage": "¡Acabo de completar mi entrenamiento en Interval! ⚡️\n\nTemporizador: \"%{name}\" (%{roundsLabel}, %{duration} de duración)%{streakText}%{badgeText}\n\n1. Descarga la app:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar la rutina:\n%{deepLink}",
     "shareStreakText": "\nRacha: 🔥 Racha de %{streak} Días",
+    "shareBadgeStreakSuffix": " (🔥 ¡Racha de %{streak} Días!)",
     "shareBadgeText": "\nDesbloqueado: 🏆 %{badges}",
-    "shareBadgeMessage": "🏆 ¡Acabo de ganar la insignia \"%{name}\"%{streakText} en Interval!\n\n\"%{description}\"\n\nAlcanza tus metas con temporizadores HIIT personalizados:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}",
+    "shareBadgeMessage": "🏆 ¡Acabo de ganar la insignia \"%{name}\"%{streakText} en Interval!\n\n\"%{description}\"\n\nAlcanza tus metas con temporizadores HIIT personalizados:\nPlay Store: %{playStoreLink}",
     "motivations": {
       "monday": {
         "v1": "¡Lunes conquistado con %{rounds} rondas increíbles! Marcaste el ritmo para una semana épica. ¡A descansar y nos vemos mañana!",
@@ -227,7 +232,7 @@
     "howToUnlock": "Cómo Desbloquear",
     "shareBadge": "Compartir Logro",
     "shareAppTitle": "Únete a mí en Interval",
-    "shareAppMessage": "🔥 ¡Únete a mí en Interval, el temporizador HIIT más limpio y potente para tus entrenamientos!\n\nDescárgalo gratis:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}"
+    "shareAppMessage": "🔥 ¡Únete a mí en Interval, el temporizador HIIT más limpio y potente para tus entrenamientos!\n\nDescárgalo gratis:\nPlay Store: %{playStoreLink}"
   },
   "notFound": {
     "title": "¡Ups!",

@@ -21,10 +21,16 @@ import { getAllBadgesWithStatus, getUserStats, recordShare } from "../services/b
 import { logEvent } from "../services/analyticsService";
 import { getLocalizedBadge } from "../constants/badges";
 import { t, getLocale } from "../i18n";
+import {
+  buildAppShareMessage,
+  buildBadgeShareMessage,
+} from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
+
+const MAX_MODAL_WIDTH = 340;
 
 export default function AwardsScreen({ navigation }: RootStackScreenProps<"Awards">) {
   const insets = useSafeAreaInsets();
@@ -54,16 +60,10 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
   async function handleShareBadge(badge: Badge) {
     try {
-      const appStoreLink = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
-      const playStoreLink = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
-      
-      const streakText = stats && stats.currentStreak > 0 ? ` (🔥 ${stats.currentStreak}-Day Streak!)` : "";
-      const message = t("completion.shareBadgeMessage", {
+      const message = buildBadgeShareMessage({
         name: badge.name,
-        streakText,
         description: badge.description,
-        appStoreLink,
-        playStoreLink,
+        currentStreak: stats?.currentStreak,
       });
 
       const result = await Share.share({
@@ -91,12 +91,7 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
   async function handleShareApp() {
     try {
-      const appStoreLink = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
-      const playStoreLink = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
-      const message = t("awards.shareAppMessage", {
-        appStoreLink,
-        playStoreLink,
-      });
+      const message = buildAppShareMessage();
 
       const result = await Share.share({
         message,
@@ -300,21 +295,33 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         >
           <Pressable
             testID="modal-overlay"
-            style={styles.modalOverlay}
+            style={[
+              styles.modalOverlay,
+              {
+                paddingTop: insets.top + Spacing.lg,
+                paddingBottom: insets.bottom + Spacing.lg,
+                paddingLeft: insets.left + Spacing.lg,
+                paddingRight: insets.right + Spacing.lg,
+              },
+            ]}
             onPress={() => setSelectedBadge(null)}
           >
             <Pressable
+              testID="awards-modal-content"
               style={styles.modalContent}
               onPress={(e) => e.stopPropagation()}
             >
               <TouchableOpacity
+                testID="awards-modal-close-btn"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
                 style={styles.modalCloseBtn}
                 onPress={() => setSelectedBadge(null)}
               >
-                <Ionicons name="close" size={24} color="#6B7280" />
+                <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
               </TouchableOpacity>
 
-              <View style={styles.modalMedalWrap}>
+              <View testID="awards-modal-medal-wrap" style={styles.modalMedalWrap}>
                 <BadgeMedal
                   badge={selectedBadge}
                   size={96}
@@ -325,7 +332,15 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
 
               <Text style={styles.modalBadgeName}>{selectedBadge.name}</Text>
               <Text style={styles.modalBadgeTagline}>{selectedBadge.tagline}</Text>
-              <Text style={styles.modalBadgeDesc}>{selectedBadge.description}</Text>
+              <Text
+                testID="awards-modal-badge-desc"
+                style={[
+                  styles.modalBadgeDesc,
+                  !selectedBadge.unlockedAt && styles.modalBadgeDescLocked,
+                ]}
+              >
+                {selectedBadge.description}
+              </Text>
 
               {selectedBadge.unlockedAt && (
                 <Pressable
@@ -558,26 +573,30 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.overlay,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.lg,
   },
   modalContent: {
     width: "100%",
+    maxWidth: MAX_MODAL_WIDTH,
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    padding: Spacing.xl,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
     alignItems: "center",
     position: "relative",
     ...SHADOWS.modal,
   },
   modalCloseBtn: {
     position: "absolute",
-    top: Spacing.md,
-    right: Spacing.md,
-    padding: Spacing.xs,
+    top: Spacing.sm,
+    right: Spacing.sm,
+    width: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 10,
   },
   modalMedalWrap: {
-    marginTop: Spacing.sm,
     marginBottom: Spacing.md,
     alignItems: "center",
     justifyContent: "center",
@@ -605,7 +624,9 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
     textAlign: "center",
     marginBottom: Spacing.md,
-    paddingHorizontal: Spacing.sm,
+  },
+  modalBadgeDescLocked: {
+    marginBottom: 0,
   },
   modalStatsRow: {
     flexDirection: "row",

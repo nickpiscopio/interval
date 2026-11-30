@@ -9,8 +9,11 @@ import { Timer } from "../../model/Timer";
 import * as badgeService from "../../services/badgeService";
 import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/badgeService";
 import { BADGE_CATALOG } from "../../constants/badges";
+import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+const SafeAreaContext = require("react-native-safe-area-context");
 
 describe("CompletionScreen", () => {
   const mockTimer: Timer = {
@@ -352,12 +355,12 @@ describe("CompletionScreen", () => {
       expect(stats.totalWorkouts).toBe(1);
       expect(stats.totalSeconds).toBe(80);
 
-      // Share text uses actual performed time (1:20)
+      // Share text uses actual performed time (1m 20s)
       fireEvent.press(getByTestId("btn-share-workout"));
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringContaining("1:20"),
+            message: expect.stringContaining("1m 20s"),
           })
         );
       });
@@ -425,12 +428,12 @@ describe("CompletionScreen", () => {
       expect(statsAfter.currentStreak).toBe(3);
       expect(statsAfter.unlockedBadgeIds).toEqual(["first_step_hero"]);
 
-      // Share text uses actual performed time (0:15)
+      // Share text uses actual performed time (15s)
       fireEvent.press(getByTestId("btn-share-workout"));
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringContaining("0:15"),
+            message: expect.stringContaining("15s"),
           })
         );
       });
@@ -630,4 +633,143 @@ describe("CompletionScreen", () => {
     // Pressing OK closes modal
     fireEvent.press(getByText("OK"));
   });
+
+  it("applies centered-dialog spacing, 340 maxWidth, safe-area overlay insets, and no extra description horizontal padding on the unlock modal", async () => {
+    const insetsSpy = jest.spyOn(SafeAreaContext, "useSafeAreaInsets").mockReturnValue({
+      top: 48,
+      bottom: 34,
+      left: 16,
+      right: 16,
+    });
+
+    try {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-modal-content")).toBeTruthy();
+      });
+
+      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
+      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
+      expect(overlayStyle.paddingTop).toBe(48 + Spacing.lg);
+      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(overlayStyle.paddingLeft).toBe(16 + Spacing.lg);
+      expect(overlayStyle.paddingRight).toBe(16 + Spacing.lg);
+
+      // Centered-dialog card padding & maxWidth matching CustomAlertModal
+      const contentStyle = StyleSheet.flatten(
+        getByTestId("completion-modal-content").props.style
+      );
+      expect(contentStyle.maxWidth).toBe(340);
+      expect(contentStyle.paddingTop).toBe(32);
+      expect(contentStyle.paddingBottom).toBe(24);
+      expect(contentStyle.paddingHorizontal).toBe(24);
+      expect(contentStyle.padding).toBeUndefined();
+
+      // Description sits cleanly within card padding without extra horizontal padding
+      const descStyle = StyleSheet.flatten(
+        getByTestId("completion-modal-badge-desc").props.style
+      );
+      expect(descStyle.paddingHorizontal).toBeUndefined();
+    } finally {
+      insetsSpy.mockRestore();
+    }
+  });
+
+  it("shares workout with unified Timer-sharing utility, localized title, no duplicate url prop, and no iOS placeholder URL", async () => {
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.dismissedAction,
+    });
+
+    try {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-share-workout")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-workout"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+      expect(payload.title).toBe("Share Workout: Full Body Blast");
+      expect("url" in payload).toBe(false);
+
+      const message = payload.message as string;
+      expect(message).toContain("Full Body Blast");
+      expect(message).toContain("2 rounds");
+      expect(message).toContain("1m 30s");
+      expect(message).toContain(
+        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      );
+      expect(message).toContain("interval://import?timer=");
+      expect(message).not.toContain("[missing");
+      expect(message).not.toContain("apps.apple.com");
+    } finally {
+      shareSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["en", " (🔥 1-Day Streak!)"],
+    ["es", " (🔥 ¡Racha de 1 Días!)"],
+    ["fr", " (🔥 Série de 1 Jours !)"],
+  ])(
+    "shares unlocked badge in %s locale with localized streak suffix and no placeholder iOS URL",
+    async (locale, expectedStreakSuffix) => {
+      const originalLocale = getLocale();
+      setLocale(locale);
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.dismissedAction,
+      });
+
+      try {
+        const { getByTestId } = render(
+          <CompletionScreen
+            navigation={{} as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-share-btn")).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId("completion-modal-share-btn"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+        expect("url" in payload).toBe(false);
+        const message = payload.message as string;
+        expect(message).toContain(expectedStreakSuffix);
+        if (locale !== "en") {
+          expect(message).not.toContain("-Day Streak!");
+        }
+        expect(message).toContain(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        );
+        expect(message).not.toContain("[missing");
+        expect(message).not.toContain("apps.apple.com");
+      } finally {
+        setLocale(originalLocale);
+        shareSpy.mockRestore();
+      }
+    }
+  );
 });

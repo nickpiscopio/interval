@@ -13,10 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import DraggableFlatList, {
-  RenderItemParams,
-  ScaleDecorator,
-} from "react-native-draggable-flatlist";
+import ReorderableList, {
+  ReorderableListRef,
+  ReorderableListRenderItemParams,
+} from "../components/ReorderableList";
 
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
@@ -62,10 +62,15 @@ export default function CreateTimerScreen({
 }: RootStackScreenProps<"CreateTimer">) {
   const { showAlert } = useAlert();
   const insets = useSafeAreaInsets();
-  const listRef = useRef<any>(null);
+  const listRef = useRef<ReorderableListRef>(null);
 
   const editTimer = route.params?.timer;
-  const isImportMode = Boolean(editTimer && editTimer.id.startsWith("ai_") && !editTimer.createdAt);
+  const isImportMode = Boolean(
+    editTimer &&
+      typeof editTimer.id === "string" &&
+      editTimer.id.startsWith("ai_") &&
+      !editTimer.createdAt
+  );
 
   // Form State
   const [timerName, setTimerName] = useState("");
@@ -83,14 +88,31 @@ export default function CreateTimerScreen({
   const isClosingModalRef = useRef<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [headerHeight, setHeaderHeight] = useState<number>(0);
+  const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
 
   // Initialize form if in edit/import mode
   useEffect(() => {
     if (editTimer) {
-      setTimerName(editTimer.name);
-      setRounds(editTimer.rounds);
-      setIsAiGenerated(Boolean(editTimer.isAiGenerated || editTimer.id?.startsWith("ai_")));
-      const normalized = editTimer.intervals.map((int, idx) => normalizeInterval(int, idx));
+      setTimerName(editTimer.name ?? "");
+      setRounds(
+        typeof editTimer.rounds === "number" && editTimer.rounds > 0
+          ? editTimer.rounds
+          : 1
+      );
+      setIsAiGenerated(
+        Boolean(
+          editTimer.isAiGenerated ||
+            (typeof editTimer.id === "string" &&
+              editTimer.id.startsWith("ai_") &&
+              !editTimer.id.startsWith("ai_shared_"))
+        )
+      );
+      const rawIntervals = Array.isArray(editTimer.intervals)
+        ? editTimer.intervals
+        : [];
+      const normalized = rawIntervals.map((int, idx) =>
+        normalizeInterval(int, idx)
+      );
       setIntervals(normalized);
     } else {
       setTimerName("");
@@ -427,7 +449,7 @@ export default function CreateTimerScreen({
       name: timerName.trim(),
       rounds,
       intervals,
-      createdAt: editTimer?.createdAt || Date.now(),
+      createdAt: isImportMode ? 0 : editTimer?.createdAt || Date.now(),
       isAiGenerated: isAiGenerated ? true : undefined,
     };
 
@@ -466,25 +488,47 @@ export default function CreateTimerScreen({
     });
   }
 
+  const canReorder = intervals.length >= 2;
+
+  function enterReorderMode() {
+    if (!canReorder) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsReorderMode(true);
+  }
+
+  function exitReorderMode() {
+    setIsReorderMode(false);
+  }
+
   const renderIntervalItem = React.useCallback(
-    ({ item, drag, isActive }: RenderItemParams<Interval>) => {
+    ({ item, drag, isActive }: ReorderableListRenderItemParams<Interval>) => {
       return (
-        <ScaleDecorator activeScale={1.03}>
-          <TouchableOpacity
-            testID={`interval-row-${item.id}`}
-            disabled={isActive}
-            activeOpacity={0.8}
-            onPress={() => handleSelectInterval(item)}
-            style={[
-              styles.intervalItem,
-              { borderLeftColor: item.color || Colors.primary },
-              isActive && styles.intervalItemActive,
-            ]}
-          >
-            {/* 6-Dot Drag Handle on the Far Left */}
+        <TouchableOpacity
+          testID={`interval-row-${item.id}`}
+          activeOpacity={0.8}
+          onPress={() => {
+            if (!isReorderMode) {
+              handleSelectInterval(item);
+            }
+          }}
+          onLongPress={() => {
+            if (isReorderMode) {
+              drag();
+            } else if (canReorder) {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setIsReorderMode(true);
+            }
+          }}
+          delayLongPress={250}
+          style={[
+            styles.intervalItem,
+            { borderLeftColor: item.color || Colors.primary },
+          ]}
+        >
+          {isReorderMode && (
             <TouchableOpacity
+              testID={`interval-drag-handle-${item.id}`}
               onPressIn={drag}
-              disabled={isActive}
               style={styles.intervalDragHandle}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
@@ -494,16 +538,16 @@ export default function CreateTimerScreen({
                 color={isActive ? Colors.primary : Colors.textScale.muted}
               />
             </TouchableOpacity>
+          )}
 
-            <View style={styles.intervalInfo}>
-              <Text style={styles.intervalName}>{item.name}</Text>
-            </View>
-            <Text style={styles.intervalDuration}>{formatSeconds(item.duration)}</Text>
-          </TouchableOpacity>
-        </ScaleDecorator>
+          <View style={styles.intervalInfo}>
+            <Text style={styles.intervalName}>{item.name}</Text>
+          </View>
+          <Text style={styles.intervalDuration}>{formatSeconds(item.duration)}</Text>
+        </TouchableOpacity>
       );
     },
-    []
+    [isReorderMode, canReorder]
   );
 
   return (
@@ -515,22 +559,53 @@ export default function CreateTimerScreen({
       {/* Header Container */}
       <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
         {/* Custom In-Screen Navigation Header */}
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + Spacing.xs }]}>
-          <TouchableOpacity
-            testID="header-back-button"
-            accessibilityLabel={t("common.back", { defaultValue: "Back" })}
-            activeOpacity={0.6}
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        {isReorderMode ? (
+          <View
+            testID="interval-reorder-header"
+            style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}
           >
-            <Ionicons name="arrow-back" size={24} color={Colors.textScale.primary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-            {headerTitle}
-          </Text>
-          <View style={styles.headerRightPlaceholder} />
-        </View>
+            <TouchableOpacity
+              testID="btn-close-reorder"
+              accessibilityLabel={t("common.cancel")}
+              activeOpacity={0.6}
+              onPress={exitReorderMode}
+              style={styles.backButton}
+            >
+              <Ionicons name="close" size={26} color={Colors.textScale.primary} />
+            </TouchableOpacity>
+            <Text style={styles.reorderHeaderTitle} numberOfLines={1} ellipsizeMode="tail">
+              {t("createTimer.reorderTitle")}
+            </Text>
+            <TouchableOpacity
+              testID="btn-done-reorder"
+              style={styles.doneReorderButton}
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                exitReorderMode();
+              }}
+            >
+              <Text style={styles.doneReorderText}>{t("createTimer.doneReorder")}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}>
+            <TouchableOpacity
+              testID="header-back-button"
+              accessibilityLabel={t("common.back", { defaultValue: "Back" })}
+              activeOpacity={0.6}
+              onPress={() => navigation.goBack()}
+              style={styles.backButton}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="arrow-back" size={24} color={Colors.textScale.primary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
+              {headerTitle}
+            </Text>
+            <View style={styles.headerRightPlaceholder} />
+          </View>
+        )}
 
         {/* Header Banner */}
         {isImportMode && (
@@ -540,18 +615,33 @@ export default function CreateTimerScreen({
           </View>
         )}
 
-        {/* Fixed Intervals Section Header (kept outside DraggableFlatList for stable drag offsets) */}
+        {/* Fixed Intervals Section Header (kept outside ReorderableList for stable drag offsets) */}
         <View testID="interval-list-header" style={styles.intervalListHeader}>
           <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
-          <TouchableOpacity
-            testID="btn-add-interval"
-            style={styles.addIntervalLink}
-            onPress={addInterval}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="add-circle" size={18} color={Colors.primary} />
-            <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
-          </TouchableOpacity>
+          {!isReorderMode && (
+            <View style={styles.intervalHeaderActions}>
+              {canReorder && (
+                <TouchableOpacity
+                  testID="btn-reorder-intervals"
+                  accessibilityLabel={t("createTimer.reorderTitle")}
+                  style={styles.reorderIntervalsButton}
+                  onPress={enterReorderMode}
+                  activeOpacity={0.7}
+                >
+                  <MaterialIcons name="swap-vert" size={22} color={Colors.textScale.primary} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                testID="btn-add-interval"
+                style={styles.addIntervalLink}
+                onPress={addInterval}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="add-circle" size={18} color={Colors.primary} />
+                <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
 
@@ -563,18 +653,15 @@ export default function CreateTimerScreen({
         />
       )}
 
-      {/* Interval Draggable List Area */}
+      {/* Interval Reorderable List Area */}
       <View style={styles.listContainer}>
-        <DraggableFlatList
+        <ReorderableList
           testID="interval-list"
           ref={listRef}
           data={intervals}
           keyExtractor={(item) => item.id}
           animationConfig={REORDER_SPRING_CONFIG}
           keyboardShouldPersistTaps="handled"
-          onDragBegin={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }}
           onDragEnd={({ data }) => {
             setIntervals(data);
           }}
@@ -589,11 +676,12 @@ export default function CreateTimerScreen({
       </View>
 
       {/* Bottom Docked Timer Details Card */}
-      <View
-        testID="bottom-docked-container"
-        pointerEvents="box-none"
-        style={[styles.bottomContainer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}
-      >
+      {!isReorderMode && (
+        <View
+          testID="bottom-docked-container"
+          pointerEvents="box-none"
+          style={[styles.bottomContainer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}
+        >
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <Text style={styles.cardTitle}>{t("createTimer.titleDetails")}</Text>
@@ -672,7 +760,8 @@ export default function CreateTimerScreen({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+        </View>
+      )}
 
       {/* Edit Interval Bottom Sheet Modal */}
       <EditIntervalModal
@@ -732,6 +821,31 @@ const styles = StyleSheet.create({
   headerRightPlaceholder: {
     width: TOUCH_TARGET.icon,
   },
+  reorderHeaderTitle: {
+    fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.lg,
+    fontFamily: "Poppins-Bold",
+    color: Colors.textScale.primary,
+    flex: 1,
+    marginHorizontal: Spacing.sm,
+  },
+  doneReorderButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: 36,
+    marginTop: 1,
+  },
+  doneReorderText: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: "Poppins-Bold",
+    color: Colors.white,
+    includeFontPadding: false,
+  },
   listContainer: {
     flex: 1,
   },
@@ -769,6 +883,17 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Bold",
     color: Colors.textScale.primary,
   },
+  intervalHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  reorderIntervalsButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   addIntervalLink: {
     flexDirection: "row",
     alignItems: "center",
@@ -795,10 +920,6 @@ const styles = StyleSheet.create({
     borderLeftColor: Colors.primary,
     minHeight: TOUCH_TARGET.min,
     ...SHADOWS.card,
-  },
-  intervalItemActive: {
-    backgroundColor: Colors.surface.tintActive,
-    borderColor: Colors.primary,
   },
   intervalDragHandle: {
     paddingRight: Spacing.xs,
