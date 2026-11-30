@@ -10,7 +10,9 @@ import * as badgeService from "../../services/badgeService";
 import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/badgeService";
 import { BADGE_CATALOG } from "../../constants/badges";
 import Colors from "../../constants/Colors";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+const SafeAreaContext = require("react-native-safe-area-context");
 
 describe("CompletionScreen", () => {
   const mockTimer: Timer = {
@@ -629,5 +631,52 @@ describe("CompletionScreen", () => {
 
     // Pressing OK closes modal
     fireEvent.press(getByText("OK"));
+  });
+
+  it("applies centered-dialog spacing, 340 maxWidth, safe-area overlay insets, and no extra description horizontal padding on the unlock modal", async () => {
+    const insetsSpy = jest.spyOn(SafeAreaContext, "useSafeAreaInsets").mockReturnValue({
+      top: 48,
+      bottom: 34,
+      left: 16,
+      right: 16,
+    });
+
+    try {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-modal-content")).toBeTruthy();
+      });
+
+      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
+      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
+      expect(overlayStyle.paddingTop).toBe(48 + Spacing.lg);
+      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(overlayStyle.paddingLeft).toBe(16 + Spacing.lg);
+      expect(overlayStyle.paddingRight).toBe(16 + Spacing.lg);
+
+      // Centered-dialog card padding & maxWidth matching CustomAlertModal
+      const contentStyle = StyleSheet.flatten(
+        getByTestId("completion-modal-content").props.style
+      );
+      expect(contentStyle.maxWidth).toBe(340);
+      expect(contentStyle.paddingTop).toBe(32);
+      expect(contentStyle.paddingBottom).toBe(24);
+      expect(contentStyle.paddingHorizontal).toBe(24);
+      expect(contentStyle.padding).toBeUndefined();
+
+      // Description sits cleanly within card padding without extra horizontal padding
+      const descStyle = StyleSheet.flatten(
+        getByTestId("completion-modal-badge-desc").props.style
+      );
+      expect(descStyle.paddingHorizontal).toBeUndefined();
+    } finally {
+      insetsSpy.mockRestore();
+    }
   });
 });

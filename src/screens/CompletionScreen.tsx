@@ -35,6 +35,7 @@ import BadgeMedal from "../components/BadgeMedal";
 
 const APP_STORE_LINK = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
 const PLAY_STORE_LINK = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
+const MAX_MODAL_WIDTH = 340;
 
 export default function CompletionScreen({
   route,
@@ -444,10 +445,19 @@ export default function CompletionScreen({
         >
           <Pressable
             testID="modal-overlay"
-            style={styles.modalOverlay}
+            style={[
+              styles.modalOverlay,
+              {
+                paddingTop: insets.top + Spacing.lg,
+                paddingBottom: insets.bottom + Spacing.lg,
+                paddingLeft: insets.left + Spacing.lg,
+                paddingRight: insets.right + Spacing.lg,
+              },
+            ]}
             onPress={() => setActiveModalBadge(null)}
           >
             <Pressable
+              testID="completion-modal-content"
               style={styles.modalContent}
               onPress={(e) => e.stopPropagation()}
             >
@@ -469,7 +479,9 @@ export default function CompletionScreen({
 
               <Text style={styles.modalBadgeName}>{activeModalBadge.name}</Text>
               <Text style={styles.modalBadgeTagline}>{activeModalBadge.tagline}</Text>
-              <Text style={styles.modalBadgeDesc}>{activeModalBadge.description}</Text>
+              <Text testID="completion-modal-badge-desc" style={styles.modalBadgeDesc}>
+                {activeModalBadge.description}
+              </Text>
 
               <Pressable
                 testID="completion-modal-share-btn"
@@ -720,13 +732,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.overlay,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.lg,
   },
   modalContent: {
     width: "100%",
+    maxWidth: MAX_MODAL_WIDTH,
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    padding: Spacing.xl,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
     alignItems: "center",
     ...SHADOWS.modal,
   },
@@ -773,7 +787,6 @@ const styles = StyleSheet.create({
     color: "#4B5563",
     textAlign: "center",
     marginBottom: Spacing.lg,
-    paddingHorizontal: Spacing.sm,
   },
   modalShareBtn: {
     width: "100%",
