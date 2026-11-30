@@ -153,4 +153,25 @@ describe("i18n Localization Test Suite", () => {
     const interpolated = translate("timer.roundOf", { current: 2, total: 5 });
     expect(interpolated).toBe("Round 2 of 5");
   });
+
+  it("omits placeholder App Store links from all share templates and provides localized round and badge-streak keys across EN, ES, and FR", () => {
+    for (const dict of [en, es, fr]) {
+      const shareTemplates = [
+        dict.selectTimer.shareMessage,
+        dict.completion.shareMessage,
+        dict.completion.shareBadgeMessage,
+        dict.awards.shareAppMessage,
+      ];
+
+      for (const template of shareTemplates) {
+        expect(template).not.toContain("App Store");
+        expect(template).not.toContain("%{appStoreLink}");
+        expect(template).toContain("%{playStoreLink}");
+      }
+
+      expect(dict.common.roundSingular).toContain("%{count}");
+      expect(dict.common.roundPlural).toContain("%{count}");
+      expect(dict.completion.shareBadgeStreakSuffix).toContain("%{streak}");
+    }
+  });
 });
