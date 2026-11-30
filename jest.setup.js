@@ -396,18 +396,19 @@ jest.mock("expo-speech-recognition", () => {
   };
 });
 
-// Expose Firebase TurboModule stubs on TurboModuleRegistry.get so telemetry
-// wrappers recognize native Firebase as registered in Jest by default.
+// Expose native TurboModule stubs on TurboModuleRegistry.get so wrappers
+// recognize native Firebase and ExecuTorch as registered in Jest by default.
 const { TurboModuleRegistry } = require("react-native");
 if (TurboModuleRegistry && typeof TurboModuleRegistry.get === "function") {
   const originalTurboModuleGet = TurboModuleRegistry.get.bind(TurboModuleRegistry);
-  const firebaseTurboModules = new Set([
+  const registeredTurboModules = new Set([
     "NativeRNFBTurboApp",
     "NativeRNFBTurboAnalytics",
     "NativeRNFBTurboCrashlytics",
+    "RnExecutorch",
   ]);
   jest.spyOn(TurboModuleRegistry, "get").mockImplementation((name) => {
-    if (firebaseTurboModules.has(name)) {
+    if (registeredTurboModules.has(name)) {
       return {};
     }
     return originalTurboModuleGet(name);

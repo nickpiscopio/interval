@@ -1,13 +1,29 @@
+import { TurboModuleRegistry } from "react-native";
 import type { LLMChatSession, LLMModel } from "react-native-executorch";
 import { getLocale } from "../i18n";
 import type { GeneratorParams } from "./timerGenerator";
 
 type ExecuTorchModule = typeof import("react-native-executorch");
 
-function loadExecuTorchModule(): ExecuTorchModule | null {
+function isNativeExecuTorchRegistered(): boolean {
   try {
-    // Lazy-load so importing this service never crashes at app startup when
-    // the RNExecutorch native TurboModule is not linked in the current binary.
+    return (
+      TurboModuleRegistry.get("RnExecutorch") != null ||
+      TurboModuleRegistry.get("RNExecutorch") != null
+    );
+  } catch {
+    return false;
+  }
+}
+
+function loadExecuTorchModule(): ExecuTorchModule | null {
+  // Check TurboModule registration before calling require(). In Metro/Expo Go,
+  // calling require() on an uninitialized module that throws at evaluation time
+  // triggers guardedLoadModule -> ErrorUtils.reportFatalError() before try/catch.
+  if (!isNativeExecuTorchRegistered()) {
+    return null;
+  }
+  try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require("react-native-executorch") as ExecuTorchModule;
     if (

@@ -377,4 +377,18 @@ describe("timerNameService", () => {
     expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
     expect(name.split(" ").length).toBeLessThanOrEqual(4);
   });
+
+  it("skips requiring react-native-executorch in Expo Go when TurboModuleRegistry.get returns null", async () => {
+    const { TurboModuleRegistry } = require("react-native");
+    const spy = jest.spyOn(TurboModuleRegistry, "get").mockReturnValue(null);
+    try {
+      const name = await generateWhimsicalTimerName(defaultParams, { locale: "en" });
+      expect(name).toBeTruthy();
+      expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+      expect(name.split(" ").length).toBeLessThanOrEqual(4);
+      expect(mockDownload).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
