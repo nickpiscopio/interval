@@ -1,0 +1,540 @@
+import React, { useState } from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { GestureHandlerRootView, State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import { render, fireEvent, act } from "@testing-library/react-native";
+
+import ReorderableList, {
+  ReorderableListRef,
+  computeTargetIndex,
+  computeItemShift,
+  computeDropTranslateY,
+  reorderArray,
+  ItemLayout,
+} from "../ReorderableList";
+
+describe("ReorderableList pure geometry & reorder helpers", () => {
+  const uniformLayouts: ItemLayout[] = [
+    { y: 0, height: 60 },
+    { y: 68, height: 60 },
+    { y: 136, height: 60 },
+    { y: 204, height: 60 },
+  ];
+
+  const variableLayouts: ItemLayout[] = [
+    { y: 0, height: 80 },
+    { y: 88, height: 50 },
+    { y: 146, height: 60 },
+  ];
+
+  describe("computeTargetIndex", () => {
+    it("returns the same index when drag translation stays within the current slot", () => {
+      expect(computeTargetIndex(1, 0, uniformLayouts)).toBe(1);
+      expect(computeTargetIndex(1, 20, uniformLayouts)).toBe(1);
+      expect(computeTargetIndex(1, -20, uniformLayouts)).toBe(1);
+    });
+
+    it("computes the new index when dragging down past neighbor midpoints", () => {
+      // Item 0 center is at 30. Item 1 midpoint is 98 (delta > 68), Item 2 midpoint is 166 (delta > 136)
+      expect(computeTargetIndex(0, 75, uniformLayouts)).toBe(1);
+      expect(computeTargetIndex(0, 145, uniformLayouts)).toBe(2);
+      expect(computeTargetIndex(0, 220, uniformLayouts)).toBe(3);
+    });
+
+    it("computes the new index when dragging up past neighbor midpoints", () => {
+      // Item 3 center is at 234. Item 2 midpoint is 166 (delta < -68), Item 1 midpoint is 98 (delta < -136)
+      expect(computeTargetIndex(3, -75, uniformLayouts)).toBe(2);
+      expect(computeTargetIndex(3, -145, uniformLayouts)).toBe(1);
+      expect(computeTargetIndex(3, -220, uniformLayouts)).toBe(0);
+    });
+
+    it("clamps out-of-bounds drag translations and invalid fromIndex values", () => {
+      expect(computeTargetIndex(0, 1000, uniformLayouts)).toBe(3);
+      expect(computeTargetIndex(3, -1000, uniformLayouts)).toBe(0);
+      expect(computeTargetIndex(-5, 0, uniformLayouts)).toBe(0);
+      expect(computeTargetIndex(99, 0, uniformLayouts)).toBe(3);
+      expect(computeTargetIndex(0, 50, [])).toBe(0);
+    });
+  });
+
+  describe("computeItemShift", () => {
+    it("shifts intervening rows up when dragging an item down", () => {
+      // Dragging item 0 (stride 68) to index 2: items 1 and 2 shift up by -68, item 3 stays at 0
+      expect(computeItemShift(1, 0, 2, uniformLayouts)).toBe(-68);
+      expect(computeItemShift(2, 0, 2, uniformLayouts)).toBe(-68);
+      expect(computeItemShift(3, 0, 2, uniformLayouts)).toBe(0);
+    });
+
+    it("shifts intervening rows down when dragging an item up", () => {
+      // Dragging item 3 (stride 68) to index 1: items 1 and 2 shift down by +68, item 0 stays at 0
+      expect(computeItemShift(0, 3, 1, uniformLayouts)).toBe(0);
+      expect(computeItemShift(1, 3, 1, uniformLayouts)).toBe(68);
+      expect(computeItemShift(2, 3, 1, uniformLayouts)).toBe(68);
+    });
+
+    it("returns 0 when target equals fromIndex or for the active item itself", () => {
+      expect(computeItemShift(1, 1, 1, uniformLayouts)).toBe(0);
+      expect(computeItemShift(2, 1, 1, uniformLayouts)).toBe(0);
+      expect(computeItemShift(0, 0, 2, uniformLayouts)).toBe(0);
+    });
+
+    it("computes exact shift for variable-height rows including the last item", () => {
+      // Dragging item 0 (height 80 + gap 8 = 88) to index 2
+      expect(computeItemShift(1, 0, 2, variableLayouts)).toBe(-88);
+      expect(computeItemShift(2, 0, 2, variableLayouts)).toBe(-88);
+      // Dragging last item 2 (height 60 + gap 8 = 68) to index 0
+      expect(computeItemShift(0, 2, 0, variableLayouts)).toBe(68);
+      expect(computeItemShift(1, 2, 0, variableLayouts)).toBe(68);
+    });
+  });
+
+  describe("computeDropTranslateY", () => {
+    it("returns 0 when dropping back in the original position", () => {
+      expect(computeDropTranslateY(1, 1, uniformLayouts)).toBe(0);
+    });
+
+    it("returns exact target slot translation when moving down or up", () => {
+      expect(computeDropTranslateY(0, 2, uniformLayouts)).toBe(136);
+      expect(computeDropTranslateY(3, 1, uniformLayouts)).toBe(-136);
+      // Variable height: item 0 (y=0, h=80) to index 2 (y=146, h=60) -> lands at 146 + 60 - 80 - 0 = 126
+      expect(computeDropTranslateY(0, 2, variableLayouts)).toBe(126);
+      // Variable height: item 2 (y=146, h=60) to index 0 (y=0, h=80) -> lands at 0 - 146 = -146
+      expect(computeDropTranslateY(2, 0, variableLayouts)).toBe(-146);
+    });
+  });
+
+  describe("reorderArray", () => {
+    const items = ["a", "b", "c", "d"];
+
+    it("moves an item down immutably", () => {
+      const result = reorderArray(items, 0, 2);
+      expect(result).toEqual(["b", "c", "a", "d"]);
+      expect(items).toEqual(["a", "b", "c", "d"]);
+    });
+
+    it("moves an item up immutably", () => {
+      const result = reorderArray(items, 3, 1);
+      expect(result).toEqual(["a", "d", "b", "c"]);
+    });
+
+    it("returns an unchanged copy when from === to or when indices are out of bounds", () => {
+      expect(reorderArray(items, 1, 1)).toEqual(["a", "b", "c", "d"]);
+      expect(reorderArray(items, -2, 10)).toEqual(["b", "c", "d", "a"]);
+      expect(reorderArray([], 0, 0)).toEqual([]);
+    });
+  });
+});
+
+interface TestItem {
+  id: string;
+  label: string;
+}
+
+describe("ReorderableList component", () => {
+  const sampleItems: TestItem[] = [
+    { id: "1", label: "Warmup" },
+    { id: "2", label: "Sprint" },
+    { id: "3", label: "Rest" },
+  ];
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const renderWithRoot = (ui: React.ReactElement) =>
+    render(<GestureHandlerRootView>{ui}</GestureHandlerRootView>);
+
+  it("renders all items along with optional ListHeaderComponent and ListFooterComponent", () => {
+    const Header = () => <Text testID="list-header">Header</Text>;
+    const { getByText, getByTestId } = renderWithRoot(
+      <ReorderableList
+        testID="reorder-list"
+        data={sampleItems}
+        keyExtractor={(item) => item.id}
+        onDragEnd={jest.fn()}
+        ListHeaderComponent={Header}
+        ListFooterComponent={<Text testID="list-footer">Footer</Text>}
+        renderItem={({ item, index, getIndex, isActive }) => (
+          <View testID={`row-${item.id}`}>
+            <Text>{`${item.label}-${index}-${getIndex()}-${isActive}`}</Text>
+          </View>
+        )}
+      />
+    );
+
+    expect(getByTestId("list-header")).toBeTruthy();
+    expect(getByTestId("list-footer")).toBeTruthy();
+    expect(getByText("Warmup-0-0-false")).toBeTruthy();
+    expect(getByText("Sprint-1-1-false")).toBeTruthy();
+    expect(getByText("Rest-2-2-false")).toBeTruthy();
+  });
+
+  it("reports scroll offset via onScrollOffsetChange and forwards onScroll and onContentSizeChange", () => {
+    const onScrollOffsetChange = jest.fn();
+    const onScroll = jest.fn();
+    const onContentSizeChange = jest.fn();
+
+    const { getByTestId } = renderWithRoot(
+      <ReorderableList
+        testID="reorder-list"
+        data={sampleItems}
+        keyExtractor={(item) => item.id}
+        onDragEnd={jest.fn()}
+        onScrollOffsetChange={onScrollOffsetChange}
+        onScroll={onScroll}
+        onContentSizeChange={onContentSizeChange}
+        renderItem={({ item }) => <Text>{item.label}</Text>}
+      />
+    );
+
+    const scrollView = getByTestId("reorder-list");
+    const scrollEvent = {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 42 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 600 },
+      },
+    };
+
+    fireEvent.scroll(scrollView, scrollEvent);
+    expect(onScrollOffsetChange).toHaveBeenCalledWith(42);
+    expect(onScroll).toHaveBeenCalledTimes(1);
+
+    fireEvent(scrollView, "contentSizeChange", 375, 800);
+    expect(onContentSizeChange).toHaveBeenCalledWith(375, 800);
+  });
+
+  it("exposes imperative scrollToEnd, scrollToOffset, and scrollToIndex via ref", () => {
+    const scrollToEndSpy = jest
+      .spyOn(ScrollView.prototype, "scrollToEnd")
+      .mockImplementation(() => {});
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+
+    const listRef = React.createRef<ReorderableListRef>();
+
+    const { getByTestId } = renderWithRoot(
+      <ReorderableList
+        ref={listRef}
+        testID="reorder-list"
+        data={sampleItems}
+        keyExtractor={(item) => item.id}
+        onDragEnd={jest.fn()}
+        renderItem={({ item }) => <Text>{item.label}</Text>}
+      />
+    );
+
+    // Measure item layouts
+    fireEvent(getByTestId("reorderable-item-0"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 60 } },
+    });
+    fireEvent(getByTestId("reorderable-item-1"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 68, width: 343, height: 60 } },
+    });
+    fireEvent(getByTestId("reorderable-item-2"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 136, width: 343, height: 60 } },
+    });
+
+    listRef.current?.scrollToEnd({ animated: true });
+    expect(scrollToEndSpy).toHaveBeenCalledWith({ animated: true });
+
+    listRef.current?.scrollToOffset({ offset: 50, animated: false });
+    expect(scrollToSpy).toHaveBeenCalledWith({ y: 50, animated: false });
+
+    listRef.current?.scrollToIndex({ index: 2, animated: true });
+    expect(scrollToSpy).toHaveBeenCalledWith({ y: 136, animated: true });
+
+    // Unmeasured index past measured items falls back to scrollToEnd
+    listRef.current?.scrollToIndex({ index: 5, animated: true });
+    expect(scrollToEndSpy).toHaveBeenCalledTimes(2);
+  });
+
+  describe("drag lifecycle", () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    function measureRows(getByTestId: (id: string) => any, count: number) {
+      for (let i = 0; i < count; i++) {
+        fireEvent(getByTestId(`reorderable-item-${i}`), "layout", {
+          nativeEvent: { layout: { x: 0, y: i * 68, width: 343, height: 60 } },
+        });
+      }
+    }
+
+    it("activates drag on handle pressIn, triggers haptics, calls onDragBegin, and commits moving an item down", () => {
+      const onDragBegin = jest.fn();
+      const onDragEnd = jest.fn();
+
+      function ControlledList() {
+        const [items, setItems] = useState(sampleItems);
+        return (
+          <ReorderableList
+            testID="reorder-list"
+            data={items}
+            keyExtractor={(item) => item.id}
+            onDragBegin={onDragBegin}
+            onDragEnd={(params) => {
+              onDragEnd(params);
+              setItems(params.data);
+            }}
+            renderItem={({ item, drag, isActive }) => (
+              <View testID={`row-${item.id}`}>
+                <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                  <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          />
+        );
+      }
+
+      const { getByTestId, getByText } = renderWithRoot(<ControlledList />);
+      measureRows(getByTestId, sampleItems.length);
+
+      // Start drag on first item (index 0) via handle pressIn
+      fireEvent(getByTestId("handle-1"), "pressIn");
+
+      expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+      expect(onDragBegin).toHaveBeenCalledWith(0);
+      expect(getByText("Warmup:active")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(false);
+
+      // Active row gets elevated zIndex and active scale
+      const activeRowStyle = StyleSheet.flatten(
+        getByTestId("reorderable-item-0").props.style
+      );
+      expect(activeRowStyle.zIndex).toBe(100);
+
+      // Drag down past index 1 and 2 (stride 68 * 2 = 136, use 150)
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      expect(onDragEnd).toHaveBeenCalledTimes(1);
+      expect(onDragEnd).toHaveBeenCalledWith({
+        data: [sampleItems[1], sampleItems[2], sampleItems[0]],
+        from: 0,
+        to: 2,
+      });
+
+      // After commit, isActive resets cleanly and scrolling is re-enabled
+      expect(getByText("Warmup:idle")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
+
+      // A subsequent drag starts immediately without being blocked, confirming
+      // useLayoutEffect synchronously reset the UI-thread drag shared values
+      fireEvent(getByTestId("handle-2"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledTimes(2);
+      expect(onDragBegin).toHaveBeenLastCalledWith(0);
+
+      // Dropping back in place resets transforms cleanly to 0
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 0 },
+          { state: State.END, translationY: 0 },
+        ]);
+      });
+
+      const settledRowStyle = StyleSheet.flatten(
+        getByTestId("reorderable-item-0").props.style
+      );
+      expect(settledRowStyle.zIndex).toBe(0);
+      expect(settledRowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+    });
+
+    it("activates drag on row longPress and commits moving an item up", () => {
+      const onDragBegin = jest.fn();
+      const onDragEnd = jest.fn();
+
+      function ControlledList() {
+        const [items, setItems] = useState(sampleItems);
+        return (
+          <ReorderableList
+            testID="reorder-list"
+            data={items}
+            keyExtractor={(item) => item.id}
+            onDragBegin={onDragBegin}
+            onDragEnd={(params) => {
+              onDragEnd(params);
+              setItems(params.data);
+            }}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity
+                testID={`row-${item.id}`}
+                onLongPress={drag}
+                delayLongPress={250}
+              >
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        );
+      }
+
+      const { getByTestId, getByText } = renderWithRoot(<ControlledList />);
+      measureRows(getByTestId, sampleItems.length);
+
+      // Long-press third item (index 2)
+      fireEvent(getByTestId("row-3"), "longPress");
+      expect(onDragBegin).toHaveBeenCalledWith(2);
+      expect(getByText("Rest:active")).toBeTruthy();
+
+      // Drag up past index 1 and 0
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: -150 },
+          { state: State.END, translationY: -150 },
+        ]);
+      });
+
+      expect(onDragEnd).toHaveBeenCalledWith({
+        data: [sampleItems[2], sampleItems[0], sampleItems[1]],
+        from: 2,
+        to: 0,
+      });
+      expect(getByText("Rest:idle")).toBeTruthy();
+    });
+
+    it("handles dropping back in the original position smoothly without changing order", () => {
+      const onDragEnd = jest.fn();
+
+      const { getByTestId, getByText } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragEnd={onDragEnd}
+          renderItem={({ item, drag, isActive }) => (
+            <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+              <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      );
+      measureRows(getByTestId, sampleItems.length);
+
+      fireEvent(getByTestId("handle-2"), "pressIn");
+      expect(getByText("Sprint:active")).toBeTruthy();
+
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 10 },
+          { state: State.END, translationY: 10 },
+        ]);
+      });
+
+      expect(onDragEnd).toHaveBeenCalledWith({
+        data: sampleItems,
+        from: 1,
+        to: 1,
+      });
+      expect(getByText("Sprint:idle")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
+    });
+
+    it("does not start dragging on a single-item list and respects hapticsEnabled={false}", () => {
+      const onDragBegin = jest.fn();
+
+      const { getByTestId, rerender } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={[sampleItems[0]]}
+          keyExtractor={(item) => item.id}
+          onDragBegin={onDragBegin}
+          onDragEnd={jest.fn()}
+          renderItem={({ item, drag }) => (
+            <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+              <Text>{item.label}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      );
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      expect(onDragBegin).not.toHaveBeenCalled();
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+
+      // Now render 2 items with hapticsEnabled={false}
+      rerender(
+        <GestureHandlerRootView>
+          <ReorderableList
+            testID="reorder-list"
+            data={sampleItems.slice(0, 2)}
+            keyExtractor={(item) => item.id}
+            hapticsEnabled={false}
+            onDragBegin={onDragBegin}
+            onDragEnd={jest.fn()}
+            renderItem={({ item, drag }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{item.label}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </GestureHandlerRootView>
+      );
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledWith(0);
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    });
+
+    it("resets transforms via safety fallback if parent does not update data in onDragEnd", () => {
+      jest.useFakeTimers();
+      const onDragEnd = jest.fn();
+      const onDragBegin = jest.fn();
+
+      const { getByTestId } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragBegin={onDragBegin}
+          onDragEnd={onDragEnd}
+          renderItem={({ item, drag }) => (
+            <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+              <Text>{item.label}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      );
+      measureRows(getByTestId, sampleItems.length);
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      expect(onDragEnd).toHaveBeenCalledTimes(1);
+
+      // Flush requestAnimationFrame safety fallback
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      // A subsequent drag should be allowed cleanly
+      fireEvent(getByTestId("handle-2"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledWith(1);
+
+      jest.useRealTimers();
+    });
+  });
+});

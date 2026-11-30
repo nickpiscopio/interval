@@ -1,0 +1,680 @@
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollView,
+  ScrollViewProps,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
+import * as Haptics from "expo-haptics";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  runOnJS,
+  SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  WithSpringConfig,
+} from "react-native-reanimated";
+import { REORDER_SPRING_CONFIG } from "../constants/Spacing";
+
+export interface ItemLayout {
+  y: number;
+  height: number;
+}
+
+export interface ReorderableListRenderItemParams<T> {
+  item: T;
+  index: number;
+  getIndex: () => number;
+  drag: () => void;
+  isActive: boolean;
+}
+
+export interface ReorderableListDragEndParams<T> {
+  data: T[];
+  from: number;
+  to: number;
+}
+
+export interface ReorderableListRef {
+  scrollToEnd: (options?: { animated?: boolean }) => void;
+  scrollToIndex: (params: { index: number; animated?: boolean; viewOffset?: number }) => void;
+  scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
+}
+
+export interface ReorderableListProps<T> {
+  data: T[];
+  keyExtractor: (item: T, index: number) => string;
+  renderItem: (params: ReorderableListRenderItemParams<T>) => React.ReactNode;
+  onDragBegin?: (index: number) => void;
+  onDragEnd: (params: ReorderableListDragEndParams<T>) => void;
+  animationConfig?: WithSpringConfig;
+  activeScale?: number;
+  hapticsEnabled?: boolean;
+  extraData?: unknown;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle>;
+  ListHeaderComponent?: React.ReactNode | React.ComponentType<unknown> | null;
+  ListFooterComponent?: React.ReactNode | React.ComponentType<unknown> | null;
+  onScrollOffsetChange?: (offsetY: number) => void;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  onContentSizeChange?: (width: number, height: number) => void;
+  scrollEventThrottle?: number;
+  keyboardShouldPersistTaps?: ScrollViewProps["keyboardShouldPersistTaps"];
+  showsVerticalScrollIndicator?: boolean;
+  scrollEnabled?: boolean;
+  testID?: string;
+}
+
+const DEFAULT_ACTIVE_SCALE = 1.03;
+
+export function clampIndex(index: number, count: number): number {
+  "worklet";
+  if (count <= 0) {
+    return 0;
+  }
+  return Math.max(0, Math.min(index, count - 1));
+}
+
+export function computeTargetIndex(
+  fromIndex: number,
+  dragTranslationY: number,
+  layouts: ItemLayout[]
+): number {
+  "worklet";
+  const count = layouts.length;
+  if (count === 0) {
+    return 0;
+  }
+
+  const clampedFrom = clampIndex(fromIndex, count);
+  const fromLayout = layouts[clampedFrom];
+  if (!fromLayout) {
+    return clampedFrom;
+  }
+
+  const dragCenterY = fromLayout.y + fromLayout.height / 2 + dragTranslationY;
+  let target = clampedFrom;
+
+  if (dragTranslationY > 0) {
+    for (let i = clampedFrom + 1; i < count; i++) {
+      const candidate = layouts[i];
+      if (candidate && dragCenterY > candidate.y + candidate.height / 2) {
+        target = i;
+      } else {
+        break;
+      }
+    }
+  } else if (dragTranslationY < 0) {
+    for (let i = clampedFrom - 1; i >= 0; i--) {
+      const candidate = layouts[i];
+      if (candidate && dragCenterY < candidate.y + candidate.height / 2) {
+        target = i;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return clampIndex(target, count);
+}
+
+function getSlotStride(fromIndex: number, layouts: ItemLayout[]): number {
+  "worklet";
+  const count = layouts.length;
+  const fromLayout = layouts[fromIndex];
+  if (!fromLayout || count <= 1) {
+    return fromLayout ? fromLayout.height : 0;
+  }
+
+  if (fromIndex < count - 1) {
+    const nextLayout = layouts[fromIndex + 1];
+    if (nextLayout) {
+      return nextLayout.y - fromLayout.y;
+    }
+  }
+
+  const prevLayout = layouts[fromIndex - 1];
+  if (prevLayout) {
+    const gap = fromLayout.y - (prevLayout.y + prevLayout.height);
+    return fromLayout.height + gap;
+  }
+
+  return fromLayout.height;
+}
+
+export function computeItemShift(
+  index: number,
+  fromIndex: number,
+  targetIndex: number,
+  layouts: ItemLayout[]
+): number {
+  "worklet";
+  if (fromIndex < 0 || targetIndex < 0 || fromIndex === targetIndex || index === fromIndex) {
+    return 0;
+  }
+
+  const stride = getSlotStride(fromIndex, layouts);
+  if (fromIndex < targetIndex && index > fromIndex && index <= targetIndex) {
+    return -stride;
+  }
+  if (fromIndex > targetIndex && index >= targetIndex && index < fromIndex) {
+    return stride;
+  }
+  return 0;
+}
+
+export function computeDropTranslateY(
+  fromIndex: number,
+  targetIndex: number,
+  layouts: ItemLayout[]
+): number {
+  "worklet";
+  if (fromIndex === targetIndex || layouts.length === 0) {
+    return 0;
+  }
+
+  const fromLayout = layouts[fromIndex];
+  const targetLayout = layouts[targetIndex];
+  if (!fromLayout || !targetLayout) {
+    return 0;
+  }
+
+  if (targetIndex > fromIndex) {
+    return targetLayout.y + targetLayout.height - fromLayout.height - fromLayout.y;
+  }
+
+  return targetLayout.y - fromLayout.y;
+}
+
+export function reorderArray<T>(data: T[], from: number, to: number): T[] {
+  const count = data.length;
+  if (count === 0) {
+    return [];
+  }
+
+  const clampedFrom = clampIndex(from, count);
+  const clampedTo = clampIndex(to, count);
+  const copy = [...data];
+
+  if (clampedFrom === clampedTo) {
+    return copy;
+  }
+
+  const [moved] = copy.splice(clampedFrom, 1);
+  copy.splice(clampedTo, 0, moved);
+  return copy;
+}
+
+interface ReorderableRowProps {
+  index: number;
+  activeIndexSV: SharedValue<number>;
+  targetIndexSV: SharedValue<number>;
+  dragTranslationYSV: SharedValue<number>;
+  activeScaleSV: SharedValue<number>;
+  itemLayoutsSV: SharedValue<ItemLayout[]>;
+  springConfig: WithSpringConfig;
+  onMeasureLayout: (index: number, layout: ItemLayout) => void;
+  children: React.ReactNode;
+}
+
+const ReorderableRow = React.memo(function ReorderableRow({
+  index,
+  activeIndexSV,
+  targetIndexSV,
+  dragTranslationYSV,
+  activeScaleSV,
+  itemLayoutsSV,
+  springConfig,
+  onMeasureLayout,
+  children,
+}: ReorderableRowProps) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const activeIdx = activeIndexSV.value;
+    if (activeIdx === -1) {
+      return {
+        transform: [{ translateY: 0 }, { scale: 1 }],
+        zIndex: 0,
+        elevation: 0,
+      };
+    }
+
+    if (index === activeIdx) {
+      return {
+        transform: [
+          { translateY: dragTranslationYSV.value },
+          { scale: activeScaleSV.value },
+        ],
+        zIndex: 100,
+        elevation: 6,
+      };
+    }
+
+    const shift = computeItemShift(
+      index,
+      activeIdx,
+      targetIndexSV.value,
+      itemLayoutsSV.value
+    );
+    return {
+      transform: [{ translateY: withSpring(shift, springConfig) }, { scale: 1 }],
+      zIndex: 0,
+      elevation: 0,
+    };
+  }, [index, springConfig]);
+
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      onMeasureLayout(index, { y, height });
+    },
+    [index, onMeasureLayout]
+  );
+
+  return (
+    <Animated.View
+      testID={`reorderable-item-${index}`}
+      onLayout={handleLayout}
+      style={animatedStyle}
+    >
+      {children}
+    </Animated.View>
+  );
+});
+
+function renderOptionalComponent(
+  ComponentOrNode?: React.ReactNode | React.ComponentType<unknown> | null
+): React.ReactNode {
+  if (!ComponentOrNode) {
+    return null;
+  }
+  if (typeof ComponentOrNode === "function") {
+    const Component = ComponentOrNode;
+    return <Component />;
+  }
+  return ComponentOrNode;
+}
+
+function ReorderableListInner<T>(
+  {
+    data,
+    keyExtractor,
+    renderItem,
+    onDragBegin,
+    onDragEnd,
+    animationConfig = REORDER_SPRING_CONFIG,
+    activeScale = DEFAULT_ACTIVE_SCALE,
+    hapticsEnabled = true,
+    contentContainerStyle,
+    style,
+    ListHeaderComponent,
+    ListFooterComponent,
+    onScrollOffsetChange,
+    onScroll,
+    onContentSizeChange,
+    scrollEventThrottle = 16,
+    keyboardShouldPersistTaps,
+    showsVerticalScrollIndicator,
+    scrollEnabled = true,
+    testID,
+  }: ReorderableListProps<T>,
+  ref: React.ForwardedRef<ReorderableListRef>
+) {
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const itemLayoutsRef = useRef<ItemLayout[]>([]);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const onDragEndRef = useRef(onDragEnd);
+  onDragEndRef.current = onDragEnd;
+  const pendingCommitRef = useRef(false);
+  const fallbackResetFrameRef = useRef<number | null>(null);
+
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+
+  const activeIndexSV = useSharedValue(-1);
+  const targetIndexSV = useSharedValue(-1);
+  const dragTranslationYSV = useSharedValue(0);
+  const activeScaleSV = useSharedValue(1);
+  const isDragArmedSV = useSharedValue(false);
+  const isDroppingSV = useSharedValue(false);
+  const itemLayoutsSV = useSharedValue<ItemLayout[]>([]);
+  const panStartTranslationYSV = useSharedValue(0);
+  const scrollOffsetSV = useSharedValue(0);
+  const scrollStartOffsetSV = useSharedValue(0);
+
+  const resetSharedValues = useCallback(() => {
+    activeIndexSV.value = -1;
+    targetIndexSV.value = -1;
+    dragTranslationYSV.value = 0;
+    activeScaleSV.value = 1;
+    isDragArmedSV.value = false;
+    isDroppingSV.value = false;
+    panStartTranslationYSV.value = 0;
+  }, [
+    activeIndexSV,
+    targetIndexSV,
+    dragTranslationYSV,
+    activeScaleSV,
+    isDragArmedSV,
+    isDroppingSV,
+    panStartTranslationYSV,
+  ]);
+
+  const clearFallbackReset = useCallback(() => {
+    if (fallbackResetFrameRef.current !== null) {
+      cancelAnimationFrame(fallbackResetFrameRef.current);
+      fallbackResetFrameRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearFallbackReset();
+    };
+  }, [clearFallbackReset]);
+
+  const orderSignature = useMemo(
+    () => data.map((item, idx) => keyExtractor(item, idx)).join("\u0000"),
+    [data, keyExtractor]
+  );
+
+  // Atomically reset per-item UI-thread transforms in the same commit phase
+  // that React applies the newly reordered `data` array—eliminating Fabric's
+  // post-drop double-offset flicker and disappearing-row race.
+  useLayoutEffect(() => {
+    if (pendingCommitRef.current) {
+      pendingCommitRef.current = false;
+      clearFallbackReset();
+      resetSharedValues();
+    }
+    if (itemLayoutsRef.current.length > data.length) {
+      const trimmed = itemLayoutsRef.current.slice(0, data.length);
+      itemLayoutsRef.current = trimmed;
+      itemLayoutsSV.value = trimmed;
+    }
+  }, [orderSignature, data.length, clearFallbackReset, resetSharedValues, itemLayoutsSV]);
+
+  const handleMeasureLayout = useCallback(
+    (index: number, layout: ItemLayout) => {
+      const next = itemLayoutsRef.current.slice();
+      next[index] = layout;
+      itemLayoutsRef.current = next;
+      itemLayoutsSV.value = next;
+    },
+    [itemLayoutsSV]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToEnd: (options) => {
+        scrollViewRef.current?.scrollToEnd(options);
+      },
+      scrollToOffset: ({ offset, animated = true }) => {
+        scrollViewRef.current?.scrollTo({ y: Math.max(0, offset), animated });
+      },
+      scrollToIndex: ({ index, animated = true, viewOffset = 0 }) => {
+        const layout = itemLayoutsRef.current[index];
+        if (layout) {
+          scrollViewRef.current?.scrollTo({
+            y: Math.max(0, layout.y - viewOffset),
+            animated,
+          });
+        } else {
+          scrollViewRef.current?.scrollToEnd({ animated });
+        }
+      },
+    }),
+    []
+  );
+
+  const handleDropSettled = useCallback(
+    (from: number, to: number) => {
+      const currentData = dataRef.current;
+      const nextData = reorderArray(currentData, from, to);
+
+      if (from === to) {
+        resetSharedValues();
+        setActiveKey(null);
+        onDragEndRef.current({ data: nextData, from, to });
+        return;
+      }
+
+      pendingCommitRef.current = true;
+      setActiveKey(null);
+      onDragEndRef.current({ data: nextData, from, to });
+
+      // Safety fallback if the parent ignores onDragEnd and does not update `data`
+      clearFallbackReset();
+      fallbackResetFrameRef.current = requestAnimationFrame(() => {
+        if (pendingCommitRef.current) {
+          pendingCommitRef.current = false;
+          resetSharedValues();
+        }
+        fallbackResetFrameRef.current = null;
+      });
+    },
+    [clearFallbackReset, resetSharedValues]
+  );
+
+  const startDrag = useCallback(
+    (index: number) => {
+      const currentData = dataRef.current;
+      if (
+        currentData.length <= 1 ||
+        index < 0 ||
+        index >= currentData.length ||
+        isDroppingSV.value ||
+        activeIndexSV.value !== -1
+      ) {
+        return;
+      }
+
+      activeIndexSV.value = index;
+      targetIndexSV.value = index;
+      dragTranslationYSV.value = 0;
+      panStartTranslationYSV.value = 0;
+      scrollStartOffsetSV.value = scrollOffsetSV.value;
+      isDragArmedSV.value = true;
+      activeScaleSV.value = withSpring(activeScale, animationConfig);
+
+      setActiveKey(keyExtractor(currentData[index], index));
+
+      if (hapticsEnabled) {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+
+      onDragBegin?.(index);
+    },
+    [
+      activeIndexSV,
+      targetIndexSV,
+      dragTranslationYSV,
+      panStartTranslationYSV,
+      scrollStartOffsetSV,
+      scrollOffsetSV,
+      isDragArmedSV,
+      isDroppingSV,
+      activeScaleSV,
+      activeScale,
+      animationConfig,
+      keyExtractor,
+      hapticsEnabled,
+      onDragBegin,
+    ]
+  );
+
+  const finishDragWorklet = useCallback(() => {
+    "worklet";
+    if (activeIndexSV.value === -1 || isDroppingSV.value) {
+      return;
+    }
+
+    isDroppingSV.value = true;
+    isDragArmedSV.value = false;
+
+    const from = activeIndexSV.value;
+    const to = targetIndexSV.value >= 0 ? targetIndexSV.value : from;
+    const dropY = computeDropTranslateY(from, to, itemLayoutsSV.value);
+
+    activeScaleSV.value = withSpring(1, animationConfig);
+    dragTranslationYSV.value = withSpring(dropY, animationConfig, () => {
+      runOnJS(handleDropSettled)(from, to);
+    });
+  }, [
+    activeIndexSV,
+    isDroppingSV,
+    isDragArmedSV,
+    targetIndexSV,
+    itemLayoutsSV,
+    activeScaleSV,
+    dragTranslationYSV,
+    animationConfig,
+    handleDropSettled,
+  ]);
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .withTestId(testID ? `${testID}-pan` : "reorderable-list-pan")
+        .manualActivation(true)
+        .onTouchesMove((_event, stateManager) => {
+          "worklet";
+          if (isDragArmedSV.value && !isDroppingSV.value) {
+            stateManager.activate();
+          }
+        })
+        .onStart((event) => {
+          "worklet";
+          panStartTranslationYSV.value = event.translationY;
+        })
+        .onUpdate((event) => {
+          "worklet";
+          if (activeIndexSV.value === -1 || isDroppingSV.value) {
+            return;
+          }
+          const deltaY =
+            event.translationY -
+            panStartTranslationYSV.value +
+            (scrollOffsetSV.value - scrollStartOffsetSV.value);
+          dragTranslationYSV.value = deltaY;
+          const nextTarget = computeTargetIndex(
+            activeIndexSV.value,
+            deltaY,
+            itemLayoutsSV.value
+          );
+          if (nextTarget !== targetIndexSV.value) {
+            targetIndexSV.value = nextTarget;
+          }
+        })
+        .onEnd(() => {
+          "worklet";
+          finishDragWorklet();
+        })
+        .onTouchesUp(() => {
+          "worklet";
+          if (isDragArmedSV.value && activeIndexSV.value !== -1 && !isDroppingSV.value) {
+            finishDragWorklet();
+          }
+        })
+        .onTouchesCancelled(() => {
+          "worklet";
+          if (isDragArmedSV.value && activeIndexSV.value !== -1 && !isDroppingSV.value) {
+            finishDragWorklet();
+          }
+        }),
+    [
+      testID,
+      isDragArmedSV,
+      isDroppingSV,
+      panStartTranslationYSV,
+      activeIndexSV,
+      scrollOffsetSV,
+      scrollStartOffsetSV,
+      dragTranslationYSV,
+      itemLayoutsSV,
+      targetIndexSV,
+      finishDragWorklet,
+    ]
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetY = event.nativeEvent.contentOffset.y;
+      scrollOffsetSV.value = offsetY;
+      onScrollOffsetChange?.(offsetY);
+      onScroll?.(event);
+    },
+    [scrollOffsetSV, onScrollOffsetChange, onScroll]
+  );
+
+  const isDragging = activeKey !== null;
+
+  return (
+    <GestureDetector gesture={panGesture}>
+      <View style={[styles.container, style]}>
+        <ScrollView
+          ref={scrollViewRef}
+          testID={testID}
+          contentContainerStyle={contentContainerStyle}
+          onScroll={handleScroll}
+          onContentSizeChange={onContentSizeChange}
+          scrollEventThrottle={scrollEventThrottle}
+          keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+          showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          scrollEnabled={scrollEnabled && !isDragging}
+        >
+          {renderOptionalComponent(ListHeaderComponent)}
+          <View style={styles.listBody}>
+            {data.map((item, index) => {
+              const key = keyExtractor(item, index);
+              const isActive = activeKey === key;
+              return (
+                <ReorderableRow
+                  key={key}
+                  index={index}
+                  activeIndexSV={activeIndexSV}
+                  targetIndexSV={targetIndexSV}
+                  dragTranslationYSV={dragTranslationYSV}
+                  activeScaleSV={activeScaleSV}
+                  itemLayoutsSV={itemLayoutsSV}
+                  springConfig={animationConfig}
+                  onMeasureLayout={handleMeasureLayout}
+                >
+                  {renderItem({
+                    item,
+                    index,
+                    getIndex: () => index,
+                    drag: () => startDrag(index),
+                    isActive,
+                  })}
+                </ReorderableRow>
+              );
+            })}
+          </View>
+          {renderOptionalComponent(ListFooterComponent)}
+        </ScrollView>
+      </View>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  listBody: {
+    position: "relative",
+  },
+});
+
+const ReorderableList = React.forwardRef(ReorderableListInner) as <T>(
+  props: ReorderableListProps<T> & { ref?: React.Ref<ReorderableListRef> }
+) => React.ReactElement;
+
+export default ReorderableList;
