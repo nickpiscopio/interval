@@ -4,6 +4,7 @@ import { Share, StyleSheet, Modal } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AwardsScreen from "../AwardsScreen";
 import { saveUserStats, saveBadgeTimestamps, DEFAULT_USER_STATS } from "../../services/badgeService";
+import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
@@ -352,4 +353,104 @@ describe("AwardsScreen", () => {
       insetsSpy.mockRestore();
     }
   });
+
+  it("shares app invite using centralized Play Store link with localized title, no duplicate url prop, and no iOS placeholder URL", async () => {
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.dismissedAction,
+    });
+
+    try {
+      const { getByTestId } = render(
+        <AwardsScreen navigation={{} as any} route={{} as any} />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("awards-invite-banner")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("awards-invite-banner"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+      expect(payload.title).toBe("Join me on Interval");
+      expect("url" in payload).toBe(false);
+
+      const message = payload.message as string;
+      expect(message).toContain(
+        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      );
+      expect(message).not.toContain("[missing");
+      expect(message).not.toContain("apps.apple.com");
+    } finally {
+      shareSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    ["en", "First Step Hero", " (🔥 5-Day Streak!)"],
+    ["es", "Héroe del Primer Paso", " (🔥 ¡Racha de 5 Días!)"],
+    ["fr", "Héros du Premier Pas", " (🔥 Série de 5 Jours !)"],
+  ])(
+    "shares unlocked badge in %s locale with localized streak suffix and no placeholder iOS URL",
+    async (locale, localizedBadgeName, expectedStreakSuffix) => {
+      const originalLocale = getLocale();
+      setLocale(locale);
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        totalWorkouts: 5,
+        totalSeconds: 1800,
+        currentStreak: 5,
+        longestStreak: 5,
+        unlockedBadgeIds: ["first_step_hero"],
+        totalShares: 0,
+      });
+
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.dismissedAction,
+      });
+
+      try {
+        const { getByText, getByTestId } = render(
+          <AwardsScreen navigation={{} as any} route={{} as any} />
+        );
+
+        await waitFor(() => {
+          expect(getByText(localizedBadgeName)).toBeTruthy();
+        });
+
+        fireEvent.press(getByText(localizedBadgeName));
+
+        await waitFor(() => {
+          expect(getByTestId("awards-modal-share-btn")).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId("awards-modal-share-btn"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+        expect(payload.title).toBe(localizedBadgeName);
+        expect("url" in payload).toBe(false);
+
+        const message = payload.message as string;
+        expect(message).toContain(expectedStreakSuffix);
+        if (locale !== "en") {
+          expect(message).not.toContain("-Day Streak!");
+        }
+        expect(message).toContain(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        );
+        expect(message).not.toContain("[missing");
+        expect(message).not.toContain("apps.apple.com");
+      } finally {
+        setLocale(originalLocale);
+        shareSpy.mockRestore();
+      }
+    }
+  );
 });

@@ -387,7 +387,34 @@ describe("SelectTimerScreen", () => {
     expect(queryByTestId("btn-header-done-reorder")).toBeNull();
   });
 
-  it("shares selected timer from contextual header", async () => {
+  it("shares selected timer from contextual header with localized title, placeholder-free message, no iOS placeholder URL, and no duplicate url prop", async () => {
+    const customTimer = {
+      id: "timer-share-1",
+      name: "Morning Mobility",
+      rounds: 1,
+      createdAt: 1700000000000,
+      isAiGenerated: false,
+      intervals: [
+        {
+          id: "i1",
+          name: "Tibialis Raises",
+          duration: 45,
+          color: "#10B981",
+          sound: "beep_2",
+          exerciseId: "tibialis_raises",
+        },
+        {
+          id: "i2",
+          name: "Rest",
+          duration: 15,
+          color: "#3B82F6",
+          sound: "none",
+        },
+      ],
+    };
+    await AsyncStorage.setItem("@hiit_initialized", "true");
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([customTimer]));
+
     const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
       action: Share.sharedAction,
       activityType: "com.apple.UIKit.activity.PostToTwitter",
@@ -398,16 +425,34 @@ describe("SelectTimerScreen", () => {
     );
 
     await waitFor(() => {
-      expect(getByText(DEFAULT_AI_TIMERS[0].name)).toBeTruthy();
+      expect(getByText("Morning Mobility")).toBeTruthy();
     }, { timeout: 3500 });
 
-    const firstCard = getByTestId(`timer-card-${DEFAULT_AI_TIMERS[0].id}`);
+    const firstCard = getByTestId("timer-card-timer-share-1");
     fireEvent(firstCard, "longPress");
 
     const headerShareBtn = getByTestId("btn-header-share");
     fireEvent.press(headerShareBtn);
 
-    expect(shareSpy).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(shareSpy).toHaveBeenCalledTimes(1);
+    });
+
+    const sharePayload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+    expect(sharePayload.title).toBe("Share Timer: Morning Mobility");
+    expect("url" in sharePayload).toBe(false);
+    expect(typeof sharePayload.message).toBe("string");
+
+    const message = sharePayload.message as string;
+    expect(message).toContain("Morning Mobility");
+    expect(message).toContain("1 round");
+    expect(message).toContain("1m");
+    expect(message).toContain(
+      "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+    );
+    expect(message).toContain("interval://import?timer=");
+    expect(message).not.toContain("[missing");
+    expect(message).not.toContain("apps.apple.com");
   });
 
   it("deletes selected timer via header delete action", async () => {

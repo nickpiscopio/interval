@@ -19,7 +19,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 
 import { RootStackScreenProps } from "../types";
-import { encodeBase64 } from "../utils/base64";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
+import {
+  buildBadgeShareMessage,
+  buildPostWorkoutShareMessage,
+} from "../utils/timerSharing";
 import { recordWorkoutCompletion, recordShare, getUserStats } from "../services/badgeService";
 import { getMotivationalCompletionMessage } from "../services/motivationalMessageService";
 import { logEvent } from "../services/analyticsService";
@@ -33,8 +37,6 @@ import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
 
-const APP_STORE_LINK = "https://apps.apple.com/app/interval-hiit-timer/id12345678";
-const PLAY_STORE_LINK = "https://play.google.com/store/apps/details?id=com.plyonest.interval";
 const MAX_MODAL_WIDTH = 340;
 
 export default function CompletionScreen({
@@ -131,38 +133,11 @@ export default function CompletionScreen({
   // Handle native sharing triggers
   async function handleShare() {
     try {
-      const sharePayload = {
-        name: timer.name,
-        rounds: timer.rounds,
-        isAiGenerated: timer.isAiGenerated,
-        intervals: timer.intervals.map((int) => ({
-          name: int.name,
-          duration: int.duration,
-          color: int.color,
-          exerciseId: int.exerciseId,
-          sound: int.sound,
-        })),
-      };
-
-      const base64Data = encodeBase64(JSON.stringify(sharePayload));
-      const deepLink = `interval://import?data=${base64Data}`;
-
-      const streakText = userStats && userStats.currentStreak > 0
-        ? t("completion.shareStreakText", { streak: userStats.currentStreak })
-        : "";
-      const badgeText = newlyUnlockedBadges.length > 0
-        ? t("completion.shareBadgeText", { badges: newlyUnlockedBadges.map(b => b.name).join(", ") })
-        : "";
-
-      const shareMessage = t("completion.shareMessage", {
-        name: timer.name,
-        rounds: timer.rounds,
-        duration: formatTime(displaySeconds),
-        streakText,
-        badgeText,
-        appStoreLink: APP_STORE_LINK,
-        playStoreLink: PLAY_STORE_LINK,
-        deepLink,
+      const shareMessage = buildPostWorkoutShareMessage({
+        timer,
+        durationSeconds: displaySeconds,
+        currentStreak: userStats?.currentStreak,
+        newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
       });
 
       const result = await Share.share({
@@ -198,13 +173,10 @@ export default function CompletionScreen({
 
   async function handleShareBadge(badge: Badge) {
     try {
-      const streakText = userStats && userStats.currentStreak > 0 ? ` (🔥 ${userStats.currentStreak}-Day Streak!)` : "";
-      const message = t("completion.shareBadgeMessage", {
+      const message = buildBadgeShareMessage({
         name: badge.name,
-        streakText,
         description: badge.description,
-        appStoreLink: APP_STORE_LINK,
-        playStoreLink: PLAY_STORE_LINK,
+        currentStreak: userStats?.currentStreak,
       });
 
       const result = await Share.share({
