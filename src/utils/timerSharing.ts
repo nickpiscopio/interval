@@ -109,6 +109,34 @@ export function decodeSharedTimer(encodedData: string): Timer | undefined {
   }
 }
 
+export function extractSharedTimerParam(rawQuery: string): string | undefined {
+  if (!rawQuery || typeof rawQuery !== "string") {
+    return undefined;
+  }
+
+  const withoutHash = rawQuery.split("#")[0];
+  const params = withoutHash.split("&");
+  let legacyData: string | undefined;
+  let legacyShort: string | undefined;
+
+  for (const param of params) {
+    const eqIndex = param.indexOf("=");
+    if (eqIndex === -1) continue;
+    const key = param.slice(0, eqIndex);
+    const value = param.slice(eqIndex + 1);
+    if (key === "timer") {
+      return value;
+    }
+    if (key === "data" && legacyData === undefined) {
+      legacyData = value;
+    } else if (key === "t" && legacyShort === undefined) {
+      legacyShort = value;
+    }
+  }
+
+  return legacyData ?? legacyShort;
+}
+
 export function parseSharedTimerDeepLink(url: string): Timer | undefined {
   if (!url || typeof url !== "string") {
     return undefined;
@@ -119,20 +147,8 @@ export function parseSharedTimerDeepLink(url: string): Timer | undefined {
     return undefined;
   }
 
-  const queryString = url.slice(queryIndex + 1);
-  const params = queryString.split("&");
-
-  for (const param of params) {
-    const eqIndex = param.indexOf("=");
-    if (eqIndex === -1) continue;
-    const key = param.slice(0, eqIndex);
-    const value = param.slice(eqIndex + 1);
-    if (key === "timer" || key === "data" || key === "t") {
-      return decodeSharedTimer(value);
-    }
-  }
-
-  return undefined;
+  const rawParam = extractSharedTimerParam(url.slice(queryIndex + 1));
+  return rawParam !== undefined ? decodeSharedTimer(rawParam) : undefined;
 }
 
 export function calculateTimerTotalSeconds(timer: Timer): number {

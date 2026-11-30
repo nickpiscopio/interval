@@ -102,7 +102,9 @@ export default function CreateTimerScreen({
       setIsAiGenerated(
         Boolean(
           editTimer.isAiGenerated ||
-            (typeof editTimer.id === "string" && editTimer.id.startsWith("ai_"))
+            (typeof editTimer.id === "string" &&
+              editTimer.id.startsWith("ai_") &&
+              !editTimer.id.startsWith("ai_shared_"))
         )
       );
       const rawIntervals = Array.isArray(editTimer.intervals)
@@ -560,7 +562,7 @@ export default function CreateTimerScreen({
         {isReorderMode ? (
           <View
             testID="interval-reorder-header"
-            style={[styles.header, { paddingTop: Math.max(insets.top, 16) + Spacing.xs }]}
+            style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}
           >
             <TouchableOpacity
               testID="btn-close-reorder"
@@ -568,7 +570,6 @@ export default function CreateTimerScreen({
               activeOpacity={0.6}
               onPress={exitReorderMode}
               style={styles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons name="close" size={26} color={Colors.textScale.primary} />
             </TouchableOpacity>
@@ -588,7 +589,7 @@ export default function CreateTimerScreen({
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) + Spacing.xs }]}>
+          <View style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}>
             <TouchableOpacity
               testID="header-back-button"
               accessibilityLabel={t("common.back", { defaultValue: "Back" })}
@@ -626,7 +627,6 @@ export default function CreateTimerScreen({
                   style={styles.reorderIntervalsButton}
                   onPress={enterReorderMode}
                   activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <MaterialIcons name="swap-vert" size={22} color={Colors.textScale.primary} />
                 </TouchableOpacity>
@@ -889,6 +889,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   reorderIntervalsButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
   },

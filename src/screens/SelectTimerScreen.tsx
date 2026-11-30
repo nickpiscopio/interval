@@ -435,7 +435,6 @@ export default function SelectTimerScreen({
             keyExtractor={(item) => item.id}
             animationConfig={REORDER_SPRING_CONFIG}
             activeScale={1.03}
-            extraData={{ selectedTimerIds, isReorderMode, isSelectionActive }}
             onDragEnd={({ data }) => {
               setTimers(data);
               AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(

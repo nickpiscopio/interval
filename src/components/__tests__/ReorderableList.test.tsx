@@ -302,11 +302,13 @@ describe("ReorderableList component", () => {
       expect(getByText("Warmup:active")).toBeTruthy();
       expect(getByTestId("reorder-list").props.scrollEnabled).toBe(false);
 
-      // Active row gets elevated zIndex and active scale
+      // Active row gets elevated zIndex, floating shadow, and active scale
       const activeRowStyle = StyleSheet.flatten(
         getByTestId("reorderable-item-0").props.style
       );
       expect(activeRowStyle.zIndex).toBe(100);
+      expect(activeRowStyle.elevation).toBe(6);
+      expect(activeRowStyle.shadowOpacity).toBe(0.1);
 
       // Drag down past index 1 and 2 (stride 68 * 2 = 136, use 150)
       act(() => {
@@ -349,6 +351,8 @@ describe("ReorderableList component", () => {
         getByTestId("reorderable-item-0").props.style
       );
       expect(settledRowStyle.zIndex).toBe(0);
+      expect(settledRowStyle.elevation).toBe(0);
+      expect(settledRowStyle.shadowOpacity).toBe(0);
       expect(settledRowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
     });
 

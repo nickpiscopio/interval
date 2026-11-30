@@ -17,6 +17,7 @@ import { recordNonFatalError } from "../services/crashlyticsService";
 import {
   calculateTimerTotalSeconds,
   decodeSharedTimer,
+  extractSharedTimerParam,
 } from "../utils/timerSharing";
 
 function parseSharedTimerParam(rawData: string): Timer | undefined {
@@ -39,30 +40,6 @@ function parseSharedTimerParam(rawData: string): Timer | undefined {
   recordNonFatalError(error, "deepLink.parseSharedTimer");
   console.warn("Failed to parse shared timer:", error);
   return undefined;
-}
-
-function extractSharedTimerQueryParam(rawQuery: string): string | undefined {
-  const withoutHash = rawQuery.split("#")[0];
-  const params = withoutHash.split("&");
-  let legacyData: string | undefined;
-  let legacyShort: string | undefined;
-
-  for (const param of params) {
-    const eqIndex = param.indexOf("=");
-    if (eqIndex === -1) continue;
-    const key = param.slice(0, eqIndex);
-    const value = param.slice(eqIndex + 1);
-    if (key === "timer") {
-      return value;
-    }
-    if (key === "data" && legacyData === undefined) {
-      legacyData = value;
-    } else if (key === "t" && legacyShort === undefined) {
-      legacyShort = value;
-    }
-  }
-
-  return legacyData ?? legacyShort;
 }
 
 const linking: LinkingOptions<RootStackParamList> = {
@@ -93,7 +70,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     const normalizedPathname = rawPathname.replace(/^\/+|\/+$/g, "");
     if (normalizedPathname === "import" && queryParts.length > 0) {
       const rawQuery = queryParts.join("?");
-      const rawParam = extractSharedTimerQueryParam(rawQuery);
+      const rawParam = extractSharedTimerParam(rawQuery);
       if (rawParam !== undefined) {
         const timer = parseSharedTimerParam(rawParam);
         return {

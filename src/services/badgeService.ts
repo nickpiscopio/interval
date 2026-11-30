@@ -184,7 +184,10 @@ export async function recordWorkoutCompletion(
   const totalWorkouts = stats.totalWorkouts + 1;
   const totalSeconds = stats.totalSeconds + workoutSeconds;
   const totalIntervals = stats.totalIntervals + timer.intervals.length * timer.rounds;
-  const isImportedTimer = Boolean(timer.id.startsWith("ai_") && !timer.createdAt);
+  const isImportedTimer = Boolean(
+    timer.id.startsWith("ai_shared_") ||
+      (timer.id.startsWith("ai_") && !timer.createdAt)
+  );
   const importedSharedWorkouts = stats.importedSharedWorkouts + (isImportedTimer ? 1 : 0);
 
   // Corrective calculations

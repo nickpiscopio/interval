@@ -20,7 +20,7 @@ import Animated, {
   withSpring,
   WithSpringConfig,
 } from "react-native-reanimated";
-import { REORDER_SPRING_CONFIG } from "../constants/Spacing";
+import { REORDER_SPRING_CONFIG, SHADOWS } from "../constants/Spacing";
 
 export interface ItemLayout {
   y: number;
@@ -56,7 +56,6 @@ export interface ReorderableListProps<T> {
   animationConfig?: WithSpringConfig;
   activeScale?: number;
   hapticsEnabled?: boolean;
-  extraData?: unknown;
   contentContainerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
   ListHeaderComponent?: React.ReactNode | React.ComponentType<unknown> | null;
@@ -217,6 +216,7 @@ interface ReorderableRowProps {
   targetIndexSV: SharedValue<number>;
   dragTranslationYSV: SharedValue<number>;
   activeScaleSV: SharedValue<number>;
+  activeProgressSV: SharedValue<number>;
   itemLayoutsSV: SharedValue<ItemLayout[]>;
   springConfig: WithSpringConfig;
   onMeasureLayout: (index: number, layout: ItemLayout) => void;
@@ -229,6 +229,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
   targetIndexSV,
   dragTranslationYSV,
   activeScaleSV,
+  activeProgressSV,
   itemLayoutsSV,
   springConfig,
   onMeasureLayout,
@@ -241,17 +242,20 @@ const ReorderableRow = React.memo(function ReorderableRow({
         transform: [{ translateY: 0 }, { scale: 1 }],
         zIndex: 0,
         elevation: 0,
+        shadowOpacity: 0,
       };
     }
 
     if (index === activeIdx) {
+      const progress = activeProgressSV.value;
       return {
         transform: [
           { translateY: dragTranslationYSV.value },
           { scale: activeScaleSV.value },
         ],
         zIndex: 100,
-        elevation: 6,
+        elevation: progress * SHADOWS.floating.elevation,
+        shadowOpacity: progress * SHADOWS.floating.shadowOpacity,
       };
     }
 
@@ -265,6 +269,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
       transform: [{ translateY: withSpring(shift, springConfig) }, { scale: 1 }],
       zIndex: 0,
       elevation: 0,
+      shadowOpacity: 0,
     };
   }, [index, springConfig]);
 
@@ -280,7 +285,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
     <Animated.View
       testID={`reorderable-item-${index}`}
       onLayout={handleLayout}
-      style={animatedStyle}
+      style={[styles.row, animatedStyle]}
     >
       {children}
     </Animated.View>
@@ -340,6 +345,7 @@ function ReorderableListInner<T>(
   const targetIndexSV = useSharedValue(-1);
   const dragTranslationYSV = useSharedValue(0);
   const activeScaleSV = useSharedValue(1);
+  const activeProgressSV = useSharedValue(0);
   const isDragArmedSV = useSharedValue(false);
   const isDroppingSV = useSharedValue(false);
   const itemLayoutsSV = useSharedValue<ItemLayout[]>([]);
@@ -352,6 +358,7 @@ function ReorderableListInner<T>(
     targetIndexSV.value = -1;
     dragTranslationYSV.value = 0;
     activeScaleSV.value = 1;
+    activeProgressSV.value = 0;
     isDragArmedSV.value = false;
     isDroppingSV.value = false;
     panStartTranslationYSV.value = 0;
@@ -360,6 +367,7 @@ function ReorderableListInner<T>(
     targetIndexSV,
     dragTranslationYSV,
     activeScaleSV,
+    activeProgressSV,
     isDragArmedSV,
     isDroppingSV,
     panStartTranslationYSV,
@@ -482,6 +490,7 @@ function ReorderableListInner<T>(
       scrollStartOffsetSV.value = scrollOffsetSV.value;
       isDragArmedSV.value = true;
       activeScaleSV.value = withSpring(activeScale, animationConfig);
+      activeProgressSV.value = withSpring(1, animationConfig);
 
       setActiveKey(keyExtractor(currentData[index], index));
 
@@ -501,6 +510,7 @@ function ReorderableListInner<T>(
       isDragArmedSV,
       isDroppingSV,
       activeScaleSV,
+      activeProgressSV,
       activeScale,
       animationConfig,
       keyExtractor,
@@ -523,6 +533,7 @@ function ReorderableListInner<T>(
     const dropY = computeDropTranslateY(from, to, itemLayoutsSV.value);
 
     activeScaleSV.value = withSpring(1, animationConfig);
+    activeProgressSV.value = withSpring(0, animationConfig);
     dragTranslationYSV.value = withSpring(dropY, animationConfig, () => {
       runOnJS(handleDropSettled)(from, to);
     });
@@ -533,6 +544,7 @@ function ReorderableListInner<T>(
     targetIndexSV,
     itemLayoutsSV,
     activeScaleSV,
+    activeProgressSV,
     dragTranslationYSV,
     animationConfig,
     handleDropSettled,
@@ -642,6 +654,7 @@ function ReorderableListInner<T>(
                   targetIndexSV={targetIndexSV}
                   dragTranslationYSV={dragTranslationYSV}
                   activeScaleSV={activeScaleSV}
+                  activeProgressSV={activeProgressSV}
                   itemLayoutsSV={itemLayoutsSV}
                   springConfig={animationConfig}
                   onMeasureLayout={handleMeasureLayout}
@@ -670,6 +683,11 @@ const styles = StyleSheet.create({
   },
   listBody: {
     position: "relative",
+  },
+  row: {
+    shadowColor: SHADOWS.floating.shadowColor,
+    shadowOffset: SHADOWS.floating.shadowOffset,
+    shadowRadius: SHADOWS.floating.shadowRadius,
   },
 });
 

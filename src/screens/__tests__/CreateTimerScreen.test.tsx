@@ -1009,4 +1009,68 @@ describe("CreateTimerScreen", () => {
     expect(getByText("Burpees")).toBeTruthy();
     expect(getByText("1m")).toBeTruthy();
   });
+
+  it("preserves isAiGenerated=false on non-AI shared Timers and isAiGenerated=true on AI shared Timers when starting or saving", async () => {
+    // 1. Non-AI shared Timer (id starts with ai_shared_, isAiGenerated omitted/false)
+    const nonAiSharedTimer: Timer = {
+      id: "ai_shared_1700000000_abc",
+      name: "Friend Custom Routine",
+      rounds: 2,
+      createdAt: 0,
+      intervals: [
+        { id: "s1", name: "Squats", duration: 30, color: INTERVAL_COLORS.green },
+      ],
+    };
+
+    const nonAiView = renderCreateTimerScreen({ timer: nonAiSharedTimer });
+
+    fireEvent.press(nonAiView.getByTestId("icon-play"));
+    const startedNonAi = (nonAiView.mockNavigation.navigate as jest.Mock).mock
+      .calls[0][1].timer as Timer;
+    expect(startedNonAi.isAiGenerated).toBeFalsy();
+
+    fireEvent.press(nonAiView.getByTestId("icon-save-outline"));
+    await waitFor(() => {
+      expect(nonAiView.mockNavigation.popToTop).toHaveBeenCalled();
+    });
+
+    const storedAfterNonAi: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(storedAfterNonAi).toHaveLength(1);
+    expect(storedAfterNonAi[0].isAiGenerated).toBeFalsy();
+    nonAiView.unmount();
+
+    // 2. AI-generated shared Timer (id starts with ai_shared_, isAiGenerated: true)
+    await AsyncStorage.clear();
+    const aiSharedTimer: Timer = {
+      id: "ai_shared_1700000001_xyz",
+      name: "Shared AI Routine",
+      rounds: 3,
+      createdAt: 0,
+      isAiGenerated: true,
+      intervals: [
+        { id: "s2", name: "Burpees", duration: 40, color: INTERVAL_COLORS.green },
+      ],
+    };
+
+    const aiView = renderCreateTimerScreen({ timer: aiSharedTimer });
+
+    fireEvent.press(aiView.getByTestId("icon-play"));
+    const startedAi = (aiView.mockNavigation.navigate as jest.Mock).mock
+      .calls[0][1].timer as Timer;
+    expect(startedAi.isAiGenerated).toBe(true);
+
+    fireEvent.press(aiView.getByTestId("icon-save-outline"));
+    await waitFor(() => {
+      expect(aiView.mockNavigation.popToTop).toHaveBeenCalled();
+    });
+
+    const storedAfterAi: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(storedAfterAi).toHaveLength(1);
+    expect(storedAfterAi[0].isAiGenerated).toBe(true);
+    aiView.unmount();
+  });
 });

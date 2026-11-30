@@ -197,6 +197,33 @@ describe("badgeService", () => {
     jest.useRealTimers();
   });
 
+  it("retains imported_gains achievement credit for saved imported Timers (ai_shared_ with non-zero createdAt) while not crediting saved AI-generated Timers", async () => {
+    const savedAiTimer: Timer = {
+      id: "ai_generated_456",
+      name: "Saved AI Routine",
+      rounds: 2,
+      createdAt: 1700000000000,
+      isAiGenerated: true,
+      intervals: [{ id: "1", name: "Burpees", duration: 30, color: "#10B981" }],
+    };
+
+    const aiResult = await recordWorkoutCompletion(savedAiTimer, 60);
+    expect(aiResult.stats.importedSharedWorkouts).toBe(0);
+    expect(aiResult.newlyUnlocked.some((b) => b.id === "imported_gains")).toBe(false);
+
+    const savedImportedTimer: Timer = {
+      id: "ai_shared_1700000000_xyz",
+      name: "Saved Shared Routine",
+      rounds: 2,
+      createdAt: 1700000000500,
+      intervals: [{ id: "1", name: "Pushups", duration: 30, color: "#3B82F6" }],
+    };
+
+    const importedResult = await recordWorkoutCompletion(savedImportedTimer, 60);
+    expect(importedResult.stats.importedSharedWorkouts).toBe(1);
+    expect(importedResult.newlyUnlocked.some((b) => b.id === "imported_gains")).toBe(true);
+  });
+
   it("records viral sharing via mail/copy and unlocks sharing badges", async () => {
     const shareResult1 = await recordShare("com.apple.UIKit.activity.Message");
     expect(shareResult1.stats.totalShares).toBe(1);

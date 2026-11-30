@@ -123,22 +123,26 @@ describe("timerSharing utility", () => {
       expect(decoded?.intervals[1].id).toBeTruthy();
     });
 
-    it("supports legacy ?data= and ?t= query parameters and raw unencoded Base64", () => {
+    it("supports legacy ?data= and ?t= query parameters, #hash stripping, and ?timer= precedence", () => {
       const rawBase64 = encodeBase64(
         JSON.stringify(serializeTimerForShare(sampleTimer))
       );
 
       const fromData = parseSharedTimerDeepLink(
-        `interval://import?data=${rawBase64}`
+        `interval://import?data=${rawBase64}#section`
       );
       const fromT = parseSharedTimerDeepLink(
-        `interval://import?t=${encodeURIComponent(rawBase64)}`
+        `interval://import?t=${encodeURIComponent(rawBase64)}#top`
+      );
+      const timerOverridesLegacy = parseSharedTimerDeepLink(
+        `interval://import?data=badpayload&timer=${encodeURIComponent(rawBase64)}`
       );
 
       expect(fromData?.name).toBe(sampleTimer.name);
       expect(fromData?.id.startsWith("ai_shared_")).toBe(true);
       expect(fromT?.name).toBe(sampleTimer.name);
       expect(fromT?.id.startsWith("ai_shared_")).toBe(true);
+      expect(timerOverridesLegacy?.name).toBe(sampleTimer.name);
     });
 
     it("returns undefined for malformed or incomplete payloads without throwing", () => {
