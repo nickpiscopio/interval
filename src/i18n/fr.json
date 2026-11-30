@@ -66,6 +66,8 @@
     "rounds": "Tours",
     "intervals": "Intervalles",
     "addInterval": "Ajouter un Intervalle",
+    "reorderTitle": "Réorganiser les Intervalles",
+    "doneReorder": "Terminé",
     "addFromLibrary": "Ajouter un Exercice",
     "intervalNameLabel": "Nom",
     "nameLabel": "Nom",

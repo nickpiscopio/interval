@@ -1,5 +1,6 @@
 import React from "react";
 import { FlatList, StyleSheet } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
@@ -21,12 +22,14 @@ function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
   };
 
   const utils = render(
-    <AlertProvider>
-      <CreateTimerScreen
-        navigation={mockNavigation}
-        route={(routeParams ? { params: routeParams } : {}) as any}
-      />
-    </AlertProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AlertProvider>
+        <CreateTimerScreen
+          navigation={mockNavigation}
+          route={(routeParams ? { params: routeParams } : {}) as any}
+        />
+      </AlertProvider>
+    </GestureHandlerRootView>
   );
 
   return { ...utils, mockNavigation };
@@ -146,7 +149,8 @@ describe("CreateTimerScreen", () => {
       getByText,
       getByPlaceholderText,
       getByTestId,
-      getAllByTestId,
+      queryAllByTestId,
+      queryByTestId,
       queryByText,
     } = renderCreateTimerScreen();
 
@@ -208,10 +212,9 @@ describe("CreateTimerScreen", () => {
     fireEvent.press(getByTestId("icon-trash-outline"));
     expect(getByText("Please add at least one interval.")).toBeTruthy();
 
-    const dragHandles = getAllByTestId("icon-drag-indicator");
-    if (dragHandles.length > 0) {
-      fireEvent(dragHandles[0], "pressIn");
-    }
+    // No permanent drag handles or reorder button when only 1 interval remains
+    expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
+    expect(queryByTestId("btn-reorder-intervals")).toBeNull();
   });
 
   it("opens exercise library picker modal and selects exercise", async () => {
@@ -591,28 +594,32 @@ describe("CreateTimerScreen", () => {
     expect(contentContainerStyle.paddingBottom).toBe(48);
   });
 
-  it("renders the Intervals section header stably outside DraggableFlatList without extraData or duplicate onScroll", () => {
-    const DraggableFlatListModule = require("react-native-draggable-flatlist");
+  it("hides permanent drag handles by default and renders the Intervals header stably outside ReorderableList", () => {
+    const ReorderableListModule = require("../../components/ReorderableList");
     let capturedProps: any = null;
-    const originalRender = DraggableFlatListModule.default.render;
+    const originalRender = ReorderableListModule.default.render;
     const renderSpy = jest
-      .spyOn(DraggableFlatListModule.default, "render")
+      .spyOn(ReorderableListModule.default, "render")
       .mockImplementation((props: any, ref: any) => {
         capturedProps = props;
         return originalRender(props, ref);
       });
 
     try {
-      const { getByTestId, getByText } = renderCreateTimerScreen();
+      const { getByTestId, getByText, queryAllByTestId } = renderCreateTimerScreen();
+
+      // Permanent drag handles are absent by default
+      expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
 
       expect(capturedProps.ListHeaderComponent).toBeUndefined();
-      expect(capturedProps.extraData).toBeUndefined();
       expect(capturedProps.onScrollOffsetChange).toEqual(expect.any(Function));
       expect(capturedProps.onScroll).toBeUndefined();
 
       const header = getByTestId("interval-list-header");
       expect(header).toBeTruthy();
       expect(getByText("Intervals")).toBeTruthy();
+      expect(getByTestId("btn-reorder-intervals")).toBeTruthy();
+      expect(getByTestId("icon-swap-vert")).toBeTruthy();
       expect(getByTestId("btn-add-interval")).toBeTruthy();
 
       // Scroll offset change toggles scrolled state cleanly
@@ -627,102 +634,187 @@ describe("CreateTimerScreen", () => {
     }
   });
 
-  it("triggers haptics only in onDragBegin and reorders intervals cleanly on drop", () => {
-    const DraggableFlatListModule = require("react-native-draggable-flatlist");
+  it("hides the reorder icon button and disables long-press reorder when a Timer has only 1 Interval", () => {
+    const singleIntervalTimer: Timer = {
+      id: "timer-single-1",
+      name: "Single Interval Timer",
+      rounds: 2,
+      createdAt: 123456789,
+      intervals: [
+        { id: "only_1", name: "Plank Hold", duration: 60, color: "#1ACC6C" },
+      ],
+    };
+
+    const { getByTestId, queryByTestId, queryByText, queryAllByTestId } =
+      renderCreateTimerScreen({ timer: singleIntervalTimer });
+
+    expect(queryByTestId("btn-reorder-intervals")).toBeNull();
+    expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
+
+    // Long-pressing the single row must NOT enter Interval Reorder Mode
+    fireEvent(getByTestId("interval-row-only_1"), "longPress");
+    expect(queryByText("Reorder Intervals")).toBeNull();
+    expect(queryByTestId("btn-done-reorder")).toBeNull();
+    expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
+    expect(getByTestId("bottom-docked-container")).toBeTruthy();
+  });
+
+  it("enters Interval Reorder Mode via header button or row long-press, hides controls, suppresses taps, aligns Done button, and exits via Done or X", () => {
+    const {
+      getByTestId,
+      getByText,
+      getAllByTestId,
+      queryByTestId,
+      queryByText,
+      queryAllByTestId,
+    } = renderCreateTimerScreen();
+
+    // 1. Enter via swap-vert header button
+    fireEvent.press(getByTestId("btn-reorder-intervals"));
+
+    expect(getByText("Reorder Intervals")).toBeTruthy();
+    expect(getByTestId("btn-close-reorder")).toBeTruthy();
+    const doneBtn = getByTestId("btn-done-reorder");
+    expect(doneBtn).toBeTruthy();
+    const doneText = getByText("Done");
+    expect(doneText).toBeTruthy();
+
+    // Verify Done button optical alignment
+    const doneBtnStyle = StyleSheet.flatten(doneBtn.props.style);
+    expect(doneBtnStyle.marginTop).toBe(1);
+    const doneTextStyle = StyleSheet.flatten(doneText.props.style);
+    expect(doneTextStyle.lineHeight).toBe(FontSize.lineHeight.sm);
+    expect(doneTextStyle.includeFontPadding).toBe(false);
+
+    // Normal header back button, Intervals header actions, and bottom docked card are hidden
+    expect(queryByTestId("header-back-button")).toBeNull();
+    expect(queryByTestId("btn-add-interval")).toBeNull();
+    expect(queryByTestId("btn-reorder-intervals")).toBeNull();
+    expect(queryByTestId("bottom-docked-container")).toBeNull();
+
+    // Drag handles appear on every Interval row
+    expect(getAllByTestId("icon-drag-indicator")).toHaveLength(2);
+
+    // Tapping an Interval row in Reorder Mode must NOT open Edit Interval modal
+    fireEvent.press(getByText("High Interval"));
+    expect(queryByText("Edit Interval")).toBeNull();
+
+    // Exit via Done button
+    fireEvent.press(doneBtn);
+    expect(queryByText("Reorder Intervals")).toBeNull();
+    expect(getByTestId("header-back-button")).toBeTruthy();
+    expect(getByTestId("btn-add-interval")).toBeTruthy();
+    expect(getByTestId("btn-reorder-intervals")).toBeTruthy();
+    expect(getByTestId("bottom-docked-container")).toBeTruthy();
+    expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
+
+    // 2. Enter via long-press on any Interval row
+    jest.clearAllMocks();
+    fireEvent(getByText("High Interval"), "longPress");
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(
+      Haptics.ImpactFeedbackStyle.Medium
+    );
+    expect(getByText("Reorder Intervals")).toBeTruthy();
+    expect(getAllByTestId("icon-drag-indicator")).toHaveLength(2);
+
+    // Exit via X close button
+    fireEvent.press(getByTestId("btn-close-reorder"));
+    expect(queryByText("Reorder Intervals")).toBeNull();
+    expect(getByTestId("bottom-docked-container")).toBeTruthy();
+    expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
+  });
+
+  it("drags via handle press-in or row long-press without mutating row styles or disabled state, and persists reordered intervals on Save", async () => {
+    const ReorderableListModule = require("../../components/ReorderableList");
     const mockDrag = jest.fn();
+    let capturedProps: any = null;
     const renderSpy = jest
-      .spyOn(DraggableFlatListModule.default, "render")
-      .mockImplementation(({ renderItem, data, ...props }: any, ref: any) =>
-        React.createElement(FlatList, {
+      .spyOn(ReorderableListModule.default, "render")
+      .mockImplementation((props: any, ref: any) => {
+        capturedProps = props;
+        return React.createElement(FlatList, {
           ref,
-          data,
+          testID: props.testID,
+          data: props.data,
+          keyExtractor: props.keyExtractor,
+          contentContainerStyle: props.contentContainerStyle,
           renderItem: ({ item, index }: any) =>
-            renderItem({
+            props.renderItem({
               item,
+              index,
               getIndex: () => index,
               drag: mockDrag,
-              isActive: false,
+              isActive: index === 0,
             }),
-          ...props,
-        })
-      );
+        });
+      });
 
     try {
-      const { getByTestId, getAllByTestId } = renderCreateTimerScreen();
-      const intervalList = getByTestId("interval-list");
-      const initialData = intervalList.props.data;
+      const {
+        getByTestId,
+        getByText,
+        getByPlaceholderText,
+        getAllByTestId,
+        mockNavigation,
+      } = renderCreateTimerScreen();
+
+      // Enter Reorder Mode
+      fireEvent.press(getByTestId("btn-reorder-intervals"));
+
+      const initialData = capturedProps.data;
       expect(initialData.map((i: any) => i.name)).toEqual([
         "High Interval",
         "Low Interval",
       ]);
 
-      // Pressing the drag handle invokes drag() without triggering duplicate haptics
+      // Active row does NOT toggle disabled={isActive} or mutate background/border styles
+      const activeRow = getByTestId(`interval-row-${initialData[0].id}`);
+      expect(activeRow.props.accessibilityState?.disabled).not.toBe(true);
+      const activeStyle = StyleSheet.flatten(activeRow.props.style);
+      expect(activeStyle.backgroundColor).toBe(Colors.surface.card);
+      expect(activeStyle.borderColor).toBe("transparent");
+
+      // Drag handle press-in invokes drag()
       const dragHandles = getAllByTestId("icon-drag-indicator");
       fireEvent(dragHandles[0], "pressIn");
       expect(mockDrag).toHaveBeenCalledTimes(1);
-      expect(Haptics.impactAsync).not.toHaveBeenCalled();
 
-      // Haptics fires once in onDragBegin
-      act(() => {
-        intervalList.props.onDragBegin(0);
-      });
-      expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
-      expect(Haptics.impactAsync).toHaveBeenCalledWith(
-        Haptics.ImpactFeedbackStyle.Light
-      );
+      // Row long-press in Reorder Mode also invokes drag()
+      fireEvent(activeRow, "longPress");
+      expect(mockDrag).toHaveBeenCalledTimes(2);
 
-      // Dropping updates the interval sequence cleanly
+      // Dropping updates the Interval sequence cleanly
       const reordered = [initialData[1], initialData[0]];
       act(() => {
-        intervalList.props.onDragEnd({ data: reordered, from: 0, to: 1 });
+        capturedProps.onDragEnd({ data: reordered, from: 0, to: 1 });
       });
-      expect(getByTestId("interval-list").props.data.map((i: any) => i.name)).toEqual([
+      expect(capturedProps.data.map((i: any) => i.name)).toEqual([
         "Low Interval",
         "High Interval",
       ]);
-    } finally {
-      renderSpy.mockRestore();
-    }
-  });
 
-  it("disables row edit tap and shows active visual feedback while an interval is actively dragging", () => {
-    const DraggableFlatListModule = require("react-native-draggable-flatlist");
-    const renderSpy = jest
-      .spyOn(DraggableFlatListModule.default, "render")
-      .mockImplementation(({ renderItem, data, ...props }: any, ref: any) =>
-        React.createElement(FlatList, {
-          ref,
-          data,
-          renderItem: ({ item, index }: any) =>
-            renderItem({
-              item,
-              getIndex: () => index,
-              drag: jest.fn(),
-              isActive: index === 0,
-            }),
-          ...props,
-        })
-      );
+      // Exit Reorder Mode via [X] — committed order is preserved
+      fireEvent.press(getByTestId("btn-close-reorder"));
+      expect(capturedProps.data.map((i: any) => i.name)).toEqual([
+        "Low Interval",
+        "High Interval",
+      ]);
 
-    try {
-      const { getByTestId, getByText, queryByText } = renderCreateTimerScreen();
-      const intervalList = getByTestId("interval-list");
-      const firstId = intervalList.props.data[0].id;
+      // Save Timer and verify reordered Intervals are persisted to AsyncStorage
+      fireEvent.changeText(getByPlaceholderText("Morning Blast"), "Reordered HIIT");
+      fireEvent.press(getByTestId("icon-save-outline"));
 
-      const activeRow = getByTestId(`interval-row-${firstId}`);
-      expect(activeRow.props.accessibilityState?.disabled).toBe(true);
+      await waitFor(() => {
+        expect(mockNavigation.popToTop).toHaveBeenCalled();
+      });
 
-      const activeStyle = StyleSheet.flatten(activeRow.props.style);
-      expect(activeStyle.backgroundColor).toBe(Colors.surface.tintActive);
-      expect(activeStyle.borderColor).toBe(Colors.primary);
-
-      // Tapping the actively dragged row must NOT open the Edit Interval modal
-      fireEvent.press(getByText("High Interval"));
-      expect(queryByText("Edit Interval")).toBeNull();
-
-      // Tapping an inactive row still opens the Edit Interval modal
-      fireEvent.press(getByText("Low Interval"));
-      expect(getByText("Edit Interval")).toBeTruthy();
+      const stored = await AsyncStorage.getItem("@hiit_timers");
+      expect(stored).toBeTruthy();
+      const savedTimers: Timer[] = JSON.parse(stored!);
+      expect(savedTimers[0].intervals.map((i) => i.name)).toEqual([
+        "Low Interval",
+        "High Interval",
+      ]);
     } finally {
       renderSpy.mockRestore();
     }
