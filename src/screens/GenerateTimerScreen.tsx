@@ -22,11 +22,14 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
+const MIN_LOADING_DURATION_MS = 1500;
+
 export default function GenerateTimerScreen({
   navigation,
 }: RootStackScreenProps<"GenerateTimer">) {
   const insets = useSafeAreaInsets();
   const isMountedRef = useRef(true);
+  const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Survey Selections
   const [goal, setGoal] = useState<GeneratorParams["goal"]>("weight_loss");
   const [area, setArea] = useState<GeneratorParams["area"]>("total");
@@ -37,6 +40,10 @@ export default function GenerateTimerScreen({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (minDelayTimerRef.current !== null) {
+        clearTimeout(minDelayTimerRef.current);
+        minDelayTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -46,11 +53,20 @@ export default function GenerateTimerScreen({
       return;
     }
     setGenerating(true);
-    const generatedTimer = await generateWorkoutWithWhimsicalName({
-      goal,
-      area,
-      experience,
+    const minDelayPromise = new Promise<void>((resolve) => {
+      minDelayTimerRef.current = setTimeout(() => {
+        minDelayTimerRef.current = null;
+        resolve();
+      }, MIN_LOADING_DURATION_MS);
     });
+    const [generatedTimer] = await Promise.all([
+      generateWorkoutWithWhimsicalName({
+        goal,
+        area,
+        experience,
+      }),
+      minDelayPromise,
+    ]);
     if (!isMountedRef.current) {
       return;
     }
@@ -310,7 +326,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderRadius: RADIUS.full,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: Colors.borderInput,
     backgroundColor: Colors.surface.card,
     justifyContent: "center",
@@ -323,13 +339,12 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Medium",
+    fontFamily: "Poppins-Bold",
     color: Colors.textScale.primary,
     textAlign: "center",
   },
   chipTextActive: {
     color: Colors.primary,
-    fontFamily: "Poppins-Bold",
   },
   generateButtonContainer: {
     minHeight: TOUCH_TARGET.min,
