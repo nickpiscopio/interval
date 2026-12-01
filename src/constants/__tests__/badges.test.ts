@@ -1,4 +1,13 @@
 import { BADGE_CATALOG, getLocalizedBadge, getLocalizedBadges } from "../badges";
+import Colors from "../Colors";
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 describe("badges Constants", () => {
   it("contains all unique badge definitions and required categories", () => {
@@ -107,5 +116,30 @@ describe("badges Constants", () => {
     expect(seenShapes.size).toBe(7);
     expect(seenTiers.size).toBe(4);
     expect(seenEmblems.size).toBe(49);
+  });
+
+  it("uses lightened, on-brand gradient palettes anchored to Interval primary blue and accent green with no overly dark end-stops", () => {
+    let usesPrimaryBlue = false;
+    let usesAccentGreen = false;
+
+    for (const badge of BADGE_CATALOG) {
+      const [start, end] = badge.gradientColors;
+      expect(start).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(end).toMatch(/^#[0-9A-Fa-f]{6}$/);
+
+      // Eliminate overly dark/muddy end-stops across all 49 badges
+      expect(hexLuminance(start)).toBeGreaterThanOrEqual(0.38);
+      expect(hexLuminance(end)).toBeGreaterThanOrEqual(0.38);
+
+      if (start === Colors.primary || end === Colors.primary) {
+        usesPrimaryBlue = true;
+      }
+      if (start === Colors.accent || end === Colors.accent) {
+        usesAccentGreen = true;
+      }
+    }
+
+    expect(usesPrimaryBlue).toBe(true);
+    expect(usesAccentGreen).toBe(true);
   });
 });

@@ -22,7 +22,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
-const MIN_LOADING_DURATION_MS = 1500;
+const MIN_LOADING_DURATION_MS = 2000;
 
 export default function GenerateTimerScreen({
   navigation,
@@ -126,7 +126,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, goal === "weight_loss" && styles.chipActive]}
           onPress={() => setGoal("weight_loss")}
         >
-          <Text style={[styles.chipText, goal === "weight_loss" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, goal === "weight_loss" && styles.chipTextActive]}
+          >
             {t("generateTimer.goalWeightLoss")}
           </Text>
         </TouchableOpacity>
@@ -135,7 +138,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, goal === "tone" && styles.chipActive]}
           onPress={() => setGoal("tone")}
         >
-          <Text style={[styles.chipText, goal === "tone" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, goal === "tone" && styles.chipTextActive]}
+          >
             {t("generateTimer.goalTone")}
           </Text>
         </TouchableOpacity>
@@ -144,7 +150,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, goal === "bulk" && styles.chipActive]}
           onPress={() => setGoal("bulk")}
         >
-          <Text style={[styles.chipText, goal === "bulk" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, goal === "bulk" && styles.chipTextActive]}
+          >
             {t("generateTimer.goalBulk")}
           </Text>
         </TouchableOpacity>
@@ -157,7 +166,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "total" && styles.chipActive]}
           onPress={() => setArea("total")}
         >
-          <Text style={[styles.chipText, area === "total" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "total" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaTotal")}
           </Text>
         </TouchableOpacity>
@@ -166,7 +178,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "abs" && styles.chipActive]}
           onPress={() => setArea("abs")}
         >
-          <Text style={[styles.chipText, area === "abs" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "abs" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaAbs")}
           </Text>
         </TouchableOpacity>
@@ -175,7 +190,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "lower" && styles.chipActive]}
           onPress={() => setArea("lower")}
         >
-          <Text style={[styles.chipText, area === "lower" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "lower" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaLower")}
           </Text>
         </TouchableOpacity>
@@ -184,7 +202,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "cardio" && styles.chipActive]}
           onPress={() => setArea("cardio")}
         >
-          <Text style={[styles.chipText, area === "cardio" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "cardio" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaCardio")}
           </Text>
         </TouchableOpacity>
@@ -193,7 +214,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "upper" && styles.chipActive]}
           onPress={() => setArea("upper")}
         >
-          <Text style={[styles.chipText, area === "upper" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "upper" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaUpper")}
           </Text>
         </TouchableOpacity>
@@ -202,7 +226,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, area === "surprise" && styles.chipActive]}
           onPress={() => setArea("surprise")}
         >
-          <Text style={[styles.chipText, area === "surprise" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, area === "surprise" && styles.chipTextActive]}
+          >
             {t("generateTimer.areaSurprise")}
           </Text>
         </TouchableOpacity>
@@ -215,7 +242,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, experience === "beginner" && styles.chipActive]}
           onPress={() => setExperience("beginner")}
         >
-          <Text style={[styles.chipText, experience === "beginner" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, experience === "beginner" && styles.chipTextActive]}
+          >
             {t("generateTimer.experienceBeginner")}
           </Text>
         </TouchableOpacity>
@@ -224,7 +254,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, experience === "intermediate" && styles.chipActive]}
           onPress={() => setExperience("intermediate")}
         >
-          <Text style={[styles.chipText, experience === "intermediate" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, experience === "intermediate" && styles.chipTextActive]}
+          >
             {t("generateTimer.experienceIntermediate")}
           </Text>
         </TouchableOpacity>
@@ -233,7 +266,10 @@ export default function GenerateTimerScreen({
           style={[styles.chip, experience === "advanced" && styles.chipActive]}
           onPress={() => setExperience("advanced")}
         >
-          <Text style={[styles.chipText, experience === "advanced" && styles.chipTextActive]}>
+          <Text
+            textBreakStrategy="simple"
+            style={[styles.chipText, experience === "advanced" && styles.chipTextActive]}
+          >
             {t("generateTimer.experienceAdvanced")}
           </Text>
         </TouchableOpacity>
@@ -331,6 +367,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.card,
     justifyContent: "center",
     alignItems: "center",
+    flexShrink: 0,
   },
   chipActive: {
     borderColor: Colors.primary,
@@ -342,6 +379,9 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Bold",
     color: Colors.textScale.primary,
     textAlign: "center",
+    flexShrink: 0,
+    includeFontPadding: false,
+    paddingHorizontal: 2,
   },
   chipTextActive: {
     color: Colors.primary,
