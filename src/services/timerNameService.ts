@@ -41,11 +41,11 @@ function loadExecuTorchModule(): ExecuTorchModule | null {
 }
 
 /**
- * Hard timeout (in milliseconds) for on-device ExecuTorch model download,
- * initialization, and whimsical name inference before falling back to
- * the localized curated name pool.
+ * Inference wait budget (in milliseconds) aligned with the Generate Timer
+ * 2000ms minimum loading floor before falling back to the localized curated
+ * whimsical name pool while background warmup continues uninterrupted.
  */
-export const LLM_NAME_TIMEOUT_MS = 6000;
+export const LLM_NAME_TIMEOUT_MS = 2000;
 
 export type SupportedLocale = "en" | "es" | "fr";
 
@@ -201,6 +201,8 @@ const WHIMSICAL_FALLBACK_POOLS: Record<
 
 let cachedLocalModel: LLMModel | null = null;
 let cachedSession: LLMChatSession | null = null;
+let warmupPromise: Promise<LLMChatSession | null> | null = null;
+let serviceEpoch = 0;
 
 /**
  * Normalizes a locale tag (e.g. "es-MX", "fr_CA", "en-US") into one of the
@@ -318,24 +320,16 @@ function extractAssistantText(
   return null;
 }
 
-/**
- * Generates a whimsical, funny 2–4 word timer title using on-device ExecuTorch
- * (SmolLM2 135M). Downloads and caches the model once on first use, racing the
- * end-to-end download + load + inference pipeline against a strict 6-second
- * timeout. Falls back cleanly to a localized curated whimsical title on
- * timeout, offline/download error, native failure, or unusable output.
- */
-export async function generateWhimsicalTimerName(
-  params: GeneratorParams,
-  options?: GenerateWhimsicalNameOptions
-): Promise<string> {
-  const locale = resolveSupportedLocale(options?.locale ?? getLocale());
-  const timeoutMs = options?.timeoutMs ?? LLM_NAME_TIMEOUT_MS;
-  const abortController = new AbortController();
-  let timedOut = false;
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+function ensureModelReady(): Promise<LLMChatSession | null> {
+  if (cachedSession) {
+    return Promise.resolve(cachedSession);
+  }
+  if (warmupPromise) {
+    return warmupPromise;
+  }
 
-  const inferencePromise = (async (): Promise<string | null> => {
+  const epoch = serviceEpoch;
+  warmupPromise = (async (): Promise<LLMChatSession | null> => {
     try {
       const executorch = loadExecuTorchModule();
       if (!executorch) {
@@ -344,12 +338,9 @@ export async function generateWhimsicalTimerName(
 
       if (!cachedLocalModel) {
         const downloaded = await executorch.download(
-          executorch.models.llm.SMOLLM2_135M.DEFAULT,
-          {
-            signal: abortController.signal,
-          }
+          executorch.models.llm.SMOLLM2_135M.DEFAULT
         );
-        if (timedOut) {
+        if (epoch !== serviceEpoch) {
           return null;
         }
         cachedLocalModel = downloaded;
@@ -363,15 +354,61 @@ export async function generateWhimsicalTimerName(
             temperature: 0.9,
           },
         });
-        if (timedOut) {
+        if (epoch !== serviceEpoch) {
           session.dispose();
           return null;
         }
         cachedSession = session;
       }
 
+      return cachedSession;
+    } catch {
+      return null;
+    }
+  })();
+
+  return warmupPromise;
+}
+
+/**
+ * Starts a single, non-aborting background download and session warmup for
+ * the on-device naming model. Safe to call once at app startup without
+ * blocking launch or UI rendering; repeated calls are deduplicated across the
+ * app lifecycle.
+ */
+export async function warmupTimerNameModel(): Promise<void> {
+  await ensureModelReady();
+}
+
+/**
+ * Generates a whimsical, funny 2–4 word timer title using on-device ExecuTorch
+ * (SmolLM2 135M). Reuses the singleton background warmup and cached session,
+ * waiting only within the tight budget aligned to the 2000ms loading floor.
+ * Falls back cleanly to a localized curated whimsical title if the background
+ * warmup is still in flight, offline, or inference fails/exceeds budget, while
+ * letting the background download complete uninterrupted.
+ */
+export async function generateWhimsicalTimerName(
+  params: GeneratorParams,
+  options?: GenerateWhimsicalNameOptions
+): Promise<string> {
+  const locale = resolveSupportedLocale(options?.locale ?? getLocale());
+  const timeoutMs = options?.timeoutMs ?? LLM_NAME_TIMEOUT_MS;
+  let timedOut = false;
+  let activeSession: LLMChatSession | null = null;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+  const inferencePromise = (async (): Promise<string | null> => {
+    try {
+      const session = await ensureModelReady();
+      if (timedOut || !session) {
+        return null;
+      }
+
+      activeSession = session;
       const prompt = buildWhimsicalNamePrompt(params, locale);
-      const result = await cachedSession.sendMessage(prompt);
+      const result = await session.sendMessage(prompt);
+      activeSession = null;
       if (timedOut) {
         return null;
       }
@@ -379,6 +416,7 @@ export async function generateWhimsicalTimerName(
       const rawText = extractAssistantText(result.messages);
       return rawText ? sanitizeGeneratedName(rawText) : null;
     } catch {
+      activeSession = null;
       return null;
     }
   })();
@@ -386,10 +424,9 @@ export async function generateWhimsicalTimerName(
   const timeoutPromise = new Promise<null>((resolve) => {
     timeoutId = setTimeout(() => {
       timedOut = true;
-      abortController.abort();
-      if (cachedSession) {
+      if (activeSession) {
         try {
-          cachedSession.stop();
+          activeSession.stop();
         } catch {
           // Ignore stop failures during timeout fallback
         }
@@ -416,6 +453,8 @@ export async function generateWhimsicalTimerName(
  * isolation.
  */
 export function resetTimerNameServiceForTests(): void {
+  serviceEpoch += 1;
+  warmupPromise = null;
   if (cachedSession) {
     try {
       cachedSession.dispose();

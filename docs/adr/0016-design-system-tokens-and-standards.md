@@ -55,4 +55,4 @@ We decided to establish a comprehensive, single-source-of-truth design system co
 
 7. **Standardized Loading Indicator System**:
    - **Full Viewport Replacement**: Centered loading indicator (`ActivityIndicator size="large" color={Colors.primary}`).
-   - **Minimum Display Duration**: 1500 ms floor to eliminate screen micro-flicker and provide stable visual feedback.
+   - **Minimum Display Duration**: 2000 ms floor to eliminate screen micro-flicker and provide stable visual feedback.
