@@ -666,8 +666,8 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   modalShareText: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
+    fontSize: FontSize.button.title,
+    lineHeight: FontSize.lineHeight.md,
     fontFamily: "Poppins-Bold",
     color: Colors.white,
   },
