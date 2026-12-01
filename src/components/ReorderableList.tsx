@@ -211,9 +211,13 @@ export function reorderArray<T>(data: T[], from: number, to: number): T[] {
 }
 
 interface ReorderableRowProps {
+  itemKey: string;
   index: number;
+  orderSignature: string;
+  activeKeySV: SharedValue<string>;
   activeIndexSV: SharedValue<number>;
   targetIndexSV: SharedValue<number>;
+  dragOrderSignatureSV: SharedValue<string>;
   dragTranslationYSV: SharedValue<number>;
   activeScaleSV: SharedValue<number>;
   activeProgressSV: SharedValue<number>;
@@ -224,9 +228,13 @@ interface ReorderableRowProps {
 }
 
 const ReorderableRow = React.memo(function ReorderableRow({
+  itemKey,
   index,
+  orderSignature,
+  activeKeySV,
   activeIndexSV,
   targetIndexSV,
+  dragOrderSignatureSV,
   dragTranslationYSV,
   activeScaleSV,
   activeProgressSV,
@@ -236,8 +244,13 @@ const ReorderableRow = React.memo(function ReorderableRow({
   children,
 }: ReorderableRowProps) {
   const animatedStyle = useAnimatedStyle(() => {
+    const activeKey = activeKeySV.value;
     const activeIdx = activeIndexSV.value;
-    if (activeIdx === -1) {
+    if (
+      activeKey === "" ||
+      activeIdx === -1 ||
+      dragOrderSignatureSV.value !== orderSignature
+    ) {
       return {
         transform: [{ translateY: 0 }, { scale: 1 }],
         zIndex: 0,
@@ -246,7 +259,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
       };
     }
 
-    if (index === activeIdx) {
+    if (itemKey === activeKey) {
       const progress = activeProgressSV.value;
       return {
         transform: [
@@ -271,7 +284,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
       elevation: 0,
       shadowOpacity: 0,
     };
-  }, [index, springConfig]);
+  }, [itemKey, index, orderSignature, springConfig]);
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -341,8 +354,10 @@ function ReorderableListInner<T>(
 
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
+  const activeKeySV = useSharedValue("");
   const activeIndexSV = useSharedValue(-1);
   const targetIndexSV = useSharedValue(-1);
+  const dragOrderSignatureSV = useSharedValue("");
   const dragTranslationYSV = useSharedValue(0);
   const activeScaleSV = useSharedValue(1);
   const activeProgressSV = useSharedValue(0);
@@ -354,8 +369,10 @@ function ReorderableListInner<T>(
   const scrollStartOffsetSV = useSharedValue(0);
 
   const resetSharedValues = useCallback(() => {
+    activeKeySV.value = "";
     activeIndexSV.value = -1;
     targetIndexSV.value = -1;
+    dragOrderSignatureSV.value = "";
     dragTranslationYSV.value = 0;
     activeScaleSV.value = 1;
     activeProgressSV.value = 0;
@@ -363,8 +380,10 @@ function ReorderableListInner<T>(
     isDroppingSV.value = false;
     panStartTranslationYSV.value = 0;
   }, [
+    activeKeySV,
     activeIndexSV,
     targetIndexSV,
+    dragOrderSignatureSV,
     dragTranslationYSV,
     activeScaleSV,
     activeProgressSV,
@@ -390,22 +409,41 @@ function ReorderableListInner<T>(
     () => data.map((item, idx) => keyExtractor(item, idx)).join("\u0000"),
     [data, keyExtractor]
   );
+  const orderSignatureRef = useRef(orderSignature);
+  orderSignatureRef.current = orderSignature;
+
+  const prevOrderSignatureRef = useRef(orderSignature);
 
   // Atomically reset per-item UI-thread transforms in the same commit phase
   // that React applies the newly reordered `data` array—eliminating Fabric's
-  // post-drop double-offset flicker and disappearing-row race.
+  // post-drop double-offset flicker and stale-index drag state.
   useLayoutEffect(() => {
-    if (pendingCommitRef.current) {
+    const orderChanged = prevOrderSignatureRef.current !== orderSignature;
+    prevOrderSignatureRef.current = orderSignature;
+
+    if (
+      pendingCommitRef.current ||
+      (orderChanged && (activeIndexSV.value !== -1 || activeKeySV.value !== ""))
+    ) {
       pendingCommitRef.current = false;
       clearFallbackReset();
       resetSharedValues();
+      setActiveKey(null);
     }
     if (itemLayoutsRef.current.length > data.length) {
       const trimmed = itemLayoutsRef.current.slice(0, data.length);
       itemLayoutsRef.current = trimmed;
       itemLayoutsSV.value = trimmed;
     }
-  }, [orderSignature, data.length, clearFallbackReset, resetSharedValues, itemLayoutsSV]);
+  }, [
+    orderSignature,
+    data.length,
+    clearFallbackReset,
+    resetSharedValues,
+    itemLayoutsSV,
+    activeIndexSV,
+    activeKeySV,
+  ]);
 
   const handleMeasureLayout = useCallback(
     (index: number, layout: ItemLayout) => {
@@ -478,13 +516,17 @@ function ReorderableListInner<T>(
         index < 0 ||
         index >= currentData.length ||
         isDroppingSV.value ||
-        activeIndexSV.value !== -1
+        activeIndexSV.value !== -1 ||
+        activeKeySV.value !== ""
       ) {
         return;
       }
 
+      const draggedKey = keyExtractor(currentData[index], index);
+      activeKeySV.value = draggedKey;
       activeIndexSV.value = index;
       targetIndexSV.value = index;
+      dragOrderSignatureSV.value = orderSignatureRef.current;
       dragTranslationYSV.value = 0;
       panStartTranslationYSV.value = 0;
       scrollStartOffsetSV.value = scrollOffsetSV.value;
@@ -492,7 +534,7 @@ function ReorderableListInner<T>(
       activeScaleSV.value = withSpring(activeScale, animationConfig);
       activeProgressSV.value = withSpring(1, animationConfig);
 
-      setActiveKey(keyExtractor(currentData[index], index));
+      setActiveKey(draggedKey);
 
       if (hapticsEnabled) {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -501,8 +543,10 @@ function ReorderableListInner<T>(
       onDragBegin?.(index);
     },
     [
+      activeKeySV,
       activeIndexSV,
       targetIndexSV,
+      dragOrderSignatureSV,
       dragTranslationYSV,
       panStartTranslationYSV,
       scrollStartOffsetSV,
@@ -521,7 +565,7 @@ function ReorderableListInner<T>(
 
   const finishDragWorklet = useCallback(() => {
     "worklet";
-    if (activeIndexSV.value === -1 || isDroppingSV.value) {
+    if (activeIndexSV.value === -1 || activeKeySV.value === "" || isDroppingSV.value) {
       return;
     }
 
@@ -534,10 +578,14 @@ function ReorderableListInner<T>(
 
     activeScaleSV.value = withSpring(1, animationConfig);
     activeProgressSV.value = withSpring(0, animationConfig);
-    dragTranslationYSV.value = withSpring(dropY, animationConfig, () => {
+    dragTranslationYSV.value = withSpring(dropY, animationConfig, (finished) => {
+      if (finished === false) {
+        return;
+      }
       runOnJS(handleDropSettled)(from, to);
     });
   }, [
+    activeKeySV,
     activeIndexSV,
     isDroppingSV,
     isDragArmedSV,
@@ -649,9 +697,13 @@ function ReorderableListInner<T>(
               return (
                 <ReorderableRow
                   key={key}
+                  itemKey={key}
                   index={index}
+                  orderSignature={orderSignature}
+                  activeKeySV={activeKeySV}
                   activeIndexSV={activeIndexSV}
                   targetIndexSV={targetIndexSV}
+                  dragOrderSignatureSV={dragOrderSignatureSV}
                   dragTranslationYSV={dragTranslationYSV}
                   activeScaleSV={activeScaleSV}
                   activeProgressSV={activeProgressSV}

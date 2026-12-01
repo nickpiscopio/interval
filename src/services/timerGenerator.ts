@@ -157,8 +157,8 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
 
 /**
  * Generates a balanced bodyweight HIIT routine paired with a whimsical,
- * localized 2–4 word title generated on-device via ExecuTorch (with a strict
- * 6-second timeout fallback to a curated whimsical pool).
+ * localized 2–4 word title generated on-device via ExecuTorch (falling back
+ * cleanly to a curated whimsical pool within the 2000ms loading budget).
  */
 export async function generateWorkoutWithWhimsicalName(
   params: GeneratorParams,
