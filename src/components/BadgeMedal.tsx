@@ -448,7 +448,7 @@ function resolveTone(tone: Tone | undefined, accentColor: string): string {
   if (!tone || tone === "none") return "none";
   if (tone === "primary") return Colors.white;
   if (tone === "accent") return accentColor;
-  return "#1E293B";
+  return Colors.textScale.primary;
 }
 
 function renderPrimitive(primitive: EmblemPrimitive, index: number, accentColor: string) {

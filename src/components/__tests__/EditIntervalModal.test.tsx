@@ -421,13 +421,15 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(durationInput.paddingHorizontal).toBe(Spacing.sm);
   });
 
-  it("gives Name and Duration inputs exact 48px outer height and explicit 20px lineHeight for matching alignment", () => {
+  it("gives Name and Duration inputs 48px minHeight (no rigid height) and explicit 20px lineHeight for matching alignment", () => {
     const { getByTestId } = renderSheet();
     const nameInput = styleOf(getByTestId("edit-interval-name-input"));
     const durationInput = styleOf(getByTestId("edit-interval-duration-input"));
 
-    expect(nameInput.height).toBe(48);
-    expect(durationInput.height).toBe(48);
+    expect(nameInput.minHeight).toBe(48);
+    expect(nameInput.height).toBeUndefined();
+    expect(durationInput.minHeight).toBe(48);
+    expect(durationInput.height).toBeUndefined();
     expect(nameInput.lineHeight).toBe(20);
     expect(durationInput.lineHeight).toBe(20);
     expect(nameInput.paddingVertical).toBe(durationInput.paddingVertical);

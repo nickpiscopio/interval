@@ -253,8 +253,8 @@ describe("ExerciseDetailView Component", () => {
     expect(selectBtnStyle.borderRadius).toBe(16);
   });
 
-  it("matches Start Quick Routine and Create Custom Workout CTA typography, 48px height, 16px radius, and full-width stretch", () => {
-    const { getByTestId, getByText } = render(
+  it("matches Start Quick Routine, Create Custom Workout, and Add to Timer CTA typography, 48px height, 16px radius, 8px icon gap, and full-width stretch", () => {
+    const { getByTestId, getByText, rerender } = render(
       <ExerciseDetailView
         exercise={mockExercise}
         mode="library"
@@ -275,6 +275,7 @@ describe("ExerciseDetailView Component", () => {
       expect(btnStyle.borderRadius).toBe(RADIUS.md);
       expect(btnStyle.borderRadius).toBe(16);
       expect(btnStyle.alignSelf).toBe("stretch");
+      expect(btnStyle.gap).toBe(Spacing.sm);
     }
 
     const quickStartTextStyle = StyleSheet.flatten(
@@ -289,6 +290,33 @@ describe("ExerciseDetailView Component", () => {
       expect(textStyle.fontSize).toBe(16);
       expect(textStyle.fontFamily).toBe("Poppins-Bold");
     }
+
+    rerender(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        onBack={jest.fn()}
+        onSelectExercise={jest.fn()}
+      />
+    );
+
+    const selectBtnStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-add-to-timer-btn").props.style
+    );
+    expect(selectBtnStyle.minHeight).toBe(TOUCH_TARGET.cta);
+    expect(selectBtnStyle.minHeight).toBe(48);
+    expect(selectBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(selectBtnStyle.borderRadius).toBe(16);
+    expect(selectBtnStyle.alignSelf).toBe("stretch");
+    expect(selectBtnStyle.gap).toBe(Spacing.sm);
+
+    const selectTextStyle = StyleSheet.flatten(
+      getByText("Add to Timer").props.style
+    );
+    expect(selectTextStyle.fontSize).toBe(FontSize.button.title);
+    expect(selectTextStyle.fontSize).toBe(16);
+    expect(selectTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(selectTextStyle.fontWeight).toBeUndefined();
   });
 
   it("styles Body Part Focus tags with Colors.textScale.secondary and FontSize.xs (12px) matching Target Muscle Groups font size", () => {

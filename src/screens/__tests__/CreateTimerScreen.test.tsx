@@ -1081,27 +1081,29 @@ describe("CreateTimerScreen", () => {
     aiView.unmount();
   });
 
-  it("renders Timer Details Name input and Rounds stepper with an exact 48px outer height without child button overflow", () => {
+  it("renders Timer Details Name input and Rounds stepper with 48px minHeight (no rigid height) without child button overflow", () => {
     const { getByPlaceholderText, getByTestId, getByText } =
       renderCreateTimerScreen();
 
     const nameInput = getByPlaceholderText("Morning Blast");
     const nameInputStyle = StyleSheet.flatten(nameInput.props.style);
-    expect(nameInputStyle.height).toBe(48);
+    expect(nameInputStyle.minHeight).toBe(48);
+    expect(nameInputStyle.height).toBeUndefined();
     expect(nameInputStyle.borderWidth).toBe(1);
 
     const roundsControl = getByTestId("timer-rounds-control");
     const roundsControlStyle = StyleSheet.flatten(roundsControl.props.style);
-    expect(roundsControlStyle.height).toBe(48);
+    expect(roundsControlStyle.minHeight).toBe(48);
+    expect(roundsControlStyle.height).toBeUndefined();
     expect(roundsControlStyle.borderWidth).toBe(1);
 
     const decrementBtn = getByTestId("btn-rounds-decrement");
     const incrementBtn = getByTestId("btn-rounds-increment");
     const decrementStyle = StyleSheet.flatten(decrementBtn.props.style);
     const incrementStyle = StyleSheet.flatten(incrementBtn.props.style);
-    expect(decrementStyle.height).toBe("100%");
+    expect(decrementStyle.alignSelf).toBe("stretch");
     expect(decrementStyle.minHeight).toBeUndefined();
-    expect(incrementStyle.height).toBe("100%");
+    expect(incrementStyle.alignSelf).toBe("stretch");
     expect(incrementStyle.minHeight).toBeUndefined();
 
     const nameLabelStyle = StyleSheet.flatten(getByText("Name").props.style);

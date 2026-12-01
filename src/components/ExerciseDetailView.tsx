@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
-    gap: 8,
+    gap: Spacing.sm,
     ...SHADOWS.card,
   },
   quickStartButtonText: {
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
-    gap: 6,
+    gap: Spacing.sm,
   },
   createCustomButtonText: {
     color: Colors.primary,
@@ -399,14 +399,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: TOUCH_TARGET.min,
+    alignSelf: "stretch",
+    minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
-    gap: 8,
+    gap: Spacing.sm,
     ...SHADOWS.card,
   },
   selectButtonText: {
     color: Colors.white,
-    fontSize: FontSize.base,
-    fontWeight: "700",
+    fontSize: FontSize.button.title,
+    fontFamily: "Poppins-Bold",
   },
 });

@@ -410,7 +410,7 @@ export function EditIntervalModal({
               onPress={handleDelete}
               style={styles.deleteIconButton}
             >
-              <Ionicons name="trash-outline" size={22} color="#E63946" />
+              <Ionicons name="trash-outline" size={22} color={Colors.destructive} />
             </TouchableOpacity>
             <Spacer />
             <TouchableOpacity
@@ -418,7 +418,7 @@ export function EditIntervalModal({
               onPress={onDuplicate}
               style={styles.duplicateIconButton}
             >
-              <Ionicons name="copy-outline" size={22} color="#4B5563" />
+              <Ionicons name="copy-outline" size={22} color={Colors.neutralAction.text} />
             </TouchableOpacity>
           </View>
         </BottomSheetScrollView>
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Regular",
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
-    height: TOUCH_TARGET.min,
+    minHeight: TOUCH_TARGET.min,
   },
   timeInput: {
     borderWidth: 1,
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
     textAlign: "center",
-    height: TOUCH_TARGET.min,
+    minHeight: TOUCH_TARGET.min,
   },
   colorPalette: {
     flexDirection: "row",

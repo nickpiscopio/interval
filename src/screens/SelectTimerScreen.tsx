@@ -402,7 +402,7 @@ export default function SelectTimerScreen({
                     <Ionicons
                       name="sparkles"
                       size={12}
-                      color="#059669"
+                      color={Colors.accentDark}
                       style={styles.aiBadgeIcon}
                     />
                   </View>
@@ -754,7 +754,7 @@ export default function SelectTimerScreen({
                 <Ionicons
                   name={activeTab === "workouts" ? "timer" : "timer-outline"}
                   size={24}
-                  color={activeTab === "workouts" ? Colors.primary : "#6B7280"}
+                  color={activeTab === "workouts" ? Colors.primary : Colors.textScale.secondary}
                 />
               </TouchableOpacity>
 
@@ -768,7 +768,7 @@ export default function SelectTimerScreen({
                 <Ionicons
                   name={activeTab === "library" ? "barbell" : "barbell-outline"}
                   size={24}
-                  color={activeTab === "library" ? Colors.primary : "#6B7280"}
+                  color={activeTab === "library" ? Colors.primary : Colors.textScale.secondary}
                 />
               </TouchableOpacity>
             </View>

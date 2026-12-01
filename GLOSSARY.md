@@ -69,7 +69,7 @@ An intelligent post-workout motivation generator that dynamically evaluates work
 _Avoid_: Static Victory Message, Generic Congratulations
 
 **Contextual Selection & Reorder Header Mode**:
-A clean list interaction with no permanent drag handles. On the Timer list, long-pressing any Timer activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval or tapping the reorder action enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar.
+A clean list interaction with no permanent drag handles. On the Timer list, long-pressing any Timer activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar.
 _Avoid_: Permanent Drag Handles, Inline Delete Swipe Clutter
 
 **Snappy Reorder Physics & Continuous Shadow Interpolation**:
@@ -117,5 +117,5 @@ The single shared set of seven approved colors available for Intervals across de
 _Avoid_: Custom Color Picker, Freeform Hex Colors, Unconstrained Interval Colors
 
 **SVG Achievement Medals**:
-Halo-Infinite-inspired composable SVG medals (`BadgeMedal`) rendered across Achievements cards, Completion lists, and detail modals—combining 7 category silhouettes, 4 metallic tiers (Bronze, Silver, Gold, Mythic), a dark recessed plate, custom vector emblems with zero raw OS emojis, and dimmed dark-metal locked silhouettes.
+Halo-Infinite-inspired composable SVG medals (`BadgeMedal`) rendered across Achievements cards, Completion lists, and detail modals—combining 7 category silhouettes, 4 metallic tiers (Bronze, Silver, Gold, Mythic), lightened on-brand inner plates, custom vector emblems with zero raw OS emojis, and soft light-gray locked silhouettes.
 _Avoid_: Raw Emoji Badges, Flat Icon Circles, Raster Medal Images
