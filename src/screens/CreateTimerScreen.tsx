@@ -490,12 +490,6 @@ export default function CreateTimerScreen({
 
   const canReorder = intervals.length >= 2;
 
-  function enterReorderMode() {
-    if (!canReorder) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsReorderMode(true);
-  }
-
   function exitReorderMode() {
     setIsReorderMode(false);
   }
@@ -619,28 +613,15 @@ export default function CreateTimerScreen({
         <View testID="interval-list-header" style={styles.intervalListHeader}>
           <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
           {!isReorderMode && (
-            <View style={styles.intervalHeaderActions}>
-              {canReorder && (
-                <TouchableOpacity
-                  testID="btn-reorder-intervals"
-                  accessibilityLabel={t("createTimer.reorderTitle")}
-                  style={styles.reorderIntervalsButton}
-                  onPress={enterReorderMode}
-                  activeOpacity={0.7}
-                >
-                  <MaterialIcons name="swap-vert" size={22} color={Colors.textScale.primary} />
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                testID="btn-add-interval"
-                style={styles.addIntervalLink}
-                onPress={addInterval}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="add-circle" size={18} color={Colors.primary} />
-                <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              testID="btn-add-interval"
+              style={styles.addIntervalLink}
+              onPress={addInterval}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="add-circle" size={18} color={Colors.primary} />
+              <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
+            </TouchableOpacity>
           )}
         </View>
       </View>
@@ -709,8 +690,9 @@ export default function CreateTimerScreen({
 
             <View style={[styles.inputGroup, { flex: 0.55 }]}>
               <Text style={styles.inputLabel}>{t("createTimer.rounds")}</Text>
-              <View style={styles.roundsControl}>
+              <View testID="timer-rounds-control" style={styles.roundsControl}>
                 <TouchableOpacity
+                  testID="btn-rounds-decrement"
                   onPress={() => setRounds(Math.max(1, rounds - 1))}
                   style={styles.roundButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -719,6 +701,7 @@ export default function CreateTimerScreen({
                 </TouchableOpacity>
                 <Text style={styles.roundsValue}>{rounds}</Text>
                 <TouchableOpacity
+                  testID="btn-rounds-increment"
                   onPress={() => setRounds(rounds + 1)}
                   style={styles.roundButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -883,17 +866,6 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Bold",
     color: Colors.textScale.primary,
   },
-  intervalHeaderActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  reorderIntervalsButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   addIntervalLink: {
     flexDirection: "row",
     alignItems: "center",
@@ -1001,10 +973,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.inputLabelGap,
   },
   editorTextInput: {
-    minHeight: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     fontSize: FontSize.sm,
@@ -1018,14 +990,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
-    minHeight: TOUCH_TARGET.min,
+    borderRadius: RADIUS.md,
+    height: TOUCH_TARGET.min,
     backgroundColor: Colors.surface.screen,
     overflow: "hidden",
   },
   roundButton: {
     flex: 1,
-    minHeight: TOUCH_TARGET.min,
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1049,7 +1021,7 @@ const styles = StyleSheet.create({
   deleteIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.destructive,
     backgroundColor: Colors.destructiveSurface,
@@ -1059,7 +1031,7 @@ const styles = StyleSheet.create({
   saveIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.neutralAction.border,
     backgroundColor: Colors.neutralAction.surface,
@@ -1069,7 +1041,7 @@ const styles = StyleSheet.create({
   startIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",

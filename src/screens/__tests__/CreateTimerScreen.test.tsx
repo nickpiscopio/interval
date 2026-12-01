@@ -609,7 +609,7 @@ describe("CreateTimerScreen", () => {
       });
 
     try {
-      const { getByTestId, getByText, queryAllByTestId } = renderCreateTimerScreen();
+      const { getByTestId, getByText, queryByTestId, queryAllByTestId } = renderCreateTimerScreen();
 
       // Permanent drag handles are absent by default
       expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
@@ -621,8 +621,8 @@ describe("CreateTimerScreen", () => {
       const header = getByTestId("interval-list-header");
       expect(header).toBeTruthy();
       expect(getByText("Intervals")).toBeTruthy();
-      expect(getByTestId("btn-reorder-intervals")).toBeTruthy();
-      expect(getByTestId("icon-swap-vert")).toBeTruthy();
+      expect(queryByTestId("btn-reorder-intervals")).toBeNull();
+      expect(queryByTestId("icon-swap-vert")).toBeNull();
       expect(getByTestId("btn-add-interval")).toBeTruthy();
 
       // Scroll offset change toggles scrolled state cleanly
@@ -662,7 +662,7 @@ describe("CreateTimerScreen", () => {
     expect(getByTestId("bottom-docked-container")).toBeTruthy();
   });
 
-  it("enters Interval Reorder Mode via header button or row long-press, hides controls, suppresses taps, aligns Done button, and exits via Done or X", () => {
+  it("enters Interval Reorder Mode via row long-press, hides controls, suppresses taps, aligns Done button, and exits via Done or X", () => {
     const {
       getByTestId,
       getByText,
@@ -672,8 +672,15 @@ describe("CreateTimerScreen", () => {
       queryAllByTestId,
     } = renderCreateTimerScreen();
 
-    // 1. Enter via swap-vert header button
-    fireEvent.press(getByTestId("btn-reorder-intervals"));
+    // Redundant swap-vert button is not rendered
+    expect(queryByTestId("btn-reorder-intervals")).toBeNull();
+    expect(queryByTestId("icon-swap-vert")).toBeNull();
+
+    // 1. Enter via long-press on any Interval row
+    fireEvent(getByText("High Interval"), "longPress");
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(
+      Haptics.ImpactFeedbackStyle.Medium
+    );
 
     expect(getByText("Reorder Intervals")).toBeTruthy();
     expect(getByTestId("btn-close-reorder")).toBeTruthy();
@@ -707,13 +714,13 @@ describe("CreateTimerScreen", () => {
     expect(queryByText("Reorder Intervals")).toBeNull();
     expect(getByTestId("header-back-button")).toBeTruthy();
     expect(getByTestId("btn-add-interval")).toBeTruthy();
-    expect(getByTestId("btn-reorder-intervals")).toBeTruthy();
+    expect(queryByTestId("btn-reorder-intervals")).toBeNull();
     expect(getByTestId("bottom-docked-container")).toBeTruthy();
     expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
 
-    // 2. Enter via long-press on any Interval row
+    // 2. Re-enter via long-press on another Interval row and exit via X close button
     jest.clearAllMocks();
-    fireEvent(getByText("High Interval"), "longPress");
+    fireEvent(getByText("Low Interval"), "longPress");
     expect(Haptics.impactAsync).toHaveBeenCalledWith(
       Haptics.ImpactFeedbackStyle.Medium
     );
@@ -761,8 +768,8 @@ describe("CreateTimerScreen", () => {
         mockNavigation,
       } = renderCreateTimerScreen();
 
-      // Enter Reorder Mode
-      fireEvent.press(getByTestId("btn-reorder-intervals"));
+      // Enter Reorder Mode via long-press on an Interval row
+      fireEvent(getByText("High Interval"), "longPress");
 
       const initialData = capturedProps.data;
       expect(initialData.map((i: any) => i.name)).toEqual([
@@ -1072,5 +1079,79 @@ describe("CreateTimerScreen", () => {
     expect(storedAfterAi).toHaveLength(1);
     expect(storedAfterAi[0].isAiGenerated).toBe(true);
     aiView.unmount();
+  });
+
+  it("renders Timer Details Name input and Rounds stepper with an exact 48px outer height without child button overflow", () => {
+    const { getByPlaceholderText, getByTestId, getByText } =
+      renderCreateTimerScreen();
+
+    const nameInput = getByPlaceholderText("Morning Blast");
+    const nameInputStyle = StyleSheet.flatten(nameInput.props.style);
+    expect(nameInputStyle.height).toBe(48);
+    expect(nameInputStyle.borderWidth).toBe(1);
+
+    const roundsControl = getByTestId("timer-rounds-control");
+    const roundsControlStyle = StyleSheet.flatten(roundsControl.props.style);
+    expect(roundsControlStyle.height).toBe(48);
+    expect(roundsControlStyle.borderWidth).toBe(1);
+
+    const decrementBtn = getByTestId("btn-rounds-decrement");
+    const incrementBtn = getByTestId("btn-rounds-increment");
+    const decrementStyle = StyleSheet.flatten(decrementBtn.props.style);
+    const incrementStyle = StyleSheet.flatten(incrementBtn.props.style);
+    expect(decrementStyle.height).toBe("100%");
+    expect(decrementStyle.minHeight).toBeUndefined();
+    expect(incrementStyle.height).toBe("100%");
+    expect(incrementStyle.minHeight).toBeUndefined();
+
+    const nameLabelStyle = StyleSheet.flatten(getByText("Name").props.style);
+    const roundsLabelStyle = StyleSheet.flatten(getByText("Rounds").props.style);
+    expect(nameLabelStyle.lineHeight).toBe(16);
+    expect(nameLabelStyle.marginBottom).toBe(4);
+    expect(roundsLabelStyle.lineHeight).toBe(16);
+    expect(roundsLabelStyle.marginBottom).toBe(4);
+  });
+
+  it("uses 16px corners (RADIUS.md) for Timer Details inputs and action buttons while keeping non-button badges at 8px", () => {
+    const existingTimer: Timer = {
+      id: "timer-radius-1",
+      name: "Radius Check",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "r1", name: "Work", duration: 30, color: "#1ACC6C" },
+        { id: "r2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+
+    const { getByPlaceholderText, getByTestId } = renderCreateTimerScreen({
+      timer: existingTimer,
+    });
+
+    const nameInputStyle = StyleSheet.flatten(
+      getByPlaceholderText("Morning Blast").props.style
+    );
+    const roundsControlStyle = StyleSheet.flatten(
+      getByTestId("timer-rounds-control").props.style
+    );
+    const deleteBtnStyle = StyleSheet.flatten(
+      getByTestId("btn-delete-timer").props.style
+    );
+    const saveBtnStyle = StyleSheet.flatten(
+      getByTestId("btn-save-timer").props.style
+    );
+    const startBtnStyle = StyleSheet.flatten(
+      getByTestId("btn-start-timer").props.style
+    );
+    const badgeStyle = StyleSheet.flatten(
+      getByTestId("timer-total-time-badge").props.style
+    );
+
+    expect(nameInputStyle.borderRadius).toBe(16);
+    expect(roundsControlStyle.borderRadius).toBe(16);
+    expect(deleteBtnStyle.borderRadius).toBe(16);
+    expect(saveBtnStyle.borderRadius).toBe(16);
+    expect(startBtnStyle.borderRadius).toBe(16);
+    expect(badgeStyle.borderRadius).toBe(8);
   });
 });
