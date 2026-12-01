@@ -331,6 +331,18 @@ describe("ReorderableList component", () => {
       expect(getByText("Warmup:idle")).toBeTruthy();
       expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
 
+      // Immediately after drop commit, every reordered row must have zeroed
+      // transforms and resting elevation (no stale-index active or shift pass)
+      for (let i = 0; i < sampleItems.length; i++) {
+        const committedRowStyle = StyleSheet.flatten(
+          getByTestId(`reorderable-item-${i}`).props.style
+        );
+        expect(committedRowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+        expect(committedRowStyle.zIndex).toBe(0);
+        expect(committedRowStyle.elevation).toBe(0);
+        expect(committedRowStyle.shadowOpacity).toBe(0);
+      }
+
       // A subsequent drag starts immediately without being blocked, confirming
       // useLayoutEffect synchronously reset the UI-thread drag shared values
       fireEvent(getByTestId("handle-2"), "pressIn");
@@ -409,6 +421,16 @@ describe("ReorderableList component", () => {
         to: 0,
       });
       expect(getByText("Rest:idle")).toBeTruthy();
+
+      for (let i = 0; i < sampleItems.length; i++) {
+        const committedRowStyle = StyleSheet.flatten(
+          getByTestId(`reorderable-item-${i}`).props.style
+        );
+        expect(committedRowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+        expect(committedRowStyle.zIndex).toBe(0);
+        expect(committedRowStyle.elevation).toBe(0);
+        expect(committedRowStyle.shadowOpacity).toBe(0);
+      }
     });
 
     it("handles dropping back in the original position smoothly without changing order", () => {
@@ -539,6 +561,69 @@ describe("ReorderableList component", () => {
       expect(onDragBegin).toHaveBeenCalledWith(1);
 
       jest.useRealTimers();
+    });
+
+    it("guards transforms against stale indices and resets drag state if data reorders mid-drag", () => {
+      const onDragBegin = jest.fn();
+      const onDragEnd = jest.fn();
+
+      const { getByTestId, getByText, rerender } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragBegin={onDragBegin}
+          onDragEnd={onDragEnd}
+          renderItem={({ item, drag, isActive }) => (
+            <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+              <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      );
+      measureRows(getByTestId, sampleItems.length);
+
+      // Start dragging item 0 ("Warmup")
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledWith(0);
+      expect(getByText("Warmup:active")).toBeTruthy();
+
+      // Reorder data externally before drop completes
+      rerender(
+        <GestureHandlerRootView>
+          <ReorderableList
+            testID="reorder-list"
+            data={[sampleItems[1], sampleItems[2], sampleItems[0]]}
+            keyExtractor={(item) => item.id}
+            onDragBegin={onDragBegin}
+            onDragEnd={onDragEnd}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </GestureHandlerRootView>
+      );
+
+      // Every row immediately resets to neutral transforms with no stale-index match
+      for (let i = 0; i < sampleItems.length; i++) {
+        const rowStyle = StyleSheet.flatten(
+          getByTestId(`reorderable-item-${i}`).props.style
+        );
+        expect(rowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+        expect(rowStyle.zIndex).toBe(0);
+        expect(rowStyle.elevation).toBe(0);
+        expect(rowStyle.shadowOpacity).toBe(0);
+      }
+
+      // Active state and scrollEnabled reset cleanly and a new drag is allowed
+      expect(getByText("Warmup:idle")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
+
+      fireEvent(getByTestId("handle-2"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledTimes(2);
+      expect(onDragBegin).toHaveBeenLastCalledWith(0);
     });
   });
 });
