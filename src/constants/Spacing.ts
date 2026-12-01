@@ -93,7 +93,7 @@ export default {
     labelMargin: SPACING.xs,  // 4
     border: {
       width: 2,
-      radius: RADIUS.sm,      // 8
+      radius: RADIUS.md,      // 16
     },
     minHeight: TOUCH_TARGET.min,
   },

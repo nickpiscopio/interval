@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   baseButton: {
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     alignItems: "center",
     justifyContent: "center",
     minHeight: TOUCH_TARGET.min,
