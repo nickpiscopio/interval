@@ -385,4 +385,28 @@ describe("CustomAlertModal Component", () => {
     expect(onOptionDismiss).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("renders alert action buttons with standardized 16px (RADIUS.md) corner radius", () => {
+    const { getByTestId } = render(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Confirm Action",
+          buttons: [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const buttonsContainer = getByTestId("custom-alert-buttons");
+    const actionButtons = buttonsContainer.children as any[];
+    expect(actionButtons).toHaveLength(2);
+    for (const button of actionButtons) {
+      const style = StyleSheet.flatten(button.props.style);
+      expect(style.borderRadius).toBe(16);
+    }
+  });
 });
