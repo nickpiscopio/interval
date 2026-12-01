@@ -11,6 +11,7 @@ import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/
 import { BADGE_CATALOG } from "../../constants/badges";
 import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 const SafeAreaContext = require("react-native-safe-area-context");
@@ -623,6 +624,11 @@ describe("CompletionScreen", () => {
       );
       expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
     }
+
+    const shareLabelStyle = StyleSheet.flatten(getByText("Share Badge").props.style);
+    expect(shareLabelStyle.fontSize).toBe(FontSize.button.title);
+    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.md);
+    expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
 
     // Modal Continue/OK button uses 16px radius and 48px height
     const continueBtn = getByTestId("completion-modal-continue-btn");
