@@ -7,13 +7,13 @@ Accepted (Amends ADR 0015, ADR 0016 bottom dock patterns)
 Previously, `SelectTimerScreen` used an anchored, full-width solid bottom dock tab bar combined with a separate full-width button panel above it for "Create Custom" and "Generate with AI". This stacked layout crowded the bottom viewport, consumed valuable screen real estate, and obscured workout list items.
 
 ## Decision
-1. **Translucent Floating Navigation Bar**:
-   - Replaced the solid anchored bottom dock with an icon-only floating navigation bar spanning across the bottom with horizontal margins (`left: Spacing.screen`, `right: Spacing.screen`, `bottom: Math.max(insets.bottom, 12)`).
-   - Designed with rounded-rectangle geometry (`borderRadius: RADIUS.md`, 16px), translucent background (`rgba(255, 255, 255, 0.88)`), border (`#E5E7EB`), and soft elevation drop shadow.
+1. **Centered Half-Width Floating Navigation Bar with Sliding Indicator**:
+   - Replaced the solid anchored bottom dock with a compact, icon-only floating navigation pill centered horizontally at the bottom (`left: 0`, `right: 0`, `alignItems: "center"`, `pointerEvents: "box-none"`, `bottom: Math.max(insets.bottom, 12)`), sized to ~50% of screen width (`width: "50%"`, `minWidth: 160`, `maxWidth: 240`).
+   - **Clean Outer Shadow & Surface Separation**: Uses an opaque outer shadow shell (`borderRadius: RADIUS.md`, `backgroundColor: Colors.surface.card`, `SHADOWS.floating`) wrapping a clipped inner surface (`borderRadius: RADIUS.md`, `borderWidth: 1`, `borderColor: Colors.borderDefault`, `backgroundColor: Colors.surface.floatingNav`, `padding: 4`, `overflow: "hidden"`). Separating the outer elevation/shadow container from transparent tab pressables (`backgroundColor: "transparent"`) eliminates any contrasting white or shadowed box artifact beneath the deselected tab on iOS and Android.
    - **Icon-Only Tabs**:
      - Workouts tab: `timer` / `timer-outline`.
      - Exercise Library tab: `barbell` / `barbell-outline`.
-   - **Active State Highlighting**: The active tab receives an inner tinted blue rounded rectangle (`#EFF6FF`, `borderRadius: 12`, concentric with the `4px` outer padding) with filled brand icon (`Colors.primary`), while inactive tabs use outline icons (`#6B7280`) on transparent backgrounds.
+   - **Animated Active Indicator Pill**: Instead of static per-tab background toggles, an absolute-positioned Reanimated `Animated.View` indicator pill (`#EFF6FF`, `borderRadius: 12`, concentric with the `4px` outer padding) sits behind the transparent tab pressables and glides horizontally between Workouts and Exercise Library using spring physics (`withSpring`) based on the measured inner track slot width (`trackWidth / 2`). Active tab icons use filled brand glyphs (`Colors.primary`), while inactive tabs use outline icons (`#6B7280`).
 
 2. **Stacked Floating Action Buttons (FABs)**:
    - Positioned floating action buttons on the bottom right above the floating tab bar, exclusive to the Workouts tab.

@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { ExerciseDetailView } from "../ExerciseDetailView";
 import { Exercise } from "../../model/Exercise";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseDetailView Component", () => {
@@ -250,5 +251,91 @@ describe("ExerciseDetailView Component", () => {
     expect(selectBtnStyle.minHeight).toBe(48);
     expect(selectBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(selectBtnStyle.borderRadius).toBe(16);
+  });
+
+  it("matches Start Quick Routine, Create Custom Workout, and Add to Timer CTA typography, 48px height, 16px radius, 8px icon gap, and full-width stretch", () => {
+    const { getByTestId, getByText, rerender } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="library"
+        onBack={jest.fn()}
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const quickStartBtn = getByTestId("exercise-detail-quick-start-btn");
+    const createCustomBtn = getByTestId("exercise-detail-create-custom-btn");
+    const quickStartStyle = StyleSheet.flatten(quickStartBtn.props.style);
+    const createCustomStyle = StyleSheet.flatten(createCustomBtn.props.style);
+
+    for (const btnStyle of [quickStartStyle, createCustomStyle]) {
+      expect(btnStyle.minHeight).toBe(TOUCH_TARGET.cta);
+      expect(btnStyle.minHeight).toBe(48);
+      expect(btnStyle.borderRadius).toBe(RADIUS.md);
+      expect(btnStyle.borderRadius).toBe(16);
+      expect(btnStyle.alignSelf).toBe("stretch");
+      expect(btnStyle.gap).toBe(Spacing.sm);
+    }
+
+    const quickStartTextStyle = StyleSheet.flatten(
+      getByText("Start Quick Routine").props.style
+    );
+    const createCustomTextStyle = StyleSheet.flatten(
+      getByText("Create Custom Workout").props.style
+    );
+
+    for (const textStyle of [quickStartTextStyle, createCustomTextStyle]) {
+      expect(textStyle.fontSize).toBe(FontSize.button.title);
+      expect(textStyle.fontSize).toBe(16);
+      expect(textStyle.fontFamily).toBe("Poppins-Bold");
+    }
+
+    rerender(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        onBack={jest.fn()}
+        onSelectExercise={jest.fn()}
+      />
+    );
+
+    const selectBtnStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-add-to-timer-btn").props.style
+    );
+    expect(selectBtnStyle.minHeight).toBe(TOUCH_TARGET.cta);
+    expect(selectBtnStyle.minHeight).toBe(48);
+    expect(selectBtnStyle.borderRadius).toBe(RADIUS.md);
+    expect(selectBtnStyle.borderRadius).toBe(16);
+    expect(selectBtnStyle.alignSelf).toBe("stretch");
+    expect(selectBtnStyle.gap).toBe(Spacing.sm);
+
+    const selectTextStyle = StyleSheet.flatten(
+      getByText("Add to Timer").props.style
+    );
+    expect(selectTextStyle.fontSize).toBe(FontSize.button.title);
+    expect(selectTextStyle.fontSize).toBe(16);
+    expect(selectTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(selectTextStyle.fontWeight).toBeUndefined();
+  });
+
+  it("styles Body Part Focus tags with Colors.textScale.secondary and FontSize.xs (12px) matching Target Muscle Groups font size", () => {
+    const { getByText } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="library"
+        onBack={jest.fn()}
+      />
+    );
+
+    const bodyPartTagText = getByText("Ankle & Feet");
+    const bodyPartTagStyle = StyleSheet.flatten(bodyPartTagText.props.style);
+    expect(bodyPartTagStyle.color).toBe(Colors.textScale.secondary);
+    expect(bodyPartTagStyle.fontSize).toBe(FontSize.xs);
+    expect(bodyPartTagStyle.fontSize).toBe(12);
+
+    const muscleTagText = getByText("Tibialis Anterior");
+    const muscleTagStyle = StyleSheet.flatten(muscleTagText.props.style);
+    expect(bodyPartTagStyle.fontSize).toBe(muscleTagStyle.fontSize);
   });
 });

@@ -3,7 +3,7 @@ import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { EditIntervalModal } from "../EditIntervalModal";
 import { Interval } from "../../model/Interval";
 import { StyleSheet, BackHandler } from "react-native";
-import Spacing, { TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 
@@ -354,34 +354,42 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     const libraryText = libraryBtn.findByType ? libraryBtn : getByTestId("edit-interval-name-label-row");
   });
 
-  it("normalizes label rows so name and duration inputs align vertically without duplicate margins", () => {
+  it("normalizes label rows so name and duration inputs align vertically without duplicate margins or extra vertical slack", () => {
     const { getByTestId, getByText } = renderSheet();
     const nameLabelRow = styleOf(getByTestId("edit-interval-name-label-row"));
     const durationLabelRow = styleOf(getByTestId("edit-interval-duration-label-row"));
 
-    expect(nameLabelRow.marginBottom).toBe(Spacing.inputLabelGap);
-    expect(durationLabelRow.marginBottom).toBe(Spacing.inputLabelGap);
-    expect(nameLabelRow.minHeight).toBe(20);
-    expect(durationLabelRow.minHeight).toBe(20);
+    expect(nameLabelRow.marginBottom).toBe(4);
+    expect(durationLabelRow.marginBottom).toBe(4);
+    expect(nameLabelRow.minHeight).toBe(16);
+    expect(durationLabelRow.minHeight).toBe(16);
     expect(nameLabelRow.alignItems).toBe("flex-end");
     expect(durationLabelRow.alignItems).toBe("flex-end");
 
-    const libraryBtnText = getByText("Library");
-    expect(styleOf(libraryBtnText).fontFamily).toBe("Poppins-Bold");
+    const libraryBtn = styleOf(getByTestId("edit-interval-library-btn"));
+    expect(libraryBtn.paddingVertical ?? 0).toBe(0);
+
+    const libraryBtnText = styleOf(getByText("Library"));
+    expect(libraryBtnText.fontFamily).toBe("Poppins-Bold");
+    expect(libraryBtnText.lineHeight).toBe(16);
 
     const nameLabel = styleOf(getByTestId("edit-interval-name-label"));
     const durationLabel = styleOf(getByTestId("edit-interval-duration-label"));
+    expect(nameLabel.lineHeight).toBe(16);
+    expect(durationLabel.lineHeight).toBe(16);
     expect(nameLabel.marginBottom ?? 0).toBe(0);
     expect(durationLabel.marginBottom ?? 0).toBe(0);
   });
 
-  it("applies optical 4px inputLabelGap to color and sound section labels", () => {
+  it("applies explicit 16px lineHeight and optical 4px inputLabelGap to color and sound section labels", () => {
     const { getByTestId } = renderSheet();
     const colorLabel = styleOf(getByTestId("edit-interval-color-label"));
     const soundLabel = styleOf(getByTestId("edit-interval-sound-label"));
 
-    expect(colorLabel.marginBottom).toBe(Spacing.inputLabelGap);
-    expect(soundLabel.marginBottom).toBe(Spacing.inputLabelGap);
+    expect(colorLabel.lineHeight).toBe(16);
+    expect(soundLabel.lineHeight).toBe(16);
+    expect(colorLabel.marginBottom).toBe(4);
+    expect(soundLabel.marginBottom).toBe(4);
     expect(Spacing.inputLabelGap).toBe(4);
   });
 
@@ -411,6 +419,35 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
 
     expect(nameInput.paddingHorizontal).toBe(Spacing.md);
     expect(durationInput.paddingHorizontal).toBe(Spacing.sm);
+  });
+
+  it("gives Name and Duration inputs 48px minHeight (no rigid height) and explicit 20px lineHeight for matching alignment", () => {
+    const { getByTestId } = renderSheet();
+    const nameInput = styleOf(getByTestId("edit-interval-name-input"));
+    const durationInput = styleOf(getByTestId("edit-interval-duration-input"));
+
+    expect(nameInput.minHeight).toBe(48);
+    expect(nameInput.height).toBeUndefined();
+    expect(durationInput.minHeight).toBe(48);
+    expect(durationInput.height).toBeUndefined();
+    expect(nameInput.lineHeight).toBe(20);
+    expect(durationInput.lineHeight).toBe(20);
+    expect(nameInput.paddingVertical).toBe(durationInput.paddingVertical);
+    expect(nameInput.borderWidth).toBe(durationInput.borderWidth);
+  });
+
+  it("applies 16px (RADIUS.md) corners to text inputs and Delete/Duplicate icon buttons", () => {
+    const { getByTestId } = renderSheet();
+    const nameInput = styleOf(getByTestId("edit-interval-name-input"));
+    const durationInput = styleOf(getByTestId("edit-interval-duration-input"));
+    const deleteBtn = styleOf(getByTestId("edit-interval-delete-btn"));
+    const duplicateBtn = styleOf(getByTestId("edit-interval-duplicate-btn"));
+
+    expect(RADIUS.md).toBe(16);
+    expect(nameInput.borderRadius).toBe(16);
+    expect(durationInput.borderRadius).toBe(16);
+    expect(deleteBtn.borderRadius).toBe(16);
+    expect(duplicateBtn.borderRadius).toBe(16);
   });
 
   it("adds no inner padding to palettes and gaps sound pills by 8px", () => {

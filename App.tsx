@@ -14,6 +14,7 @@ import {
   initCrashlytics,
   setTelemetryAttribute,
 } from "./src/services/crashlyticsService";
+import { warmupTimerNameModel } from "./src/services/timerNameService";
 
 export default function App() {
   const isLoadingComplete = useCachedResources();
@@ -22,6 +23,7 @@ export default function App() {
     void initAnalytics();
     void initCrashlytics();
     void setTelemetryAttribute("locale", getLocale());
+    void warmupTimerNameModel();
   }, []);
 
   if (!isLoadingComplete) {

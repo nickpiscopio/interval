@@ -4,7 +4,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
 import Colors from "../../constants/Colors";
-import Spacing from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseLibraryView Component", () => {
   it("omits Category and Body Part labels and uses Spacing.sm vertical rhythm between search bar and filter carousels", () => {
@@ -130,6 +130,40 @@ describe("ExerciseLibraryView Component", () => {
     const searchBar = getByTestId("exercise-search-bar");
     const searchStyle = StyleSheet.flatten(searchBar.props.style);
     expect(searchStyle.marginHorizontal).toBe(Spacing.md);
+  });
+
+  it("renders a flat solid-border search input with 16px corners, 48px minHeight, and zero drop shadow while keeping card body part tags compact at 11px", () => {
+    const { getByTestId, getAllByText } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const searchBar = getByTestId("exercise-search-bar");
+    const searchStyle = StyleSheet.flatten(searchBar.props.style);
+    expect(searchStyle.borderWidth).toBe(1);
+    expect(searchStyle.borderColor).toBe(Colors.borderInput);
+    expect(searchStyle.borderRadius).toBe(RADIUS.md);
+    expect(searchStyle.borderRadius).toBe(16);
+    expect(searchStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(searchStyle.minHeight).toBe(48);
+    expect(searchStyle.shadowColor).toBeUndefined();
+    expect(searchStyle.shadowOffset).toBeUndefined();
+    expect(searchStyle.shadowOpacity).toBeUndefined();
+    expect(searchStyle.shadowRadius).toBeUndefined();
+    expect(searchStyle.elevation).toBeUndefined();
+
+    // Exercise card body part tags remain compact at 11px with secondary text color
+    const card = getByTestId("exercise-card-tibialis_raises");
+    const cardBodyPartTexts = card.findAll(
+      (node) => node.props?.children === "Ankle & Feet"
+    );
+    expect(cardBodyPartTexts.length).toBeGreaterThan(0);
+    const chipTextStyle = StyleSheet.flatten(cardBodyPartTexts[0].props.style);
+    expect(chipTextStyle.fontSize).toBe(11);
+    expect(chipTextStyle.color).toBe(Colors.textScale.secondary);
+    expect(getAllByText("Ankle & Feet").length).toBeGreaterThan(0);
   });
 
   it("provides edge-to-edge filter carousels with 16px contentContainerStyle padding and unclipped natural scrolling seam", () => {

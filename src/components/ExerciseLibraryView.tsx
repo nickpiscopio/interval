@@ -545,11 +545,10 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     marginBottom: Spacing.sm,
     paddingHorizontal: 12,
-    minHeight: TOUCH_TARGET.icon,
+    minHeight: TOUCH_TARGET.min,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    ...SHADOWS.card,
+    borderColor: Colors.borderInput,
   },
   searchContainerSheet: {
     marginTop: 0,

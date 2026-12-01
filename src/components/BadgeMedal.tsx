@@ -12,6 +12,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { Badge, BadgeShape, BadgeTier } from "../model/Badge";
+import Colors from "../constants/Colors";
 
 export interface BadgeMedalProps {
   badge: Badge;
@@ -23,54 +24,73 @@ export interface BadgeMedalProps {
 interface TierPalette {
   rimStart: string;
   rimEnd: string;
+  outerStroke: string;
   innerRim: string;
   pillBg: string;
   pillBorder: string;
   pillText: string;
+  emblemAccent: string;
 }
 
 const TIER_PALETTES: Record<BadgeTier, TierPalette> = {
   bronze: {
-    rimStart: "#F3B57E",
-    rimEnd: "#8C4A1C",
-    innerRim: "#5C2D0E",
-    pillBg: "#6B3410",
-    pillBorder: "#F3B57E",
-    pillText: "#FFF5EB",
+    rimStart: "#FCD5B5",
+    rimEnd: "#D98A4E",
+    outerStroke: "#C2753D",
+    innerRim: "#E5A06A",
+    pillBg: "#B8652B",
+    pillBorder: "#FDE2C8",
+    pillText: Colors.white,
+    emblemAccent: "#FEF3C7",
   },
   silver: {
-    rimStart: "#F1F5F9",
-    rimEnd: "#64748B",
-    innerRim: "#334155",
-    pillBg: "#334155",
-    pillBorder: "#E2E8F0",
-    pillText: "#F8FAFC",
+    rimStart: Colors.white,
+    rimEnd: "#94A3B8",
+    outerStroke: "#94A3B8",
+    innerRim: "#CBD5E1",
+    pillBg: "#475569",
+    pillBorder: "#F1F5F9",
+    pillText: Colors.white,
+    emblemAccent: "#E0F2FE",
   },
   gold: {
-    rimStart: "#FDE047",
-    rimEnd: "#B45309",
-    innerRim: "#78350F",
-    pillBg: "#78350F",
-    pillBorder: "#FDE047",
-    pillText: "#FEF9C3",
+    rimStart: "#FEF08A",
+    rimEnd: "#F59E0B",
+    outerStroke: "#D97706",
+    innerRim: "#FBBF24",
+    pillBg: "#D97706",
+    pillBorder: "#FEF08A",
+    pillText: Colors.white,
+    emblemAccent: "#FEF9C3",
   },
   mythic: {
-    rimStart: "#67E8F9",
-    rimEnd: "#A855F7",
-    innerRim: "#4C1D95",
-    pillBg: "#4C1D95",
-    pillBorder: "#67E8F9",
-    pillText: "#E0F2FE",
+    rimStart: "#5EEAD4",
+    rimEnd: "#38BDF8",
+    outerStroke: Colors.primary,
+    innerRim: "#7DD3FC",
+    pillBg: Colors.primary,
+    pillBorder: "#A5F3FC",
+    pillText: Colors.white,
+    emblemAccent: "#D1FAE5",
   },
 };
 
 const LOCKED_PALETTE = {
-  rimStart: "#64748B",
-  rimEnd: "#334155",
-  innerRim: "#1E293B",
-  plateStart: "#273244",
-  plateEnd: "#111827",
-  lockColor: "#94A3B8",
+  rimStart: Colors.borderDefault,
+  rimEnd: "#CBD5E1",
+  outerStroke: "#CBD5E1",
+  innerRim: Colors.borderInput,
+  plateStart: Colors.neutralAction.surface,
+  plateEnd: Colors.borderDefault,
+  lockColor: Colors.textScale.muted,
+  lockKeyhole: Colors.neutralAction.surface,
+};
+
+const UNLOCKED_PLATE = {
+  plateStart: "#F8FAFC",
+  plateEnd: Colors.surface.tintActive,
+  glowStartOpacity: 0.88,
+  glowEndOpacity: 0.94,
 };
 
 interface ShapeGeometry {
@@ -426,9 +446,9 @@ export function hasCustomEmblem(emblemKey: string): boolean {
 
 function resolveTone(tone: Tone | undefined, accentColor: string): string {
   if (!tone || tone === "none") return "none";
-  if (tone === "primary") return "#FFFFFF";
+  if (tone === "primary") return Colors.white;
   if (tone === "accent") return accentColor;
-  return "#0F172A";
+  return Colors.textScale.primary;
 }
 
 function renderPrimitive(primitive: EmblemPrimitive, index: number, accentColor: string) {
@@ -501,7 +521,7 @@ function BadgeMedal({
   const rimGradId = `rim_${safeId}_${locked ? "l" : "u"}`;
   const plateGradId = `plate_${safeId}_${locked ? "l" : "u"}`;
   const glowGradId = `glow_${safeId}`;
-  const accentColor = badge.gradientColors[0];
+  const accentColor = palette.emblemAccent;
   const primitives = EMBLEM_SHAPES[badge.emblem] ?? FALLBACK_EMBLEM;
 
   return (
@@ -518,12 +538,26 @@ function BadgeMedal({
             <Stop offset="100%" stopColor={locked ? LOCKED_PALETTE.rimEnd : palette.rimEnd} />
           </LinearGradient>
           <LinearGradient id={plateGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor={locked ? LOCKED_PALETTE.plateStart : "#1F2937"} />
-            <Stop offset="100%" stopColor={locked ? LOCKED_PALETTE.plateEnd : "#0B1120"} />
+            <Stop
+              offset="0%"
+              stopColor={locked ? LOCKED_PALETTE.plateStart : UNLOCKED_PLATE.plateStart}
+            />
+            <Stop
+              offset="100%"
+              stopColor={locked ? LOCKED_PALETTE.plateEnd : UNLOCKED_PLATE.plateEnd}
+            />
           </LinearGradient>
           <LinearGradient id={glowGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor={badge.gradientColors[0]} stopOpacity={0.34} />
-            <Stop offset="100%" stopColor={badge.gradientColors[1]} stopOpacity={0.08} />
+            <Stop
+              offset="0%"
+              stopColor={badge.gradientColors[0]}
+              stopOpacity={UNLOCKED_PLATE.glowStartOpacity}
+            />
+            <Stop
+              offset="100%"
+              stopColor={badge.gradientColors[1]}
+              stopOpacity={UNLOCKED_PLATE.glowEndOpacity}
+            />
           </LinearGradient>
         </Defs>
 
@@ -532,12 +566,12 @@ function BadgeMedal({
           testID={`badge-medal-shape-${badge.medalShape}`}
           d={geometry.outer}
           fill={`url(#${rimGradId})`}
-          stroke="#0F172A"
+          stroke={locked ? LOCKED_PALETTE.outerStroke : palette.outerStroke}
           strokeWidth={2.2}
           strokeLinejoin="round"
         />
 
-        {/* Recessed dark inner plate */}
+        {/* Lightened inner plate */}
         <Path
           d={geometry.inner}
           fill={`url(#${plateGradId})`}
@@ -546,14 +580,14 @@ function BadgeMedal({
           strokeLinejoin="round"
         />
 
-        {/* Subtle badge-colored inner accent glow (unlocked only) */}
+        {/* Vibrant badge-colored inner gradient (unlocked only) */}
         {!locked && <Path d={geometry.inner} fill={`url(#${glowGradId})`} />}
 
         {/* Top diagonal specular sheen */}
         <Path
           d={geometry.sheen}
-          fill="#FFFFFF"
-          fillOpacity={locked ? 0.06 : 0.14}
+          fill={Colors.white}
+          fillOpacity={locked ? 0.25 : 0.22}
         />
 
         {/* Center emblem or recessed vector padlock */}
@@ -574,8 +608,8 @@ function BadgeMedal({
               rx={4}
               fill={LOCKED_PALETTE.lockColor}
             />
-            <Circle cx={50} cy={54} r={2.5} fill="#1E293B" />
-            <Rect x={48.8} y={55} width={2.4} height={5} rx={1} fill="#1E293B" />
+            <Circle cx={50} cy={54} r={2.5} fill={LOCKED_PALETTE.lockKeyhole} />
+            <Rect x={48.8} y={55} width={2.4} height={5} rx={1} fill={LOCKED_PALETTE.lockKeyhole} />
           </G>
         ) : (
           <G testID={`badge-medal-emblem-${badge.emblem}`}>

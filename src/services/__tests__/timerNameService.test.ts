@@ -12,6 +12,7 @@ import {
   resetTimerNameServiceForTests,
   resolveSupportedLocale,
   sanitizeGeneratedName,
+  warmupTimerNameModel,
 } from "../timerNameService";
 import type { GeneratorParams } from "../timerGenerator";
 
@@ -64,8 +65,8 @@ describe("timerNameService", () => {
     setLocale("en");
   });
 
-  it("exposes a strict 6-second timeout constant", () => {
-    expect(LLM_NAME_TIMEOUT_MS).toBe(6000);
+  it("exposes a 2000ms inference budget constant aligned to the loading floor", () => {
+    expect(LLM_NAME_TIMEOUT_MS).toBe(2000);
   });
 
   it("normalizes locale tags into supported locales (en, es, fr)", () => {
@@ -161,10 +162,7 @@ describe("timerNameService", () => {
 
     expect(name).toBe("Wobbly Knee Derby");
     expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockDownload).toHaveBeenCalledWith(
-      models.llm.SMOLLM2_135M.DEFAULT,
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    );
+    expect(mockDownload).toHaveBeenCalledWith(models.llm.SMOLLM2_135M.DEFAULT);
     expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
     expect(mockCreateLLMChatSession).toHaveBeenCalledWith(
       expect.objectContaining({ modelPath: "/mock/cache/smollm2_135m.pte" }),
@@ -261,30 +259,91 @@ describe("timerNameService", () => {
     expect(session.sendMessage).toHaveBeenCalledTimes(2);
   });
 
-  it("aborts download and falls back cleanly after the 6-second timeout", async () => {
-    jest.useFakeTimers();
-
-    let capturedSignal: AbortSignal | undefined;
+  it("deduplicates background warmup calls so download and session init run at most once", async () => {
+    let resolveDownload: ((value: unknown) => void) | undefined;
     mockDownload.mockImplementationOnce(
-      (_source: unknown, opts?: { signal?: AbortSignal }) => {
-        capturedSignal = opts?.signal;
-        return new Promise(() => {
-          // Never resolves (simulating slow network)
-        });
-      }
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+        })
     );
 
-    const pendingName = generateWhimsicalTimerName(defaultParams, { locale: "en" });
+    const firstWarmup = warmupTimerNameModel();
+    const secondWarmup = warmupTimerNameModel();
 
-    jest.advanceTimersByTime(LLM_NAME_TIMEOUT_MS);
-    const name = await pendingName;
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockDownload).toHaveBeenCalledWith(models.llm.SMOLLM2_135M.DEFAULT);
 
-    expect(capturedSignal?.aborted).toBe(true);
-    expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
-    expect(name.split(" ").length).toBeLessThanOrEqual(4);
+    resolveDownload?.({
+      modelPath: "/mock/cache/smollm2_135m.pte",
+      tokenizerPath: "/mock/cache/tokenizer.json",
+      tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+    });
+
+    await Promise.all([firstWarmup, secondWarmup]);
+    await warmupTimerNameModel();
+
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
   });
 
-  it("stops active session generation and falls back cleanly when inference exceeds 6 seconds", async () => {
+  it("falls back at 2000ms without aborting in-flight background warmup, then reuses cached model on subsequent generation", async () => {
+    jest.useFakeTimers();
+
+    let resolveDownload: ((value: unknown) => void) | undefined;
+    let capturedSecondArg: unknown = "sentinel";
+    mockDownload.mockImplementationOnce((_source: unknown, opts?: unknown) => {
+      capturedSecondArg = opts;
+      return new Promise((resolve) => {
+        resolveDownload = resolve;
+      });
+    });
+
+    const session = createSessionMock(
+      jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Cached Comet Crunch" }],
+        stats: [],
+        finishReason: "stop",
+      }))
+    );
+    mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+    // Kick off background warmup at app startup
+    const warmup = warmupTimerNameModel();
+
+    // User taps Generate while download is still in flight
+    const firstPending = generateWhimsicalTimerName(defaultParams, { locale: "en" });
+
+    jest.advanceTimersByTime(2000);
+    const fallbackName = await firstPending;
+
+    // Never aborted and no AbortSignal passed
+    expect(capturedSecondArg).toBeUndefined();
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(fallbackName.split(" ").length).toBeGreaterThanOrEqual(2);
+    expect(fallbackName.split(" ").length).toBeLessThanOrEqual(4);
+    expect(session.sendMessage).not.toHaveBeenCalled();
+
+    // Background download completes uninterrupted after the first generation fell back
+    resolveDownload?.({
+      modelPath: "/mock/cache/smollm2_135m.pte",
+      tokenizerPath: "/mock/cache/tokenizer.json",
+      tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+    });
+    await warmup;
+
+    // Subsequent generation reuses cached model/session without re-downloading
+    const secondName = await generateWhimsicalTimerName(defaultParams, {
+      locale: "en",
+    });
+
+    expect(secondName).toBe("Cached Comet Crunch");
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
+    expect(session.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops active session generation and falls back cleanly when inference exceeds 2000ms", async () => {
     jest.useFakeTimers();
 
     const session = createSessionMock(
@@ -302,8 +361,9 @@ describe("timerNameService", () => {
     // Let download + createLLMChatSession microtasks settle before advancing timeout
     await Promise.resolve();
     await Promise.resolve();
+    await Promise.resolve();
 
-    jest.advanceTimersByTime(LLM_NAME_TIMEOUT_MS);
+    jest.advanceTimersByTime(2000);
     const name = await pendingName;
 
     expect(session.stop).toHaveBeenCalledTimes(1);
