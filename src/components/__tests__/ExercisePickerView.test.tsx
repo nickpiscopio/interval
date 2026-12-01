@@ -2,7 +2,8 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { ExercisePickerView } from "../ExercisePickerView";
-import Spacing from "../../constants/Spacing";
+import Colors from "../../constants/Colors";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExercisePickerView", () => {
   it("renders search bar, self-describing category and body part pills without section labels, and functional reset pills", () => {
@@ -115,15 +116,20 @@ describe("ExercisePickerView", () => {
     expect(queryByText("1")).toBeNull();
   });
 
-  it("applies marginHorizontal: Spacing.md and unclipped shadows to cards and search bar without container clipping", () => {
-    const { getByPlaceholderText, getByTestId } = render(
+  it("renders a flat solid-border search bar and unclipped shadowed cards with marginHorizontal: Spacing.md", () => {
+    const { getByTestId } = render(
       <ExercisePickerView onSelect={jest.fn()} />
     );
 
     const searchBar = getByTestId("exercise-search-bar");
     const searchStyle = StyleSheet.flatten(searchBar.props.style);
     expect(searchStyle.marginHorizontal).toBe(Spacing.md);
-    expect(searchStyle.shadowOpacity ?? searchStyle.elevation).toBeTruthy();
+    expect(searchStyle.borderWidth).toBe(1);
+    expect(searchStyle.borderColor).toBe(Colors.borderInput);
+    expect(searchStyle.borderRadius).toBe(RADIUS.md);
+    expect(searchStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(searchStyle.shadowOpacity).toBeUndefined();
+    expect(searchStyle.elevation).toBeUndefined();
 
     const card = getByTestId("exercise-card-tibialis_raises");
     const cardStyle = StyleSheet.flatten(card.props.style);
