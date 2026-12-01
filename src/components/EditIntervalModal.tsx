@@ -405,11 +405,19 @@ export function EditIntervalModal({
 
           {/* Interval Actions: Delete & Duplicate */}
           <View testID="edit-interval-actions" style={styles.intervalActions}>
-            <TouchableOpacity onPress={handleDelete} style={styles.deleteIconButton}>
+            <TouchableOpacity
+              testID="edit-interval-delete-btn"
+              onPress={handleDelete}
+              style={styles.deleteIconButton}
+            >
               <Ionicons name="trash-outline" size={22} color="#E63946" />
             </TouchableOpacity>
             <Spacer />
-            <TouchableOpacity onPress={onDuplicate} style={styles.duplicateIconButton}>
+            <TouchableOpacity
+              testID="edit-interval-duplicate-btn"
+              onPress={onDuplicate}
+              style={styles.duplicateIconButton}
+            >
               <Ionicons name="copy-outline" size={22} color="#4B5563" />
             </TouchableOpacity>
           </View>
@@ -457,11 +465,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    minHeight: 20,
+    minHeight: FontSize.lineHeight.xs,
     marginBottom: Spacing.inputLabelGap,
   },
   inputLabel: {
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Bold",
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
@@ -474,40 +483,42 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 4,
-    paddingVertical: 1,
   },
   libraryPickerIcon: {
     transform: [{ translateY: -1 }, { translateX: -1 }],
   },
   libraryPickerBtnText: {
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Bold",
     color: Colors.primary,
   },
   editorTextInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Regular",
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
-    minHeight: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
   },
   timeInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Regular",
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
     textAlign: "center",
-    minHeight: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
   },
   colorPalette: {
     flexDirection: "row",
@@ -563,7 +574,7 @@ const styles = StyleSheet.create({
   deleteIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.destructiveSurface,
     borderWidth: 1,
     borderColor: Colors.destructive,
@@ -573,7 +584,7 @@ const styles = StyleSheet.create({
   duplicateIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.neutralAction.surface,
     borderWidth: 1,
     borderColor: Colors.neutralAction.border,
