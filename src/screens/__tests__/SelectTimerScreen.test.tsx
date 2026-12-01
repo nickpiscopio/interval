@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import { Share, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
@@ -9,7 +9,8 @@ import { recordError as firebaseRecordError } from "@react-native-firebase/crash
 import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { DEFAULT_AI_TIMERS } from "../../constants/defaultTimers";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
+import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
 
@@ -99,7 +100,7 @@ describe("SelectTimerScreen", () => {
       expect.objectContaining({
         width: TOUCH_TARGET.icon,
         height: TOUCH_TARGET.icon,
-        borderRadius: RADIUS.sm,
+        borderRadius: RADIUS.md,
       })
     );
 
@@ -787,13 +788,21 @@ describe("SelectTimerScreen", () => {
       expect.objectContaining({
         backgroundColor: "#ECFDF5",
         borderColor: "#A7F3D0",
+        borderRadius: RADIUS.sm,
         alignSelf: "stretch",
         justifyContent: "center",
       })
     );
+
+    const sparklesIcon = within(aiBadge).getByTestId("icon-sparkles");
+    expect(StyleSheet.flatten(sparklesIcon.props.style)).toEqual(
+      expect.objectContaining({
+        transform: [{ translateY: 1 }],
+      })
+    );
   });
 
-  it("uses rounded-rectangle Floating Navigation Bar (16px outer, 12px inner) and rounded-square FABs (44x44 and 56x56)", async () => {
+  it("renders a centered half-width Floating Navigation Bar with separated outer shadow, transparent inactive tabs, and unchanged bottom-right FABs", async () => {
     await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
 
     const { getByTestId } = renderWithAlert(
@@ -806,13 +815,40 @@ describe("SelectTimerScreen", () => {
       expect(getByTestId("btn-generate-ai")).toBeTruthy();
     }, { timeout: 3500 });
 
+    const wrapper = getByTestId("floating-tab-bar-wrapper");
+    expect(wrapper.props.pointerEvents).toBe("box-none");
+    expect(StyleSheet.flatten(wrapper.props.style)).toEqual(
+      expect.objectContaining({
+        position: "absolute",
+        left: 0,
+        right: 0,
+        alignItems: "center",
+      })
+    );
+
     const floatingTabBarStyle = StyleSheet.flatten(
       getByTestId("floating-tab-bar").props.style
     );
     expect(floatingTabBarStyle).toEqual(
       expect.objectContaining({
+        width: "50%",
+        borderRadius: RADIUS.md,
+        backgroundColor: Colors.surface.card,
+        elevation: SHADOWS.floating.elevation,
+        shadowOpacity: SHADOWS.floating.shadowOpacity,
+      })
+    );
+
+    const surfaceStyle = StyleSheet.flatten(
+      getByTestId("floating-tab-bar-surface").props.style
+    );
+    expect(surfaceStyle).toEqual(
+      expect.objectContaining({
         borderRadius: RADIUS.md,
         padding: 4,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: Colors.borderDefault,
       })
     );
 
@@ -822,8 +858,20 @@ describe("SelectTimerScreen", () => {
     const libraryTabStyle = StyleSheet.flatten(
       getByTestId("tab-library").props.style
     );
-    expect(workoutsTabStyle.borderRadius).toBe(12);
-    expect(libraryTabStyle.borderRadius).toBe(12);
+    expect(workoutsTabStyle).toEqual(
+      expect.objectContaining({
+        borderRadius: 12,
+        backgroundColor: "transparent",
+      })
+    );
+    expect(libraryTabStyle).toEqual(
+      expect.objectContaining({
+        borderRadius: 12,
+        backgroundColor: "transparent",
+      })
+    );
+    expect(libraryTabStyle.elevation).toBeUndefined();
+    expect(libraryTabStyle.shadowOpacity).toBeUndefined();
 
     const createFabStyle = StyleSheet.flatten(
       getByTestId("btn-create-custom").props.style
@@ -868,6 +916,61 @@ describe("SelectTimerScreen", () => {
       })
     );
     expect(generateFabGradient.props.colors).toEqual(["#1A6CCC", "#1ACC6C"]);
+  });
+
+  it("slides the Reanimated active indicator pill horizontally when switching between Workouts and Exercise Library", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+
+    const { getByTestId } = renderWithAlert(
+      <SelectTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    const track = getByTestId("floating-tab-bar-track");
+    fireEvent(track, "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 180, height: 44 } },
+    });
+
+    const initialIndicatorStyle = StyleSheet.flatten(
+      getByTestId("floating-tab-indicator").props.style
+    );
+    expect(initialIndicatorStyle).toEqual(
+      expect.objectContaining({
+        width: 90,
+        borderRadius: 12,
+        backgroundColor: Colors.surface.tintActive,
+        transform: [{ translateX: 0 }],
+      })
+    );
+
+    fireEvent.press(getByTestId("tab-library"));
+
+    const libraryIndicatorStyle = StyleSheet.flatten(
+      getByTestId("floating-tab-indicator").props.style
+    );
+    expect(libraryIndicatorStyle).toEqual(
+      expect.objectContaining({
+        width: 90,
+        transform: [{ translateX: 90 }],
+      })
+    );
+    expect(
+      StyleSheet.flatten(getByTestId("tab-workouts").props.style).backgroundColor
+    ).toBe("transparent");
+
+    fireEvent.press(getByTestId("tab-workouts"));
+
+    const workoutsIndicatorStyle = StyleSheet.flatten(
+      getByTestId("floating-tab-indicator").props.style
+    );
+    expect(workoutsIndicatorStyle).toEqual(
+      expect.objectContaining({
+        width: 90,
+        transform: [{ translateX: 0 }],
+      })
+    );
+    expect(
+      StyleSheet.flatten(getByTestId("tab-library").props.style).backgroundColor
+    ).toBe("transparent");
   });
 });
 
