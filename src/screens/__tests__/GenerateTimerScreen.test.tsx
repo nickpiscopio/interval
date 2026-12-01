@@ -7,8 +7,8 @@ import GenerateTimerScreen from "../GenerateTimerScreen";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import {
-  LLM_NAME_TIMEOUT_MS,
   resetTimerNameServiceForTests,
+  warmupTimerNameModel,
 } from "../../services/timerNameService";
 
 const mockDownload = download as jest.Mock;
@@ -105,9 +105,16 @@ describe("GenerateTimerScreen", () => {
     expect(unselectedTextStyle.fontFamily).toBe("Poppins-Bold");
     expect(selectedTextStyle.color).toBe(Colors.primary);
     expect(unselectedTextStyle.color).toBe(Colors.textScale.primary);
+    expect(selectedTextStyle.flexShrink).toBe(0);
+    expect(selectedTextStyle.includeFontPadding).toBe(false);
+    expect(selectedTextStyle.paddingHorizontal).toBeGreaterThanOrEqual(2);
+    expect(selectedLabel.props.textBreakStrategy).toBe("simple");
+    expect(selectedLabel.props.numberOfLines).toBeUndefined();
 
     const selectedChipStyle = getChipContainerStyle(selectedLabel);
     const unselectedChipStyle = getChipContainerStyle(unselectedLabel);
+    expect(selectedChipStyle.flexShrink).toBe(0);
+    expect(unselectedChipStyle.flexShrink).toBe(0);
     expect(selectedChipStyle.borderWidth).toBe(2);
     expect(unselectedChipStyle.borderWidth).toBe(2);
     expect(selectedChipStyle.borderColor).toBe(Colors.primary);
@@ -161,7 +168,7 @@ describe("GenerateTimerScreen", () => {
     fireEvent.press(getByText("Generate Timer"));
 
     await act(async () => {
-      jest.advanceTimersByTime(1500);
+      await jest.advanceTimersByTimeAsync(2000);
     });
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
@@ -175,13 +182,13 @@ describe("GenerateTimerScreen", () => {
     );
   });
 
-  it("shows loading indicator during generation and falls back cleanly after the 6-second timeout", async () => {
+  it("shows loading indicator during generation and falls back cleanly at 2000ms while background warmup continues", async () => {
     jest.useFakeTimers();
 
     mockDownload.mockImplementationOnce(
       () =>
         new Promise(() => {
-          // Simulate slow network exceeding 6s timeout
+          // Simulate slow background download still in flight past 2000ms
         })
     );
 
@@ -198,7 +205,7 @@ describe("GenerateTimerScreen", () => {
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
 
     await act(async () => {
-      jest.advanceTimersByTime(LLM_NAME_TIMEOUT_MS);
+      jest.advanceTimersByTime(2000);
     });
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
@@ -212,7 +219,7 @@ describe("GenerateTimerScreen", () => {
     );
   });
 
-  it("keeps the loading indicator visible for at least 1500ms when generation resolves immediately", async () => {
+  it("keeps the loading indicator visible for at least 2000ms when generation resolves immediately", async () => {
     jest.useFakeTimers();
 
     const mockNavigation: any = {
@@ -228,7 +235,7 @@ describe("GenerateTimerScreen", () => {
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
 
     await act(async () => {
-      jest.advanceTimersByTime(1499);
+      jest.advanceTimersByTime(1999);
     });
 
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
@@ -249,7 +256,7 @@ describe("GenerateTimerScreen", () => {
     );
   });
 
-  it("keeps the loading indicator visible until slower generation completes beyond 1500ms", async () => {
+  it("falls back at 2000ms when background warmup is in flight, then reuses cached model on subsequent generation", async () => {
     jest.useFakeTimers();
 
     let resolveDownload: ((value: unknown) => void) | undefined;
@@ -259,6 +266,8 @@ describe("GenerateTimerScreen", () => {
           resolveDownload = resolve;
         })
     );
+
+    const warmup = warmupTimerNameModel();
 
     const mockNavigation: any = {
       navigate: jest.fn(),
@@ -271,21 +280,32 @@ describe("GenerateTimerScreen", () => {
     fireEvent.press(getByText("Generate Timer"));
 
     await act(async () => {
-      jest.advanceTimersByTime(2500);
+      jest.advanceTimersByTime(2000);
     });
 
-    expect(getByText("Coaching Engine Active...")).toBeTruthy();
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    // First tap falls back cleanly at 2000ms without stalling
+    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockDownload).toHaveBeenCalledTimes(1);
 
+    // Background warmup finishes uninterrupted and caches model/session
     await act(async () => {
       resolveDownload?.({
         modelPath: "/mock/cache/smollm2_135m.pte",
         tokenizerPath: "/mock/cache/tokenizer.json",
         tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
       });
+      await warmup;
     });
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+    // Subsequent generation reuses cached model without re-downloading
+    fireEvent.press(getByText("Generate Timer"));
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).toHaveBeenLastCalledWith(
       "CreateTimer",
       expect.objectContaining({
         timer: expect.objectContaining({
@@ -296,7 +316,7 @@ describe("GenerateTimerScreen", () => {
     );
   });
 
-  it("cancels pending navigation if unmounted during the 1500ms loading floor", async () => {
+  it("cancels pending navigation if unmounted during the 2000ms loading floor", async () => {
     jest.useFakeTimers();
 
     const mockNavigation: any = {
@@ -391,7 +411,7 @@ describe("GenerateTimerScreen", () => {
       fireEvent.press(getByText("Generate Timer"));
 
       await act(async () => {
-        jest.advanceTimersByTime(1500);
+        jest.advanceTimersByTime(2000);
       });
 
       expect(firebaseLogEvent).toHaveBeenCalledWith(
