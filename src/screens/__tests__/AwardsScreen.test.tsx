@@ -6,6 +6,7 @@ import AwardsScreen from "../AwardsScreen";
 import { saveUserStats, saveBadgeTimestamps, DEFAULT_USER_STATS } from "../../services/badgeService";
 import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 const SafeAreaContext = require("react-native-safe-area-context");
@@ -262,6 +263,11 @@ describe("AwardsScreen", () => {
       );
       expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
     }
+
+    const shareLabelStyle = StyleSheet.flatten(getByText("Share Achievement").props.style);
+    expect(shareLabelStyle.fontSize).toBe(FontSize.button.title);
+    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.md);
+    expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
   });
 
   it("applies centered-dialog spacing, 340 maxWidth, safe-area overlay insets, accessible 48x48 close button, and zero bottom dead space on locked badges", async () => {

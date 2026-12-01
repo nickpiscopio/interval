@@ -13,6 +13,11 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
@@ -43,6 +48,11 @@ const INITIALIZED_KEY = "@hiit_initialized";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
 const GENERATE_FAB_SIZE = 56;
+const TAB_INDICATOR_SPRING_CONFIG = {
+  damping: 20,
+  stiffness: 240,
+  mass: 0.8,
+};
 
 export default function SelectTimerScreen({
   navigation,
@@ -60,10 +70,29 @@ export default function SelectTimerScreen({
   const [legalAcceptedDate, setLegalAcceptedDate] = useState<string | null>(null);
   const [selectedTimerIds, setSelectedTimerIds] = useState<string[]>([]);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
+  const [tabSlotWidth, setTabSlotWidth] = useState(0);
   const isSelectionActive = !isReorderMode && selectedTimerIds.length > 0;
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const hasLoadedRef = React.useRef(false);
+  const activeTabProgress = useSharedValue(0);
+  const tabSlotWidthShared = useSharedValue(0);
+
+  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: activeTabProgress.value * tabSlotWidthShared.value }],
+  }));
+
+  function handleSelectTab(tab: "workouts" | "library") {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (activeTab !== tab) {
+      activeTabProgress.value = withSpring(
+        tab === "library" ? 1 : 0,
+        TAB_INDICATOR_SPRING_CONFIG
+      );
+      setActiveTab(tab);
+      trackRootTabScreen(tab === "workouts" ? "Workouts" : "ExerciseLibrary");
+    }
+  }
 
   useEffect(() => {
     if (isFocused) {
@@ -370,7 +399,12 @@ export default function SelectTimerScreen({
                     })}
                     style={[styles.badge, styles.aiBadge]}
                   >
-                    <Ionicons name="sparkles" size={12} color="#059669" />
+                    <Ionicons
+                      name="sparkles"
+                      size={12}
+                      color="#059669"
+                      style={styles.aiBadgeIcon}
+                    />
                   </View>
                 )}
                 <View style={styles.badge}>
@@ -676,59 +710,70 @@ export default function SelectTimerScreen({
 
       {/* Floating Translucent Tab Bar */}
       <View
-        testID="floating-tab-bar"
+        testID="floating-tab-bar-wrapper"
+        pointerEvents="box-none"
         style={[
-          styles.floatingTabBar,
+          styles.floatingTabBarWrapper,
           {
             bottom: Math.max(insets.bottom, 12),
           },
         ]}
       >
-        <TouchableOpacity
-          testID="tab-workouts"
-          accessibilityLabel={t("selectTimer.workoutsTab")}
-          style={[
-            styles.floatingTab,
-            activeTab === "workouts" && styles.floatingTabActive,
-          ]}
-          activeOpacity={0.8}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            if (activeTab !== "workouts") {
-              setActiveTab("workouts");
-              trackRootTabScreen("Workouts");
-            }
-          }}
-        >
-          <Ionicons
-            name={activeTab === "workouts" ? "timer" : "timer-outline"}
-            size={24}
-            color={activeTab === "workouts" ? Colors.primary : "#6B7280"}
-          />
-        </TouchableOpacity>
+        <View testID="floating-tab-bar" style={styles.floatingTabBar}>
+          <View testID="floating-tab-bar-surface" style={styles.floatingTabBarSurface}>
+            <View
+              testID="floating-tab-bar-track"
+              style={styles.floatingTabBarTrack}
+              onLayout={(e) => {
+                const nextSlotWidth = e.nativeEvent.layout.width / 2;
+                if (nextSlotWidth > 0 && nextSlotWidth !== tabSlotWidth) {
+                  tabSlotWidthShared.value = nextSlotWidth;
+                  setTabSlotWidth(nextSlotWidth);
+                }
+              }}
+            >
+              <Animated.View
+                testID="floating-tab-indicator"
+                pointerEvents="none"
+                style={[
+                  styles.floatingTabIndicator,
+                  tabSlotWidth > 0
+                    ? { width: tabSlotWidth }
+                    : styles.floatingTabIndicatorFallbackWidth,
+                  indicatorAnimatedStyle,
+                ]}
+              />
 
-        <TouchableOpacity
-          testID="tab-library"
-          accessibilityLabel={t("selectTimer.libraryTab")}
-          style={[
-            styles.floatingTab,
-            activeTab === "library" && styles.floatingTabActive,
-          ]}
-          activeOpacity={0.8}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            if (activeTab !== "library") {
-              setActiveTab("library");
-              trackRootTabScreen("ExerciseLibrary");
-            }
-          }}
-        >
-          <Ionicons
-            name={activeTab === "library" ? "barbell" : "barbell-outline"}
-            size={24}
-            color={activeTab === "library" ? Colors.primary : "#6B7280"}
-          />
-        </TouchableOpacity>
+              <TouchableOpacity
+                testID="tab-workouts"
+                accessibilityLabel={t("selectTimer.workoutsTab")}
+                style={styles.floatingTab}
+                activeOpacity={0.8}
+                onPress={() => handleSelectTab("workouts")}
+              >
+                <Ionicons
+                  name={activeTab === "workouts" ? "timer" : "timer-outline"}
+                  size={24}
+                  color={activeTab === "workouts" ? Colors.primary : "#6B7280"}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                testID="tab-library"
+                accessibilityLabel={t("selectTimer.libraryTab")}
+                style={styles.floatingTab}
+                activeOpacity={0.8}
+                onPress={() => handleSelectTab("library")}
+              >
+                <Ionicons
+                  name={activeTab === "library" ? "barbell" : "barbell-outline"}
+                  size={24}
+                  color={activeTab === "library" ? Colors.primary : "#6B7280"}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </View>
 
       {/* First-Launch Blocking Legal Gate Modal */}
@@ -954,6 +999,9 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     justifyContent: "center",
   },
+  aiBadgeIcon: {
+    transform: [{ translateY: 1 }],
+  },
   badgeText: {
     fontSize: 11,
     fontWeight: "600",
@@ -969,7 +1017,7 @@ const styles = StyleSheet.create({
   cardPlayButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
@@ -1013,28 +1061,53 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  floatingTabBar: {
+  floatingTabBarWrapper: {
     position: "absolute",
-    left: Spacing.screen,
-    right: Spacing.screen,
-    flexDirection: "row",
-    backgroundColor: Colors.surface.floatingNav,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 15,
+  },
+  floatingTabBar: {
+    width: "50%",
+    minWidth: 160,
+    maxWidth: 240,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.surface.card,
+    ...SHADOWS.floating,
+  },
+  floatingTabBarSurface: {
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.borderDefault,
+    backgroundColor: Colors.surface.floatingNav,
     padding: 4,
-    ...SHADOWS.floating,
-    zIndex: 15,
+    overflow: "hidden",
+  },
+  floatingTabBarTrack: {
+    flexDirection: "row",
+    position: "relative",
+    width: "100%",
+  },
+  floatingTabIndicator: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 12,
+    backgroundColor: Colors.surface.tintActive,
+  },
+  floatingTabIndicatorFallbackWidth: {
+    width: "50%",
   },
   floatingTab: {
     flex: 1,
     height: TOUCH_TARGET.icon,
     borderRadius: 12,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
-  },
-  floatingTabActive: {
-    backgroundColor: Colors.surface.tintActive,
+    zIndex: 1,
   },
   loadingContainer: {
     flex: 1,
