@@ -18,9 +18,10 @@ describe("Style Constants", () => {
     expect(Spacing.xl).toBeGreaterThan(0);
   });
 
-  it("exports optical input label spacing tokens", () => {
+  it("exports optical input label spacing tokens and 16px input border radius", () => {
     expect(Spacing.inputLabelGap).toBe(4);
     expect(Spacing.input.labelMargin).toBe(4);
+    expect(Spacing.input.border.radius).toBe(16);
   });
 
   it("enforces standardized 48px CTA button height, 16px button radius, and stabilized reorder spring", () => {
