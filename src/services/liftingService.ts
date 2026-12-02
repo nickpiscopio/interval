@@ -10,6 +10,7 @@ import {
 } from "../model/LiftingWorkout";
 import { Timer } from "../model/Timer";
 import { recordNonFatalError } from "./crashlyticsService";
+import { recordRoutineSlotCompletion } from "./routineService";
 
 export const LIFTING_WORKOUTS_STORAGE_KEY = "@interval_lifting_workouts";
 export const LIFTING_SESSIONS_STORAGE_KEY = "@interval_lifting_sessions";
@@ -240,6 +241,14 @@ export async function completeLiftingSession(
       i === existingIdx ? updatedWorkout! : w
     );
     await saveLiftingWorkouts(nextWorkouts);
+  }
+
+  if (input.routineId && input.routineSlotId) {
+    await recordRoutineSlotCompletion(
+      input.routineId,
+      input.routineSlotId,
+      completedAt
+    );
   }
 
   return { session, updatedWorkout };
