@@ -38,29 +38,60 @@ import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
+import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { t } from "../i18n";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
-import { trackRootTabScreen } from "../navigation/screenTracking";
+import { RootTabScreen, trackRootTabScreen } from "../navigation/screenTracking";
 
 const STORAGE_KEY = "@hiit_timers";
 const INITIALIZED_KEY = "@hiit_initialized";
+const ROUTINES_STORAGE_KEY = "@interval_routines";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
-const GENERATE_FAB_SIZE = 56;
+const PRIMARY_FAB_SIZE = 56;
+const TAB_COUNT = 4;
 const TAB_INDICATOR_SPRING_CONFIG = {
   damping: 20,
   stiffness: 240,
   mass: 0.8,
 };
 
+type RootTab = "routines" | "workouts" | "analytics" | "library";
+
+const TAB_INDEX: Record<RootTab, number> = {
+  routines: 0,
+  workouts: 1,
+  analytics: 2,
+  library: 3,
+};
+
+const TAB_SCREEN_NAME: Record<RootTab, RootTabScreen> = {
+  routines: "Routines",
+  workouts: "Workouts",
+  analytics: "Analytics",
+  library: "ExerciseLibrary",
+};
+
+function hasPersistedRoutines(raw: string | null): boolean {
+  if (!raw) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export default function SelectTimerScreen({
   navigation,
 }: RootStackScreenProps<"Root">) {
   const { showAlert } = useAlert();
-  const [activeTab, setActiveTab] = useState<"workouts" | "library">("workouts");
+  const [activeTab, setActiveTab] = useState<RootTab>("workouts");
   const [timers, setTimers] = useState<Timer[]>([]);
   const [userStats, setUserStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,23 +109,38 @@ export default function SelectTimerScreen({
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const hasLoadedRef = React.useRef(false);
-  const activeTabProgress = useSharedValue(0);
+  const userSelectedTabRef = React.useRef(false);
+  const activeTabProgress = useSharedValue(TAB_INDEX.workouts);
   const tabSlotWidthShared = useSharedValue(0);
 
   const indicatorAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: activeTabProgress.value * tabSlotWidthShared.value }],
   }));
 
-  function handleSelectTab(tab: "workouts" | "library") {
+  function handleSelectTab(tab: RootTab) {
+    userSelectedTabRef.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (activeTab !== tab) {
+      if (activeTab === "workouts" && (isSelectionActive || isReorderMode)) {
+        exitSelectionMode();
+      }
       activeTabProgress.value = withSpring(
-        tab === "library" ? 1 : 0,
+        TAB_INDEX[tab],
         TAB_INDICATOR_SPRING_CONFIG
       );
       setActiveTab(tab);
-      trackRootTabScreen(tab === "workouts" ? "Workouts" : "ExerciseLibrary");
+      trackRootTabScreen(TAB_SCREEN_NAME[tab]);
     }
+  }
+
+  function handleCreateRoutine() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    showAlert({
+      title: t("selectTimer.routineComingSoonTitle"),
+      message: t("selectTimer.routineComingSoonMessage"),
+      icon: "info",
+      buttons: [{ text: t("common.ok") }],
+    });
   }
 
   useEffect(() => {
@@ -137,6 +183,15 @@ export default function SelectTimerScreen({
             intervals: t.intervals.map((int, idx) => normalizeInterval(int, idx)),
           }));
           setTimers(normalized);
+        }
+      }
+
+      if (isInitial) {
+        const routinesRaw = await AsyncStorage.getItem(ROUTINES_STORAGE_KEY);
+        if (!userSelectedTabRef.current && hasPersistedRoutines(routinesRaw)) {
+          activeTabProgress.value = TAB_INDEX.routines;
+          setActiveTab("routines");
+          trackRootTabScreen("Routines");
         }
       }
     } catch (e) {
@@ -450,7 +505,19 @@ export default function SelectTimerScreen({
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      {activeTab === "workouts" ? (
+      {activeTab === "routines" ? (
+        <View
+          testID="routines-tab-placeholder"
+          style={[
+            styles.emptyContainer,
+            { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
+          ]}
+        >
+          <Ionicons name="time-outline" size={64} color={Colors.textScale.muted} />
+          <Text style={styles.emptyTitle}>{t("selectTimer.routinesEmptyTitle")}</Text>
+          <Text style={styles.emptySubtitle}>{t("selectTimer.routinesEmptySubtitle")}</Text>
+        </View>
+      ) : activeTab === "workouts" ? (
         loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={Colors.primary} />
@@ -508,6 +575,18 @@ export default function SelectTimerScreen({
             scrollEventThrottle={16}
           />
         )
+      ) : activeTab === "analytics" ? (
+        <View
+          testID="analytics-tab-placeholder"
+          style={[
+            styles.emptyContainer,
+            { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
+          ]}
+        >
+          <Ionicons name="stats-chart-outline" size={64} color={Colors.textScale.muted} />
+          <Text style={styles.emptyTitle}>{t("selectTimer.analyticsEmptyTitle")}</Text>
+          <Text style={styles.emptySubtitle}>{t("selectTimer.analyticsEmptySubtitle")}</Text>
+        </View>
       ) : (
         <View style={{ flex: 1, paddingTop: headerHeight + Spacing.xs }}>
           <ExerciseLibraryView
@@ -610,14 +689,22 @@ export default function SelectTimerScreen({
           <View style={styles.headerTopRow}>
             <View style={styles.headerTitles}>
               <Text style={styles.greeting}>
-                {activeTab === "workouts"
-                  ? t("selectTimer.greeting")
-                  : t("exercises.libraryTitle")}
+                {activeTab === "routines"
+                  ? t("selectTimer.routinesTitle")
+                  : activeTab === "workouts"
+                    ? t("selectTimer.greeting")
+                    : activeTab === "analytics"
+                      ? t("selectTimer.analyticsTitle")
+                      : t("exercises.libraryTitle")}
               </Text>
               <Text style={styles.subGreeting}>
-                {activeTab === "workouts"
-                  ? t("selectTimer.subGreeting")
-                  : t("exercises.librarySubtitle")}
+                {activeTab === "routines"
+                  ? t("selectTimer.routinesSubtitle")
+                  : activeTab === "workouts"
+                    ? t("selectTimer.subGreeting")
+                    : activeTab === "analytics"
+                      ? t("selectTimer.analyticsSubtitle")
+                      : t("exercises.librarySubtitle")}
               </Text>
             </View>
             <View style={styles.headerActionsRow}>
@@ -669,8 +756,8 @@ export default function SelectTimerScreen({
         />
       )}
 
-      {/* Floating Action Buttons (Workouts Tab Only) */}
-      {activeTab === "workouts" && (
+      {/* Floating Action Button (Workouts & Routines Tabs) */}
+      {(activeTab === "workouts" || activeTab === "routines") && (
         <View
           style={[
             styles.fabContainer,
@@ -679,45 +766,34 @@ export default function SelectTimerScreen({
             },
           ]}
         >
-          <TouchableOpacity
-            testID="btn-create-custom"
-            accessibilityLabel={t("selectTimer.createCustom")}
-            style={styles.createFab}
-            activeOpacity={0.85}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              navigation.navigate("CreateTimer");
-            }}
-          >
-            <Ionicons name="add" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-
-          <View testID="generate-fab-shadow" style={styles.generateFabShadow}>
+          {activeTab === "workouts" ? (
             <TouchableOpacity
-              testID="btn-generate-ai"
-              accessibilityLabel={t("selectTimer.generateAi")}
-              style={styles.generateFabTouchable}
+              testID="btn-add-workout"
+              accessibilityLabel={t("selectTimer.addWorkout")}
+              style={styles.primaryFab}
               activeOpacity={0.85}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                navigation.navigate("GenerateTimer");
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                navigation.navigate("AddWorkoutChooser");
               }}
             >
-              <LinearGradient
-                testID="generate-fab-gradient"
-                colors={["#1A6CCC", "#1ACC6C"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.generateFabGradient}
-              >
-                <Ionicons name="sparkles" size={24} color="#FFFFFF" />
-              </LinearGradient>
+              <Ionicons name="add" size={28} color={Colors.white} />
             </TouchableOpacity>
-          </View>
+          ) : (
+            <TouchableOpacity
+              testID="btn-add-routine"
+              accessibilityLabel={t("selectTimer.addRoutine")}
+              style={styles.primaryFab}
+              activeOpacity={0.85}
+              onPress={handleCreateRoutine}
+            >
+              <Ionicons name="add" size={28} color={Colors.white} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
-      {/* Floating Translucent Tab Bar */}
+      {/* Floating Translucent 4-Tab Navigation Bar */}
       <View
         testID="floating-tab-bar-wrapper"
         pointerEvents="box-none"
@@ -734,7 +810,7 @@ export default function SelectTimerScreen({
               testID="floating-tab-bar-track"
               style={styles.floatingTabBarTrack}
               onLayout={(e) => {
-                const nextSlotWidth = e.nativeEvent.layout.width / 2;
+                const nextSlotWidth = e.nativeEvent.layout.width / TAB_COUNT;
                 if (nextSlotWidth > 0 && nextSlotWidth !== tabSlotWidth) {
                   tabSlotWidthShared.value = nextSlotWidth;
                   setTabSlotWidth(nextSlotWidth);
@@ -754,16 +830,60 @@ export default function SelectTimerScreen({
               />
 
               <TouchableOpacity
+                testID="tab-routines"
+                accessibilityLabel={t("selectTimer.routinesTab")}
+                style={styles.floatingTab}
+                activeOpacity={0.8}
+                onPress={() => handleSelectTab("routines")}
+              >
+                <Ionicons
+                  name={activeTab === "routines" ? "time" : "time-outline"}
+                  size={24}
+                  color={
+                    activeTab === "routines"
+                      ? Colors.primary
+                      : Colors.textScale.secondary
+                  }
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
                 testID="tab-workouts"
                 accessibilityLabel={t("selectTimer.workoutsTab")}
                 style={styles.floatingTab}
                 activeOpacity={0.8}
                 onPress={() => handleSelectTab("workouts")}
               >
-                <Ionicons
-                  name={activeTab === "workouts" ? "timer" : "timer-outline"}
+                <WorkoutsTabIcon
+                  active={activeTab === "workouts"}
                   size={24}
-                  color={activeTab === "workouts" ? Colors.primary : Colors.textScale.secondary}
+                  color={
+                    activeTab === "workouts"
+                      ? Colors.primary
+                      : Colors.textScale.secondary
+                  }
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                testID="tab-analytics"
+                accessibilityLabel={t("selectTimer.analyticsTab")}
+                style={styles.floatingTab}
+                activeOpacity={0.8}
+                onPress={() => handleSelectTab("analytics")}
+              >
+                <Ionicons
+                  name={
+                    activeTab === "analytics"
+                      ? "stats-chart"
+                      : "stats-chart-outline"
+                  }
+                  size={24}
+                  color={
+                    activeTab === "analytics"
+                      ? Colors.primary
+                      : Colors.textScale.secondary
+                  }
                 />
               </TouchableOpacity>
 
@@ -775,9 +895,13 @@ export default function SelectTimerScreen({
                 onPress={() => handleSelectTab("library")}
               >
                 <Ionicons
-                  name={activeTab === "library" ? "barbell" : "barbell-outline"}
+                  name={activeTab === "library" ? "book" : "book-outline"}
                   size={24}
-                  color={activeTab === "library" ? Colors.primary : Colors.textScale.secondary}
+                  color={
+                    activeTab === "library"
+                      ? Colors.primary
+                      : Colors.textScale.secondary
+                  }
                 />
               </TouchableOpacity>
             </View>
@@ -1056,34 +1180,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     zIndex: 20,
   },
-  createFab: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
+  primaryFab: {
+    width: PRIMARY_FAB_SIZE,
+    height: PRIMARY_FAB_SIZE,
     borderRadius: RADIUS.md,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     ...SHADOWS.fab,
-  },
-  generateFabShadow: {
-    width: GENERATE_FAB_SIZE,
-    height: GENERATE_FAB_SIZE,
-    borderRadius: RADIUS.md,
-    ...SHADOWS.fab,
-    backgroundColor: "transparent",
-  },
-  generateFabTouchable: {
-    width: GENERATE_FAB_SIZE,
-    height: GENERATE_FAB_SIZE,
-    borderRadius: RADIUS.md,
-    overflow: "hidden",
-  },
-  generateFabGradient: {
-    width: "100%",
-    height: "100%",
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-    justifyContent: "center",
   },
   floatingTabBarWrapper: {
     position: "absolute",
@@ -1093,9 +1197,9 @@ const styles = StyleSheet.create({
     zIndex: 15,
   },
   floatingTabBar: {
-    width: "50%",
-    minWidth: 160,
-    maxWidth: 240,
+    width: "75%",
+    minWidth: 240,
+    maxWidth: 340,
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.card,
     ...SHADOWS.floating,
@@ -1122,7 +1226,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.tintActive,
   },
   floatingTabIndicatorFallbackWidth: {
-    width: "50%",
+    width: "25%",
   },
   floatingTab: {
     flex: 1,

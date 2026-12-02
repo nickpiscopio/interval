@@ -14,6 +14,7 @@ declare global {
 
 export type RootStackParamList = {
   Root: undefined;
+  AddWorkoutChooser: undefined;
   CreateTimer: { timer?: Timer } | undefined;
   Timer: { timer: Timer };
   GenerateTimer: undefined;

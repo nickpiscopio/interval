@@ -28,8 +28,11 @@ function getFirebaseAnalyticsModule(): typeof FirebaseAnalyticsModule | null {
 }
 
 export type ScreenName =
+  | "Routines"
   | "Workouts"
+  | "Analytics"
   | "ExerciseLibrary"
+  | "AddWorkoutChooser"
   | "CreateTimer"
   | "Timer"
   | "GenerateTimer"

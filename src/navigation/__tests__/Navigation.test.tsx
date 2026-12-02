@@ -53,6 +53,32 @@ describe("Navigation Root Stack", () => {
       "Workouts"
     );
 
+    // Switch tab to Routines
+    fireEvent.press(getByTestId("tab-routines"));
+    expect(firebaseLogEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      "screen_view",
+      { screen_name: "Routines", screen_class: "Routines" }
+    );
+    expect(firebaseSetAttribute).toHaveBeenCalledWith(
+      expect.anything(),
+      "current_screen",
+      "Routines"
+    );
+
+    // Switch tab to Analytics
+    fireEvent.press(getByTestId("tab-analytics"));
+    expect(firebaseLogEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      "screen_view",
+      { screen_name: "Analytics", screen_class: "Analytics" }
+    );
+    expect(firebaseSetAttribute).toHaveBeenCalledWith(
+      expect.anything(),
+      "current_screen",
+      "Analytics"
+    );
+
     // Switch tab to ExerciseLibrary
     fireEvent.press(getByTestId("tab-library"));
     expect(firebaseLogEvent).toHaveBeenCalledWith(
@@ -65,6 +91,26 @@ describe("Navigation Root Stack", () => {
       "current_screen",
       "ExerciseLibrary"
     );
+
+    // Switch back to Workouts and navigate to AddWorkoutChooser via '+' FAB
+    fireEvent.press(getByTestId("tab-workouts"));
+    fireEvent.press(getByTestId("btn-add-workout"));
+    await waitFor(() => {
+      expect(firebaseLogEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        "screen_view",
+        { screen_name: "AddWorkoutChooser", screen_class: "AddWorkoutChooser" }
+      );
+      expect(firebaseSetAttribute).toHaveBeenCalledWith(
+        expect.anything(),
+        "current_screen",
+        "AddWorkoutChooser"
+      );
+    });
+    fireEvent.press(getByTestId("header-back-button"));
+    await waitFor(() => {
+      expect(getByTestId("btn-achievements")).toBeTruthy();
+    });
 
     // Navigate to Awards screen
     fireEvent.press(getByTestId("btn-achievements"));

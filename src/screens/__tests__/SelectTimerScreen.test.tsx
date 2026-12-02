@@ -44,42 +44,92 @@ describe("SelectTimerScreen", () => {
     }, { timeout: 3500 });
   });
 
-  it("navigates to CreateTimer when 'Create Custom' FAB is pressed", async () => {
+  it("navigates to AddWorkoutChooser when the consolidated '+' FAB on Workouts is pressed", async () => {
     const mockNavigation: any = {
       navigate: jest.fn(),
     };
 
-    const { getByTestId } = renderWithAlert(
+    const { getByTestId, queryByTestId } = renderWithAlert(
       <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
     );
 
     await waitFor(() => {
-      expect(getByTestId("btn-create-custom")).toBeTruthy();
+      expect(getByTestId("btn-add-workout")).toBeTruthy();
     }, { timeout: 3500 });
 
-    const createBtn = getByTestId("btn-create-custom");
-    fireEvent.press(createBtn);
+    expect(queryByTestId("btn-create-custom")).toBeNull();
+    expect(queryByTestId("btn-generate-ai")).toBeNull();
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateTimer");
+    fireEvent.press(getByTestId("btn-add-workout"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("AddWorkoutChooser");
   });
 
-  it("navigates to GenerateTimer when 'Generate with AI' FAB is pressed", async () => {
+  it("shows a direct '+' FAB on the Routines tab and hides FABs on Analytics and Exercise Library tabs", async () => {
     const mockNavigation: any = {
       navigate: jest.fn(),
     };
 
-    const { getByTestId } = renderWithAlert(
+    const { getByTestId, getByText, queryByTestId } = renderWithAlert(
       <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
     );
 
     await waitFor(() => {
-      expect(getByTestId("btn-generate-ai")).toBeTruthy();
+      expect(getByTestId("btn-add-workout")).toBeTruthy();
     }, { timeout: 3500 });
 
-    const generateBtn = getByTestId("btn-generate-ai");
-    fireEvent.press(generateBtn);
+    // Switch to Routines tab
+    fireEvent.press(getByTestId("tab-routines"));
+    expect(getByTestId("routines-tab-placeholder")).toBeTruthy();
+    expect(getByTestId("btn-add-routine")).toBeTruthy();
+    expect(queryByTestId("btn-add-workout")).toBeNull();
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith("GenerateTimer");
+    fireEvent.press(getByTestId("btn-add-routine"));
+    await waitFor(() => {
+      expect(getByText("Create Routine")).toBeTruthy();
+    });
+    fireEvent.press(getByText("OK"));
+
+    // Switch to Analytics tab: no FAB
+    fireEvent.press(getByTestId("tab-analytics"));
+    expect(getByTestId("analytics-tab-placeholder")).toBeTruthy();
+    expect(queryByTestId("btn-add-routine")).toBeNull();
+    expect(queryByTestId("btn-add-workout")).toBeNull();
+
+    // Switch to Exercise Library tab: no FAB
+    fireEvent.press(getByTestId("tab-library"));
+    expect(queryByTestId("btn-add-routine")).toBeNull();
+    expect(queryByTestId("btn-add-workout")).toBeNull();
+  });
+
+  it("defaults initial launch tab to Routines when persisted routines exist and to Workouts otherwise", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+    await AsyncStorage.setItem(
+      "@interval_routines",
+      JSON.stringify([{ id: "r1", name: "Push Pull Legs", slots: [] }])
+    );
+
+    const { getByText, getByTestId, unmount } = renderWithAlert(
+      <SelectTimerScreen navigation={{ navigate: jest.fn() } as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByText("Routines")).toBeTruthy();
+      expect(getByTestId("routines-tab-placeholder")).toBeTruthy();
+      expect(getByTestId("btn-add-routine")).toBeTruthy();
+    }, { timeout: 3500 });
+
+    unmount();
+
+    // Malformed JSON falls back safely to Workouts
+    await AsyncStorage.setItem("@interval_routines", "{not-valid-json");
+    const { getByText: getByText2, getByTestId: getByTestId2 } = renderWithAlert(
+      <SelectTimerScreen navigation={{ navigate: jest.fn() } as any} route={{} as any} />
+    );
+
+    await waitFor(() => {
+      expect(getByText2("Let's Workout! ⚡️")).toBeTruthy();
+      expect(getByTestId2("btn-add-workout")).toBeTruthy();
+    }, { timeout: 3500 });
   });
 
   it("navigates to Timer workout runner when play button is pressed on a card", async () => {
@@ -822,7 +872,7 @@ describe("SelectTimerScreen", () => {
     );
   });
 
-  it("renders a centered half-width Floating Navigation Bar with separated outer shadow, transparent inactive tabs, and unchanged bottom-right FABs", async () => {
+  it("renders a centered four-tab Floating Navigation Bar with separated outer shadow, transparent inactive tabs, custom barbell+timer icon, and consolidated '+' FAB", async () => {
     await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
 
     const { getByTestId } = renderWithAlert(
@@ -831,8 +881,7 @@ describe("SelectTimerScreen", () => {
 
     await waitFor(() => {
       expect(getByTestId("floating-tab-bar")).toBeTruthy();
-      expect(getByTestId("btn-create-custom")).toBeTruthy();
-      expect(getByTestId("btn-generate-ai")).toBeTruthy();
+      expect(getByTestId("btn-add-workout")).toBeTruthy();
     }, { timeout: 3500 });
 
     const wrapper = getByTestId("floating-tab-bar-wrapper");
@@ -851,7 +900,6 @@ describe("SelectTimerScreen", () => {
     );
     expect(floatingTabBarStyle).toEqual(
       expect.objectContaining({
-        width: "50%",
         borderRadius: RADIUS.md,
         backgroundColor: Colors.surface.card,
         elevation: SHADOWS.floating.elevation,
@@ -872,73 +920,45 @@ describe("SelectTimerScreen", () => {
       })
     );
 
-    const workoutsTabStyle = StyleSheet.flatten(
-      getByTestId("tab-workouts").props.style
-    );
-    const libraryTabStyle = StyleSheet.flatten(
-      getByTestId("tab-library").props.style
-    );
-    expect(workoutsTabStyle).toEqual(
-      expect.objectContaining({
-        borderRadius: 12,
-        backgroundColor: "transparent",
-      })
-    );
-    expect(libraryTabStyle).toEqual(
-      expect.objectContaining({
-        borderRadius: 12,
-        backgroundColor: "transparent",
-      })
-    );
-    expect(libraryTabStyle.elevation).toBeUndefined();
-    expect(libraryTabStyle.shadowOpacity).toBeUndefined();
+    const tabIds = ["tab-routines", "tab-workouts", "tab-analytics", "tab-library"];
+    for (const id of tabIds) {
+      const tabStyle = StyleSheet.flatten(getByTestId(id).props.style);
+      expect(tabStyle).toEqual(
+        expect.objectContaining({
+          borderRadius: 12,
+          backgroundColor: "transparent",
+        })
+      );
+      expect(tabStyle.elevation).toBeUndefined();
+      expect(tabStyle.shadowOpacity).toBeUndefined();
+    }
 
-    const createFabStyle = StyleSheet.flatten(
-      getByTestId("btn-create-custom").props.style
+    // Active Workouts tab renders filled custom barbell+timer SVG icon; others render outline icons
+    expect(within(getByTestId("tab-workouts")).getByTestId("workouts-tab-icon-filled")).toBeTruthy();
+    expect(within(getByTestId("tab-routines")).getByTestId("icon-time-outline").props.color).toBe(
+      Colors.textScale.secondary
     );
-    expect(createFabStyle).toEqual(
-      expect.objectContaining({
-        width: TOUCH_TARGET.icon,
-        height: TOUCH_TARGET.icon,
-        borderRadius: RADIUS.md,
-      })
+    expect(within(getByTestId("tab-analytics")).getByTestId("icon-stats-chart-outline").props.color).toBe(
+      Colors.textScale.secondary
+    );
+    expect(within(getByTestId("tab-library")).getByTestId("icon-book-outline").props.color).toBe(
+      Colors.textScale.secondary
     );
 
-    const generateFabShadowStyle = StyleSheet.flatten(
-      getByTestId("generate-fab-shadow").props.style
+    const addFabStyle = StyleSheet.flatten(
+      getByTestId("btn-add-workout").props.style
     );
-    expect(generateFabShadowStyle).toEqual(
+    expect(addFabStyle).toEqual(
       expect.objectContaining({
         width: 56,
         height: 56,
         borderRadius: RADIUS.md,
+        backgroundColor: Colors.primary,
       })
     );
-
-    const generateFabTouchableStyle = StyleSheet.flatten(
-      getByTestId("btn-generate-ai").props.style
-    );
-    expect(generateFabTouchableStyle).toEqual(
-      expect.objectContaining({
-        width: 56,
-        height: 56,
-        borderRadius: RADIUS.md,
-      })
-    );
-
-    const generateFabGradient = getByTestId("generate-fab-gradient");
-    const generateFabGradientStyle = StyleSheet.flatten(
-      generateFabGradient.props.style
-    );
-    expect(generateFabGradientStyle).toEqual(
-      expect.objectContaining({
-        borderRadius: RADIUS.md,
-      })
-    );
-    expect(generateFabGradient.props.colors).toEqual(["#1A6CCC", "#1ACC6C"]);
   });
 
-  it("slides the Reanimated active indicator pill horizontally when switching between Workouts and Exercise Library", async () => {
+  it("slides the 4-slot Reanimated active indicator pill horizontally across Routines, Workouts, Analytics, and Exercise Library", async () => {
     await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
 
     const { getByTestId } = renderWithAlert(
@@ -947,50 +967,75 @@ describe("SelectTimerScreen", () => {
 
     const track = getByTestId("floating-tab-bar-track");
     fireEvent(track, "layout", {
-      nativeEvent: { layout: { x: 0, y: 0, width: 180, height: 44 } },
+      nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 44 } },
     });
 
+    // Default tab is Workouts (slot index 1 -> translateX: 70)
     const initialIndicatorStyle = StyleSheet.flatten(
       getByTestId("floating-tab-indicator").props.style
     );
     expect(initialIndicatorStyle).toEqual(
       expect.objectContaining({
-        width: 90,
+        width: 70,
         borderRadius: 12,
         backgroundColor: Colors.surface.tintActive,
-        transform: [{ translateX: 0 }],
+        transform: [{ translateX: 70 }],
       })
     );
 
+    // Slot 0: Routines
+    fireEvent.press(getByTestId("tab-routines"));
+    expect(
+      StyleSheet.flatten(getByTestId("floating-tab-indicator").props.style)
+    ).toEqual(
+      expect.objectContaining({
+        width: 70,
+        transform: [{ translateX: 0 }],
+      })
+    );
+    expect(within(getByTestId("tab-routines")).getByTestId("icon-time").props.color).toBe(
+      Colors.primary
+    );
+    expect(within(getByTestId("tab-workouts")).getByTestId("workouts-tab-icon-outline")).toBeTruthy();
+
+    // Slot 2: Analytics
+    fireEvent.press(getByTestId("tab-analytics"));
+    expect(
+      StyleSheet.flatten(getByTestId("floating-tab-indicator").props.style)
+    ).toEqual(
+      expect.objectContaining({
+        width: 70,
+        transform: [{ translateX: 140 }],
+      })
+    );
+    expect(within(getByTestId("tab-analytics")).getByTestId("icon-stats-chart").props.color).toBe(
+      Colors.primary
+    );
+
+    // Slot 3: Exercise Library
     fireEvent.press(getByTestId("tab-library"));
-
-    const libraryIndicatorStyle = StyleSheet.flatten(
-      getByTestId("floating-tab-indicator").props.style
-    );
-    expect(libraryIndicatorStyle).toEqual(
+    expect(
+      StyleSheet.flatten(getByTestId("floating-tab-indicator").props.style)
+    ).toEqual(
       expect.objectContaining({
-        width: 90,
-        transform: [{ translateX: 90 }],
+        width: 70,
+        transform: [{ translateX: 210 }],
       })
     );
-    expect(
-      StyleSheet.flatten(getByTestId("tab-workouts").props.style).backgroundColor
-    ).toBe("transparent");
+    expect(within(getByTestId("tab-library")).getByTestId("icon-book").props.color).toBe(
+      Colors.primary
+    );
 
+    // Back to Slot 1: Workouts
     fireEvent.press(getByTestId("tab-workouts"));
-
-    const workoutsIndicatorStyle = StyleSheet.flatten(
-      getByTestId("floating-tab-indicator").props.style
-    );
-    expect(workoutsIndicatorStyle).toEqual(
+    expect(
+      StyleSheet.flatten(getByTestId("floating-tab-indicator").props.style)
+    ).toEqual(
       expect.objectContaining({
-        width: 90,
-        transform: [{ translateX: 0 }],
+        width: 70,
+        transform: [{ translateX: 70 }],
       })
     );
-    expect(
-      StyleSheet.flatten(getByTestId("tab-library").props.style).backgroundColor
-    ).toBe("transparent");
   });
 });
 

@@ -1,7 +1,11 @@
 import { logScreenView } from "../services/analyticsService";
 import { setTelemetryAttribute } from "../services/crashlyticsService";
 
-export type RootTabScreen = "Workouts" | "ExerciseLibrary";
+export type RootTabScreen =
+  | "Routines"
+  | "Workouts"
+  | "Analytics"
+  | "ExerciseLibrary";
 
 let activeRootTab: RootTabScreen = "Workouts";
 let lastTrackedScreen: string | undefined;
