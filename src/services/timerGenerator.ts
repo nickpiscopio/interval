@@ -39,7 +39,8 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
     workoutCount = 6;
   }
 
-  // 2. Select balanced exercises with Antagonist Sequencing
+  // 2. Select balanced bodyweight exercises with Antagonist Sequencing
+  const hiitCatalog = EXERCISE_CATALOG.filter((ex) => ex.exerciseType !== "strength");
   const selectedExercises: Exercise[] = [];
 
   if (area === "total" || area === "surprise" || goal === "weight_loss") {
@@ -49,20 +50,20 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
 
     for (let i = 0; i < workoutCount; i++) {
       const targetCat = categoryFlow[i % categoryFlow.length];
-      const pool = EXERCISE_CATALOG.filter(
+      const pool = hiitCatalog.filter(
         (ex) => ex.category === targetCat && !usedIds.has(ex.id) && (ex.difficulty === experience || ex.difficulty === "beginner" || ex.difficulty === "intermediate")
       );
 
       const candidate = pool.length > 0
         ? pool[Math.floor(Math.random() * pool.length)]
-        : EXERCISE_CATALOG.find((ex) => !usedIds.has(ex.id)) || EXERCISE_CATALOG[0];
+        : hiitCatalog.find((ex) => !usedIds.has(ex.id)) || hiitCatalog[0];
 
       selectedExercises.push(candidate);
       usedIds.add(candidate.id);
     }
   } else {
     // Targeted focus area with difficulty matching
-    const primaryPool = EXERCISE_CATALOG.filter((ex) => ex.category === area);
+    const primaryPool = hiitCatalog.filter((ex) => ex.category === area);
     const matchedDifficulty = primaryPool.filter((ex) => ex.difficulty === experience);
     const candidatePool = matchedDifficulty.length >= workoutCount ? matchedDifficulty : primaryPool;
     const shuffled = [...candidatePool].sort(() => 0.5 - Math.random());
@@ -72,7 +73,7 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
 
     // Fallback if needed
     while (selectedExercises.length < workoutCount) {
-      const fallback = EXERCISE_CATALOG[Math.floor(Math.random() * EXERCISE_CATALOG.length)];
+      const fallback = hiitCatalog[Math.floor(Math.random() * hiitCatalog.length)];
       if (!selectedExercises.some((ex) => ex.id === fallback.id)) {
         selectedExercises.push(fallback);
       } else {

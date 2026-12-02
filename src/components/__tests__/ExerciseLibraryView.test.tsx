@@ -553,4 +553,106 @@ describe("ExerciseLibraryView Component", () => {
       (global as any).__DEV__ = originalDev;
     }
   });
+
+  it("renders text-only equipment filter carousel with edge-to-edge 16px padding and composes equipment filtering with category, body part, and search", () => {
+    const { getByTestId, getByText, getAllByText, queryByText, getByPlaceholderText } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const equipmentCarousel = getByTestId("equipment-carousel");
+    const eqStyle = StyleSheet.flatten(equipmentCarousel.props.contentContainerStyle);
+    expect(eqStyle.paddingHorizontal).toBe(Spacing.md);
+
+    const iconsInEquipment = equipmentCarousel.findAll(
+      (node) =>
+        typeof node.props?.testID === "string" &&
+        node.props.testID.startsWith("icon-")
+    );
+    expect(iconsInEquipment).toHaveLength(0);
+
+    expect(getByText("All Equipment")).toBeTruthy();
+    expect(getByTestId("equipment-filter-pill-barbell")).toBeTruthy();
+
+    // Filter by Barbell -> shows Barbell Bench Press, hides bodyweight Tibialis Raises
+    fireEvent.press(getByTestId("equipment-filter-pill-barbell"));
+    expect(getByText("Barbell Bench Press")).toBeTruthy();
+    expect(getByText("Barbell Back Squat")).toBeTruthy();
+    expect(queryByText("Tibialis Raises")).toBeNull();
+
+    // Compose with Lower Body category -> keeps Barbell Back Squat, hides Barbell Bench Press
+    fireEvent.press(getByTestId("category-filter-pill-lower"));
+    expect(getByText("Barbell Back Squat")).toBeTruthy();
+    expect(queryByText("Barbell Bench Press")).toBeNull();
+
+    // Compose with Body Part Focus (Hips & Glutes) -> keeps Barbell Back Squat
+    fireEvent.press(getAllByText("Hips & Glutes")[0]);
+    expect(getByText("Barbell Back Squat")).toBeTruthy();
+
+    // Reset all filters and verify Bodyweight includes legacy bodyweight/corrective exercises
+    fireEvent.press(getByTestId("category-filter-pill-all"));
+    fireEvent.press(getByText("All Body Parts"));
+    fireEvent.press(getByTestId("equipment-filter-pill-bodyweight"));
+    expect(getByText("Tibialis Raises")).toBeTruthy();
+    expect(queryByText("Barbell Bench Press")).toBeNull();
+
+    // Reset equipment filter -> restores strength and bodyweight exercises
+    fireEvent.press(getByTestId("equipment-filter-pill-all"));
+    expect(getByText("Tibialis Raises")).toBeTruthy();
+
+    // Text search matches equipment name
+    const searchInput = getByPlaceholderText("Search exercises, body parts, or instructions...");
+    fireEvent.changeText(searchInput, "kettlebell");
+    expect(getByText("Kettlebell Swing")).toBeTruthy();
+    expect(queryByText("Tibialis Raises")).toBeNull();
+  });
+
+  it("resets scroll position and emits equipment telemetry when equipment filter changes, and displays equipment chips in detail view", () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    jest.clearAllMocks();
+
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, "scrollToOffset")
+      .mockImplementation(() => {});
+
+    try {
+      const { getByTestId, queryByTestId, getByText } = render(
+        <ExerciseLibraryView
+          onStartQuickRoutine={jest.fn()}
+          onCreateCustomTimer={jest.fn()}
+        />
+      );
+
+      const list = getByTestId("exercise-list");
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 600 },
+        },
+      });
+      expect(getByTestId("exercise-list-scroll-shadow")).toBeTruthy();
+
+      scrollToOffsetSpy.mockClear();
+      fireEvent.press(getByTestId("equipment-filter-pill-barbell"));
+      expect(queryByTestId("exercise-list-scroll-shadow")).toBeNull();
+      expect(scrollToOffsetSpy).toHaveBeenCalledWith({ offset: 0, animated: false });
+      expect(firebaseLogEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        "exercise_filtered",
+        { filter_type: "equipment", value: "barbell" }
+      );
+
+      // Open detail view for Barbell Bench Press and verify Equipment section
+      fireEvent.press(getByTestId("exercise-card-barbell_bench_press"));
+      expect(getByTestId("exercise-detail-equipment-section")).toBeTruthy();
+      expect(getByText("Equipment")).toBeTruthy();
+    } finally {
+      scrollToOffsetSpy.mockRestore();
+      (global as any).__DEV__ = originalDev;
+    }
+  });
 });

@@ -11,10 +11,11 @@ import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import { Text } from "./Themed";
-import { Exercise, BodyPart } from "../model/Exercise";
+import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
   getLocalizedCategoryName,
   getLocalizedBodyPartName,
+  getLocalizedEquipmentName,
 } from "../constants/exerciseCatalog";
 import { t } from "../i18n";
 
@@ -122,6 +123,24 @@ export function ExerciseDetailView({
                 <View key={bp} style={styles.bodyPartChip}>
                   <Text style={styles.bodyPartChipText}>
                     {getLocalizedBodyPartName(bp)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Equipment Chips */}
+        {exercise.equipment && exercise.equipment.length > 0 && (
+          <View testID="exercise-detail-equipment-section" style={styles.sectionContainer}>
+            <Text style={styles.sectionHeading}>
+              {t("exercises.equipmentHeading")}
+            </Text>
+            <View style={styles.bodyPartsWrap}>
+              {exercise.equipment.map((eq: EquipmentType) => (
+                <View key={eq} style={styles.bodyPartChip}>
+                  <Text style={styles.bodyPartChipText}>
+                    {getLocalizedEquipmentName(eq)}
                   </Text>
                 </View>
               ))}
