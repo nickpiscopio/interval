@@ -14,6 +14,7 @@ import {
 import * as React from "react";
 
 import SelectTimerScreen from "../screens/SelectTimerScreen";
+import AddWorkoutChooserScreen from "../screens/AddWorkoutChooserScreen";
 import NotFoundScreen from "../screens/NotFoundScreen";
 import { RootStackParamList } from "../types";
 import LinkingConfiguration from "./LinkingConfiguration";
@@ -72,6 +73,7 @@ function RootNavigator() {
       }}
     >
       <Stack.Screen name="Root" component={SelectTimerScreen} />
+      <Stack.Screen name="AddWorkoutChooser" component={AddWorkoutChooserScreen} />
       <Stack.Screen name="CreateTimer" component={CreateTimerScreen} />
       <Stack.Screen name="Timer" component={TimerScreen} />
       <Stack.Screen name="GenerateTimer" component={GenerateTimerScreen} />
