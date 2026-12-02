@@ -36,8 +36,11 @@ export type ScreenName =
   | "CreateTimer"
   | "CreateLiftingWorkout"
   | "LiftingWorkout"
+  | "CreateRoutine"
+  | "RoutineDetail"
   | "Timer"
   | "GenerateTimer"
+  | "GenerateLiftingWorkout"
   | "Completion"
   | "Awards"
   | "NotFound";
@@ -133,6 +136,13 @@ export interface AnalyticsEventMap {
     exercise_count: number;
     total_sets: number;
   };
+  lifting_workout_generated: {
+    focus: string;
+    experience: string;
+    workout_length: string;
+    equipment_count: number;
+    exercise_count: number;
+  };
   lifting_session_completed: {
     workout_id: string;
     exercise_count: number;
@@ -151,6 +161,12 @@ export interface AnalyticsEventMap {
     workout_id: string;
     deload_percent: number;
     days_to_recover: number;
+  };
+  routine_created: {
+    mode: "create" | "edit";
+    slot_count: number;
+    timer_count: number;
+    lifting_count: number;
   };
 }
 
