@@ -19,6 +19,8 @@ import NotFoundScreen from "../screens/NotFoundScreen";
 import { RootStackParamList } from "../types";
 import LinkingConfiguration from "./LinkingConfiguration";
 import CreateTimerScreen from "../screens/CreateTimerScreen";
+import CreateLiftingWorkoutScreen from "../screens/CreateLiftingWorkoutScreen";
+import LiftingWorkoutScreen from "../screens/LiftingWorkoutScreen";
 import TimerScreen from "../screens/TimerScreen";
 import GenerateTimerScreen from "../screens/GenerateTimerScreen";
 import CompletionScreen from "../screens/CompletionScreen";
@@ -75,6 +77,11 @@ function RootNavigator() {
       <Stack.Screen name="Root" component={SelectTimerScreen} />
       <Stack.Screen name="AddWorkoutChooser" component={AddWorkoutChooserScreen} />
       <Stack.Screen name="CreateTimer" component={CreateTimerScreen} />
+      <Stack.Screen
+        name="CreateLiftingWorkout"
+        component={CreateLiftingWorkoutScreen}
+      />
+      <Stack.Screen name="LiftingWorkout" component={LiftingWorkoutScreen} />
       <Stack.Screen name="Timer" component={TimerScreen} />
       <Stack.Screen name="GenerateTimer" component={GenerateTimerScreen} />
       <Stack.Screen name="Completion" component={CompletionScreen} />

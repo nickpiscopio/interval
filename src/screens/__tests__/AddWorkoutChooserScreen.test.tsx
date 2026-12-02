@@ -80,8 +80,8 @@ describe("AddWorkoutChooserScreen", () => {
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("handles Generate Weight Lifting and Create Weight Lifting Manually cleanly via placeholder alerts or custom callbacks", async () => {
-    const { getByTestId, getByText } = renderScreen();
+  it("navigates to CreateLiftingWorkout when Create Weight Lifting Manually is pressed and shows placeholder for Generate Weight Lifting", async () => {
+    const { getByTestId, getByText, mockNavigation } = renderScreen();
 
     fireEvent.press(getByTestId("chooser-generate-lifting"));
     await waitFor(() => {
@@ -90,8 +90,6 @@ describe("AddWorkoutChooserScreen", () => {
     fireEvent.press(getByText("OK"));
 
     fireEvent.press(getByTestId("chooser-create-lifting"));
-    await waitFor(() => {
-      expect(getByText("Coming Soon")).toBeTruthy();
-    });
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateLiftingWorkout");
   });
 });

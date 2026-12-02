@@ -34,6 +34,8 @@ export type ScreenName =
   | "ExerciseLibrary"
   | "AddWorkoutChooser"
   | "CreateTimer"
+  | "CreateLiftingWorkout"
+  | "LiftingWorkout"
   | "Timer"
   | "GenerateTimer"
   | "Completion"
@@ -124,6 +126,20 @@ export interface AnalyticsEventMap {
   completion_badge_inspected: {
     badge_id: string;
     category: string;
+  };
+  lifting_workout_created: {
+    mode: "create" | "edit";
+    is_ai_generated: boolean;
+    exercise_count: number;
+    total_sets: number;
+  };
+  lifting_session_completed: {
+    workout_id: string;
+    exercise_count: number;
+    completed_sets: number;
+    total_volume_lbs: number;
+    duration_seconds: number;
+    from_routine: boolean;
   };
 }
 
