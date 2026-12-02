@@ -2033,6 +2033,17 @@
     "termsNotice": "By tapping 'I Understand & Agree', you confirm that you have read and agreed to these terms.",
     "agreedOnDate": "Agreed on %{date}"
   },
+  "settings": {
+    "title": "Settings",
+    "openSettings": "Settings",
+    "weightUnitLabel": "Weight Unit",
+    "weightUnitDescription": "Used for lifting workouts, body weight, and analytics charts.",
+    "unitLbs": "lbs",
+    "unitKg": "kg",
+    "legalSectionLabel": "About & Legal",
+    "legalDisclaimerRow": "Legal & Medical Disclaimer",
+    "legalDisclaimerSubtitle": "Review terms and medical disclaimer"
+  },
   "errorBoundary": {
     "title": "Something went wrong",
     "message": "An unexpected error occurred. Please try again to continue your workout.",

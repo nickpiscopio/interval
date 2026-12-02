@@ -8,6 +8,7 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
+import { PreferencesProvider } from "./src/context/PreferencesContext";
 import { getLocale } from "./src/i18n";
 import { initAnalytics } from "./src/services/analyticsService";
 import {
@@ -34,10 +35,12 @@ export default function App() {
         <GestureHandlerRootView style={{ flex: 1 }}>
           <SafeAreaProvider>
             <BottomSheetModalProvider>
-              <AlertProvider>
-                <Navigation />
-                <StatusBar style="dark" />
-              </AlertProvider>
+              <PreferencesProvider>
+                <AlertProvider>
+                  <Navigation />
+                  <StatusBar style="dark" />
+                </AlertProvider>
+              </PreferencesProvider>
             </BottomSheetModalProvider>
           </SafeAreaProvider>
         </GestureHandlerRootView>

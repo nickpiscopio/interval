@@ -2033,6 +2033,17 @@
     "termsNotice": "Al presionar 'Entiendo y Acepto', confirmas que has leído y aceptado estos términos.",
     "agreedOnDate": "Aceptado el %{date}"
   },
+  "settings": {
+    "title": "Configuración",
+    "openSettings": "Configuración",
+    "weightUnitLabel": "Unidad de Peso",
+    "weightUnitDescription": "Usada en entrenamientos de pesas, peso corporal y gráficos.",
+    "unitLbs": "lbs",
+    "unitKg": "kg",
+    "legalSectionLabel": "Información y Aviso Legal",
+    "legalDisclaimerRow": "Aviso Legal y Médico",
+    "legalDisclaimerSubtitle": "Revisar términos y aviso médico"
+  },
   "errorBoundary": {
     "title": "Algo salió mal",
     "message": "Ocurrió un error inesperado. Inténtalo de nuevo para continuar con tu entrenamiento.",

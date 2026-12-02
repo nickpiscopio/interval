@@ -326,7 +326,7 @@ describe("SelectTimerScreen", () => {
     }, { timeout: 3500 });
   });
 
-  it("opens legal agreement in review mode from header info button with agreed date", async () => {
+  it("opens settings from root header, toggles lbs/kg preference, and opens legal disclaimer review with agreed date", async () => {
     await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
     await AsyncStorage.setItem("@legal_disclaimer_accepted_date", "Aug 27, 2026");
 
@@ -335,18 +335,38 @@ describe("SelectTimerScreen", () => {
     );
 
     await waitFor(() => {
-      expect(getByTestId("legal-info-header-btn")).toBeTruthy();
+      expect(getByTestId("settings-header-btn")).toBeTruthy();
     }, { timeout: 3500 });
 
-    const infoBtn = getByTestId("legal-info-header-btn");
-    fireEvent.press(infoBtn);
+    fireEvent.press(getByTestId("settings-header-btn"));
+
+    expect(getByText("Settings")).toBeTruthy();
+    expect(getByTestId("settings-unit-lbs").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(
+      within(getByTestId("settings-legal-row")).getByText("Agreed on Aug 27, 2026")
+    ).toBeTruthy();
+
+    // Toggle unit to kg and verify persistence
+    fireEvent.press(getByTestId("settings-unit-kg"));
+
+    await waitFor(async () => {
+      expect(getByTestId("settings-unit-kg").props.accessibilityState).toEqual({
+        selected: true,
+      });
+      const savedPrefs = await AsyncStorage.getItem("@interval_user_preferences");
+      expect(savedPrefs).toBe(JSON.stringify({ weightUnit: "kg" }));
+    });
+
+    // Open Legal & Medical Disclaimer review from Settings
+    fireEvent.press(getByTestId("settings-legal-row"));
 
     expect(getByText("Legal & Medical Disclaimer")).toBeTruthy();
     expect(getByText("Agreed on Aug 27, 2026")).toBeTruthy();
     expect(getByTestId("legal-modal-close-btn")).toBeTruthy();
 
-    const closeBtn = getByTestId("legal-modal-close-btn");
-    fireEvent.press(closeBtn);
+    fireEvent.press(getByTestId("legal-modal-close-btn"));
   });
 
   it("enters selection mode on card long press and reveals contextual header actions", async () => {
