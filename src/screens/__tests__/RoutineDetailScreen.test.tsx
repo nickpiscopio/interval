@@ -1,0 +1,219 @@
+import React from "react";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+import RoutineDetailScreen from "../RoutineDetailScreen";
+import CompletionScreen from "../CompletionScreen";
+import { AlertProvider } from "../../context/AlertContext";
+import { Timer } from "../../model/Timer";
+import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Routine } from "../../model/Routine";
+import {
+  completeLiftingSession,
+  getLiftingSessions,
+  saveLiftingWorkouts,
+} from "../../services/liftingService";
+import { getRoutineById, upsertRoutine } from "../../services/routineService";
+
+const timerA: Timer = {
+  id: "t_cardio",
+  name: "Cardio HIIT",
+  rounds: 2,
+  intervals: [{ id: "i1", name: "Run", duration: 30, color: "#1A6CCC" }],
+  createdAt: 1000,
+};
+
+const liftingB: LiftingWorkout = {
+  id: "l_upper",
+  name: "Upper Strength",
+  createdAt: 1000,
+  updatedAt: 1000,
+  exercises: [
+    {
+      id: "ex1",
+      name: "Bench Press",
+      usedBand: false,
+      sets: [{ id: "s1", reps: 8, weightLbs: 135 }],
+    },
+  ],
+};
+
+const liftingC: LiftingWorkout = {
+  id: "l_lower",
+  name: "Lower Strength",
+  createdAt: 1000,
+  updatedAt: 1000,
+  exercises: [
+    {
+      id: "ex2",
+      name: "Squat",
+      usedBand: false,
+      sets: [{ id: "s2", reps: 5, weightLbs: 225 }],
+    },
+  ],
+};
+
+const renderWithProviders = (ui: React.ReactElement) =>
+  render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AlertProvider>{ui}</AlertProvider>
+    </GestureHandlerRootView>
+  );
+
+describe("RoutineDetailScreen & Circular Execution", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([timerA]));
+    await saveLiftingWorkouts([liftingB, liftingC]);
+  });
+
+  it("displays slots in rotated order and launches LiftingWorkout and Timer with routineId and routineSlotId", async () => {
+    const routine: Routine = {
+      id: "r_main",
+      name: "Hybrid Weekly",
+      createdAt: 1000,
+      headIndex: 1, // liftingB is Up Next, then liftingC, then timerA
+      slots: [
+        { slotId: "slot_timer", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "slot_upper", workoutType: "lifting", workoutId: "l_upper" },
+        { slotId: "slot_lower", workoutType: "lifting", workoutId: "l_lower" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId, getByText } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_main" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByText("Hybrid Weekly")).toBeTruthy();
+      expect(getByTestId("routine-detail-slot-slot_upper")).toBeTruthy();
+      expect(getByTestId("routine-up-next-badge")).toBeTruthy();
+    });
+
+    // Launch Up Next (Lifting slot)
+    fireEvent.press(getByTestId("primary-button-surface"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+      workout: liftingB,
+      routineId: "r_main",
+      routineSlotId: "slot_upper",
+    });
+
+    // Launch Timer slot directly
+    fireEvent.press(getByTestId("btn-start-slot-slot_timer"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("Timer", {
+      timer: timerA,
+      routineId: "r_main",
+      routineSlotId: "slot_timer",
+    });
+  });
+
+  it("rotates routine headIndex and saves routineId/routineSlotId when a lifting session completes", async () => {
+    const routine: Routine = {
+      id: "r_lift",
+      name: "ABC",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "sA", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "sB", workoutType: "lifting", workoutId: "l_upper" },
+        { slotId: "sC", workoutType: "lifting", workoutId: "l_lower" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    await completeLiftingSession({
+      workoutId: "l_upper",
+      workoutName: "Upper Strength",
+      routineId: "r_lift",
+      routineSlotId: "sB",
+      completedAt: 123456,
+      durationSeconds: 1800,
+      exercises: [
+        {
+          id: "ex1",
+          name: "Bench Press",
+          usedBand: false,
+          sets: [{ id: "set1", reps: 8, weightLbs: 135, completed: true }],
+        },
+      ],
+    });
+
+    const updatedRoutine = await getRoutineById("r_lift");
+    expect(updatedRoutine?.headIndex).toBe(2); // Next is sC
+    expect(updatedRoutine?.lastPerformedAt).toBe(123456);
+
+    const sessions = await getLiftingSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].routineId).toBe("r_lift");
+    expect(sessions[0].routineSlotId).toBe("sB");
+  });
+
+  it("rotates routine headIndex and updates lastPerformedAt when a Timer launched from a Routine reaches CompletionScreen", async () => {
+    const routine: Routine = {
+      id: "r_timer",
+      name: "Timer Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "s_l1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    renderWithProviders(
+      <CompletionScreen
+        navigation={mockNav}
+        route={{
+          params: {
+            timer: timerA,
+            performedSeconds: 60,
+            completedIntervals: 2,
+            qualifiesForCredit: true,
+            routineId: "r_timer",
+            routineSlotId: "s_t1",
+          },
+        } as any}
+      />
+    );
+
+    await waitFor(async () => {
+      const updated = await getRoutineById("r_timer");
+      expect(updated?.headIndex).toBe(1);
+      expect(updated?.lastPerformedAt).toBeDefined();
+    });
+  });
+
+  it("shows graceful empty state when all underlying workouts were deleted", async () => {
+    const routine: Routine = {
+      id: "r_empty",
+      name: "Orphaned Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_missing", workoutType: "lifting", workoutId: "deleted_id" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_empty" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("routine-empty-detail")).toBeTruthy();
+    });
+  });
+});

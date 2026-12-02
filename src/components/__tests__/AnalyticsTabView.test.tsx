@@ -1,0 +1,236 @@
+import React from "react";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { AlertProvider } from "../../context/AlertContext";
+import { PreferencesProvider } from "../../context/PreferencesContext";
+import { AnalyticsTabView } from "../AnalyticsTabView";
+import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
+import {
+  BODY_WEIGHT_LOGS_STORAGE_KEY,
+  addBodyWeightLog,
+  getBodyWeightLogs,
+} from "../../services/bodyWeightService";
+import { setWeightUnitPreference } from "../../services/preferencesService";
+import { LiftingSessionLog } from "../../model/LiftingWorkout";
+import * as analyticsService from "../../services/analyticsService";
+
+function renderAnalytics(props?: { onStartLiftingWorkout?: jest.Mock }) {
+  const onStartLiftingWorkout = props?.onStartLiftingWorkout ?? jest.fn();
+  const utils = render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <PreferencesProvider>
+        <AlertProvider>
+          <AnalyticsTabView
+            headerHeight={100}
+            bottomPadding={96}
+            onStartLiftingWorkout={onStartLiftingWorkout}
+          />
+        </AlertProvider>
+      </PreferencesProvider>
+    </GestureHandlerRootView>
+  );
+  return { ...utils, onStartLiftingWorkout };
+}
+
+describe("AnalyticsTabView", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+  });
+
+  it("renders encouraging empty states with direct CTAs when no data exists", async () => {
+    const onStartLiftingWorkout = jest.fn();
+    const { getByTestId, findByTestId } = renderAnalytics({
+      onStartLiftingWorkout,
+    });
+
+    expect(await findByTestId("analytics-volume-empty")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-empty")).toBeTruthy();
+    expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-empty-start-lifting"));
+    expect(onStartLiftingWorkout).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(getByTestId("btn-empty-log-body-weight"));
+    expect(getByTestId("body-weight-form")).toBeTruthy();
+  });
+
+  it("supports creating, editing, validating, and deleting body weight entries with analytics logging", async () => {
+    const logEventSpy = jest.spyOn(analyticsService, "logEvent");
+    const { getByTestId, findByTestId, queryByTestId, getByText } =
+      renderAnalytics();
+
+    await findByTestId("analytics-body-weight-empty");
+    fireEvent.press(getByTestId("btn-open-log-weight"));
+
+    // Validation error on invalid weight
+    fireEvent.changeText(getByTestId("input-body-weight"), "0");
+    fireEvent.press(getByTestId("btn-save-body-weight"));
+    expect(getByTestId("body-weight-form-error")).toBeTruthy();
+
+    // Validation error on invalid date
+    fireEvent.changeText(getByTestId("input-body-weight"), "182.5");
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "bad-date");
+    fireEvent.press(getByTestId("btn-save-body-weight"));
+    expect(getByTestId("body-weight-form-error")).toBeTruthy();
+
+    // Save valid entry
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-10");
+    fireEvent.press(getByTestId("btn-save-body-weight"));
+
+    await waitFor(() => {
+      expect(getByTestId("analytics-body-weight-chart")).toBeTruthy();
+      expect(queryByTestId("body-weight-form") === null).toBe(true);
+    });
+
+    expect(logEventSpy).toHaveBeenCalledWith("body_weight_logged", {
+      mode: "create",
+      unit: "lbs",
+    });
+
+    const savedLogs = await getBodyWeightLogs();
+    expect(savedLogs).toHaveLength(1);
+    expect(savedLogs[0].weightLbs).toBe(182.5);
+    expect(savedLogs[0].date).toBe("2026-06-10");
+
+    // Edit entry
+    const entryId = savedLogs[0].id;
+    fireEvent.press(getByTestId(`btn-edit-body-weight-${entryId}`));
+    expect(getByTestId("body-weight-form")).toBeTruthy();
+    fireEvent.changeText(getByTestId("input-body-weight"), "180");
+    fireEvent.press(getByTestId("btn-save-body-weight"));
+
+    await waitFor(async () => {
+      const updatedLogs = await getBodyWeightLogs();
+      expect(updatedLogs[0].weightLbs).toBe(180);
+    });
+    expect(logEventSpy).toHaveBeenCalledWith("body_weight_logged", {
+      mode: "edit",
+      unit: "lbs",
+    });
+
+    // Delete entry via Alert confirmation
+    fireEvent.press(getByTestId(`btn-delete-body-weight-${entryId}`));
+    await waitFor(() => {
+      expect(getByText("Delete Entry")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Delete"));
+
+    await waitFor(async () => {
+      expect(await getBodyWeightLogs()).toHaveLength(0);
+      expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
+    });
+  });
+
+  it("renders lifting volume & exercise progression charts, switches exercises, and filters by time range", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-old",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: now - 120 * DAY_MS,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2000,
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            sets: [{ id: "st1", reps: 10, weightLbs: 150, completed: true }],
+          },
+          {
+            id: "e2",
+            exerciseId: "barbell-back-squat",
+            name: "Barbell Back Squat",
+            usedBand: false,
+            sets: [{ id: "st2", reps: 5, weightLbs: 225, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-recent",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: now - 3 * DAY_MS,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2400,
+        exercises: [
+          {
+            id: "e3",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            sets: [{ id: "st3", reps: 10, weightLbs: 165, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { getByTestId, findByTestId, queryByTestId } = renderAnalytics();
+
+    expect(await findByTestId("analytics-volume-chart")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart")).toBeTruthy();
+
+    // Default range is 3M, so only s-recent (3 days ago) is in range for volume
+    expect(getByTestId("analytics-volume-chart-point-0")).toBeTruthy();
+    expect(queryByTestId("analytics-volume-chart-point-1")).toBeNull();
+
+    // Switch to ALL range -> both sessions appear
+    fireEvent.press(getByTestId("analytics-range-ALL"));
+    expect(getByTestId("analytics-volume-chart-point-1")).toBeTruthy();
+
+    // Switch exercise to Barbell Back Squat
+    fireEvent.press(
+      getByTestId("analytics-exercise-chip-id:barbell-back-squat")
+    );
+    expect(getByTestId("analytics-exercise-chart-point-0")).toBeTruthy();
+
+    // Switch to 1M range -> Barbell Back Squat (120 days ago) has no data in 1M
+    fireEvent.press(getByTestId("analytics-range-1M"));
+    expect(getByTestId("analytics-exercise-range-empty")).toBeTruthy();
+
+    // Tap "Show All" inside range-empty state -> restores ALL range
+    fireEvent.press(getByTestId("btn-exercise-show-all"));
+    expect(getByTestId("analytics-exercise-chart-point-0")).toBeTruthy();
+  });
+
+  it("displays and saves body weight in kg when kg preference is active", async () => {
+    await setWeightUnitPreference("kg");
+    await addBodyWeightLog({
+      date: "2026-06-05",
+      weightLbs: 220.46, // ~100 kg
+      timestamp: Date.now() - 2 * 24 * 60 * 60 * 1000,
+    });
+
+    const { getByTestId, findByText, queryByTestId } = renderAnalytics();
+
+    // Displays 100 kg
+    expect(await findByText("Latest: 100 kg")).toBeTruthy();
+
+    // Log a new weight of 80 kg -> persisted as ~176.37 lbs
+    fireEvent.press(getByTestId("btn-open-log-weight"));
+    fireEvent.changeText(getByTestId("input-body-weight"), "80");
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-08");
+    fireEvent.press(getByTestId("btn-save-body-weight"));
+
+    await waitFor(() => {
+      expect(queryByTestId("body-weight-form") === null).toBe(true);
+    });
+
+    const raw = await AsyncStorage.getItem(BODY_WEIGHT_LOGS_STORAGE_KEY);
+    const parsed = JSON.parse(raw!);
+    const added = parsed.find(
+      (entry: { date: string }) => entry.date === "2026-06-08"
+    );
+    expect(added).toBeDefined();
+    expect(added.weightLbs).toBeCloseTo(176.37, 1);
+  });
+});

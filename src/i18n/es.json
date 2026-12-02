@@ -35,8 +35,22 @@
     "generateAi": "Generar con IA",
     "shareTimerTitle": "Compartir Temporizador: %{name}",
     "shareMessage": "🔥 ¡Prueba mi rutina personalizada de HIIT \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{roundsLabel}, %{duration} tiempo total.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el temporizador:\n%{deepLink}",
+    "routinesTab": "Rutinas",
     "workoutsTab": "Entrenamientos",
+    "analyticsTab": "Estadísticas",
     "libraryTab": "Biblioteca",
+    "routinesTitle": "Rutinas",
+    "routinesSubtitle": "Organiza tus divisiones de entrenamiento",
+    "routinesEmptyTitle": "Aún no hay rutinas",
+    "routinesEmptySubtitle": "Toca + para agrupar tus temporizadores y entrenamientos de pesas en una rutina.",
+    "analyticsTitle": "Estadísticas",
+    "analyticsSubtitle": "Sigue tu progreso de fuerza y peso corporal",
+    "analyticsEmptyTitle": "Aún no hay datos",
+    "analyticsEmptySubtitle": "Registra sesiones de pesas o tu peso corporal para ver tu progreso en el tiempo.",
+    "addWorkout": "Añadir Entrenamiento",
+    "addRoutine": "Crear Rutina",
+    "routineComingSoonTitle": "Crear Rutina",
+    "routineComingSoonMessage": "El creador de rutinas está listo para conectarse.",
     "emptyTitle": "Aún no hay temporizadores",
     "emptySubtitle": "Crea tu primer temporizador o explora la biblioteca de ejercicios.",
     "selectedCount": "%{count} Seleccionado(s)",
@@ -44,7 +58,13 @@
     "doneReorder": "Listo",
     "deleteConfirmTitle": "Eliminar Temporizadores",
     "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar el o los temporizadores seleccionados?",
-    "aiGeneratedBadge": "Temporizador generado"
+    "aiGeneratedBadge": "Temporizador generado",
+    "liftingTypeBadge": "Pesas",
+    "timerTypeBadge": "Temporizador HIIT",
+    "exerciseCount": "%{count} ejercicios",
+    "exerciseCountSingular": "1 ejercicio",
+    "setCount": "%{count} series",
+    "setCountSingular": "1 serie"
   },
   "createTimer": {
     "titleCreate": "Crear Temporizador",
@@ -125,6 +145,52 @@
     "diffIntermediate": "Inter.",
     "diffAdvanced": "Pro",
     "timerName": "%{difficulty} %{area} %{goal}"
+  },
+  "liftingGenerator": {
+    "focusFullBody": "Cuerpo Completo",
+    "focusUpperBody": "Tren Superior",
+    "focusLowerBody": "Tren Inferior",
+    "focusPush": "Empuje",
+    "focusPull": "Tracción",
+    "focusCore": "Core",
+    "levelBeginner": "Principiante",
+    "levelIntermediate": "Intermedio",
+    "levelAdvanced": "Avanzado",
+    "workoutName": "Fuerza %{focus} (%{level})"
+  },
+  "generateLifting": {
+    "title": "Generador de Pesas",
+    "description": "Elige tu equipo disponible, enfoque y nivel para generar un entrenamiento de fuerza sin conexión.",
+    "equipmentQuestion": "¿Qué equipo tienes disponible?",
+    "equipmentHint": "Selecciona todo lo que aplique. Solo se incluirán ejercicios compatibles con tu equipo.",
+    "focusQuestion": "¿Cuál es tu enfoque objetivo?",
+    "focusFullBody": "Cuerpo completo",
+    "focusUpperBody": "Tren superior",
+    "focusLowerBody": "Tren inferior",
+    "focusPush": "Empuje",
+    "focusPull": "Tracción",
+    "focusCore": "Core",
+    "experienceQuestion": "¿Cuál es tu nivel de experiencia?",
+    "experienceBeginner": "Principiante",
+    "experienceIntermediate": "Intermedio",
+    "experienceAdvanced": "Avanzado",
+    "lengthQuestion": "¿Qué duración prefieres?",
+    "lengthShort": "Corto (4 ejercicios)",
+    "lengthStandard": "Estándar (6 ejercicios)",
+    "lengthExtended": "Largo (8 ejercicios)",
+    "generateButton": "Generar Entrenamiento",
+    "noEquipmentTitle": "Selecciona equipo compatible",
+    "noEquipmentMessage": "Ningún ejercicio coincide con tu selección actual de equipo. Prueba añadiendo Peso corporal, Mancuernas o Barra.",
+    "previewTitle": "Vista previa",
+    "aiBadge": "Entrenamiento generado",
+    "summaryMeta": "%{exercises} ejercicios • %{sets} series",
+    "setsRepsFormat": "%{sets} × %{reps} reps",
+    "bodyweightLabel": "Peso corporal",
+    "bandFormat": "Banda (%{color})",
+    "saveButton": "Guardar Entrenamiento",
+    "customizeButton": "Personalizar antes de guardar",
+    "saveErrorTitle": "Error al guardar",
+    "saveErrorMessage": "No se pudo guardar tu entrenamiento. Inténtalo de nuevo."
   },
   "timer": {
     "roundOf": "Ronda %{current} de %{total}",
@@ -231,6 +297,8 @@
     "unlockedOn": "Desbloqueada el %{date}",
     "howToUnlock": "Cómo Desbloquear",
     "shareBadge": "Compartir Logro",
+    "instantUnlockBanner": "¡Logro Desbloqueado!",
+    "instantUnlockNext": "Siguiente Logro (%{remaining})",
     "shareAppTitle": "Únete a mí en Interval",
     "shareAppMessage": "🔥 ¡Únete a mí en Interval, el temporizador HIIT más limpio y potente para tus entrenamientos!\n\nDescárgalo gratis:\nPlay Store: %{playStoreLink}"
   },
@@ -938,9 +1006,23 @@
     "searchPlaceholder": "Buscar ejercicios, partes del cuerpo o instrucciones...",
     "allCategories": "Todas las Categorías",
     "allBodyParts": "Todas las Partes",
+    "allEquipment": "Todo el Equipo",
+    "equipmentHeading": "Equipamiento",
     "resultsCount": "%{count} ejercicios",
     "noExercisesFound": "No se Encontraron Ejercicios",
     "noExercisesSubtitle": "Intenta buscar otra articulación, parte del cuerpo o palabra clave.",
+    "equipment": {
+      "bodyweight": "Peso Corporal",
+      "dumbbells": "Mancuernas",
+      "barbell": "Barra",
+      "squat_rack": "Rack de Sentadillas",
+      "bench": "Banco",
+      "cable_machine": "Máquina de Poleas",
+      "machines": "Máquinas",
+      "kettlebells": "Pesas Rusas",
+      "pull_up_bar": "Barra de Dominadas",
+      "resistance_bands": "Bandas de Resistencia"
+    },
     "bodyParts": {
       "ankle_feet": "Tobillo y Pies",
       "knees": "Rodillas",
@@ -1371,6 +1453,376 @@
       "instructions": [
         "Realizar con forma controlada."
       ]
+    },
+    "barbell_bench_press": {
+      "name": "Press de Banca con Barra",
+      "description": "Empuje horizontal compuesto fundamental para desarrollar fuerza en pecho, hombros y tríceps.",
+      "instructions": [
+        "Acuéstate plano en un banco con los ojos debajo de la barra y los pies firmes en el suelo.",
+        "Agarra la barra ligeramente más ancho que los hombros y sácala del soporte sobre tu pecho.",
+        "Baja la barra con control hasta el centro del pecho con los codos a unos 45 grados.",
+        "Empuja la barra hacia arriba hasta extender los brazos manteniendo los omóplatos retraídos."
+      ]
+    },
+    "barbell_back_squat": {
+      "name": "Sentadilla Trasera con Barra",
+      "description": "Levantamiento compuesto principal del tren inferior para fuerza en piernas, potencia de cadera y estabilidad del core.",
+      "instructions": [
+        "Coloca la barra sobre los trapecios superiores en el rack de sentadillas y sácala con el core firme.",
+        "Da un paso atrás con los pies al ancho de los hombros y las puntas ligeramente hacia afuera.",
+        "Baja las caderas hacia atrás y abajo hasta que los muslos queden al menos paralelos al suelo.",
+        "Empuja con el centro del pie para volver a subir manteniendo el pecho erguido."
+      ]
+    },
+    "barbell_deadlift": {
+      "name": "Peso Muerto con Barra",
+      "description": "Bisagra completa de cadena posterior que desarrolla fuerza de tracción total y resistencia de agarre.",
+      "instructions": [
+        "Colócate con la mitad del pie bajo la barra y los pies al ancho de las caderas.",
+        "Flexiona desde las caderas y agarra la barra justo por fuera de las rodillas con la espalda recta.",
+        "Activa el core, empuja el suelo con los pies y extiende caderas y rodillas juntas para erguirte.",
+        "Baja la barra al suelo flexionando primero las caderas y manteniéndola pegada a las piernas."
+      ]
+    },
+    "barbell_overhead_press": {
+      "name": "Press Militar con Barra",
+      "description": "Empuje vertical estricto de pie que fortalece hombros, tríceps y estabilidad del tronco.",
+      "instructions": [
+        "Sostén la barra a la altura de las clavículas con las manos justo por fuera del ancho de hombros.",
+        "Aprieta los glúteos y el abdomen para evitar arquear la espalda baja.",
+        "Empuja la barra en línea recta sobre la cabeza hasta bloquear los brazos con bíceps cerca de las orejas.",
+        "Baja la barra suavemente hasta la parte frontal de los hombros."
+      ]
+    },
+    "barbell_bent_over_row": {
+      "name": "Remo Inclinado con Barra",
+      "description": "Tracción horizontal pesada orientada al grosor de la espalda alta, dorsales y postura posterior.",
+      "instructions": [
+        "Sujeta una barra con agarre prono ligeramente más ancho que los hombros.",
+        "Inclina el torso hacia adelante a unos 45 grados manteniendo la espalda neutra.",
+        "Lleva la barra hacia las costillas inferiores juntando los omóplatos.",
+        "Baja la barra con control hasta extender los brazos por completo y repite."
+      ]
+    },
+    "barbell_romanian_deadlift": {
+      "name": "Peso Muerto Rumano con Barra",
+      "description": "Bisagra de cadera enfocada en la fase excéntrica para fortalecer isquiotibiales, glúteos y control espinal.",
+      "instructions": [
+        "Párate erguido sosteniendo la barra contra los muslos con ligera flexión de rodillas.",
+        "Empuja las caderas hacia atrás deslizando la barra cerca de tus piernas.",
+        "Baja hasta sentir un estiramiento firme en los isquiotibiales con espalda neutra.",
+        "Impulsa las caderas hacia adelante y aprieta glúteos para volver a subir."
+      ]
+    },
+    "barbell_front_squat": {
+      "name": "Sentadilla Frontal con Barra",
+      "description": "Variante erguida de sentadilla que enfatiza los cuádriceps y la fuerza torácica del core.",
+      "instructions": [
+        "Apoya la barra en la parte frontal de los hombros con agarre de cargada o brazos cruzados.",
+        "Mantén los codos bien elevados y da un paso atrás desde el rack.",
+        "Baja en sentadilla entre tus talones conservando el torso erguido.",
+        "Sube con fuerza manteniendo los codos altos durante todo el ascenso."
+      ]
+    },
+    "barbell_hip_thrust": {
+      "name": "Empuje de Cadera con Barra",
+      "description": "Extensión de cadera cargada que maximiza la fuerza de glúteos y la potencia explosiva.",
+      "instructions": [
+        "Siéntate en el suelo con la espalda alta apoyada en un banco y una barra acolchada sobre las caderas.",
+        "Apoya los pies planos para que las espinillas queden verticales en la parte superior.",
+        "Empuja con los talones para elevar las caderas hasta que el torso quede paralelo al suelo.",
+        "Aprieta los glúteos arriba durante 1 segundo y baja con control."
+      ]
+    },
+    "dumbbell_bench_press": {
+      "name": "Press de Banca con Mancuernas",
+      "description": "Press horizontal unilateral que permite una rotación natural de muñecas y fuerza equilibrada.",
+      "instructions": [
+        "Acuéstate en un banco plano con una mancuerna en cada mano a la altura del pecho.",
+        "Apoya los pies firmes y mantén los omóplatos encajados contra el banco.",
+        "Empuja ambas mancuernas hacia arriba hasta extender los brazos sobre el pecho.",
+        "Baja lentamente con los codos a 45 grados hasta llegar al nivel del pecho."
+      ]
+    },
+    "dumbbell_incline_press": {
+      "name": "Press Inclinado con Mancuernas",
+      "description": "Empuje en ángulo dirigido a las fibras superiores del pecho y hombros anteriores.",
+      "instructions": [
+        "Ajusta un banco a una inclinación de 30 a 45 grados y recuéstate con mancuernas a nivel de hombros.",
+        "Empuja las mancuernas hacia arriba y ligeramente hacia adentro sobre el pecho superior.",
+        "Haz una breve pausa arriba sin chocar las pesas.",
+        "Baja con control hasta la posición inicial."
+      ]
+    },
+    "dumbbell_goblet_squat": {
+      "name": "Sentadilla Goblet con Mancuerna",
+      "description": "Sentadilla con carga frontal accesible que enseña profundidad y control del torso erguido.",
+      "instructions": [
+        "Sostén una mancuerna verticalmente contra el pecho sujetando el extremo superior con ambas manos.",
+        "Separa los pies algo más que el ancho de los hombros con puntas ligeramente hacia afuera.",
+        "Baja a una sentadilla profunda manteniendo los codos por dentro de las rodillas y el pecho alto.",
+        "Empuja con los talones para volver a ponerte de pie."
+      ]
+    },
+    "dumbbell_single_arm_row": {
+      "name": "Remo a Un Brazo con Mancuerna",
+      "description": "Remo unilateral con apoyo para desarrollar fuerza simétrica de espalda sin sobrecargar la zona lumbar.",
+      "instructions": [
+        "Apoya una rodilla y la mano del mismo lado en un banco plano manteniendo la espalda recta.",
+        "Sostén una mancuerna con la mano opuesta colgando hacia el suelo.",
+        "Jala la mancuerna hacia tu cadera llevando el codo hacia atrás.",
+        "Baja suavemente hasta estirar por completo y completa las repeticiones antes de cambiar de lado."
+      ]
+    },
+    "dumbbell_shoulder_press": {
+      "name": "Press de Hombros con Mancuernas",
+      "description": "Press clásico sobre la cabeza que fortalece las tres porciones del deltoides y estabilizadores.",
+      "instructions": [
+        "De pie o sentado erguido, sostén las mancuernas a la altura de las orejas con palmas al frente.",
+        "Activa el core y empuja ambas mancuernas suavemente sobre la cabeza.",
+        "Evita encoger los hombros o arquear la espalda baja.",
+        "Baja con control hasta la altura de las orejas."
+      ]
+    },
+    "dumbbell_lateral_raise": {
+      "name": "Elevaciones Laterales con Mancuernas",
+      "description": "Ejercicio de aislamiento de hombros para fortalecer el deltoides medio y ganar amplitud.",
+      "instructions": [
+        "Párate erguido con mancuernas a los lados y una ligera flexión en los codos.",
+        "Eleva los brazos hacia los costados hasta alcanzar la altura de los hombros.",
+        "Guía el movimiento con los codos y haz una breve pausa arriba.",
+        "Baja lentamente sin balancear el cuerpo."
+      ]
+    },
+    "dumbbell_bicep_curl": {
+      "name": "Curl de Bíceps con Mancuernas",
+      "description": "Flexión controlada de brazos que aísla los bíceps y flexores del antebrazo.",
+      "instructions": [
+        "Párate erguido sosteniendo mancuernas a los lados con las palmas hacia adelante.",
+        "Mantén los codos pegados a las costillas y flexiona las pesas hacia los hombros.",
+        "Aprieta los bíceps arriba sin balancear el torso.",
+        "Baja las mancuernas lentamente hasta la extensión completa."
+      ]
+    },
+    "dumbbell_romanian_deadlift": {
+      "name": "Peso Muerto Rumano con Mancuernas",
+      "description": "Bisagra de cadera con mancuernas que fortalece la cadena posterior con progresión sencilla.",
+      "instructions": [
+        "Sostén mancuernas frente a tus muslos con rodillas ligeramente flexionadas.",
+        "Flexiona las caderas y desliza las mancuernas cerca del frente de tus piernas.",
+        "Detente cuando el torso esté casi paralelo o sientas un estiramiento profundo en isquiotibiales.",
+        "Impulsa las caderas hacia adelante para volver arriba."
+      ]
+    },
+    "dumbbell_bulgarian_split_squat": {
+      "name": "Sentadilla Búlgara con Mancuernas",
+      "description": "Sentadilla unilateral exigente que corrige desequilibrios y desarrolla potencia en glúteos y cuádriceps.",
+      "instructions": [
+        "Párate a dos pies delante de un banco con mancuernas y apoya el empeine trasero sobre el banco.",
+        "Baja la rodilla trasera hacia el suelo manteniendo la rodilla delantera alineada con los dedos.",
+        "Empuja con el pie delantero para volver a subir.",
+        "Completa todas las repeticiones con una pierna antes de cambiar."
+      ]
+    },
+    "dumbbell_tricep_overhead_extension": {
+      "name": "Extensión de Tríceps sobre la Cabeza con Mancuerna",
+      "description": "Movimiento de aislamiento con estiramiento profundo enfocado en la cabeza larga del tríceps.",
+      "instructions": [
+        "De pie o sentado, sostén una mancuerna sobre la cabeza sujetando el disco superior con ambas manos.",
+        "Mantén los brazos pegados a la cabeza y baja la pesa detrás de la nuca.",
+        "Extiende los codos para empujar la mancuerna de regreso arriba.",
+        "Mantén el core firme en cada repetición."
+      ]
+    },
+    "kettlebell_swing": {
+      "name": "Swing con Pesa Rusa",
+      "description": "Bisagra balística explosiva que desarrolla potencia posterior y acondicionamiento cardiovascular.",
+      "instructions": [
+        "Párate ligeramente más ancho que los hombros con la pesa rusa en el suelo delante de ti.",
+        "Flexiona caderas, impulsa la pesa entre los muslos y extiende las caderas con fuerza.",
+        "Deja que el impulso eleve la pesa a la altura del pecho con brazos estirados.",
+        "Vuelve a flexionar caderas al bajar la pesa y repite con ritmo."
+      ]
+    },
+    "kettlebell_goblet_squat": {
+      "name": "Sentadilla Goblet con Pesa Rusa",
+      "description": "Sentadilla frontal con pesa rusa que refuerza la postura erguida y la movilidad profunda de cadera.",
+      "instructions": [
+        "Sostén la pesa rusa por los cuernos pegada al pecho.",
+        "Baja las caderas entre las rodillas manteniendo los talones apoyados.",
+        "Haz una breve pausa abajo con el pecho levantado.",
+        "Empuja con los pies para volver a ponerte de pie."
+      ]
+    },
+    "kettlebell_clean_and_press": {
+      "name": "Cargada y Press con Pesa Rusa",
+      "description": "Complejo dinámico de cuerpo completo que combina una cargada explosiva con press estricto.",
+      "instructions": [
+        "Impulsa la pesa rusa suavemente hasta la posición de rack frontal contra tu pecho.",
+        "Aprieta firmemente el abdomen y los glúteos en la posición de rack.",
+        "Empuja la pesa rusa en línea recta sobre la cabeza hasta extender el brazo.",
+        "Baja al rack y enlaza con la siguiente repetición."
+      ]
+    },
+    "cable_lat_pulldown": {
+      "name": "Jalón al Pecho en Polea",
+      "description": "Tracción vertical en polea que desarrolla amplitud dorsal y fuerza para dominadas.",
+      "instructions": [
+        "Siéntate en la estación de polea, ajusta los muslos bajo el soporte y toma la barra con agarre ancho.",
+        "Inclínate ligeramente atrás y jala la barra hacia la parte superior del pecho.",
+        "Lleva los codos hacia abajo y aprieta los dorsales en el punto bajo.",
+        "Controla el retorno de la barra hasta estirar los brazos arriba."
+      ]
+    },
+    "cable_seated_row": {
+      "name": "Remo Sentado en Polea",
+      "description": "Remo horizontal con tensión constante para fortalecer la espalda media y retractores escapulares.",
+      "instructions": [
+        "Siéntate erguido con los pies apoyados en la plataforma y sujeta el agarre de la polea.",
+        "Jala el agarre hacia las costillas inferiores manteniendo los codos cerca del cuerpo.",
+        "Junta los omóplatos durante 1 segundo sin inclinarte demasiado atrás.",
+        "Extiende los brazos suavemente hacia el inicio."
+      ]
+    },
+    "cable_tricep_pushdown": {
+      "name": "Extensión de Tríceps en Polea",
+      "description": "Aislamiento fluido en polea que mantiene tensión constante en los tríceps hasta el bloqueo.",
+      "instructions": [
+        "Coloca una cuerda o barra recta en la polea alta y párate frente a la máquina.",
+        "Pega los codos a los costados y empuja el agarre hacia abajo hasta estirar los brazos.",
+        "Haz una breve pausa apretando los tríceps abajo.",
+        "Regresa el agarre hasta la altura del pecho con control."
+      ]
+    },
+    "cable_face_pull": {
+      "name": "Face Pull en Polea",
+      "description": "Ejercicio clave de salud de hombros que fortalece deltoides posteriores y manguito rotador.",
+      "instructions": [
+        "Ajusta una cuerda a la altura del pecho alto o los ojos y tómala con los pulgares hacia atrás.",
+        "Da un paso atrás para tensar el cable y jala la cuerda hacia tu frente.",
+        "Abre los codos arriba y rota las muñecas para que las manos terminen junto a tus orejas.",
+        "Vuelve lentamente hasta extender los brazos."
+      ]
+    },
+    "cable_woodchop": {
+      "name": "Leñador en Polea",
+      "description": "Ejercicio rotacional diagonal de core que desarrolla potencia del torso y control antirrotación.",
+      "instructions": [
+        "Párate de costado a una polea alta y sujeta el agarre con ambas manos.",
+        "Con brazos casi rectos, rota el torso en diagonal hacia abajo cruzando hacia la cadera opuesta.",
+        "Pivota el pie trasero de forma natural manteniendo el abdomen firme.",
+        "Controla el regreso a la posición inicial alta."
+      ]
+    },
+    "machine_leg_press": {
+      "name": "Prensa de Piernas en Máquina",
+      "description": "Empuje compuesto guiado del tren inferior que permite entrenar piernas con soporte lumbar.",
+      "instructions": [
+        "Siéntate en la prensa con la espalda baja y las caderas bien apoyadas en el respaldo.",
+        "Coloca los pies al ancho de hombros en la plataforma y libera los seguros.",
+        "Baja la plataforma hasta flexionar las rodillas unos 90 grados sin despegar las caderas.",
+        "Empuja con el centro del pie para extender las piernas sin bloquear bruscamente las rodillas."
+      ]
+    },
+    "machine_leg_curl": {
+      "name": "Curl Femoral en Máquina",
+      "description": "Flexión aislada de rodilla que fortalece los isquiotibiales y apoya la estabilidad articular.",
+      "instructions": [
+        "Ajusta la máquina para que la almohadilla descanse cómodamente sobre tus talones.",
+        "Fija las caderas contra el asiento y flexiona los talones suavemente hacia los glúteos.",
+        "Mantén 1 segundo en la contracción máxima.",
+        "Baja el peso lentamente hasta la posición inicial."
+      ]
+    },
+    "machine_chest_press": {
+      "name": "Press de Pecho en Máquina",
+      "description": "Empuje sentado estable con trayectoria controlada ideal para principiantes e hipertrofia.",
+      "instructions": [
+        "Ajusta el asiento para que los agarres queden alineados con el centro del pecho.",
+        "Apoya los pies planos, retrae los omóplatos y sujeta los agarres.",
+        "Empuja hacia adelante hasta extender los brazos sin encoger los hombros.",
+        "Regresa los agarres lentamente hasta que los codos queden ligeramente detrás del torso."
+      ]
+    },
+    "machine_seated_calf_raise": {
+      "name": "Elevación de Gemelos Sentado en Máquina",
+      "description": "Elevación con rodilla flexionada dirigida al músculo sóleo profundo y fuerza de tobillo.",
+      "instructions": [
+        "Siéntate en la máquina con la almohadilla apoyada firmemente sobre la parte baja de los muslos.",
+        "Apoya las puntas de los pies en la plataforma y baja los talones en un estiramiento suave.",
+        "Impúlsate sobre las puntas lo más alto posible y aprieta los gemelos 1 segundo.",
+        "Baja los talones lentamente por debajo del nivel de la plataforma."
+      ]
+    },
+    "pull_ups": {
+      "name": "Dominadas",
+      "description": "Tracción vertical clásica con peso corporal para amplitud de espalda, agarre y fuerza relativa.",
+      "instructions": [
+        "Cuélgate de una barra de dominadas con agarre prono ligeramente más ancho que los hombros.",
+        "Activa los dorsales llevando los omóplatos hacia abajo y atrás.",
+        "Eleva el pecho hacia la barra hasta que la barbilla la supere.",
+        "Baja con control hasta quedar completamente colgado."
+      ]
+    },
+    "chin_ups": {
+      "name": "Dominadas Supinas",
+      "description": "Variante de dominadas con palmas hacia ti que enfatiza los bíceps y la parte baja del dorsal.",
+      "instructions": [
+        "Sujeta la barra de dominadas con las palmas mirando hacia ti al ancho de los hombros.",
+        "Activa el core y sube de forma fluida hasta que la barbilla supere la barra.",
+        "Aprieta bíceps y dorsales en la parte superior.",
+        "Baja lentamente hasta extender por completo los brazos."
+      ]
+    },
+    "hanging_leg_raises": {
+      "name": "Elevaciones de Piernas Colgado",
+      "description": "Ejercicio exigente de abdomen colgado que fortalece el core y la resistencia de agarre.",
+      "instructions": [
+        "Cuélgate de una barra con brazos extendidos y hombros activos.",
+        "Contrae el abdomen y eleva las piernas estiradas (o rodillas flexionadas) a la altura de la cadera o más.",
+        "Evita balancearte controlando la subida con la pelvis.",
+        "Baja las piernas suavemente hasta la posición inicial."
+      ]
+    },
+    "banded_chest_press": {
+      "name": "Press de Pecho con Banda de Resistencia",
+      "description": "Empuje horizontal portátil con resistencia progresiva que alcanza su punto máximo al extender.",
+      "instructions": [
+        "Pasa una banda de resistencia detrás de tu espalda alta o ánclala detrás a la altura del pecho.",
+        "Sostén los extremos al nivel del pecho con una postura escalonada firme.",
+        "Empuja ambas manos hacia adelante hasta extender los brazos.",
+        "Vuelve lentamente al pecho manteniendo la tensión de la banda."
+      ]
+    },
+    "banded_seated_row": {
+      "name": "Remo Sentado con Banda de Resistencia",
+      "description": "Remo suave para las articulaciones que fortalece la postura de espalda en cualquier lugar.",
+      "instructions": [
+        "Siéntate en el suelo con piernas extendidas y rodea tus pies de forma segura con la banda.",
+        "Mantén la espalda erguida y sujeta ambos extremos de la banda.",
+        "Jala los codos hacia atrás pasando las costillas mientras juntas los omóplatos.",
+        "Extiende los brazos lentamente hacia adelante con control."
+      ]
+    },
+    "banded_squat": {
+      "name": "Sentadilla con Banda de Resistencia",
+      "description": "Sentadilla de tensión progresiva con banda larga para fuerza de piernas en cualquier lugar.",
+      "instructions": [
+        "Pisa el centro de una banda larga con los pies al ancho de los hombros.",
+        "Coloca la parte superior de la banda sobre los hombros o sostenla a su altura.",
+        "Baja en sentadilla completa con las rodillas alineadas sobre los dedos.",
+        "Empuja hacia arriba venciendo la tensión creciente de la banda."
+      ]
+    },
+    "bench_dips": {
+      "name": "Fondos en Banco",
+      "description": "Empuje accesible con peso corporal enfocado en los tríceps usando un banco firme.",
+      "instructions": [
+        "Apoya las manos al ancho de hombros en el borde de un banco con las piernas extendidas al frente.",
+        "Baja el cuerpo flexionando los codos hacia atrás hasta unos 90 grados.",
+        "Mantén las caderas cerca del banco y los hombros lejos de las orejas.",
+        "Empuja con las palmas para volver a la posición superior."
+      ]
     }
   },
   "exercisePicker": {
@@ -1630,6 +2082,46 @@
       "name": "Maestro de la Variedad",
       "tagline": "¡Rutinas infinitas dominadas!",
       "description": "Completaste 50 temporizadores diferentes. ¡Versatilidad incomparable en cada estilo de entrenamiento!"
+    },
+    "lifting_1": {
+      "name": "Iniciado del Hierro",
+      "tagline": "¡Primeros discos cargados!",
+      "description": "Completaste tu primera sesión de entrenamiento de levantamiento de pesas."
+    },
+    "lifting_10": {
+      "name": "Empujador de Discos",
+      "tagline": "¡Forjando hábitos de hierro!",
+      "description": "Completaste 10 sesiones de levantamiento de pesas. ¡La fuerza ya es parte de ti!"
+    },
+    "lifting_50": {
+      "name": "Veterano del Hierro",
+      "tagline": "¡Cincuenta sesiones de acero!",
+      "description": "Completaste 50 sesiones de levantamiento de pesas. ¡Una fuerza imparable en el gimnasio!"
+    },
+    "lifting_100": {
+      "name": "Titán del Hierro",
+      "tagline": "¡Centurión de la fuerza!",
+      "description": "Completaste 100 sesiones de levantamiento de pesas. ¡Dedicación mítica al hierro!"
+    },
+    "comeback_1": {
+      "name": "Descarga Inteligente",
+      "tagline": "¡De vuelta a tu máxima fuerza!",
+      "description": "Aceptaste una descarga y volviste al 100% de tus pesos anteriores."
+    },
+    "comeback_3": {
+      "name": "Levantador Resiliente",
+      "tagline": "¡Cada pausa impulsa un regreso!",
+      "description": "Completaste 3 recuperaciones de descarga volviendo al 100% de tus pesos anteriores."
+    },
+    "comeback_5": {
+      "name": "Regreso Inquebrantable",
+      "tagline": "¡Maestro de la progresión inteligente!",
+      "description": "Completaste 5 recuperaciones de descarga. ¡Longevidad y fuerza en equilibrio perfecto!"
+    },
+    "comeback_10": {
+      "name": "Fénix del Hierro",
+      "tagline": "¡Renace más fuerte cada vez!",
+      "description": "Completaste 10 recuperaciones de descarga. ¡Verdadero dominio del levantamiento sostenible!"
     }
   },
   "legal": {
@@ -1648,6 +2140,176 @@
     "appVersionLabel": "Interval v%{version}",
     "termsNotice": "Al presionar 'Entiendo y Acepto', confirmas que has leído y aceptado estos términos.",
     "agreedOnDate": "Aceptado el %{date}"
+  },
+  "settings": {
+    "title": "Configuración",
+    "openSettings": "Configuración",
+    "weightUnitLabel": "Unidad de Peso",
+    "weightUnitDescription": "Usada en entrenamientos de pesas, peso corporal y gráficos.",
+    "unitLbs": "lbs",
+    "unitKg": "kg",
+    "legalSectionLabel": "Información y Aviso Legal",
+    "legalDisclaimerRow": "Aviso Legal y Médico",
+    "legalDisclaimerSubtitle": "Revisar términos y aviso médico"
+  },
+  "addWorkoutChooser": {
+    "title": "Añadir Entrenamiento",
+    "subtitle": "Elige cómo quieres crear tu próximo entrenamiento",
+    "generateLiftingTitle": "Generar Entrenamiento de Pesas",
+    "generateLiftingSubtitle": "Crea una sesión de fuerza según tu equipo y tus objetivos",
+    "generateHiitTitle": "Generar Entrenamiento HIIT",
+    "generateHiitSubtitle": "Deja que el entrenador de IA diseñe un temporizador HIIT",
+    "createLiftingTitle": "Crear Entrenamiento de Pesas Manualmente",
+    "createLiftingSubtitle": "Elige ejercicios, series, pesos, repeticiones y bandas",
+    "createTimerTitle": "Crear Temporizador Manualmente",
+    "createTimerSubtitle": "Configura intervalos, duraciones, sonidos y rondas",
+    "comingSoonTitle": "Próximamente",
+    "comingSoonMessage": "La creación de entrenamientos de pesas está lista para conectarse."
+  },
+  "lifting": {
+    "createTitle": "Crear Entrenamiento de Pesas",
+    "editTitle": "Editar Entrenamiento de Pesas",
+    "workoutNameLabel": "Nombre del Entrenamiento",
+    "workoutNamePlaceholder": "Empuje Tren Superior",
+    "exercisesHeading": "Ejercicios",
+    "addFromLibrary": "Añadir de la Biblioteca",
+    "addCustomExercise": "Añadir Ejercicio Personalizado",
+    "exerciseNameLabel": "Nombre del Ejercicio",
+    "exerciseNamePlaceholder": "ej., Press de Banca con Barra",
+    "removeExercise": "Eliminar Ejercicio",
+    "setHeader": "Serie",
+    "weightHeader": "Peso (%{unit})",
+    "repsHeader": "Reps",
+    "doneHeader": "Listo",
+    "addSet": "Añadir Serie",
+    "removeSet": "Eliminar Serie",
+    "notesLabel": "Notas",
+    "notesPlaceholder": "Técnica, agarre, ritmo o ajuste de asiento...",
+    "fitnessBandLabel": "Banda de Resistencia",
+    "bandColorLabel": "Color de Banda",
+    "bandColors": {
+      "yellow": "Amarilla",
+      "red": "Roja",
+      "green": "Verde",
+      "blue": "Azul",
+      "black": "Negra",
+      "purple": "Morada"
+    },
+    "saveWorkout": "Guardar Entrenamiento",
+    "validationTitle": "Falta Información",
+    "validationNameRequired": "Por favor ingresa un nombre para tu entrenamiento de pesas.",
+    "validationExercisesRequired": "Por favor añade al menos un ejercicio con nombre.",
+    "emptyExercisesHint": "Añade ejercicios desde la Biblioteca o escribe un nombre personalizado.",
+    "sessionProgress": "%{completed} / %{total} series",
+    "finishWorkout": "Finalizar Entrenamiento",
+    "leaveSessionTitle": "¿Salir del Entrenamiento?",
+    "leaveSessionMessage": "Has registrado series en esta sesión. ¿Salir sin guardar?",
+    "leaveSessionConfirm": "Salir",
+    "completedTitle": "¡Entrenamiento Registrado!",
+    "completedSubtitle": "¡Gran sesión! Tu registro y últimos pesos fueron guardados.",
+    "totalVolumeLabel": "Volumen Total",
+    "completedSetsLabel": "Series Completadas",
+    "exercisesLoggedLabel": "Ejercicios",
+    "newlyUnlockedTitle": "Nuevos Logros Desbloqueados",
+    "doneButton": "Listo",
+    "noCompletedSetsTitle": "Sin Series Completadas",
+    "noCompletedSetsMessage": "Marca al menos una serie como completada o finaliza de todos modos.",
+    "finishAnyway": "Finalizar Igual"
+  },
+  "analytics": {
+    "range1M": "1M",
+    "range3M": "3M",
+    "range6M": "6M",
+    "range1Y": "1A",
+    "rangeAll": "Todo",
+    "totalVolumeTitle": "Volumen Total Levantado",
+    "totalVolumeSubtitle": "Peso × repeticiones en series completadas",
+    "latestValue": "Último: %{value}",
+    "peakValue": "Máximo: %{value}",
+    "exerciseProgressionTitle": "Progresión por Ejercicio",
+    "exerciseProgressionSubtitle": "Peso máximo de trabajo por sesión",
+    "selectExerciseLabel": "Ejercicio",
+    "bodyWeightTitle": "Peso Corporal",
+    "bodyWeightSubtitle": "Registra tu peso físico a lo largo del tiempo",
+    "logWeight": "Registrar Peso",
+    "logBodyWeight": "Registrar Peso Corporal",
+    "editWeightTitle": "Editar Peso Corporal",
+    "weightInputLabel": "Peso (%{unit})",
+    "weightPlaceholder": "175",
+    "dateInputLabel": "Fecha (AAAA-MM-DD)",
+    "today": "Hoy",
+    "saveEntry": "Guardar Peso",
+    "updateEntry": "Actualizar Peso",
+    "recentEntries": "Registros Recientes",
+    "deleteEntryTitle": "Eliminar Registro",
+    "deleteEntryMessage": "¿Eliminar el registro de peso corporal del %{date}?",
+    "invalidWeightError": "Ingresa un peso mayor a 0.",
+    "invalidDateError": "Ingresa una fecha válida en formato AAAA-MM-DD.",
+    "emptyVolumeTitle": "Comienza tu Historia de Fuerza",
+    "emptyVolumeSubtitle": "Completa un entrenamiento de pesas para ver crecer tu volumen total levantado.",
+    "emptyExerciseTitle": "Sin Ejercicios Registrados",
+    "emptyExerciseSubtitle": "Registra series completadas para seguir tu progresión de peso máximo en cada ejercicio.",
+    "emptyBodyWeightTitle": "Registra tu Peso Corporal",
+    "emptyBodyWeightSubtitle": "Guarda tu primer pesaje para relacionar tu peso corporal con tu entrenamiento.",
+    "startLiftingCta": "Iniciar Entrenamiento de Pesas",
+    "noDataInRange": "No hay registros en este periodo.",
+    "showAll": "Ver Todo"
+  },
+  "deload": {
+    "promptTitle": "¡Bienvenido de Nuevo! ¿Hacer Descarga?",
+    "promptMessage": "Han pasado %{days} días desde tu último entrenamiento. Reducir tus pesos te ayuda a retomar con seguridad.",
+    "manualTitle": "Descargar Entrenamiento",
+    "manualMessage": "Elige cuánto reducir los pesos de este entrenamiento. Guardaremos tus pesos originales para volver a subir progresivamente.",
+    "recommendedBadge": "Recomendado",
+    "roundingHintLbs": "Los pesos se redondean hacia abajo a los 5 lbs más cercanos.",
+    "roundingHintKg": "Los pesos se redondean hacia abajo a los 2.5 kg más cercanos.",
+    "applyButton": "Aplicar Descarga del %{percent}%",
+    "noThanksButton": "No, gracias",
+    "manualButton": "Descargar",
+    "bannerTitle": "Descarga Activa • %{percent}% de la Base",
+    "bannerStepSuggestion": "¿Listo para avanzar? Sube +5% (%{nextPercent}% de la base).",
+    "bannerAtBaseline": "¡De vuelta al 100% de la base! Completa esta sesión para cerrar tu regreso.",
+    "stepUpButton": "Subir +5%",
+    "restoreOriginalButton": "Restaurar Pesos Originales",
+    "keepCurrentButton": "Mantener Pesos Actuales",
+    "baselineHint": "Base: %{weight}"
+  },
+  "routines": {
+    "createTitle": "Crear Rutina",
+    "editTitle": "Editar Rutina",
+    "nameLabel": "Nombre de la Rutina",
+    "namePlaceholder": "ej. Empuje / Tirón / Pierna",
+    "workoutsLabel": "Entrenamientos en Orden",
+    "reorderHint": "Mantén presionado y arrastra para cambiar el orden.",
+    "addWorkout": "Añadir Entrenamiento",
+    "saveRoutine": "Guardar Rutina",
+    "deleteRoutine": "Eliminar Rutina",
+    "deleteConfirmTitle": "Eliminar Rutina",
+    "deleteConfirmMessage": "¿Seguro que quieres eliminar \"%{name}\"?",
+    "validationTitle": "Falta Información",
+    "validationNameRequired": "Por favor ingresa un nombre para tu rutina.",
+    "validationSlotsRequired": "Por favor añade al menos un entrenamiento a tu rutina.",
+    "pickerTitle": "Añadir Entrenamiento a la Rutina",
+    "pickerEmpty": "Aún no hay Temporizadores ni Entrenamientos de Pesas disponibles. Crea uno primero.",
+    "timersSection": "Temporizadores HIIT",
+    "liftingSection": "Entrenamientos de Pesas",
+    "emptySlotsHint": "Toca \"Añadir Entrenamiento\" para combinar Temporizadores y Entrenamientos de Pesas.",
+    "upNextLabel": "Siguiente",
+    "nextUpPrefix": "Siguiente: %{name}",
+    "noAvailableWorkouts": "Sin entrenamientos asignados",
+    "workoutCount": "%{count} entrenamientos",
+    "workoutCountSingular": "1 entrenamiento",
+    "lastPerformed": "Último: %{date}",
+    "neverPerformed": "Sin iniciar aún",
+    "startNext": "Iniciar Siguiente",
+    "startSlot": "Iniciar",
+    "queueTitle": "Programa Circular",
+    "queueSubtitle": "Completar cualquier entrenamiento rota el siguiente en la secuencia al principio.",
+    "emptyDetailTitle": "Sin Entrenamientos Activos",
+    "emptyDetailSubtitle": "Los entrenamientos de esta rutina fueron eliminados. Edita la rutina para añadir nuevos.",
+    "editRoutineButton": "Editar Rutina",
+    "notFoundTitle": "Rutina No Encontrada",
+    "removeSlot": "Quitar entrenamiento"
   },
   "errorBoundary": {
     "title": "Algo salió mal",

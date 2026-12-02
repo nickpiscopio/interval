@@ -28,11 +28,19 @@ function getFirebaseAnalyticsModule(): typeof FirebaseAnalyticsModule | null {
 }
 
 export type ScreenName =
+  | "Routines"
   | "Workouts"
+  | "Analytics"
   | "ExerciseLibrary"
+  | "AddWorkoutChooser"
   | "CreateTimer"
+  | "CreateLiftingWorkout"
+  | "LiftingWorkout"
+  | "CreateRoutine"
+  | "RoutineDetail"
   | "Timer"
   | "GenerateTimer"
+  | "GenerateLiftingWorkout"
   | "Completion"
   | "Awards"
   | "NotFound";
@@ -94,7 +102,7 @@ export interface AnalyticsEventMap {
     has_video: boolean;
   };
   exercise_filtered: {
-    filter_type: "category" | "body_part";
+    filter_type: "category" | "body_part" | "equipment";
     value: string;
   };
   badge_unlocked: {
@@ -121,6 +129,48 @@ export interface AnalyticsEventMap {
   completion_badge_inspected: {
     badge_id: string;
     category: string;
+  };
+  lifting_workout_created: {
+    mode: "create" | "edit";
+    is_ai_generated: boolean;
+    exercise_count: number;
+    total_sets: number;
+  };
+  lifting_workout_generated: {
+    focus: string;
+    experience: string;
+    workout_length: string;
+    equipment_count: number;
+    exercise_count: number;
+  };
+  lifting_session_completed: {
+    workout_id: string;
+    exercise_count: number;
+    completed_sets: number;
+    total_volume_lbs: number;
+    duration_seconds: number;
+    from_routine: boolean;
+  };
+  body_weight_logged: {
+    mode: "create" | "edit";
+    unit: "lbs" | "kg";
+  };
+  deload_applied: {
+    source: "inactivity_prompt" | "manual";
+    deload_percent: number;
+    workout_count: number;
+    unit: "lbs" | "kg";
+  };
+  deload_recovered: {
+    workout_id: string;
+    deload_percent: number;
+    days_to_recover: number;
+  };
+  routine_created: {
+    mode: "create" | "edit";
+    slot_count: number;
+    timer_count: number;
+    lifting_count: number;
   };
 }
 

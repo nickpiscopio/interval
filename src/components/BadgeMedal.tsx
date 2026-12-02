@@ -434,6 +434,58 @@ const EMBLEM_SHAPES: Record<string, EmblemPrimitive[]> = {
     { type: "polygon", points: "43,33 57,33 61,45 50,64 39,45", fill: "accent" },
     { type: "path", d: "M 28 45 L 72 45", stroke: "dark", strokeWidth: 2 },
   ],
+
+  // Lifting Sessions Completed
+  dumbbell_single: [
+    { type: "rect", x: 35, y: 46, width: 30, height: 6, rx: 2, fill: "primary" },
+    { type: "rect", x: 28, y: 37, width: 8, height: 24, rx: 2.5, fill: "primary" },
+    { type: "rect", x: 64, y: 37, width: 8, height: 24, rx: 2.5, fill: "primary" },
+    { type: "rect", x: 24, y: 41, width: 4, height: 16, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 72, y: 41, width: 4, height: 16, rx: 1.5, fill: "accent" },
+  ],
+  barbell_loaded: [
+    { type: "rect", x: 24, y: 47, width: 52, height: 4.5, rx: 2, fill: "primary" },
+    { type: "rect", x: 27, y: 36, width: 6, height: 26, rx: 2, fill: "primary" },
+    { type: "rect", x: 34, y: 39, width: 5, height: 20, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 61, y: 39, width: 5, height: 20, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 67, y: 36, width: 6, height: 26, rx: 2, fill: "primary" },
+  ],
+  kettlebell_heavy: [
+    { type: "path", d: "M 41 42 L 41 36 C 41 31 45 29 50 29 C 55 29 59 31 59 36 L 59 42", fill: "none", stroke: "accent", strokeWidth: 4.5 },
+    { type: "path", d: "M 34 43 L 66 43 C 70 49 69 61 61 65 L 39 65 C 31 61 30 49 34 43 Z", fill: "primary" },
+    { type: "circle", cx: 50, cy: 54, r: 6, fill: "accent" },
+  ],
+  barbell_crown: [
+    { type: "polygon", points: "36,41 39,30 46,36 50,27 54,36 61,30 64,41", fill: "accent" },
+    { type: "rect", x: 24, y: 50, width: 52, height: 4.5, rx: 2, fill: "primary" },
+    { type: "rect", x: 27, y: 41, width: 6, height: 22, rx: 2, fill: "primary" },
+    { type: "rect", x: 34, y: 44, width: 4.5, height: 16, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 61.5, y: 44, width: 4.5, height: 16, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 67, y: 41, width: 6, height: 22, rx: 2, fill: "primary" },
+  ],
+
+  // Comeback Deload Recovery
+  comeback_arrow: [
+    { type: "path", d: "M 30 60 L 42 52 L 50 56 L 66 36", fill: "none", stroke: "primary", strokeWidth: 4.5 },
+    { type: "polygon", points: "58,34 70,32 68,44", fill: "accent" },
+    { type: "circle", cx: 30, cy: 60, r: 3.5, fill: "accent" },
+    { type: "circle", cx: 50, cy: 56, r: 3, fill: "accent" },
+  ],
+  phoenix_rise: [
+    { type: "path", d: "M 50 66 L 50 34", stroke: "accent", strokeWidth: 4 },
+    { type: "path", d: "M 50 48 C 42 44 33 41 27 33 C 30 45 36 53 45 56 Z", fill: "primary" },
+    { type: "path", d: "M 50 48 C 58 44 67 41 73 33 C 70 45 64 53 55 56 Z", fill: "primary" },
+    { type: "polygon", points: "50,27 44,36 56,36", fill: "accent" },
+  ],
+  rebound_shield: [
+    { type: "path", d: "M 50 28 L 68 35 L 65 53 C 64 61 58 66 50 70 C 42 66 36 61 35 53 L 32 35 Z", fill: "primary" },
+    { type: "path", d: "M 41 53 L 48 45 L 53 49 L 60 39", fill: "none", stroke: "accent", strokeWidth: 4 },
+    { type: "polygon", points: "55,38 63,36 62,44", fill: "accent" },
+  ],
+  iron_phoenix: [
+    { type: "path", d: "M 50 27 C 55 34 57 41 54 48 C 60 44 66 39 72 32 C 70 46 63 56 54 61 L 50 68 L 46 61 C 37 56 30 46 28 32 C 34 39 40 44 46 48 C 43 41 45 34 50 27 Z", fill: "primary" },
+    { type: "polygon", points: "50,36 55,47 50,56 45,47", fill: "accent" },
+  ],
 };
 
 const FALLBACK_EMBLEM: EmblemPrimitive[] = [

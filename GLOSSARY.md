@@ -1,6 +1,6 @@
-# HIIT Timer Context
+# HIIT Timer & Weight Lifting Context
 
-A HIIT (High-Intensity Interval Training) application that allows users to create, run, and share custom timers, as well as generate them using AI with bodyweight exercises and instructional videos.
+An offline-first HIIT (High-Intensity Interval Training) and weight lifting fitness companion that allows users to create, run, and share custom Timers, build and log Weight Lifting Workouts, organize hybrid Routines, track lifting and body weight Analytics, and generate workouts using an offline AI engine.
 
 ## Language
 
@@ -17,7 +17,7 @@ The audio cue an Interval plays when it begins or when the timer resumes, chosen
 _Avoid_: Alarm, Ringtone, Beep (a beep is just one of the sounds)
 
 **Exercise**:
-A bodyweight physical movement (e.g., Pushups) performed during an interval, containing instructional metadata and video demonstrations.
+A bodyweight, Physical Therapy / Corrective, or equipment-based strength physical movement (e.g., Pushups, Barbell Bench Press) performed during a Timer Interval or Weight Lifting Workout, containing instructional metadata, optional required `equipment` tags, optional `exerciseType`, and video demonstrations.
 _Avoid_: Workout, Activity
 
 **Round**:
@@ -53,8 +53,8 @@ A dedicated slide-up bottom sheet modal (`@gorhom/bottom-sheet`) for inspecting 
 _Avoid_: Carousel Slider, Inline Accordion, Optimistic Empty Interval Addition, Stacked Bottom Sheet Modals, Alerts Over Bottom Sheets, Circular Border Back Buttons in Sheet Headers, Touch Target Whitespace Spillover, Double-Padded Sheet Catalog Drill-Downs
 
 **Floating Navigation Bar & Action Buttons**:
-A translucent floating bottom bar for switching between Workouts and Exercise Library with stacked floating action buttons (FABs) on the bottom-right for timer generation and creation.
-_Avoid_: Tab Bar Dock, Bottom Action Sheet
+A translucent floating four-tab bottom navigation pill (`Routines`, `Workouts`, `Analytics`, `Exercise Library`) with an animated Reanimated sliding active indicator pill, smart default launch tab (`Routines` when at least one Routine exists, otherwise `Workouts`), and a single consolidated `+` FAB on the bottom-right—opening `AddWorkoutChooser` on the Workouts tab and `CreateRoutine` directly on the Routines tab.
+_Avoid_: Tab Bar Dock, Bottom Action Sheet, Stacked Dual FABs
 
 **Input Label**:
 A micro-typography field identifier placed directly above interactive inputs, form fields, and selector palettes (`FontSize.xs: 12`, `Poppins-Bold`, `Colors.textScale.secondary`) with optical spacing (`Spacing.inputLabelGap: 4`).
@@ -93,7 +93,7 @@ The display preservation mechanism that keeps the device screen illuminated and 
 _Avoid_: Always-On Display, Screen Sleeplessness, Screen Saver Disable
 
 **Multi-Session Daily Streaks (Two-a-Day & Three-a-Day)**:
-Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) on the same calendar day with each counted session spaced at least 1 hour apart, tracked independently across 2-day and 3-day consecutive streaks.
+Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) on the same calendar day across both HIIT Timers and Weight Lifting Workouts with each counted session spaced at least 1 hour apart, tracked independently across 2-day and 3-day consecutive streaks.
 _Avoid_: Combined 2+ Multi-Day Streak, Unspaced Back-to-Back Daily Count
 
 **Interval Timeline**:
@@ -119,3 +119,35 @@ _Avoid_: Custom Color Picker, Freeform Hex Colors, Unconstrained Interval Colors
 **SVG Achievement Medals**:
 Halo-Infinite-inspired composable SVG medals (`BadgeMedal`) rendered across Achievements cards, Completion lists, and detail modals—combining 7 category silhouettes, 4 metallic tiers (Bronze, Silver, Gold, Mythic), lightened on-brand inner plates, custom vector emblems with zero raw OS emojis, and soft light-gray locked silhouettes.
 _Avoid_: Raw Emoji Badges, Flat Icon Circles, Raster Medal Images
+
+**Instant Achievement Alert**:
+A root-level Badge & Award Modal Overlay (`AchievementAlertProvider`) paired with an active workout session guard (`isWorkoutSessionActive`) that immediately celebrates badges unlocked outside an active Timer or Weight Lifting session with haptics and share support, while suppressing mid-session popups so active workouts are never interrupted and deferred badges surface upon completion.
+_Avoid_: Mid-Workout Toast, Blocking Banner, Duplicate Badge Popup
+
+**Deload & Comeback Progression**:
+An automatic 7-day cross-workout inactivity prompt (evaluating both HIIT Timers and Weight Lifting sessions with snoozing per inactivity gap) and manual per-workout deload control offering 5%, 10% (recommended default), or 15% weight reductions rounded down (`Math.floor`) to real gym plate increments (`5 lbs` or `2.5 kg`), snapshotting pre-deload `baselineWeightsLbs`, guiding gradual +5% per-session step-ups with one-tap Restore Original Weights or Keep Current Weights actions, and awarding Comeback Deload Recovery badge credit upon completing a session at or above 100% baseline.
+_Avoid_: Weight Reset, Automatic De-training Penalty, Permanent Weight Downgrade
+
+**Weight Lifting Workout**:
+A reusable strength training template (`LiftingWorkout`) consisting of an ordered list of lifting Exercises with per-set weight (stored canonically in `lbs`) and rep targets, exercise-level notes, optional Fitness Band Tracking, and optional active `deloadState`. Pre-fills each session with the last-performed weights, reps, notes, and band settings.
+_Avoid_: Strength Timer, Lifting Preset, Gym Plan
+
+**Weight Lifting Session Log**:
+An immutable, timestamped record (`LiftingSessionLog`) appended upon completing a Weight Lifting Workout, storing exact performed sets (`reps`, `weightLbs`, `completed`), exercise notes, fitness band usage, duration, optional `routineId`/`routineSlotId` origin, and computed `totalVolumeLbs` (`Σ reps × weightLbs`) to power Analytics charts.
+_Avoid_: Workout History Entry, Raw Set Dump
+
+**Routine**:
+A named, ordered collection (`Routine`) grouping any mix of existing HIIT Timers and Weight Lifting Workouts via uniquely identified `RoutineSlot` entries—allowing the same workout in multiple Routines and even multiple times within the same Routine. Routines on the Routines tab are ordered by `lastPerformedAt` descending (never-performed Routines below, sorted by `createdAt` descending).
+_Avoid_: Folder, Playlist, Program, Split Schedule
+
+**Circular Routine Order**:
+The circular linked-list rotation model governing slots inside a Routine via `headIndex`: displayed slots start at `headIndex` and wrap around (`slots.slice(headIndex).concat(slots.slice(0, headIndex))`), and completing the slot at underlying index `i` advances `headIndex` to `(i + 1) % slots.length` so the next workout in sequence is always at the head even when a Routine contains duplicate workouts.
+_Avoid_: Static Routine Order, Queue Pop, FIFO List
+
+**Weight Unit Preference**:
+The user-selectable imperial (`lbs`, default) or metric (`kg`) display unit persisted in `@interval_user_preferences` and exposed in `SettingsBottomSheet`. All lifting weights, deload baselines, session volumes, and body weight entries are stored canonically in `lbs` and converted cleanly at UI, input, chart, and plate-rounding boundaries so toggling units never mutates or corrupts historical data.
+_Avoid_: Destructive Unit Migration, Per-Workout Unit Override
+
+**Fitness Band Tracking**:
+Per-exercise resistance band metadata (`usedBand` toggle + standard `bandColor` enum: `yellow`, `red`, `green`, `blue`, `black`, `purple`) rendered with accessible color swatches and localized labels across Weight Lifting Workout templates and daily session logs.
+_Avoid_: Freeform Band Text, Accessory Note Tag
