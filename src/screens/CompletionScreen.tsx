@@ -25,6 +25,10 @@ import {
   buildPostWorkoutShareMessage,
 } from "../utils/timerSharing";
 import { recordWorkoutCompletion, recordShare, getUserStats } from "../services/badgeService";
+import {
+  consumeDeferredBadgeUnlocks,
+  runWithSuppressedInstantAlerts,
+} from "../services/achievementAlertBus";
 import { getMotivationalCompletionMessage } from "../services/motivationalMessageService";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
@@ -107,17 +111,35 @@ export default function CompletionScreen({
 
     async function processCompletion() {
       try {
+        const deferredBadges = consumeDeferredBadgeUnlocks();
+
         if (!qualifiesForCredit) {
           const stats = await getUserStats();
           setUserStats(stats);
+          if (deferredBadges.length > 0) {
+            const localizedDeferred = deferredBadges.map(getLocalizedBadge);
+            setNewlyUnlockedBadges(localizedDeferred);
+            setActiveModalBadge(localizedDeferred[0]);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          }
           return;
         }
 
-        const { newlyUnlocked, stats } = await recordWorkoutCompletion(timer, displaySeconds);
+        const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>
+          recordWorkoutCompletion(timer, displaySeconds)
+        );
         setUserStats(stats);
 
-        if (newlyUnlocked.length > 0) {
-          const localizedList = newlyUnlocked.map(getLocalizedBadge);
+        const combinedById = new Map<string, Badge>();
+        for (const badge of [...newlyUnlocked, ...deferredBadges]) {
+          if (!combinedById.has(badge.id)) {
+            combinedById.set(badge.id, badge);
+          }
+        }
+        const combinedUnlocked = Array.from(combinedById.values());
+
+        if (combinedUnlocked.length > 0) {
+          const localizedList = combinedUnlocked.map(getLocalizedBadge);
           setNewlyUnlockedBadges(localizedList);
           setActiveModalBadge(localizedList[0]);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -147,7 +169,9 @@ export default function CompletionScreen({
 
       if (result.action === Share.sharedAction) {
         void logEvent("timer_shared", { method: "completion_card", count: 1 });
-        const { newlyUnlocked, stats } = await recordShare(result.activityType);
+        const { newlyUnlocked, stats } = await recordShare(result.activityType, {
+          suppressImmediateAlert: true,
+        });
         setUserStats(stats);
         if (newlyUnlocked.length > 0) {
           const localizedList = newlyUnlocked.map(getLocalizedBadge);
@@ -189,7 +213,9 @@ export default function CompletionScreen({
           badge_id: badge.id,
           category: badge.category,
         });
-        const { newlyUnlocked, stats } = await recordShare(result.activityType);
+        const { newlyUnlocked, stats } = await recordShare(result.activityType, {
+          suppressImmediateAlert: true,
+        });
         setUserStats(stats);
         if (newlyUnlocked.length > 0) {
           const localizedList = newlyUnlocked.map(getLocalizedBadge);

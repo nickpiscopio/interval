@@ -4,6 +4,8 @@ import {
   saveUserStats,
   getAllBadgesWithStatus,
   recordWorkoutCompletion,
+  recordLiftingWorkoutCompletion,
+  recordDeloadRecovery,
   recordShare,
   recordExerciseSearch,
   recordExerciseInspection,
@@ -601,6 +603,165 @@ describe("badgeService", () => {
       expect(variety10?.unlockedAt).toBeUndefined();
       expect(variety25?.unlockedAt).toBeUndefined();
       expect(variety50?.unlockedAt).toBeUndefined();
+    });
+  });
+
+  describe("Weight Lifting badges, Comeback Deload Recovery & unified streaks", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("loads legacy persisted stats without lifting or deload counters cleanly defaulting to 0", async () => {
+      const legacyPayload = {
+        currentStreak: 4,
+        longestStreak: 7,
+        lastWorkoutDate: "2026-11-10",
+        lastWorkoutDayOfWeek: 2,
+        workedOutSaturday: false,
+        workedOutSunday: false,
+        totalWorkouts: 10,
+        totalSeconds: 3000,
+        totalIntervals: 40,
+        totalShares: 1,
+        sharedViaSms: false,
+        sharedViaEmailOrLink: false,
+        importedSharedWorkouts: 0,
+        totalCorrectiveWorkouts: 0,
+        totalCorrectiveIntervals: 0,
+        totalSearches: 0,
+        exploredBodyParts: [],
+        inspectedExerciseIds: [],
+        completedTimerIds: [],
+        unlockedBadgeIds: ["first_step_hero"],
+      };
+      await AsyncStorage.setItem("@interval_user_stats", JSON.stringify(legacyPayload));
+
+      const stats = await getUserStats();
+      expect(stats.totalLiftingWorkouts).toBe(0);
+      expect(stats.totalDeloadRecoveries).toBe(0);
+      expect(stats.totalWorkouts).toBe(10);
+    });
+
+    it("unlocks Lifting Sessions Completed ladder at 1, 10, 50, and 100 sessions without re-unlocking", async () => {
+      const first = await recordLiftingWorkoutCompletion({ durationSeconds: 1800 });
+      expect(first.stats.totalLiftingWorkouts).toBe(1);
+      expect(first.stats.totalWorkouts).toBe(1);
+      expect(first.stats.totalSeconds).toBe(1800);
+      expect(first.newlyUnlocked.some((b) => b.id === "lifting_1")).toBe(true);
+      expect(first.newlyUnlocked.some((b) => b.id === "first_step_hero")).toBe(true);
+
+      const second = await recordLiftingWorkoutCompletion({ durationSeconds: 600 });
+      expect(second.stats.totalLiftingWorkouts).toBe(2);
+      expect(second.newlyUnlocked.some((b) => b.id === "lifting_1")).toBe(false);
+
+      const thresholds: { count: number; badgeId: string }[] = [
+        { count: 10, badgeId: "lifting_10" },
+        { count: 50, badgeId: "lifting_50" },
+        { count: 100, badgeId: "lifting_100" },
+      ];
+
+      for (const { count, badgeId } of thresholds) {
+        const current = await getUserStats();
+        await saveUserStats({
+          ...current,
+          totalLiftingWorkouts: count - 1,
+          totalWorkouts: count - 1,
+        });
+        const res = await recordLiftingWorkoutCompletion({ durationSeconds: 900 });
+        expect(res.stats.totalLiftingWorkouts).toBe(count);
+        expect(res.newlyUnlocked.some((b) => b.id === badgeId)).toBe(true);
+
+        const repeat = await recordLiftingWorkoutCompletion({ durationSeconds: 900 });
+        expect(repeat.newlyUnlocked.some((b) => b.id === badgeId)).toBe(false);
+      }
+    });
+
+    it("credits completed Weight Lifting sessions toward daily streaks across mixed HIIT and lifting days", async () => {
+      jest.useFakeTimers();
+
+      // Day 1: HIIT Timer
+      jest.setSystemTime(new Date(2026, 10, 10, 9, 0, 0));
+      const day1 = await recordWorkoutCompletion(mockTimer, 300);
+      expect(day1.stats.currentStreak).toBe(1);
+
+      // Day 2: Weight Lifting Workout
+      jest.setSystemTime(new Date(2026, 10, 11, 10, 0, 0));
+      const day2 = await recordLiftingWorkoutCompletion({ durationSeconds: 1800 });
+      expect(day2.stats.currentStreak).toBe(2);
+      expect(day2.stats.longestStreak).toBe(2);
+      expect(day2.newlyUnlocked.some((b) => b.id === "back_to_back_beast")).toBe(true);
+
+      // Day 3: HIIT Timer continues streak built by lifting
+      jest.setSystemTime(new Date(2026, 10, 12, 11, 0, 0));
+      const day3 = await recordWorkoutCompletion(mockTimer, 300);
+      expect(day3.stats.currentStreak).toBe(3);
+      expect(day3.newlyUnlocked.some((b) => b.id === "spaghetti_legs")).toBe(true);
+    });
+
+    it("credits hybrid HIIT + Weight Lifting sessions toward Two-a-Day and Three-a-Day Multi-Session Daily Streaks respecting 1-hour spacing", async () => {
+      jest.useFakeTimers();
+
+      // Day 1: 08:00 HIIT
+      jest.setSystemTime(new Date(2026, 10, 10, 8, 0, 0));
+      await recordWorkoutCompletion(mockTimer, 300);
+
+      // Day 1: 08:30 Lifting (only 30 min later -> NOT spaced 1 hour apart)
+      jest.setSystemTime(new Date(2026, 10, 10, 8, 30, 0));
+      const tooSoon = await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
+      expect(tooSoon.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
+      expect(tooSoon.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+
+      // Day 1: 09:05 Lifting (65 min after 08:00 -> unlocks Two-a-Day!)
+      jest.setSystemTime(new Date(2026, 10, 10, 9, 5, 0));
+      const secondSpaced = await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
+      expect(secondSpaced.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(true);
+      expect(secondSpaced.stats.todaySpacedWorkoutTimestamps).toHaveLength(2);
+
+      // Day 1: 10:10 HIIT (65 min after 09:05 -> unlocks Three-a-Day!)
+      jest.setSystemTime(new Date(2026, 10, 10, 10, 10, 0));
+      const thirdSpaced = await recordWorkoutCompletion(mockTimer, 300);
+      expect(thirdSpaced.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(true);
+      expect(thirdSpaced.stats.todaySpacedWorkoutTimestamps).toHaveLength(3);
+
+      // Day 2: 08:00 Lifting + 09:15 HIIT -> unlocks two_a_day_streak_2
+      jest.setSystemTime(new Date(2026, 10, 11, 8, 0, 0));
+      await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
+
+      jest.setSystemTime(new Date(2026, 10, 11, 9, 15, 0));
+      const day2Two = await recordWorkoutCompletion(mockTimer, 300);
+      expect(day2Two.stats.consecutiveTwoADayDays).toBe(2);
+      expect(day2Two.newlyUnlocked.some((b) => b.id === "two_a_day_streak_2")).toBe(true);
+    });
+
+    it("unlocks Comeback Deload Recovery ladder at 1, 3, 5, and 10 recoveries without re-unlocking", async () => {
+      const r1 = await recordDeloadRecovery();
+      expect(r1.stats.totalDeloadRecoveries).toBe(1);
+      expect(r1.newlyUnlocked.map((b) => b.id)).toEqual(["comeback_1"]);
+
+      const r2 = await recordDeloadRecovery();
+      expect(r2.stats.totalDeloadRecoveries).toBe(2);
+      expect(r2.newlyUnlocked).toEqual([]);
+
+      const r3 = await recordDeloadRecovery();
+      expect(r3.stats.totalDeloadRecoveries).toBe(3);
+      expect(r3.newlyUnlocked.map((b) => b.id)).toEqual(["comeback_3"]);
+
+      // Jump to 4 -> 5
+      await saveUserStats({ ...r3.stats, totalDeloadRecoveries: 4 });
+      const r5 = await recordDeloadRecovery();
+      expect(r5.stats.totalDeloadRecoveries).toBe(5);
+      expect(r5.newlyUnlocked.map((b) => b.id)).toEqual(["comeback_5"]);
+
+      // Jump to 9 -> 10
+      await saveUserStats({ ...r5.stats, totalDeloadRecoveries: 9 });
+      const r10 = await recordDeloadRecovery();
+      expect(r10.stats.totalDeloadRecoveries).toBe(10);
+      expect(r10.newlyUnlocked.map((b) => b.id)).toEqual(["comeback_10"]);
+
+      // 11th does not re-unlock
+      const r11 = await recordDeloadRecovery();
+      expect(r11.stats.totalDeloadRecoveries).toBe(11);
+      expect(r11.newlyUnlocked).toEqual([]);
     });
   });
 });

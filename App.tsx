@@ -8,6 +8,7 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
+import { AchievementAlertProvider } from "./src/context/AchievementAlertContext";
 import { getLocale } from "./src/i18n";
 import { initAnalytics } from "./src/services/analyticsService";
 import {
@@ -35,8 +36,10 @@ export default function App() {
           <SafeAreaProvider>
             <BottomSheetModalProvider>
               <AlertProvider>
-                <Navigation />
-                <StatusBar style="dark" />
+                <AchievementAlertProvider>
+                  <Navigation />
+                  <StatusBar style="dark" />
+                </AchievementAlertProvider>
               </AlertProvider>
             </BottomSheetModalProvider>
           </SafeAreaProvider>

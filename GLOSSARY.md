@@ -119,3 +119,7 @@ _Avoid_: Custom Color Picker, Freeform Hex Colors, Unconstrained Interval Colors
 **SVG Achievement Medals**:
 Halo-Infinite-inspired composable SVG medals (`BadgeMedal`) rendered across Achievements cards, Completion lists, and detail modals—combining 7 category silhouettes, 4 metallic tiers (Bronze, Silver, Gold, Mythic), lightened on-brand inner plates, custom vector emblems with zero raw OS emojis, and soft light-gray locked silhouettes.
 _Avoid_: Raw Emoji Badges, Flat Icon Circles, Raster Medal Images
+
+**Instant Achievement Alert**:
+A root-level Badge & Award Modal Overlay (`AchievementAlertProvider`) paired with an active workout session guard (`isWorkoutSessionActive`) that immediately celebrates badges unlocked outside an active Timer or Weight Lifting session with haptics and share support, while suppressing mid-session popups so active workouts are never interrupted and deferred badges surface upon completion.
+_Avoid_: Mid-Workout Toast, Blocking Banner, Duplicate Badge Popup

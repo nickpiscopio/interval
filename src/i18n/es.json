@@ -231,6 +231,8 @@
     "unlockedOn": "Desbloqueada el %{date}",
     "howToUnlock": "Cómo Desbloquear",
     "shareBadge": "Compartir Logro",
+    "instantUnlockBanner": "¡Logro Desbloqueado!",
+    "instantUnlockNext": "Siguiente Logro (%{remaining})",
     "shareAppTitle": "Únete a mí en Interval",
     "shareAppMessage": "🔥 ¡Únete a mí en Interval, el temporizador HIIT más limpio y potente para tus entrenamientos!\n\nDescárgalo gratis:\nPlay Store: %{playStoreLink}"
   },
@@ -1630,6 +1632,46 @@
       "name": "Maestro de la Variedad",
       "tagline": "¡Rutinas infinitas dominadas!",
       "description": "Completaste 50 temporizadores diferentes. ¡Versatilidad incomparable en cada estilo de entrenamiento!"
+    },
+    "lifting_1": {
+      "name": "Iniciado del Hierro",
+      "tagline": "¡Primeros discos cargados!",
+      "description": "Completaste tu primera sesión de entrenamiento de levantamiento de pesas."
+    },
+    "lifting_10": {
+      "name": "Empujador de Discos",
+      "tagline": "¡Forjando hábitos de hierro!",
+      "description": "Completaste 10 sesiones de levantamiento de pesas. ¡La fuerza ya es parte de ti!"
+    },
+    "lifting_50": {
+      "name": "Veterano del Hierro",
+      "tagline": "¡Cincuenta sesiones de acero!",
+      "description": "Completaste 50 sesiones de levantamiento de pesas. ¡Una fuerza imparable en el gimnasio!"
+    },
+    "lifting_100": {
+      "name": "Titán del Hierro",
+      "tagline": "¡Centurión de la fuerza!",
+      "description": "Completaste 100 sesiones de levantamiento de pesas. ¡Dedicación mítica al hierro!"
+    },
+    "comeback_1": {
+      "name": "Descarga Inteligente",
+      "tagline": "¡De vuelta a tu máxima fuerza!",
+      "description": "Aceptaste una descarga y volviste al 100% de tus pesos anteriores."
+    },
+    "comeback_3": {
+      "name": "Levantador Resiliente",
+      "tagline": "¡Cada pausa impulsa un regreso!",
+      "description": "Completaste 3 recuperaciones de descarga volviendo al 100% de tus pesos anteriores."
+    },
+    "comeback_5": {
+      "name": "Regreso Inquebrantable",
+      "tagline": "¡Maestro de la progresión inteligente!",
+      "description": "Completaste 5 recuperaciones de descarga. ¡Longevidad y fuerza en equilibrio perfecto!"
+    },
+    "comeback_10": {
+      "name": "Fénix del Hierro",
+      "tagline": "¡Renace más fuerte cada vez!",
+      "description": "Completaste 10 recuperaciones de descarga. ¡Verdadero dominio del levantamiento sostenible!"
     }
   },
   "legal": {
