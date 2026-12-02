@@ -80,14 +80,13 @@ describe("AddWorkoutChooserScreen", () => {
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("navigates to CreateLiftingWorkout when Create Weight Lifting Manually is pressed and shows placeholder for Generate Weight Lifting", async () => {
-    const { getByTestId, getByText, mockNavigation } = renderScreen();
+  it("navigates to GenerateLiftingWorkout and CreateLiftingWorkout when Weight Lifting cards are pressed", () => {
+    const { getByTestId, mockNavigation } = renderScreen();
 
     fireEvent.press(getByTestId("chooser-generate-lifting"));
-    await waitFor(() => {
-      expect(getByText("Coming Soon")).toBeTruthy();
-    });
-    fireEvent.press(getByText("OK"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "GenerateLiftingWorkout"
+    );
 
     fireEvent.press(getByTestId("chooser-create-lifting"));
     expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateLiftingWorkout");

@@ -23,6 +23,7 @@ import CreateLiftingWorkoutScreen from "../screens/CreateLiftingWorkoutScreen";
 import LiftingWorkoutScreen from "../screens/LiftingWorkoutScreen";
 import TimerScreen from "../screens/TimerScreen";
 import GenerateTimerScreen from "../screens/GenerateTimerScreen";
+import GenerateLiftingWorkoutScreen from "../screens/GenerateLiftingWorkoutScreen";
 import CompletionScreen from "../screens/CompletionScreen";
 import AwardsScreen from "../screens/AwardsScreen";
 import {
@@ -84,6 +85,10 @@ function RootNavigator() {
       <Stack.Screen name="LiftingWorkout" component={LiftingWorkoutScreen} />
       <Stack.Screen name="Timer" component={TimerScreen} />
       <Stack.Screen name="GenerateTimer" component={GenerateTimerScreen} />
+      <Stack.Screen
+        name="GenerateLiftingWorkout"
+        component={GenerateLiftingWorkoutScreen}
+      />
       <Stack.Screen name="Completion" component={CompletionScreen} />
       <Stack.Screen name="Awards" component={AwardsScreen} />
       <Stack.Screen name="NotFound" component={NotFoundScreen} />

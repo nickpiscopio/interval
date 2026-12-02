@@ -38,6 +38,7 @@ export type ScreenName =
   | "LiftingWorkout"
   | "Timer"
   | "GenerateTimer"
+  | "GenerateLiftingWorkout"
   | "Completion"
   | "Awards"
   | "NotFound";
@@ -132,6 +133,13 @@ export interface AnalyticsEventMap {
     is_ai_generated: boolean;
     exercise_count: number;
     total_sets: number;
+  };
+  lifting_workout_generated: {
+    focus: string;
+    experience: string;
+    workout_length: string;
+    equipment_count: number;
+    exercise_count: number;
   };
   lifting_session_completed: {
     workout_id: string;
