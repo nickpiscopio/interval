@@ -252,15 +252,15 @@ const styles = StyleSheet.create({
   recommendedTag: {
     backgroundColor: Colors.borderDefault,
     borderRadius: RADIUS.full,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    marginBottom: 4,
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    marginBottom: Spacing.xs,
   },
   recommendedTagSelected: {
     backgroundColor: Colors.primary,
   },
   recommendedText: {
-    fontSize: 9,
+    fontSize: FontSize.xs,
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.secondary,
   },

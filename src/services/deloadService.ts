@@ -363,6 +363,7 @@ export function hasReachedBaseline(
       const loggedSet = loggedEx.sets[entry.idx];
       if (
         !loggedSet ||
+        !loggedSet.completed ||
         loggedSet.weightLbs < entry.weight - BASELINE_TOLERANCE_LBS
       ) {
         return false;
@@ -378,7 +379,8 @@ export async function resolveDeloadAfterSession(
   loggedExercises: LoggedLiftingExercise[],
   deloadState: DeloadState,
   unit: WeightUnit,
-  completedAt = Date.now()
+  completedAt = Date.now(),
+  alreadySteppedUp = false
 ): Promise<DeloadSessionResolution> {
   const workouts = await getLiftingWorkouts();
   const idx = workouts.findIndex((w) => w.id === workoutId);
@@ -390,6 +392,17 @@ export async function resolveDeloadAfterSession(
     ...workouts[idx],
     deloadState,
   };
+
+  const hasCompletedSet = loggedExercises.some((ex) =>
+    ex.sets.some((s) => s.completed)
+  );
+  if (!hasCompletedSet) {
+    return {
+      recovered: false,
+      nextStepPercent: deloadState.currentStepPercent,
+      updatedWorkout: currentWorkout,
+    };
+  }
 
   if (hasReachedBaseline(loggedExercises, deloadState)) {
     const cleared = keepCurrentWeightsAndClearDeload(
@@ -412,6 +425,14 @@ export async function resolveDeloadAfterSession(
     return {
       recovered: true,
       updatedWorkout: cleared,
+    };
+  }
+
+  if (alreadySteppedUp) {
+    return {
+      recovered: false,
+      nextStepPercent: deloadState.currentStepPercent,
+      updatedWorkout: currentWorkout,
     };
   }
 

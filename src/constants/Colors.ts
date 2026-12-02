@@ -13,6 +13,7 @@ const AI_GRADIENT_END = "#1ACC6C";
 // Accent / Success Colors
 const ACCENT = "#1ACC6C";
 const ACCENT_DARK = "#10B981";
+const ACCENT_TINT = "#ECFDF5";
 
 // Destructive / Warning Colors
 const DESTRUCTIVE = "#E63946";
@@ -54,6 +55,7 @@ export default {
   primaryDark: PRIMARY_DARK,
   accent: ACCENT,
   accentDark: ACCENT_DARK,
+  accentTint: ACCENT_TINT,
 
   // AI Gradient Definition (Left-to-Right)
   aiGradient: [AI_GRADIENT_START, AI_GRADIENT_END] as [string, string],

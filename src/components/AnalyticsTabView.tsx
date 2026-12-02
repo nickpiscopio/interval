@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   metricBadgeAccent: {
-    backgroundColor: "#ECFDF5",
+    backgroundColor: Colors.accentTint,
   },
   metricBadgeText: {
     fontFamily: FontSize.fontFamily.bold,
@@ -880,7 +880,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: RADIUS.full,
-    backgroundColor: "#ECFDF5",
+    backgroundColor: Colors.accentTint,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing.sm,
@@ -1030,9 +1030,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.inputLabelGap,
   },
   textInput: {
-    minHeight: TOUCH_TARGET.icon,
+    minHeight: TOUCH_TARGET.min,
     backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.borderInput,
     paddingHorizontal: Spacing.sm,

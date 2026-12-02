@@ -432,5 +432,96 @@ describe("deloadService", () => {
         days_to_recover: 5,
       });
     });
+
+    it("does NOT resolve deload, step up, or trigger recovery for a 0-completed-set session", async () => {
+      const logSpy = jest.spyOn(analyticsService, "logEvent");
+      const deloaded = applyDeloadToWorkout(
+        makeWorkout(),
+        10,
+        "lbs",
+        1700000000000
+      );
+      await saveLiftingWorkouts([deloaded]);
+
+      const uncompletedAtBaseline: LoggedLiftingExercise[] = [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          usedBand: false,
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, completed: false },
+            { id: "s2", reps: 8, weightLbs: 200, completed: false },
+          ],
+        },
+      ];
+
+      expect(
+        hasReachedBaseline(uncompletedAtBaseline, deloaded.deloadState!)
+      ).toBe(false);
+
+      const result = await resolveDeloadAfterSession(
+        deloaded.id,
+        uncompletedAtBaseline,
+        deloaded.deloadState!,
+        "lbs",
+        1700100000000
+      );
+
+      expect(result.recovered).toBe(false);
+      expect(result.nextStepPercent).toBe(90);
+
+      const persisted = await getLiftingWorkoutById(deloaded.id);
+      expect(persisted?.deloadState?.currentStepPercent).toBe(90);
+      expect(persisted?.exercises[0].sets[0].weightLbs).toBe(120);
+      expect(logSpy).not.toHaveBeenCalledWith(
+        "deload_recovered",
+        expect.anything()
+      );
+    });
+
+    it("does NOT apply a second +5% auto-bump when alreadySteppedUp is true", async () => {
+      const deloaded = applyDeloadToWorkout(
+        makeWorkout(),
+        10,
+        "lbs",
+        1700000000000
+      );
+      // Simulate user manually tapping +5% step-up (90% -> 95%) during the session
+      const manuallyStepped = computeStepUpWorkout(
+        deloaded,
+        "lbs",
+        1700050000000
+      );
+      await saveLiftingWorkouts([manuallyStepped]);
+
+      const logged: LoggedLiftingExercise[] = [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          usedBand: false,
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 125, completed: true },
+            { id: "s2", reps: 8, weightLbs: 190, completed: true },
+          ],
+        },
+      ];
+
+      const result = await resolveDeloadAfterSession(
+        manuallyStepped.id,
+        logged,
+        manuallyStepped.deloadState!,
+        "lbs",
+        1700100000000,
+        true
+      );
+
+      expect(result.recovered).toBe(false);
+      expect(result.nextStepPercent).toBe(95);
+
+      const persisted = await getLiftingWorkoutById(manuallyStepped.id);
+      expect(persisted?.deloadState?.currentStepPercent).toBe(95);
+      expect(persisted?.exercises[0].sets[0].weightLbs).toBe(125);
+      expect(persisted?.exercises[0].sets[1].weightLbs).toBe(190);
+    });
   });
 });

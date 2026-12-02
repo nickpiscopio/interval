@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -17,8 +19,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import {
-  BAND_COLORS,
-  BAND_COLOR_HEX,
   BandColor,
   DeloadState,
   LiftingSessionLog,
@@ -35,6 +35,7 @@ import {
 import {
   recordDeloadRecovery,
   recordLiftingWorkoutCompletion,
+  recordShare,
 } from "../services/badgeService";
 import {
   DeloadPercent,
@@ -56,7 +57,9 @@ import {
   toCanonicalLbs,
   WeightUnit,
 } from "../utils/weightUnits";
+import { buildBadgeShareMessage } from "../utils/timerSharing";
 import BadgeMedal from "../components/BadgeMedal";
+import { BandColorPicker } from "../components/BandColorPicker";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -143,11 +146,16 @@ export default function LiftingWorkoutScreen({
   const [completedSession, setCompletedSession] =
     useState<LiftingSessionLog | null>(null);
   const [unlockedBadges, setUnlockedBadges] = useState<Badge[]>([]);
+  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(null);
+  const [currentStreak, setCurrentStreak] = useState<number | undefined>(
+    undefined
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [activeDeloadState, setActiveDeloadState] = useState<
     DeloadState | undefined
   >(workout.deloadState);
   const [showManualDeloadModal, setShowManualDeloadModal] = useState(false);
+  const hasSteppedUpThisSessionRef = useRef(false);
 
   // Sync displayed weights if weightUnit hydrates asynchronously before user edits
   const hydratedUnitRef = useRef<WeightUnit>(weightUnit);
@@ -308,6 +316,7 @@ export default function LiftingWorkoutScreen({
       percent,
       weightUnit
     );
+    hasSteppedUpThisSessionRef.current = false;
     setActiveDeloadState(deloaded.deloadState);
     applyUpdatedWeightsToLiveExercises(deloaded);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -319,6 +328,7 @@ export default function LiftingWorkoutScreen({
     const snapshot = buildLiveWorkoutSnapshot();
     const stepped = computeStepUpWorkout(snapshot, weightUnit);
     await upsertLiftingWorkout(stepped);
+    hasSteppedUpThisSessionRef.current = true;
     setActiveDeloadState(stepped.deloadState);
     applyUpdatedWeightsToLiveExercises(stepped);
   }
@@ -377,26 +387,33 @@ export default function LiftingWorkoutScreen({
         exercises: loggedExercises,
       });
 
-      const { newlyUnlocked } = await recordLiftingWorkoutCompletion({
-        durationSeconds,
-        completedAt,
-      });
-
+      let newlyUnlocked: Badge[] = [];
       let comebackUnlocked: Badge[] = [];
-      if (activeDeloadState) {
-        const resolution = await resolveDeloadAfterSession(
-          workout.id,
-          loggedExercises,
-          activeDeloadState,
-          weightUnit,
-          completedAt
-        );
-        if (resolution.recovered) {
-          const recoveryResult = await recordDeloadRecovery();
-          comebackUnlocked = recoveryResult.newlyUnlocked;
-          setActiveDeloadState(undefined);
-        } else if (resolution.updatedWorkout?.deloadState) {
-          setActiveDeloadState(resolution.updatedWorkout.deloadState);
+
+      if (completedSetCount > 0) {
+        const completionResult = await recordLiftingWorkoutCompletion({
+          durationSeconds,
+          completedAt,
+        });
+        newlyUnlocked = completionResult.newlyUnlocked;
+        setCurrentStreak(completionResult.stats.currentStreak);
+
+        if (activeDeloadState) {
+          const resolution = await resolveDeloadAfterSession(
+            workout.id,
+            loggedExercises,
+            activeDeloadState,
+            weightUnit,
+            completedAt,
+            hasSteppedUpThisSessionRef.current
+          );
+          if (resolution.recovered) {
+            const recoveryResult = await recordDeloadRecovery();
+            comebackUnlocked = recoveryResult.newlyUnlocked;
+            setActiveDeloadState(undefined);
+          } else if (resolution.updatedWorkout?.deloadState) {
+            setActiveDeloadState(resolution.updatedWorkout.deloadState);
+          }
         }
       }
 
@@ -407,9 +424,13 @@ export default function LiftingWorkoutScreen({
           mergedMap.set(b.id, getLocalizedBadge(b));
         }
       }
+      const mergedBadges = Array.from(mergedMap.values());
 
       setIsSessionActive(false);
-      setUnlockedBadges(Array.from(mergedMap.values()));
+      setUnlockedBadges(mergedBadges);
+      if (mergedBadges.length > 0) {
+        setActiveModalBadge(mergedBadges[0]);
+      }
       setCompletedSession(session);
 
       void logEvent("lifting_session_completed", {
@@ -425,6 +446,53 @@ export default function LiftingWorkoutScreen({
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleShareBadge(badge: Badge) {
+    try {
+      const message = buildBadgeShareMessage({
+        name: badge.name,
+        description: badge.description,
+        currentStreak,
+      });
+
+      const result = await Share.share({
+        message,
+        title: badge.name,
+      });
+
+      if (result.action === Share.sharedAction) {
+        void logEvent("badge_shared", {
+          badge_id: badge.id,
+          category: badge.category,
+        });
+        const { newlyUnlocked, stats } = await recordShare(
+          result.activityType,
+          {
+            suppressImmediateAlert: true,
+          }
+        );
+        setCurrentStreak(stats.currentStreak);
+        if (newlyUnlocked.length > 0) {
+          const localizedList = newlyUnlocked.map(getLocalizedBadge);
+          setUnlockedBadges((prev) => {
+            const seen = new Set(prev.map((b) => b.id));
+            const next = [...prev];
+            for (const item of localizedList) {
+              if (!seen.has(item.id)) {
+                seen.add(item.id);
+                next.push(item);
+              }
+            }
+            return next;
+          });
+          setActiveModalBadge(localizedList[0]);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+      }
+    } catch {
+      // Ignore share cancellation or platform errors
     }
   }
 
@@ -508,17 +576,31 @@ export default function LiftingWorkoutScreen({
               </Text>
               <View style={styles.badgesList}>
                 {unlockedBadges.map((badge) => (
-                  <View
+                  <TouchableOpacity
                     key={badge.id}
                     testID={`lifting-unlocked-badge-${badge.id}`}
+                    accessibilityRole="button"
+                    activeOpacity={0.8}
                     style={styles.badgeItem}
+                    onPress={() => {
+                      void logEvent("completion_badge_inspected", {
+                        badge_id: badge.id,
+                        category: badge.category,
+                      });
+                      setActiveModalBadge(badge);
+                    }}
                   >
                     <BadgeMedal badge={badge} size={56} locked={false} />
                     <View style={styles.badgeMeta}>
                       <Text style={styles.badgeName}>{badge.name}</Text>
                       <Text style={styles.badgeTagline}>{badge.tagline}</Text>
                     </View>
-                  </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={Colors.textScale.muted}
+                    />
+                  </TouchableOpacity>
                 ))}
               </View>
             </View>
@@ -540,6 +622,96 @@ export default function LiftingWorkoutScreen({
             </Text>
           </Pressable>
         </ScrollView>
+
+        {activeModalBadge && (
+          <Modal
+            visible={Boolean(activeModalBadge)}
+            transparent
+            animationType="fade"
+            statusBarTranslucent
+            onRequestClose={() => setActiveModalBadge(null)}
+          >
+            <Pressable
+              testID="lifting-badge-modal-overlay"
+              style={[
+                styles.modalOverlay,
+                {
+                  paddingTop: insets.top + Spacing.lg,
+                  paddingBottom: insets.bottom + Spacing.lg,
+                  paddingLeft: insets.left + Spacing.lg,
+                  paddingRight: insets.right + Spacing.lg,
+                },
+              ]}
+              onPress={() => setActiveModalBadge(null)}
+            >
+              <Pressable
+                testID="lifting-badge-modal-content"
+                style={styles.modalContent}
+                onPress={(e) => e.stopPropagation()}
+              >
+                <View style={styles.modalBadgeHeaderPill}>
+                  <Ionicons name="sparkles" size={14} color={Colors.primary} />
+                  <Text style={styles.modalBadgeHeaderText}>
+                    {t("completion.newAchievementUnlocked").toUpperCase()}
+                  </Text>
+                </View>
+
+                <View style={styles.modalMedalWrap}>
+                  <BadgeMedal
+                    badge={activeModalBadge}
+                    size={96}
+                    locked={false}
+                    testID={`lifting-modal-badge-medal-${activeModalBadge.id}`}
+                  />
+                </View>
+
+                <Text style={styles.modalBadgeName}>
+                  {activeModalBadge.name}
+                </Text>
+                <Text style={styles.modalBadgeTagline}>
+                  {activeModalBadge.tagline}
+                </Text>
+                <Text
+                  testID="lifting-badge-modal-desc"
+                  style={styles.modalBadgeDesc}
+                >
+                  {activeModalBadge.description}
+                </Text>
+
+                <Pressable
+                  testID="lifting-badge-modal-share-btn"
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.modalShareBtn,
+                    {
+                      backgroundColor: pressed
+                        ? Colors.primaryDark
+                        : Colors.primary,
+                    },
+                  ]}
+                  onPress={() => {
+                    void handleShareBadge(activeModalBadge);
+                  }}
+                >
+                  <Ionicons name="share-social" size={20} color={Colors.white} />
+                  <Text style={styles.modalShareText}>
+                    {t("completion.shareBadge")}
+                  </Text>
+                </Pressable>
+
+                <TouchableOpacity
+                  testID="lifting-badge-modal-close-btn"
+                  accessibilityRole="button"
+                  style={styles.modalContinueBtn}
+                  activeOpacity={0.8}
+                  onPress={() => setActiveModalBadge(null)}
+                >
+                  <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
+                </TouchableOpacity>
+              </Pressable>
+            </Pressable>
+          </Modal>
+        )}
       </View>
     );
   }
@@ -560,7 +732,6 @@ export default function LiftingWorkoutScreen({
           activeOpacity={0.6}
           onPress={handleBackPress}
           style={styles.backButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons
             name="arrow-back"
@@ -847,79 +1018,24 @@ export default function LiftingWorkoutScreen({
               </View>
 
               {/* Live Fitness Band Toggle & Colors */}
-              <View style={styles.bandSection}>
-                <TouchableOpacity
-                  testID={`session-band-toggle-${exIndex}`}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: exercise.usedBand }}
-                  style={styles.bandToggleRow}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    updateExercise(exIndex, (ex) => ({
-                      ...ex,
-                      usedBand: !ex.usedBand,
-                    }));
-                  }}
-                >
-                  <Ionicons
-                    name={exercise.usedBand ? "checkbox" : "square-outline"}
-                    size={22}
-                    color={
-                      exercise.usedBand
-                        ? Colors.primary
-                        : Colors.textScale.muted
-                    }
-                  />
-                  <Text style={styles.bandToggleText}>
-                    {t("lifting.fitnessBandLabel")}
-                  </Text>
-                </TouchableOpacity>
-
-                {exercise.usedBand && (
-                  <View style={styles.bandColorRow}>
-                    {BAND_COLORS.map((color) => {
-                      const selected = exercise.bandColor === color;
-                      return (
-                        <TouchableOpacity
-                          key={color}
-                          testID={`session-band-color-${exIndex}-${color}`}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          style={[
-                            styles.bandColorChip,
-                            selected && styles.bandColorChipSelected,
-                          ]}
-                          onPress={() => {
-                            Haptics.impactAsync(
-                              Haptics.ImpactFeedbackStyle.Light
-                            );
-                            updateExercise(exIndex, (ex) => ({
-                              ...ex,
-                              bandColor: color,
-                            }));
-                          }}
-                        >
-                          <View
-                            style={[
-                              styles.bandColorDot,
-                              { backgroundColor: BAND_COLOR_HEX[color] },
-                            ]}
-                          />
-                          <Text
-                            style={[
-                              styles.bandColorLabel,
-                              selected && styles.bandColorLabelSelected,
-                            ]}
-                          >
-                            {t(`lifting.bandColors.${color}`)}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
+              <BandColorPicker
+                usedBand={exercise.usedBand}
+                bandColor={exercise.bandColor}
+                onToggleBand={() =>
+                  updateExercise(exIndex, (ex) => ({
+                    ...ex,
+                    usedBand: !ex.usedBand,
+                  }))
+                }
+                onSelectColor={(color) =>
+                  updateExercise(exIndex, (ex) => ({
+                    ...ex,
+                    bandColor: color,
+                  }))
+                }
+                toggleTestID={`session-band-toggle-${exIndex}`}
+                colorTestIDPrefix={`session-band-color-${exIndex}`}
+              />
             </View>
           ))}
         </ScrollView>
@@ -1049,8 +1165,8 @@ const styles = StyleSheet.create({
   deloadPrimaryChip: {
     backgroundColor: Colors.primary,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     minHeight: 36,
     justifyContent: "center",
   },
@@ -1062,8 +1178,8 @@ const styles = StyleSheet.create({
   deloadSecondaryChip: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     minHeight: 36,
     justifyContent: "center",
   },
@@ -1075,8 +1191,8 @@ const styles = StyleSheet.create({
   deloadNeutralChip: {
     backgroundColor: Colors.neutralAction.surface,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     minHeight: 36,
     justifyContent: "center",
   },
@@ -1157,9 +1273,9 @@ const styles = StyleSheet.create({
   setInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.sm,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.primary,
@@ -1215,63 +1331,15 @@ const styles = StyleSheet.create({
   notesInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: Spacing.sm + 4,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.card,
-    minHeight: 48,
+    minHeight: TOUCH_TARGET.min,
     textAlignVertical: "top",
-  },
-  bandSection: {
-    gap: Spacing.sm,
-  },
-  bandToggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET.icon,
-  },
-  bandToggleText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  bandColorRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  bandColorChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs + 2,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    backgroundColor: Colors.surface.card,
-  },
-  bandColorChipSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface.tintActive,
-  },
-  bandColorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: RADIUS.full,
-  },
-  bandColorLabel: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.secondary,
-  },
-  bandColorLabelSelected: {
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
   },
   footer: {
     paddingHorizontal: Spacing.screen,
@@ -1383,5 +1451,98 @@ const styles = StyleSheet.create({
   badgeTagline: {
     fontSize: FontSize.xs,
     color: Colors.textScale.secondary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: Colors.surface.overlay,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: Colors.surface.card,
+    borderRadius: RADIUS.md,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    alignItems: "center",
+    ...SHADOWS.modal,
+  },
+  modalBadgeHeaderPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.surface.tintActive,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: RADIUS.sm,
+    marginBottom: Spacing.md,
+  },
+  modalBadgeHeaderText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primary,
+    letterSpacing: 1,
+  },
+  modalMedalWrap: {
+    marginBottom: Spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBadgeName: {
+    fontSize: FontSize.xl,
+    lineHeight: FontSize.lineHeight.xl,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+    textAlign: "center",
+  },
+  modalBadgeTagline: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primary,
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+  },
+  modalBadgeDesc: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
+    textAlign: "center",
+    marginBottom: Spacing.lg,
+  },
+  modalShareBtn: {
+    width: "100%",
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    minHeight: TOUCH_TARGET.min,
+    marginBottom: Spacing.sm,
+    ...SHADOWS.card,
+  },
+  modalShareText: {
+    fontSize: FontSize.base,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.white,
+  },
+  modalContinueBtn: {
+    width: "100%",
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.neutralAction.surface,
+  },
+  modalContinueText: {
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
   },
 });

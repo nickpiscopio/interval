@@ -185,7 +185,6 @@ export default function GenerateLiftingWorkoutScreen({
             activeOpacity={0.6}
             onPress={handleBack}
             style={styles.backButton}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons
               name="arrow-back"
@@ -352,7 +351,6 @@ export default function GenerateLiftingWorkoutScreen({
           activeOpacity={0.6}
           onPress={handleBack}
           style={styles.backButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons
             name="arrow-back"

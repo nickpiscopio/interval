@@ -211,7 +211,7 @@ export default function RoutineDetailScreen({
               <TouchableOpacity
                 key={resolved.slot.slotId}
                 testID={`routine-detail-slot-${resolved.slot.slotId}`}
-                style={[styles.slotCard, isUpNext && styles.upNextCard]}
+                style={styles.slotCard}
                 activeOpacity={0.8}
                 onPress={() => handleLaunchSlot(resolved)}
               >
@@ -367,10 +367,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.cardGap,
     padding: Spacing.md,
     ...SHADOWS.card,
-  },
-  upNextCard: {
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
   },
   slotHeaderRow: {
     flexDirection: "row",

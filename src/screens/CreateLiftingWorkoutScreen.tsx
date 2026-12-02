@@ -17,8 +17,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import {
-  BAND_COLORS,
-  BAND_COLOR_HEX,
   BandColor,
   LiftingExercise,
   LiftingWorkout,
@@ -34,6 +32,7 @@ import {
   toCanonicalLbs,
   WeightUnit,
 } from "../utils/weightUnits";
+import { BandColorPicker } from "../components/BandColorPicker";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
 import { t } from "../i18n";
@@ -304,7 +303,6 @@ export default function CreateLiftingWorkoutScreen({
           activeOpacity={0.6}
           onPress={() => navigation.goBack()}
           style={styles.backButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons
             name="arrow-back"
@@ -499,90 +497,25 @@ export default function CreateLiftingWorkoutScreen({
                 </View>
 
                 {/* Fitness Band Toggle + 6 Band Colors */}
-                <View style={styles.bandSection}>
-                  <TouchableOpacity
-                    testID={`band-toggle-${exIndex}`}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: exercise.usedBand }}
-                    style={styles.bandToggleRow}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      updateExercise(exIndex, (ex) => ({
-                        ...ex,
-                        usedBand: !ex.usedBand,
-                      }));
-                    }}
-                  >
-                    <View style={styles.bandToggleLeft}>
-                      <Ionicons
-                        name={
-                          exercise.usedBand
-                            ? "checkbox"
-                            : "square-outline"
-                        }
-                        size={22}
-                        color={
-                          exercise.usedBand
-                            ? Colors.primary
-                            : Colors.textScale.muted
-                        }
-                      />
-                      <Text style={styles.bandToggleText}>
-                        {t("lifting.fitnessBandLabel")}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {exercise.usedBand && (
-                    <View style={styles.bandColorPalette}>
-                      <Text style={styles.inputLabel}>
-                        {t("lifting.bandColorLabel")}
-                      </Text>
-                      <View style={styles.bandColorRow}>
-                        {BAND_COLORS.map((color) => {
-                          const selected = exercise.bandColor === color;
-                          return (
-                            <TouchableOpacity
-                              key={color}
-                              testID={`band-color-${exIndex}-${color}`}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected }}
-                              style={[
-                                styles.bandColorChip,
-                                selected && styles.bandColorChipSelected,
-                              ]}
-                              onPress={() => {
-                                Haptics.impactAsync(
-                                  Haptics.ImpactFeedbackStyle.Light
-                                );
-                                updateExercise(exIndex, (ex) => ({
-                                  ...ex,
-                                  bandColor: color,
-                                }));
-                              }}
-                            >
-                              <View
-                                style={[
-                                  styles.bandColorDot,
-                                  { backgroundColor: BAND_COLOR_HEX[color] },
-                                ]}
-                              />
-                              <Text
-                                style={[
-                                  styles.bandColorLabel,
-                                  selected && styles.bandColorLabelSelected,
-                                ]}
-                              >
-                                {t(`lifting.bandColors.${color}`)}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  )}
-                </View>
+                <BandColorPicker
+                  usedBand={exercise.usedBand}
+                  bandColor={exercise.bandColor}
+                  onToggleBand={() =>
+                    updateExercise(exIndex, (ex) => ({
+                      ...ex,
+                      usedBand: !ex.usedBand,
+                    }))
+                  }
+                  onSelectColor={(color) =>
+                    updateExercise(exIndex, (ex) => ({
+                      ...ex,
+                      bandColor: color,
+                    }))
+                  }
+                  toggleTestID={`band-toggle-${exIndex}`}
+                  colorTestIDPrefix={`band-color-${exIndex}`}
+                  showColorLabel
+                />
               </View>
             ))
           )}
@@ -742,8 +675,8 @@ const styles = StyleSheet.create({
   textInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: Spacing.sm + 4,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.regular,
@@ -803,9 +736,9 @@ const styles = StyleSheet.create({
   setInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.sm,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.primary,
@@ -840,62 +773,6 @@ const styles = StyleSheet.create({
   notesInput: {
     minHeight: 56,
     textAlignVertical: "top",
-  },
-  bandSection: {
-    gap: Spacing.sm,
-  },
-  bandToggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: TOUCH_TARGET.icon,
-  },
-  bandToggleLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  bandToggleText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  bandColorPalette: {
-    gap: Spacing.xs,
-  },
-  bandColorRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  bandColorChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs + 2,
-    paddingHorizontal: Spacing.sm + 4,
-    paddingVertical: Spacing.xs + 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-    backgroundColor: Colors.surface.card,
-  },
-  bandColorChipSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface.tintActive,
-  },
-  bandColorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: RADIUS.full,
-  },
-  bandColorLabel: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.secondary,
-  },
-  bandColorLabelSelected: {
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
   },
   addActionsContainer: {
     marginHorizontal: Spacing.screen,

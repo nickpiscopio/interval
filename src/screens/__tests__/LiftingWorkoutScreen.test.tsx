@@ -330,4 +330,119 @@ describe("LiftingWorkoutScreen", () => {
     const stats = await getUserStats();
     expect(stats.totalDeloadRecoveries).toBe(0);
   });
+
+  it("does not credit lifting workouts or Comeback recovery when finishing with 0 completed sets", async () => {
+    const deloadedWorkout: LiftingWorkout = {
+      ...makeSampleWorkout(),
+      deloadState: {
+        deloadPercent: 10,
+        currentStepPercent: 100,
+        startedAt: 1700000000000,
+        baselineWeightsLbs: {
+          ex_bench: [135, 145],
+        },
+      },
+    };
+    await saveLiftingWorkouts([deloadedWorkout]);
+
+    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Finish Anyway")).toBeTruthy();
+    });
+
+    fireEvent.press(getByText("Finish Anyway"));
+
+    await waitFor(() => {
+      expect(getByText("Workout Logged!")).toBeTruthy();
+    });
+
+    const sessions = await getLiftingSessions();
+    expect(sessions).toHaveLength(1);
+
+    const stats = await getUserStats();
+    expect(stats.totalLiftingWorkouts).toBe(0);
+    expect(stats.totalWorkouts).toBe(0);
+    expect(stats.totalDeloadRecoveries).toBe(0);
+    expect(stats.unlockedBadgeIds).not.toContain("comeback_1");
+
+    const persisted = await getLiftingWorkoutById(deloadedWorkout.id);
+    expect(persisted?.deloadState).toBeDefined();
+  });
+
+  it("does not double-step +5% when user manually steps up and finishes below baseline", async () => {
+    const deloadedWorkout: LiftingWorkout = {
+      ...makeSampleWorkout(),
+      exercises: [
+        {
+          ...makeSampleWorkout().exercises[0],
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 120 },
+            { id: "s2", reps: 8, weightLbs: 130 },
+          ],
+        },
+      ],
+      deloadState: {
+        deloadPercent: 10,
+        currentStepPercent: 90,
+        startedAt: 1700000000000,
+        baselineWeightsLbs: {
+          ex_bench: [135, 145],
+        },
+      },
+    };
+    await saveLiftingWorkouts([deloadedWorkout]);
+
+    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+
+    // Manual step-up: 90% -> 95%
+    fireEvent.press(getByTestId("deload-step-up-btn"));
+    await waitFor(() => {
+      expect(getByTestId("session-weight-input-0-0").props.value).toBe("125");
+    });
+
+    // Complete sets at 95% and finish
+    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
+    fireEvent.press(getByTestId("toggle-set-complete-0-1"));
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Workout Logged!")).toBeTruthy();
+    });
+
+    // Should remain at 95%, NOT bumped a second time to 100%
+    const persisted = await getLiftingWorkoutById(deloadedWorkout.id);
+    expect(persisted?.deloadState?.currentStepPercent).toBe(95);
+    expect(persisted?.exercises[0].sets[0].weightLbs).toBe(125);
+  });
+
+  it("allows inspecting newly unlocked badges in the interactive modal overlay", async () => {
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    // Modal auto-opens for the first unlocked badge
+    await waitFor(() => {
+      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
+      expect(getByTestId("lifting-badge-modal-share-btn")).toBeTruthy();
+    });
+
+    // Close modal
+    fireEvent.press(getByTestId("lifting-badge-modal-close-btn"));
+    await waitFor(() => {
+      expect(queryByTestId("lifting-badge-modal-content")).toBeNull();
+    });
+
+    // Tap badge item to re-open modal
+    fireEvent.press(getByTestId("lifting-unlocked-badge-lifting_1"));
+    await waitFor(() => {
+      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
+    });
+  });
 });
