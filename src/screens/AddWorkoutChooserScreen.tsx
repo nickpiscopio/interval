@@ -13,7 +13,6 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
-import { useAlert } from "../context/AlertContext";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -23,16 +22,10 @@ export default function AddWorkoutChooserScreen({
   navigation,
 }: RootStackScreenProps<"AddWorkoutChooser">) {
   const insets = useSafeAreaInsets();
-  const { showAlert } = useAlert();
 
   function handleGenerateLifting() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    showAlert({
-      title: t("addWorkoutChooser.comingSoonTitle"),
-      message: t("addWorkoutChooser.comingSoonMessage"),
-      icon: "info",
-      buttons: [{ text: t("common.ok") }],
-    });
+    navigation.navigate("GenerateLiftingWorkout");
   }
 
   function handleGenerateHiit() {

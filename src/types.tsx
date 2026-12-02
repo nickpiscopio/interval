@@ -26,6 +26,7 @@ export type RootStackParamList = {
   };
   Timer: { timer: Timer };
   GenerateTimer: undefined;
+  GenerateLiftingWorkout: undefined;
   Completion: {
     timer: Timer;
     performedSeconds?: number;
