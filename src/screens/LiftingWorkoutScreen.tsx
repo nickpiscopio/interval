@@ -20,6 +20,7 @@ import {
   BAND_COLORS,
   BAND_COLOR_HEX,
   BandColor,
+  DeloadState,
   LiftingSessionLog,
   LiftingWorkout,
   LoggedLiftingExercise,
@@ -27,8 +28,23 @@ import {
 } from "../model/LiftingWorkout";
 import { Badge } from "../model/Badge";
 import { getLocalizedBadge } from "../constants/badges";
-import { completeLiftingSession } from "../services/liftingService";
-import { recordLiftingWorkoutCompletion } from "../services/badgeService";
+import {
+  completeLiftingSession,
+  upsertLiftingWorkout,
+} from "../services/liftingService";
+import {
+  recordDeloadRecovery,
+  recordLiftingWorkoutCompletion,
+} from "../services/badgeService";
+import {
+  DeloadPercent,
+  applyManualDeloadToWorkout,
+  computeStepUpWorkout,
+  getNextStepPercent,
+  keepCurrentWeightsAndClearDeload,
+  resolveDeloadAfterSession,
+  restoreBaselineWeights,
+} from "../services/deloadService";
 import { consumeDeferredBadgeUnlocks } from "../services/achievementAlertBus";
 import { useWorkoutSessionGuard } from "../context/AchievementAlertContext";
 import { useAlert } from "../context/AlertContext";
@@ -41,6 +57,7 @@ import {
   WeightUnit,
 } from "../utils/weightUnits";
 import BadgeMedal from "../components/BadgeMedal";
+import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -127,6 +144,10 @@ export default function LiftingWorkoutScreen({
     useState<LiftingSessionLog | null>(null);
   const [unlockedBadges, setUnlockedBadges] = useState<Badge[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [activeDeloadState, setActiveDeloadState] = useState<
+    DeloadState | undefined
+  >(workout.deloadState);
+  const [showManualDeloadModal, setShowManualDeloadModal] = useState(false);
 
   // Sync displayed weights if weightUnit hydrates asynchronously before user edits
   const hydratedUnitRef = useRef<WeightUnit>(weightUnit);
@@ -235,6 +256,92 @@ export default function LiftingWorkoutScreen({
     });
   }
 
+  function buildLiveWorkoutSnapshot(): LiftingWorkout {
+    return {
+      ...workout,
+      deloadState: activeDeloadState,
+      exercises: exercises.map((ex) => ({
+        id: ex.id,
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        notes: ex.notes.trim() || undefined,
+        usedBand: ex.usedBand,
+        bandColor: ex.usedBand ? ex.bandColor : undefined,
+        sets: ex.sets.map((s) => ({
+          id: s.id,
+          reps: parseRepsInput(s.repsText),
+          weightLbs: toCanonicalLbs(parseWeightInput(s.weightText), weightUnit),
+        })),
+      })),
+    };
+  }
+
+  function applyUpdatedWeightsToLiveExercises(updatedWorkout: LiftingWorkout) {
+    hasUserEditedRef.current = true;
+    setExercises((prev) =>
+      prev.map((ex, exIdx) => {
+        const updatedEx = updatedWorkout.exercises[exIdx];
+        if (!updatedEx) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s, setIdx) => {
+            const updatedSet = updatedEx.sets[setIdx];
+            if (!updatedSet) return s;
+            return {
+              ...s,
+              weightText:
+                updatedSet.weightLbs > 0
+                  ? formatWeightValue(updatedSet.weightLbs, weightUnit, 1)
+                  : "",
+            };
+          }),
+        };
+      })
+    );
+  }
+
+  async function handleApplyManualDeload(percent: DeloadPercent) {
+    setShowManualDeloadModal(false);
+    const snapshot = buildLiveWorkoutSnapshot();
+    const deloaded = await applyManualDeloadToWorkout(
+      snapshot,
+      percent,
+      weightUnit
+    );
+    setActiveDeloadState(deloaded.deloadState);
+    applyUpdatedWeightsToLiveExercises(deloaded);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }
+
+  async function handleStepUpDeload() {
+    if (!activeDeloadState) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const snapshot = buildLiveWorkoutSnapshot();
+    const stepped = computeStepUpWorkout(snapshot, weightUnit);
+    await upsertLiftingWorkout(stepped);
+    setActiveDeloadState(stepped.deloadState);
+    applyUpdatedWeightsToLiveExercises(stepped);
+  }
+
+  async function handleRestoreOriginalWeights() {
+    if (!activeDeloadState) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const snapshot = buildLiveWorkoutSnapshot();
+    const restored = restoreBaselineWeights(snapshot);
+    await upsertLiftingWorkout(restored);
+    setActiveDeloadState(restored.deloadState);
+    applyUpdatedWeightsToLiveExercises(restored);
+  }
+
+  async function handleKeepCurrentWeights() {
+    if (!activeDeloadState) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const snapshot = buildLiveWorkoutSnapshot();
+    const kept = keepCurrentWeightsAndClearDeload(snapshot);
+    setActiveDeloadState(undefined);
+    await upsertLiftingWorkout(kept);
+  }
+
   async function finalizeSession() {
     if (isSaving) return;
     setIsSaving(true);
@@ -275,9 +382,27 @@ export default function LiftingWorkoutScreen({
         completedAt,
       });
 
+      let comebackUnlocked: Badge[] = [];
+      if (activeDeloadState) {
+        const resolution = await resolveDeloadAfterSession(
+          workout.id,
+          loggedExercises,
+          activeDeloadState,
+          weightUnit,
+          completedAt
+        );
+        if (resolution.recovered) {
+          const recoveryResult = await recordDeloadRecovery();
+          comebackUnlocked = recoveryResult.newlyUnlocked;
+          setActiveDeloadState(undefined);
+        } else if (resolution.updatedWorkout?.deloadState) {
+          setActiveDeloadState(resolution.updatedWorkout.deloadState);
+        }
+      }
+
       const deferred = consumeDeferredBadgeUnlocks();
       const mergedMap = new Map<string, Badge>();
-      for (const b of [...deferred, ...newlyUnlocked]) {
+      for (const b of [...deferred, ...newlyUnlocked, ...comebackUnlocked]) {
         if (!mergedMap.has(b.id)) {
           mergedMap.set(b.id, getLocalizedBadge(b));
         }
@@ -458,7 +583,22 @@ export default function LiftingWorkoutScreen({
             })}
           </Text>
         </View>
-        <View style={styles.headerRightPlaceholder} />
+        <TouchableOpacity
+          testID="lifting-manual-deload-btn"
+          accessibilityRole="button"
+          accessibilityLabel={t("deload.manualButton")}
+          activeOpacity={0.7}
+          style={styles.deloadHeaderBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowManualDeloadModal(true);
+          }}
+        >
+          <Ionicons name="trending-down" size={16} color={Colors.primary} />
+          <Text style={styles.deloadHeaderBtnText}>
+            {t("deload.manualButton")}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView
@@ -473,6 +613,73 @@ export default function LiftingWorkoutScreen({
           ]}
           keyboardShouldPersistTaps="handled"
         >
+          {activeDeloadState && (
+            <View testID="deload-comeback-banner" style={styles.deloadBanner}>
+              <View style={styles.deloadBannerHeader}>
+                <Ionicons
+                  name="shield-checkmark"
+                  size={20}
+                  color={Colors.primary}
+                />
+                <Text style={styles.deloadBannerTitle}>
+                  {t("deload.bannerTitle", {
+                    percent: activeDeloadState.currentStepPercent,
+                  })}
+                </Text>
+              </View>
+              <Text style={styles.deloadBannerSubtitle}>
+                {activeDeloadState.currentStepPercent < 100
+                  ? t("deload.bannerStepSuggestion", {
+                      nextPercent: getNextStepPercent(activeDeloadState),
+                    })
+                  : t("deload.bannerAtBaseline")}
+              </Text>
+              <View style={styles.deloadBannerActions}>
+                {activeDeloadState.currentStepPercent < 100 && (
+                  <TouchableOpacity
+                    testID="deload-step-up-btn"
+                    accessibilityRole="button"
+                    activeOpacity={0.8}
+                    style={styles.deloadPrimaryChip}
+                    onPress={() => {
+                      void handleStepUpDeload();
+                    }}
+                  >
+                    <Text style={styles.deloadPrimaryChipText}>
+                      {t("deload.stepUpButton")}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  testID="deload-restore-btn"
+                  accessibilityRole="button"
+                  activeOpacity={0.8}
+                  style={styles.deloadSecondaryChip}
+                  onPress={() => {
+                    void handleRestoreOriginalWeights();
+                  }}
+                >
+                  <Text style={styles.deloadSecondaryChipText}>
+                    {t("deload.restoreOriginalButton")}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  testID="deload-keep-current-btn"
+                  accessibilityRole="button"
+                  activeOpacity={0.8}
+                  style={styles.deloadNeutralChip}
+                  onPress={() => {
+                    void handleKeepCurrentWeights();
+                  }}
+                >
+                  <Text style={styles.deloadNeutralChipText}>
+                    {t("deload.keepCurrentButton")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {exercises.map((exercise, exIndex) => (
             <View
               key={exercise.id}
@@ -497,86 +704,118 @@ export default function LiftingWorkoutScreen({
                 </Text>
               </View>
 
-              {exercise.sets.map((set, setIndex) => (
-                <View
-                  key={set.id}
-                  style={[
-                    styles.setRow,
-                    set.completed && styles.setRowCompleted,
-                  ]}
-                >
-                  <View style={styles.setColIndex}>
-                    <Text style={styles.setNumber}>{setIndex + 1}</Text>
-                  </View>
+              {exercise.sets.map((set, setIndex) => {
+                const baselineWeightLbs =
+                  activeDeloadState?.baselineWeightsLbs[exercise.id]?.[
+                    setIndex
+                  ];
+                const showBaselineHint =
+                  typeof baselineWeightLbs === "number" &&
+                  baselineWeightLbs > 0;
 
-                  <TextInput
-                    testID={`session-weight-input-${exIndex}-${setIndex}`}
-                    style={[styles.setInput, styles.setColInput]}
-                    keyboardType="decimal-pad"
-                    placeholder="0"
-                    placeholderTextColor={Colors.textScale.muted}
-                    value={set.weightText}
-                    onChangeText={(text) =>
-                      handleUpdateSetField(
-                        exIndex,
-                        setIndex,
-                        "weightText",
-                        text
-                      )
-                    }
-                  />
-
-                  <TextInput
-                    testID={`session-reps-input-${exIndex}-${setIndex}`}
-                    style={[styles.setInput, styles.setColInput]}
-                    keyboardType="number-pad"
-                    placeholder="0"
-                    placeholderTextColor={Colors.textScale.muted}
-                    value={set.repsText}
-                    onChangeText={(text) =>
-                      handleUpdateSetField(exIndex, setIndex, "repsText", text)
-                    }
-                  />
-
-                  <View style={styles.setColDone}>
-                    <TouchableOpacity
-                      testID={`toggle-set-complete-${exIndex}-${setIndex}`}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: set.completed }}
+                return (
+                  <View key={set.id} style={styles.setRowWrapper}>
+                    <View
                       style={[
-                        styles.checkButton,
-                        set.completed && styles.checkButtonCompleted,
+                        styles.setRow,
+                        set.completed && styles.setRowCompleted,
                       ]}
-                      onPress={() => handleToggleSetComplete(exIndex, setIndex)}
                     >
-                      <Ionicons
-                        name="checkmark"
-                        size={18}
-                        color={
-                          set.completed
-                            ? Colors.white
-                            : Colors.textScale.muted
+                      <View style={styles.setColIndex}>
+                        <Text style={styles.setNumber}>{setIndex + 1}</Text>
+                      </View>
+
+                      <TextInput
+                        testID={`session-weight-input-${exIndex}-${setIndex}`}
+                        style={[styles.setInput, styles.setColInput]}
+                        keyboardType="decimal-pad"
+                        placeholder="0"
+                        placeholderTextColor={Colors.textScale.muted}
+                        value={set.weightText}
+                        onChangeText={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "weightText",
+                            text
+                          )
                         }
                       />
-                    </TouchableOpacity>
-                  </View>
 
-                  {exercise.sets.length > 1 && (
-                    <TouchableOpacity
-                      testID={`session-remove-set-${exIndex}-${setIndex}`}
-                      accessibilityLabel={t("lifting.removeSet")}
-                      style={styles.removeSetBtn}
-                      onPress={() => handleRemoveSet(exIndex, setIndex)}
-                    >
-                      <Ionicons
-                        name="close-circle-outline"
-                        size={18}
-                        color={Colors.textScale.muted}
+                      <TextInput
+                        testID={`session-reps-input-${exIndex}-${setIndex}`}
+                        style={[styles.setInput, styles.setColInput]}
+                        keyboardType="number-pad"
+                        placeholder="0"
+                        placeholderTextColor={Colors.textScale.muted}
+                        value={set.repsText}
+                        onChangeText={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "repsText",
+                            text
+                          )
+                        }
                       />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
+
+                      <View style={styles.setColDone}>
+                        <TouchableOpacity
+                          testID={`toggle-set-complete-${exIndex}-${setIndex}`}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: set.completed }}
+                          style={[
+                            styles.checkButton,
+                            set.completed && styles.checkButtonCompleted,
+                          ]}
+                          onPress={() =>
+                            handleToggleSetComplete(exIndex, setIndex)
+                          }
+                        >
+                          <Ionicons
+                            name="checkmark"
+                            size={18}
+                            color={
+                              set.completed
+                                ? Colors.white
+                                : Colors.textScale.muted
+                            }
+                          />
+                        </TouchableOpacity>
+                      </View>
+
+                      {exercise.sets.length > 1 && (
+                        <TouchableOpacity
+                          testID={`session-remove-set-${exIndex}-${setIndex}`}
+                          accessibilityLabel={t("lifting.removeSet")}
+                          style={styles.removeSetBtn}
+                          onPress={() => handleRemoveSet(exIndex, setIndex)}
+                        >
+                          <Ionicons
+                            name="close-circle-outline"
+                            size={18}
+                            color={Colors.textScale.muted}
+                          />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                    {showBaselineHint && (
+                      <Text
+                        testID={`session-baseline-hint-${exIndex}-${setIndex}`}
+                        style={styles.baselineHintText}
+                      >
+                        {t("deload.baselineHint", {
+                          weight: formatWeight(
+                            baselineWeightLbs,
+                            weightUnit,
+                            1
+                          ),
+                        })}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
 
               <TouchableOpacity
                 testID={`session-add-set-${exIndex}`}
@@ -709,6 +948,16 @@ export default function LiftingWorkoutScreen({
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      <DeloadPromptModal
+        visible={showManualDeloadModal}
+        mode="manual"
+        weightUnit={weightUnit}
+        onApply={(percent) => {
+          void handleApplyManualDeload(percent);
+        }}
+        onDismiss={() => setShowManualDeloadModal(false)}
+      />
     </View>
   );
 }
@@ -752,8 +1001,99 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
   },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
+  deloadHeaderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    minHeight: TOUCH_TARGET.icon,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: RADIUS.full,
+    backgroundColor: Colors.surface.tintActive,
+  },
+  deloadHeaderBtnText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primary,
+  },
+  deloadBanner: {
+    backgroundColor: Colors.surface.tintActive,
+    borderRadius: RADIUS.md,
+    padding: Spacing.md,
+    marginHorizontal: Spacing.screen,
+    marginBottom: Spacing.md,
+    ...SHADOWS.card,
+  },
+  deloadBannerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: Spacing.xs,
+  },
+  deloadBannerTitle: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primaryDark,
+  },
+  deloadBannerSubtitle: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
+    marginBottom: Spacing.sm,
+  },
+  deloadBannerActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
+  },
+  deloadPrimaryChip: {
+    backgroundColor: Colors.primary,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    minHeight: 36,
+    justifyContent: "center",
+  },
+  deloadPrimaryChipText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.white,
+  },
+  deloadSecondaryChip: {
+    backgroundColor: Colors.surface.card,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    minHeight: 36,
+    justifyContent: "center",
+  },
+  deloadSecondaryChipText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primary,
+  },
+  deloadNeutralChip: {
+    backgroundColor: Colors.neutralAction.surface,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    minHeight: 36,
+    justifyContent: "center",
+  },
+  deloadNeutralChipText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.neutralAction.text,
+  },
+  setRowWrapper: {
+    marginBottom: Spacing.xs,
+  },
+  baselineHintText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.primary,
+    marginLeft: 36,
+    marginTop: 2,
   },
   scrollContent: {
     paddingTop: Spacing.sm,

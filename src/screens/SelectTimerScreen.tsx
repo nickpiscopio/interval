@@ -48,6 +48,13 @@ import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
+import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import {
+  DeloadPercent,
+  applyDeloadToAllWorkouts,
+  dismissDeloadPromptForGap,
+  shouldPromptInactivityDeload,
+} from "../services/deloadService";
 import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -115,6 +122,11 @@ export default function SelectTimerScreen({
   const [showLegalGate, setShowLegalGate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showLegalReview, setShowLegalReview] = useState(false);
+  const [deloadPrompt, setDeloadPrompt] = useState<{
+    visible: boolean;
+    daysInactive: number;
+    lastActivityTimestamp?: number;
+  }>({ visible: false, daysInactive: 7 });
   const [legalAcceptedDate, setLegalAcceptedDate] = useState<string | null>(null);
   const [selectedWorkoutKeys, setSelectedWorkoutKeys] = useState<string[]>([]);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
@@ -221,6 +233,17 @@ export default function SelectTimerScreen({
           activeTabProgress.value = TAB_INDEX.routines;
           setActiveTab("routines");
           trackRootTabScreen("Routines");
+        }
+      }
+
+      if (isLegalAccepted && loadedLifting.length > 0) {
+        const inactivity = await shouldPromptInactivityDeload();
+        if (inactivity.shouldPrompt) {
+          setDeloadPrompt({
+            visible: true,
+            daysInactive: inactivity.daysInactive,
+            lastActivityTimestamp: inactivity.lastActivityTimestamp,
+          });
         }
       }
     } catch (e) {
@@ -1142,6 +1165,31 @@ export default function SelectTimerScreen({
         mode="review"
         acceptedDate={legalAcceptedDate}
         onClose={() => setShowLegalReview(false)}
+      />
+
+      {/* 7-Day Inactivity Deload Prompt Modal */}
+      <DeloadPromptModal
+        visible={deloadPrompt.visible && !showLegalGate}
+        mode="inactivity"
+        daysInactive={deloadPrompt.daysInactive}
+        weightUnit={weightUnit}
+        onApply={async (percent: DeloadPercent) => {
+          setDeloadPrompt((prev) => ({ ...prev, visible: false }));
+          const updated = await applyDeloadToAllWorkouts(
+            percent,
+            weightUnit,
+            deloadPrompt.lastActivityTimestamp
+          );
+          setLiftingWorkouts(updated);
+          const savedOrder = await getUnifiedWorkoutOrder();
+          setUnifiedWorkouts(mergeUnifiedWorkouts(timers, updated, savedOrder));
+        }}
+        onDismiss={async () => {
+          setDeloadPrompt((prev) => ({ ...prev, visible: false }));
+          if (deloadPrompt.lastActivityTimestamp !== undefined) {
+            await dismissDeloadPromptForGap(deloadPrompt.lastActivityTimestamp);
+          }
+        }}
       />
     </View>
   );

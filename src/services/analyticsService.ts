@@ -141,6 +141,17 @@ export interface AnalyticsEventMap {
     duration_seconds: number;
     from_routine: boolean;
   };
+  deload_applied: {
+    source: "inactivity_prompt" | "manual";
+    deload_percent: number;
+    workout_count: number;
+    unit: "lbs" | "kg";
+  };
+  deload_recovered: {
+    workout_id: string;
+    deload_percent: number;
+    days_to_recover: number;
+  };
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;

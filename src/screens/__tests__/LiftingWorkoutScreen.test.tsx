@@ -216,4 +216,118 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByText("Leave"));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
+
+  it("applies manual deload, shows comeback banner & baseline indicators, supports +5% step-up, and unlocks Comeback badge on baseline recovery", async () => {
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+    const logEventSpy = jest.spyOn(analyticsService, "logEvent");
+
+    const { getByTestId, getByText } = renderScreen(workout);
+
+    // Tap manual Deload button in header
+    fireEvent.press(getByTestId("lifting-manual-deload-btn"));
+    expect(getByTestId("deload-prompt-modal")).toBeTruthy();
+
+    // Apply default 10% deload: 135 -> 120, 145 -> 130
+    fireEvent.press(getByTestId("deload-apply-btn"));
+
+    await waitFor(() => {
+      expect(getByTestId("deload-comeback-banner")).toBeTruthy();
+      expect(getByTestId("session-weight-input-0-0").props.value).toBe("120");
+      expect(getByTestId("session-weight-input-0-1").props.value).toBe("130");
+    });
+
+    // Baseline indicator shown alongside current target
+    expect(getByTestId("session-baseline-hint-0-0")).toBeTruthy();
+    expect(getByText(/Baseline: 135 lbs/)).toBeTruthy();
+
+    expect(logEventSpy).toHaveBeenCalledWith(
+      "deload_applied",
+      expect.objectContaining({
+        source: "manual",
+        deload_percent: 10,
+        workout_count: 1,
+        unit: "lbs",
+      })
+    );
+
+    // Step up +5%: 90% -> 95% (135 * 0.95 = 128.25 -> 125; 145 * 0.95 = 137.75 -> 135)
+    fireEvent.press(getByTestId("deload-step-up-btn"));
+    await waitFor(() => {
+      expect(getByTestId("session-weight-input-0-0").props.value).toBe("125");
+      expect(getByTestId("session-weight-input-0-1").props.value).toBe("135");
+    });
+
+    // One-tap Restore Original Weights: restores 135 and 145
+    fireEvent.press(getByTestId("deload-restore-btn"));
+    await waitFor(() => {
+      expect(getByTestId("session-weight-input-0-0").props.value).toBe("135");
+      expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
+    });
+
+    // Complete sets and finish session -> credits Comeback Deload Recovery
+    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
+    fireEvent.press(getByTestId("toggle-set-complete-0-1"));
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(getByTestId("lifting-unlocked-badge-comeback_1")).toBeTruthy();
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalDeloadRecoveries).toBe(1);
+    expect(stats.unlockedBadgeIds).toContain("comeback_1");
+
+    const persisted = await getLiftingWorkoutById(workout.id);
+    expect(persisted?.deloadState).toBeUndefined();
+
+    expect(logEventSpy).toHaveBeenCalledWith(
+      "deload_recovered",
+      expect.objectContaining({
+        workout_id: workout.id,
+        deload_percent: 10,
+      })
+    );
+  });
+
+  it("allows keeping current weights to dismiss active deload without crediting recovery", async () => {
+    const deloadedWorkout: LiftingWorkout = {
+      ...makeSampleWorkout(),
+      exercises: [
+        {
+          ...makeSampleWorkout().exercises[0],
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 120 },
+            { id: "s2", reps: 8, weightLbs: 130 },
+          ],
+        },
+      ],
+      deloadState: {
+        deloadPercent: 10,
+        currentStepPercent: 90,
+        startedAt: 1700000000000,
+        baselineWeightsLbs: {
+          ex_bench: [135, 145],
+        },
+      },
+    };
+    await saveLiftingWorkouts([deloadedWorkout]);
+
+    const { getByTestId, queryByTestId } = renderScreen(deloadedWorkout);
+    expect(getByTestId("deload-comeback-banner")).toBeTruthy();
+
+    fireEvent.press(getByTestId("deload-keep-current-btn"));
+
+    await waitFor(() => {
+      expect(queryByTestId("deload-comeback-banner")).toBeNull();
+    });
+
+    const persisted = await getLiftingWorkoutById(deloadedWorkout.id);
+    expect(persisted?.deloadState).toBeUndefined();
+    expect(persisted?.exercises[0].sets[0].weightLbs).toBe(120);
+
+    const stats = await getUserStats();
+    expect(stats.totalDeloadRecoveries).toBe(0);
+  });
 });

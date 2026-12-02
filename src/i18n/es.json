@@ -2170,6 +2170,25 @@
     "noCompletedSetsMessage": "Marca al menos una serie como completada o finaliza de todos modos.",
     "finishAnyway": "Finalizar Igual"
   },
+  "deload": {
+    "promptTitle": "¡Bienvenido de Nuevo! ¿Hacer Descarga?",
+    "promptMessage": "Han pasado %{days} días desde tu último entrenamiento. Reducir tus pesos te ayuda a retomar con seguridad.",
+    "manualTitle": "Descargar Entrenamiento",
+    "manualMessage": "Elige cuánto reducir los pesos de este entrenamiento. Guardaremos tus pesos originales para volver a subir progresivamente.",
+    "recommendedBadge": "Recomendado",
+    "roundingHintLbs": "Los pesos se redondean hacia abajo a los 5 lbs más cercanos.",
+    "roundingHintKg": "Los pesos se redondean hacia abajo a los 2.5 kg más cercanos.",
+    "applyButton": "Aplicar Descarga del %{percent}%",
+    "noThanksButton": "No, gracias",
+    "manualButton": "Descargar",
+    "bannerTitle": "Descarga Activa • %{percent}% de la Base",
+    "bannerStepSuggestion": "¿Listo para avanzar? Sube +5% (%{nextPercent}% de la base).",
+    "bannerAtBaseline": "¡De vuelta al 100% de la base! Completa esta sesión para cerrar tu regreso.",
+    "stepUpButton": "Subir +5%",
+    "restoreOriginalButton": "Restaurar Pesos Originales",
+    "keepCurrentButton": "Mantener Pesos Actuales",
+    "baselineHint": "Base: %{weight}"
+  },
   "errorBoundary": {
     "title": "Algo salió mal",
     "message": "Ocurrió un error inesperado. Inténtalo de nuevo para continuar con tu entrenamiento.",

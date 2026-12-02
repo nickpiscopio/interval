@@ -2170,6 +2170,25 @@
     "noCompletedSetsMessage": "Cochez au moins une série terminée ou terminez quand même.",
     "finishAnyway": "Terminer Quand Même"
   },
+  "deload": {
+    "promptTitle": "Bon Retour ! Faire une Décharge ?",
+    "promptMessage": "Cela fait %{days} jours depuis votre dernier entraînement. Alléger vos charges permet de reprendre en toute sécurité.",
+    "manualTitle": "Décharger l'Entraînement",
+    "manualMessage": "Choisissez le pourcentage de réduction pour cet entraînement. Vos charges d'origine sont conservées pour remonter progressivement.",
+    "recommendedBadge": "Recommandé",
+    "roundingHintLbs": "Les poids sont arrondis à l'inférieur au multiple de 5 lbs.",
+    "roundingHintKg": "Les poids sont arrondis à l'inférieur au multiple de 2,5 kg.",
+    "applyButton": "Appliquer -%{percent}% de Décharge",
+    "noThanksButton": "Non merci",
+    "manualButton": "Décharge",
+    "bannerTitle": "Décharge Active • %{percent}% de la Base",
+    "bannerStepSuggestion": "Prêt à progresser ? Ajoutez +5% (%{nextPercent}% de la base).",
+    "bannerAtBaseline": "Retour à 100% de la base ! Terminez cette séance pour valider votre retour.",
+    "stepUpButton": "Monter +5%",
+    "restoreOriginalButton": "Rétablir les Poids d'Origine",
+    "keepCurrentButton": "Garder les Poids Actuels",
+    "baselineHint": "Base : %{weight}"
+  },
   "errorBoundary": {
     "title": "Une erreur est survenue",
     "message": "Une erreur inattendue s'est produite. Veuillez réessayer pour continuer votre entraînement.",
