@@ -51,6 +51,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getUserStats, recordShare } from "../services/badgeService";
 import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
+import { AnalyticsTabView } from "../components/AnalyticsTabView";
 import { RoutinesTabView } from "../components/RoutinesTabView";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
@@ -803,17 +804,17 @@ export default function SelectTimerScreen({
           />
         )
       ) : activeTab === "analytics" ? (
-        <View
-          testID="analytics-tab-placeholder"
-          style={[
-            styles.emptyContainer,
-            { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
-          ]}
-        >
-          <Ionicons name="stats-chart-outline" size={64} color={Colors.textScale.muted} />
-          <Text style={styles.emptyTitle}>{t("selectTimer.analyticsEmptyTitle")}</Text>
-          <Text style={styles.emptySubtitle}>{t("selectTimer.analyticsEmptySubtitle")}</Text>
-        </View>
+        <AnalyticsTabView
+          headerHeight={headerHeight}
+          bottomPadding={bottomDockOffset + 20}
+          onStartLiftingWorkout={() => {
+            if (liftingWorkouts.length > 0) {
+              handleSelectTab("workouts");
+            } else {
+              navigation.navigate("AddWorkoutChooser");
+            }
+          }}
+        />
       ) : (
         <View style={{ flex: 1, paddingTop: headerHeight + Spacing.xs }}>
           <ExerciseLibraryView
