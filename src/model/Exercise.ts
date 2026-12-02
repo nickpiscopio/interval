@@ -12,6 +12,20 @@ export type BodyPart =
   | "arms"
   | "abs_core";
 
+export type EquipmentType =
+  | "bodyweight"
+  | "dumbbells"
+  | "barbell"
+  | "squat_rack"
+  | "bench"
+  | "cable_machine"
+  | "machines"
+  | "kettlebells"
+  | "pull_up_bar"
+  | "resistance_bands";
+
+export type ExerciseType = "bodyweight" | "corrective" | "strength";
+
 export interface Exercise {
   id: string;
   name: string;
@@ -22,4 +36,6 @@ export interface Exercise {
   description?: string;
   bodyParts?: BodyPart[];
   targetMuscles?: string[];
+  equipment?: EquipmentType[];
+  exerciseType?: ExerciseType;
 }

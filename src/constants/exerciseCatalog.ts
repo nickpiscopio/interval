@@ -1,10 +1,28 @@
-import { Exercise, BodyPart } from "../model/Exercise";
+import { Exercise, BodyPart, EquipmentType, ExerciseType } from "../model/Exercise";
 import { t } from "../i18n";
 
 export interface BodyPartItem {
   id: BodyPart;
   name: string;
 }
+
+export interface EquipmentItem {
+  id: EquipmentType;
+  name: string;
+}
+
+export const EQUIPMENT_CATALOG: EquipmentItem[] = [
+  { id: "bodyweight", name: "Bodyweight" },
+  { id: "dumbbells", name: "Dumbbells" },
+  { id: "barbell", name: "Barbell" },
+  { id: "bench", name: "Bench" },
+  { id: "squat_rack", name: "Squat Rack" },
+  { id: "cable_machine", name: "Cable Machine" },
+  { id: "machines", name: "Machines" },
+  { id: "kettlebells", name: "Kettlebells" },
+  { id: "pull_up_bar", name: "Pull-Up Bar" },
+  { id: "resistance_bands", name: "Resistance Bands" },
+];
 
 export const BODY_PART_CATALOG: BodyPartItem[] = [
   { id: "ankle_feet", name: "Ankle & Feet" },
@@ -1083,6 +1101,639 @@ export const EXERCISE_CATALOG: Exercise[] = [
       "Raise legs straight up toward ceiling.",
       "Lower legs slowly toward right side, pause, return to center, then lower to left."
     ]
+  },
+
+  // ==========================================
+  // EQUIPMENT-BASED STRENGTH EXERCISES (37)
+  // ==========================================
+  {
+    id: "barbell_bench_press",
+    name: "Barbell Bench Press",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell", "bench"],
+    bodyParts: ["chest", "arms", "upper_back_shoulders"],
+    targetMuscles: ["Pectoralis Major", "Anterior Deltoids", "Triceps"],
+    description: "Foundational compound horizontal press for building chest, shoulder, and tricep strength.",
+    instructions: [
+      "Lie flat on a bench with eyes under the bar, feet planted firmly on the floor.",
+      "Grip the bar slightly wider than shoulder-width and unrack it over your chest.",
+      "Lower the bar under control to your mid-chest with elbows angled about 45 degrees.",
+      "Press the bar back up to full lockout while keeping shoulder blades retracted."
+    ]
+  },
+  {
+    id: "barbell_back_squat",
+    name: "Barbell Back Squat",
+    category: "lower",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell", "squat_rack"],
+    bodyParts: ["hips_glutes", "knees", "lower_back"],
+    targetMuscles: ["Quadriceps", "Gluteus Maximus", "Hamstrings", "Erector Spinae"],
+    description: "Premier lower-body compound lift developing leg strength, hip power, and core stability.",
+    instructions: [
+      "Position the barbell across your upper traps inside a squat rack and unrack with a braced core.",
+      "Step back with feet shoulder-width apart and toes turned slightly outward.",
+      "Sit hips back and down until thighs are at least parallel to the floor.",
+      "Drive through mid-foot to stand back up while keeping chest proud."
+    ]
+  },
+  {
+    id: "barbell_deadlift",
+    name: "Barbell Deadlift",
+    category: "total",
+    difficulty: "advanced",
+    exerciseType: "strength",
+    equipment: ["barbell"],
+    bodyParts: ["lower_back", "hips_glutes", "upper_back_shoulders"],
+    targetMuscles: ["Hamstrings", "Glutes", "Erector Spinae", "Latissimus Dorsi"],
+    description: "Full posterior-chain hinge movement building total-body pulling strength and grip endurance.",
+    instructions: [
+      "Stand with mid-foot under the barbell, feet hip-width apart.",
+      "Hinge at the hips and grip the bar just outside your knees with a flat back.",
+      "Brace your core, drive through your feet, and extend hips and knees together to stand tall.",
+      "Lower the bar back to the floor by hinging hips first while keeping the bar close to your legs."
+    ]
+  },
+  {
+    id: "barbell_overhead_press",
+    name: "Barbell Overhead Press",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell"],
+    bodyParts: ["upper_back_shoulders", "arms", "abs_core"],
+    targetMuscles: ["Anterior Deltoids", "Lateral Deltoids", "Triceps", "Core"],
+    description: "Strict standing vertical press that strengthens the shoulders, triceps, and trunk bracing.",
+    instructions: [
+      "Hold the barbell at collarbone height with hands just outside shoulder width.",
+      "Squeeze glutes and brace your core to prevent lower back arching.",
+      "Press the bar straight overhead until arms lock out with biceps near ears.",
+      "Lower the bar smoothly back to the front of your shoulders."
+    ]
+  },
+  {
+    id: "barbell_bent_over_row",
+    name: "Barbell Bent-Over Row",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell"],
+    bodyParts: ["upper_back_shoulders", "lower_back", "arms"],
+    targetMuscles: ["Latissimus Dorsi", "Rhomboids", "Rear Deltoids", "Biceps"],
+    description: "Heavy horizontal pull targeting upper back thickness, lats, and posterior posture.",
+    instructions: [
+      "Hold a barbell with an overhand grip slightly wider than shoulder width.",
+      "Hinge forward at the hips to about a 45-degree torso angle with a flat back.",
+      "Row the bar toward your lower ribs while squeezing your shoulder blades together.",
+      "Lower the bar under control to full arm extension and repeat."
+    ]
+  },
+  {
+    id: "barbell_romanian_deadlift",
+    name: "Barbell Romanian Deadlift",
+    category: "lower",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell"],
+    bodyParts: ["hips_glutes", "lower_back", "knees"],
+    targetMuscles: ["Hamstrings", "Gluteus Maximus", "Erector Spinae"],
+    description: "Eccentric-focused hip hinge emphasizing hamstring length, glute strength, and spinal control.",
+    instructions: [
+      "Stand tall holding a barbell against your thighs with a soft bend in the knees.",
+      "Push your hips straight back while sliding the bar close down your legs.",
+      "Lower until you feel a strong hamstring stretch with a neutral spine.",
+      "Drive hips forward and squeeze glutes to return to standing."
+    ]
+  },
+  {
+    id: "barbell_front_squat",
+    name: "Barbell Front Squat",
+    category: "lower",
+    difficulty: "advanced",
+    exerciseType: "strength",
+    equipment: ["barbell", "squat_rack"],
+    bodyParts: ["knees", "hips_glutes", "abs_core"],
+    targetMuscles: ["Quadriceps", "Upper Back", "Core", "Glutes"],
+    description: "Upright squat variation that emphasizes quadriceps development and thoracic core strength.",
+    instructions: [
+      "Rest the barbell across the front of your shoulders in a clean or cross-arm rack position.",
+      "Keep elbows lifted high and step back from the squat rack.",
+      "Squat straight down between your heels while maintaining an upright torso.",
+      "Drive upward forcefully while keeping elbows high through the ascent."
+    ]
+  },
+  {
+    id: "barbell_hip_thrust",
+    name: "Barbell Hip Thrust",
+    category: "lower",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["barbell", "bench"],
+    bodyParts: ["hips_glutes", "lower_back"],
+    targetMuscles: ["Gluteus Maximus", "Hamstrings"],
+    description: "Loaded hip extension maximizing glute strength and explosive sprint and lifting power.",
+    instructions: [
+      "Sit on the floor with upper back resting against a bench and a padded barbell across your hips.",
+      "Plant feet flat on the floor so shins are vertical at the top of the lift.",
+      "Drive through your heels to lift hips until your torso is parallel to the floor.",
+      "Squeeze glutes hard at the top for 1 second, then lower under control."
+    ]
+  },
+  {
+    id: "dumbbell_bench_press",
+    name: "Dumbbell Bench Press",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells", "bench"],
+    bodyParts: ["chest", "arms", "upper_back_shoulders"],
+    targetMuscles: ["Pectoralis Major", "Triceps", "Anterior Deltoids"],
+    description: "Unilateral-friendly horizontal chest press allowing natural wrist rotation and balanced strength.",
+    instructions: [
+      "Lie back on a flat bench holding a dumbbell in each hand at chest level.",
+      "Plant feet firmly and keep shoulder blades tucked into the bench.",
+      "Press both dumbbells upward until arms are extended over your chest.",
+      "Lower slowly with elbows at a 45-degree angle until dumbbells reach chest level."
+    ]
+  },
+  {
+    id: "dumbbell_incline_press",
+    name: "Dumbbell Incline Press",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["dumbbells", "bench"],
+    bodyParts: ["chest", "upper_back_shoulders", "arms"],
+    targetMuscles: ["Upper Pectorals", "Anterior Deltoids", "Triceps"],
+    description: "Angled press targeting the upper chest fibers and front shoulders.",
+    instructions: [
+      "Set a bench to a 30 to 45-degree incline and lie back with dumbbells at shoulder level.",
+      "Press the dumbbells up and slightly inward over your upper chest.",
+      "Pause briefly at the top without clanging the weights together.",
+      "Lower under control back to the starting position."
+    ]
+  },
+  {
+    id: "dumbbell_goblet_squat",
+    name: "Dumbbell Goblet Squat",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["hips_glutes", "knees", "abs_core"],
+    targetMuscles: ["Quadriceps", "Glutes", "Core"],
+    description: "Accessible front-loaded squat teaching deep squat mechanics and upright torso control.",
+    instructions: [
+      "Hold one dumbbell vertically against your chest by cupping the top end with both hands.",
+      "Stand with feet slightly wider than shoulder width and toes slightly turned out.",
+      "Lower into a deep squat keeping elbows inside your knees and chest upright.",
+      "Drive through your heels to stand back up."
+    ]
+  },
+  {
+    id: "dumbbell_single_arm_row",
+    name: "Single-Arm Dumbbell Row",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells", "bench"],
+    bodyParts: ["upper_back_shoulders", "arms"],
+    targetMuscles: ["Latissimus Dorsi", "Rhomboids", "Biceps"],
+    description: "Supported unilateral row for building symmetrical back strength without lower-back strain.",
+    instructions: [
+      "Place one knee and the same-side hand firmly on a flat bench with a flat back.",
+      "Hold a dumbbell in the opposite hand hanging straight toward the floor.",
+      "Pull the dumbbell toward your hip while driving your elbow back.",
+      "Lower smoothly to a full stretch and complete all reps before switching sides."
+    ]
+  },
+  {
+    id: "dumbbell_shoulder_press",
+    name: "Dumbbell Shoulder Press",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["upper_back_shoulders", "arms"],
+    targetMuscles: ["Deltoids", "Triceps", "Upper Trapezius"],
+    description: "Classic overhead press strengthening all three deltoid heads and shoulder stabilizers.",
+    instructions: [
+      "Stand or sit tall holding dumbbells at ear level with palms facing forward.",
+      "Brace your core and press both dumbbells smoothly overhead.",
+      "Avoid shrugging your shoulders or arching your lower back.",
+      "Lower back to ear level with control."
+    ]
+  },
+  {
+    id: "dumbbell_lateral_raise",
+    name: "Dumbbell Lateral Raise",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["upper_back_shoulders"],
+    targetMuscles: ["Lateral Deltoids"],
+    description: "Targeted shoulder isolation movement for medial deltoid strength and shoulder width.",
+    instructions: [
+      "Stand upright with dumbbells at your sides and a slight bend in the elbows.",
+      "Raise arms out to your sides until they reach shoulder height.",
+      "Lead with your elbows and pause briefly at the top.",
+      "Lower slowly back to your sides without swinging."
+    ]
+  },
+  {
+    id: "dumbbell_bicep_curl",
+    name: "Dumbbell Bicep Curl",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["arms", "elbows_forearms"],
+    targetMuscles: ["Biceps Brachii", "Brachialis", "Forearms"],
+    description: "Controlled arm flexion exercise isolating the biceps and forearm flexors.",
+    instructions: [
+      "Stand tall holding dumbbells at your sides with palms facing forward.",
+      "Keep elbows tucked close to your ribs and curl the weights toward your shoulders.",
+      "Squeeze your biceps at the top without swinging your torso.",
+      "Lower the dumbbells slowly to full extension."
+    ]
+  },
+  {
+    id: "dumbbell_romanian_deadlift",
+    name: "Dumbbell Romanian Deadlift",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["hips_glutes", "lower_back"],
+    targetMuscles: ["Hamstrings", "Glutes", "Lower Back"],
+    description: "Dumbbell hip hinge strengthening the posterior chain with easy load scaling.",
+    instructions: [
+      "Hold dumbbells in front of your thighs with knees softly bent.",
+      "Hinge at the hips and glide the dumbbells close down the front of your legs.",
+      "Stop when your torso is near parallel or you feel a deep hamstring stretch.",
+      "Drive hips forward to return upright."
+    ]
+  },
+  {
+    id: "dumbbell_bulgarian_split_squat",
+    name: "Dumbbell Bulgarian Split Squat",
+    category: "lower",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["dumbbells", "bench"],
+    bodyParts: ["hips_glutes", "knees"],
+    targetMuscles: ["Quadriceps", "Gluteus Maximus", "Gluteus Medius"],
+    description: "Challenging single-leg squat that corrects leg imbalances and builds glute and quad power.",
+    instructions: [
+      "Stand two feet in front of a bench holding dumbbells and place one rear foot atop the bench.",
+      "Lower your back knee toward the floor while keeping your front knee aligned over your toes.",
+      "Press through the front foot to stand back up.",
+      "Finish all reps on one leg before switching sides."
+    ]
+  },
+  {
+    id: "dumbbell_tricep_overhead_extension",
+    name: "Dumbbell Overhead Tricep Extension",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["dumbbells"],
+    bodyParts: ["arms"],
+    targetMuscles: ["Triceps Brachii"],
+    description: "Deep-stretch isolation movement emphasizing the long head of the triceps.",
+    instructions: [
+      "Stand or sit tall holding one dumbbell overhead with both hands cupping the top plate.",
+      "Keep upper arms tucked close to your head and lower the weight behind your neck.",
+      "Extend your elbows to press the dumbbell back to the top.",
+      "Maintain a braced core throughout each rep."
+    ]
+  },
+  {
+    id: "kettlebell_swing",
+    name: "Kettlebell Swing",
+    category: "total",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["kettlebells"],
+    bodyParts: ["hips_glutes", "lower_back", "abs_core"],
+    targetMuscles: ["Glutes", "Hamstrings", "Core", "Upper Back"],
+    description: "Explosive ballistic hip hinge developing posterior power and cardiovascular conditioning.",
+    instructions: [
+      "Stand slightly wider than shoulder width with a kettlebell on the floor ahead of you.",
+      "Hinge at the hips, hike the kettlebell back between your thighs, and snap hips forward.",
+      "Let momentum float the kettlebell to chest height with arms straight.",
+      "Hinge again as the bell descends and repeat rhythmically."
+    ]
+  },
+  {
+    id: "kettlebell_goblet_squat",
+    name: "Kettlebell Goblet Squat",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["kettlebells"],
+    bodyParts: ["hips_glutes", "knees", "abs_core"],
+    targetMuscles: ["Quadriceps", "Glutes", "Core"],
+    description: "Front-racked kettlebell squat reinforcing upright posture and deep hip mobility.",
+    instructions: [
+      "Hold a kettlebell by the horns tight against your chest.",
+      "Sit your hips down between your knees while keeping heels planted.",
+      "Pause briefly at the bottom with chest lifted.",
+      "Drive through your feet to stand back up."
+    ]
+  },
+  {
+    id: "kettlebell_clean_and_press",
+    name: "Kettlebell Clean & Press",
+    category: "total",
+    difficulty: "advanced",
+    exerciseType: "strength",
+    equipment: ["kettlebells"],
+    bodyParts: ["upper_back_shoulders", "hips_glutes", "abs_core"],
+    targetMuscles: ["Deltoids", "Glutes", "Core", "Forearms"],
+    description: "Dynamic full-body strength complex combining an explosive clean with a strict overhead press.",
+    instructions: [
+      "Hinge and swing a single kettlebell smoothly into the front rack position against your chest.",
+      "Brace your abs and glutes tightly at the rack position.",
+      "Press the kettlebell straight overhead to a locked arm.",
+      "Lower back to the rack, then swing into the next rep."
+    ]
+  },
+  {
+    id: "cable_lat_pulldown",
+    name: "Cable Lat Pulldown",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["cable_machine"],
+    bodyParts: ["upper_back_shoulders", "arms"],
+    targetMuscles: ["Latissimus Dorsi", "Biceps", "Rhomboids"],
+    description: "Vertical cable pull building back width and pull-up strength with adjustable resistance.",
+    instructions: [
+      "Sit at a cable pulldown station, secure your thighs under the pad, and grip the bar wide.",
+      "Lean back slightly and pull the bar down toward your upper chest.",
+      "Drive your elbows down and squeeze your lats at the bottom.",
+      "Control the bar back up to a full overhead stretch."
+    ]
+  },
+  {
+    id: "cable_seated_row",
+    name: "Seated Cable Row",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["cable_machine"],
+    bodyParts: ["upper_back_shoulders", "arms"],
+    targetMuscles: ["Mid Back", "Rhomboids", "Latissimus Dorsi", "Biceps"],
+    description: "Constant-tension horizontal row strengthening the mid-back and scapular retractors.",
+    instructions: [
+      "Sit upright with feet braced on the footplates and grasp the cable handle.",
+      "Pull the handle toward your lower ribcage while keeping elbows close to your body.",
+      "Squeeze shoulder blades together for 1 second without leaning far back.",
+      "Extend arms smoothly back to the start."
+    ]
+  },
+  {
+    id: "cable_tricep_pushdown",
+    name: "Cable Tricep Pushdown",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["cable_machine"],
+    bodyParts: ["arms"],
+    targetMuscles: ["Triceps Brachii"],
+    description: "Smooth cable isolation exercise keeping constant tension on the triceps through lockout.",
+    instructions: [
+      "Attach a rope or straight bar to a high cable pulley and stand facing the stack.",
+      "Tuck elbows firmly at your sides and press the attachment down until arms straighten.",
+      "Pause briefly and squeeze your triceps at the bottom.",
+      "Return the handle up to chest height under control."
+    ]
+  },
+  {
+    id: "cable_face_pull",
+    name: "Cable Face Pull",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["cable_machine"],
+    bodyParts: ["upper_back_shoulders"],
+    targetMuscles: ["Rear Deltoids", "Rotator Cuff", "Mid Trapezius"],
+    description: "Shoulder-health powerhouse strengthening rear delts and external rotators for balanced pressing.",
+    instructions: [
+      "Set a rope attachment at upper-chest or eye height and grasp both ends with thumbs back.",
+      "Step back to create tension and pull the rope toward your forehead.",
+      "Flare elbows high and rotate wrists back so hands finish beside your ears.",
+      "Return slowly to full arm extension."
+    ]
+  },
+  {
+    id: "cable_woodchop",
+    name: "Cable Woodchop",
+    category: "abs",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["cable_machine"],
+    bodyParts: ["abs_core", "hips_glutes"],
+    targetMuscles: ["Obliques", "Transverse Abdominis", "Hip Rotators"],
+    description: "Diagonal rotational core exercise developing torso power and anti-rotation control.",
+    instructions: [
+      "Stand sideways to a high cable pulley and hold the handle with both hands.",
+      "Keep arms mostly straight and rotate your torso diagonally down across your opposite hip.",
+      "Pivot your back foot naturally while keeping your core braced.",
+      "Control the return back to the high starting position."
+    ]
+  },
+  {
+    id: "machine_leg_press",
+    name: "Machine Leg Press",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["machines"],
+    bodyParts: ["hips_glutes", "knees"],
+    targetMuscles: ["Quadriceps", "Glutes", "Hamstrings"],
+    description: "Guided lower-body compound press enabling heavy leg training with back support.",
+    instructions: [
+      "Sit in the leg press machine with lower back and hips flat against the pad.",
+      "Place feet shoulder-width apart on the sled and release the safety handles.",
+      "Lower the platform until knees bend around 90 degrees without letting hips curl up.",
+      "Press through mid-foot to extend legs without locking knees harshly."
+    ]
+  },
+  {
+    id: "machine_leg_curl",
+    name: "Machine Leg Curl",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["machines"],
+    bodyParts: ["knees", "hips_glutes"],
+    targetMuscles: ["Hamstrings"],
+    description: "Isolated knee flexion exercise strengthening the hamstrings and supporting knee stability.",
+    instructions: [
+      "Adjust the leg curl machine so the pad rests comfortably above your heels.",
+      "Brace your hips against the seat and curl your heels smoothly toward your glutes.",
+      "Pause for 1 second at peak contraction.",
+      "Lower the weight slowly back to the starting position."
+    ]
+  },
+  {
+    id: "machine_chest_press",
+    name: "Machine Chest Press",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["machines"],
+    bodyParts: ["chest", "arms"],
+    targetMuscles: ["Pectoralis Major", "Triceps", "Anterior Deltoids"],
+    description: "Stable seated chest press providing a controlled pressing path for beginners and hypertrophy.",
+    instructions: [
+      "Adjust the seat so handles align with your mid-chest.",
+      "Plant feet flat, retract shoulder blades, and grip the handles.",
+      "Press forward until arms are extended without shrugging shoulders.",
+      "Return the handles slowly until elbows are slightly behind your torso."
+    ]
+  },
+  {
+    id: "machine_seated_calf_raise",
+    name: "Seated Machine Calf Raise",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["machines"],
+    bodyParts: ["ankle_feet"],
+    targetMuscles: ["Soleus", "Gastrocnemius"],
+    description: "Bent-knee calf raise specifically targeting the deep soleus muscle and ankle strength.",
+    instructions: [
+      "Sit in the calf raise machine with the pad resting securely over your lower thighs.",
+      "Place the balls of your feet on the platform and lower heels into a gentle stretch.",
+      "Drive up onto your toes as high as possible and squeeze calves for 1 second.",
+      "Lower heels slowly back down below platform level."
+    ]
+  },
+  {
+    id: "pull_ups",
+    name: "Pull-Ups",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["pull_up_bar"],
+    bodyParts: ["upper_back_shoulders", "arms", "abs_core"],
+    targetMuscles: ["Latissimus Dorsi", "Biceps", "Upper Back", "Core"],
+    description: "Gold-standard bodyweight vertical pull building upper-back width, grip, and relative strength.",
+    instructions: [
+      "Hang from a pull-up bar with an overhand grip slightly wider than shoulder width.",
+      "Engage your lats by pulling shoulder blades down and back.",
+      "Pull your chest toward the bar until your chin clears it.",
+      "Lower yourself under control to a full dead hang."
+    ]
+  },
+  {
+    id: "chin_ups",
+    name: "Chin-Ups",
+    category: "upper",
+    difficulty: "intermediate",
+    exerciseType: "strength",
+    equipment: ["pull_up_bar"],
+    bodyParts: ["arms", "upper_back_shoulders"],
+    targetMuscles: ["Biceps", "Latissimus Dorsi", "Forearms"],
+    description: "Underhand-grip pull-up variation placing heightened emphasis on the biceps and lower lats.",
+    instructions: [
+      "Grip a pull-up bar with palms facing you at shoulder width.",
+      "Brace your core and pull yourself smoothly upward until your chin clears the bar.",
+      "Squeeze your biceps and lats at the top.",
+      "Lower slowly all the way down with straight arms."
+    ]
+  },
+  {
+    id: "hanging_leg_raises",
+    name: "Hanging Leg Raises",
+    category: "abs",
+    difficulty: "advanced",
+    exerciseType: "strength",
+    equipment: ["pull_up_bar"],
+    bodyParts: ["abs_core", "hips_glutes"],
+    targetMuscles: ["Lower Abs", "Hip Flexors", "Forearms"],
+    description: "Demanding hanging core lift building abdominal strength and grip endurance.",
+    instructions: [
+      "Hang from a pull-up bar with straight arms and engaged shoulders.",
+      "Brace your abs and raise straight legs (or tucked knees) up toward hip height or higher.",
+      "Avoid swinging by controlling the upward curl with your pelvis.",
+      "Lower legs smoothly back to the hanging start."
+    ]
+  },
+  {
+    id: "banded_chest_press",
+    name: "Resistance Band Chest Press",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["resistance_bands"],
+    bodyParts: ["chest", "arms"],
+    targetMuscles: ["Pectoralis Major", "Triceps", "Anterior Deltoids"],
+    description: "Portable horizontal press delivering accommodating resistance that peaks at lockout.",
+    instructions: [
+      "Wrap a resistance band around your upper back or anchor it behind you at chest height.",
+      "Hold the ends at chest level with a staggered athletic stance.",
+      "Press both hands straight forward until arms lock out.",
+      "Return slowly to chest level while maintaining band tension."
+    ]
+  },
+  {
+    id: "banded_seated_row",
+    name: "Resistance Band Seated Row",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["resistance_bands"],
+    bodyParts: ["upper_back_shoulders", "arms"],
+    targetMuscles: ["Rhomboids", "Latissimus Dorsi", "Biceps"],
+    description: "Joint-friendly band row strengthening upper-back posture anywhere without gym machines.",
+    instructions: [
+      "Sit on the floor with legs extended and loop a resistance band securely around your feet.",
+      "Sit tall with a neutral spine and grip both ends of the band.",
+      "Pull elbows straight back past your ribs while squeezing shoulder blades together.",
+      "Extend arms slowly forward under control."
+    ]
+  },
+  {
+    id: "banded_squat",
+    name: "Resistance Band Squat",
+    category: "lower",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["resistance_bands"],
+    bodyParts: ["hips_glutes", "knees"],
+    targetMuscles: ["Quadriceps", "Glutes", "Hamstrings"],
+    description: "Progressive-tension squat using a long resistance band for lower-body strength anywhere.",
+    instructions: [
+      "Stand on the center of a long resistance band with feet shoulder-width apart.",
+      "Loop the top of the band securely over your shoulders or hold it at shoulder height.",
+      "Sit hips back and down into a full squat with knees tracking over toes.",
+      "Drive upward against the increasing band tension to stand tall."
+    ]
+  },
+  {
+    id: "bench_dips",
+    name: "Bench Dips",
+    category: "upper",
+    difficulty: "beginner",
+    exerciseType: "strength",
+    equipment: ["bodyweight", "bench"],
+    bodyParts: ["arms", "chest", "upper_back_shoulders"],
+    targetMuscles: ["Triceps", "Anterior Deltoids", "Pectorals"],
+    description: "Accessible bodyweight pressing exercise targeting the triceps using a sturdy bench.",
+    instructions: [
+      "Place hands shoulder-width apart on the edge of a bench with legs extended forward.",
+      "Lower your body by bending elbows straight back to about 90 degrees.",
+      "Keep hips close to the bench and shoulders away from ears.",
+      "Press through your palms to return to the top."
+    ]
   }
 ];
 
@@ -1120,4 +1771,32 @@ export function getLocalizedCategoryName(category: string): string {
  */
 export function getLocalizedBodyPartName(bodyPart: BodyPart): string {
   return t(`exercises.bodyParts.${bodyPart}`, { defaultValue: bodyPart });
+}
+
+/**
+ * Returns the localized equipment display name.
+ */
+export function getLocalizedEquipmentName(equipment: EquipmentType): string {
+  return t(`exercises.equipment.${equipment}`, { defaultValue: equipment });
+}
+
+/**
+ * Returns the effective equipment list for an exercise, defaulting legacy
+ * bodyweight and corrective exercises to ["bodyweight"].
+ */
+export function getExerciseEquipment(exercise: Exercise): EquipmentType[] {
+  return exercise.equipment && exercise.equipment.length > 0
+    ? exercise.equipment
+    : ["bodyweight"];
+}
+
+/**
+ * Returns the effective exerciseType, inferring "corrective" or "bodyweight"
+ * when omitted on legacy catalog entries.
+ */
+export function getExerciseType(exercise: Exercise): ExerciseType {
+  if (exercise.exerciseType) {
+    return exercise.exerciseType;
+  }
+  return exercise.category === "corrective" ? "corrective" : "bodyweight";
 }

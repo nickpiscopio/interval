@@ -15,13 +15,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
-import { Exercise, BodyPart } from "../model/Exercise";
+import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
   EXERCISE_CATALOG,
   BODY_PART_CATALOG,
+  EQUIPMENT_CATALOG,
   getLocalizedExercise,
   getLocalizedCategoryName,
   getLocalizedBodyPartName,
+  getLocalizedEquipmentName,
+  getExerciseEquipment,
 } from "../constants/exerciseCatalog";
 import { ExerciseDetailModal } from "./ExerciseDetailModal";
 import { ExerciseDetailView } from "./ExerciseDetailView";
@@ -59,6 +62,7 @@ export function ExerciseLibraryView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedBodyPart, setSelectedBodyPart] = useState<string>("all");
+  const [selectedEquipment, setSelectedEquipment] = useState<string>("all");
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const listRef = useRef<FlatList<Exercise>>(null);
@@ -81,7 +85,7 @@ export function ExerciseLibraryView({
     }
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
     setIsScrolled(false);
-  }, [searchQuery, selectedCategory, selectedBodyPart]);
+  }, [searchQuery, selectedCategory, selectedBodyPart, selectedEquipment]);
 
   const localizedCatalog = useMemo(() => {
     return EXERCISE_CATALOG.map(getLocalizedExercise);
@@ -103,7 +107,15 @@ export function ExerciseLibraryView({
         }
       }
 
-      // 3. Deep Text Search Filter
+      // 3. Equipment Filter
+      const exerciseEquipment = getExerciseEquipment(exercise);
+      if (selectedEquipment !== "all") {
+        if (!exerciseEquipment.includes(selectedEquipment as EquipmentType)) {
+          return false;
+        }
+      }
+
+      // 4. Deep Text Search Filter
       if (!query) return true;
 
       const nameMatch = exercise.name.toLowerCase().includes(query);
@@ -115,13 +127,24 @@ export function ExerciseLibraryView({
         const bpName = getLocalizedBodyPartName(bp).toLowerCase();
         return bp.toLowerCase().includes(query) || bpName.includes(query);
       });
+      const equipmentMatch = exerciseEquipment.some((eq) => {
+        const eqName = getLocalizedEquipmentName(eq).toLowerCase();
+        return eq.toLowerCase().includes(query) || eqName.includes(query);
+      });
       const instructionMatch = exercise.instructions.some((inst) =>
         inst.toLowerCase().includes(query)
       );
 
-      return nameMatch || descMatch || muscleMatch || bodyPartMatch || instructionMatch;
+      return (
+        nameMatch ||
+        descMatch ||
+        muscleMatch ||
+        bodyPartMatch ||
+        equipmentMatch ||
+        instructionMatch
+      );
     });
-  }, [localizedCatalog, searchQuery, selectedCategory, selectedBodyPart]);
+  }, [localizedCatalog, searchQuery, selectedCategory, selectedBodyPart, selectedEquipment]);
 
   function handleCardPress(exercise: Exercise) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -158,6 +181,15 @@ export function ExerciseLibraryView({
     void logEvent("exercise_filtered", {
       filter_type: "body_part",
       value: bpId,
+    });
+  }
+
+  function handleEquipmentSelect(eqId: string) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedEquipment(eqId);
+    void logEvent("exercise_filtered", {
+      filter_type: "equipment",
+      value: eqId,
     });
   }
 
@@ -337,6 +369,58 @@ export function ExerciseLibraryView({
                   ]}
                 >
                   {getLocalizedBodyPartName(bp.id)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Equipment Filter Pills */}
+      <View testID="equipment-filter-wrapper" style={styles.equipmentPillsWrapper}>
+        <ScrollView
+          testID="equipment-carousel"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.bodyPartPillsRow}
+        >
+          <TouchableOpacity
+            testID="equipment-filter-pill-all"
+            style={[
+              styles.bodyPartPill,
+              selectedEquipment === "all" && styles.bodyPartPillSelected,
+            ]}
+            onPress={() => handleEquipmentSelect("all")}
+          >
+            <Text
+              style={[
+                styles.bodyPartPillText,
+                selectedEquipment === "all" && styles.bodyPartPillTextSelected,
+              ]}
+            >
+              {t("exercises.allEquipment")}
+            </Text>
+          </TouchableOpacity>
+
+          {EQUIPMENT_CATALOG.map((eq) => {
+            const isSelected = selectedEquipment === eq.id;
+            return (
+              <TouchableOpacity
+                key={eq.id}
+                testID={`equipment-filter-pill-${eq.id}`}
+                style={[
+                  styles.bodyPartPill,
+                  isSelected && styles.bodyPartPillSelected,
+                ]}
+                onPress={() => handleEquipmentSelect(eq.id)}
+              >
+                <Text
+                  style={[
+                    styles.bodyPartPillText,
+                    isSelected && styles.bodyPartPillTextSelected,
+                  ]}
+                >
+                  {getLocalizedEquipmentName(eq.id)}
                 </Text>
               </TouchableOpacity>
             );
@@ -593,6 +677,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   bodyPartPillsWrapper: {
+    marginBottom: Spacing.sm,
+  },
+  equipmentPillsWrapper: {
     marginBottom: 0,
   },
   bodyPartPillsRow: {

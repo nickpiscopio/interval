@@ -149,6 +149,24 @@ describe("ExercisePickerView", () => {
     const bodyPartsCarousel = getByTestId("body-parts-carousel");
     const bpStyle = StyleSheet.flatten(bodyPartsCarousel.props.contentContainerStyle);
     expect(bpStyle.paddingHorizontal).toBe(Spacing.md);
+
+    const equipmentCarousel = getByTestId("equipment-carousel");
+    const eqStyle = StyleSheet.flatten(equipmentCarousel.props.contentContainerStyle);
+    expect(eqStyle.paddingHorizontal).toBe(Spacing.md);
+  });
+
+  it("supports filtering by equipment in picker mode and restoring with All Equipment", () => {
+    const { getByTestId, getByText, queryByText } = render(
+      <ExercisePickerView onSelect={jest.fn()} />
+    );
+
+    expect(getByText("All Equipment")).toBeTruthy();
+    fireEvent.press(getByTestId("equipment-filter-pill-barbell"));
+    expect(getByText("Barbell Bench Press")).toBeTruthy();
+    expect(queryByText("Tibialis Raises")).toBeNull();
+
+    fireEvent.press(getByTestId("equipment-filter-pill-all"));
+    expect(getByText("Tibialis Raises")).toBeTruthy();
   });
 });
 
