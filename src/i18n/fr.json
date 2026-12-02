@@ -940,9 +940,23 @@
     "searchPlaceholder": "Rechercher des exercices, zones ou instructions...",
     "allCategories": "Toutes les Catégories",
     "allBodyParts": "Toutes les Zones",
+    "allEquipment": "Tout l'Équipement",
+    "equipmentHeading": "Équipement",
     "resultsCount": "%{count} exercices",
     "noExercisesFound": "Aucun Exercice Trouvé",
     "noExercisesSubtitle": "Essayez de rechercher une autre articulation, zone ou mot-clé.",
+    "equipment": {
+      "bodyweight": "Poids du Corps",
+      "dumbbells": "Haltères",
+      "barbell": "Barre",
+      "squat_rack": "Rack à Squat",
+      "bench": "Banc",
+      "cable_machine": "Poulie",
+      "machines": "Machines",
+      "kettlebells": "Kettlebells",
+      "pull_up_bar": "Barre de Traction",
+      "resistance_bands": "Bandes Élastiques"
+    },
     "bodyParts": {
       "ankle_feet": "Cheville et Pieds",
       "knees": "Genoux",
@@ -1372,6 +1386,376 @@
       "description": "",
       "instructions": [
         "Exécutez avec un mouvement contrôlé."
+      ]
+    },
+    "barbell_bench_press": {
+      "name": "Développé Couché à la Barre",
+      "description": "Mouvement polyarticulaire fondamental pour développer la force des pectoraux, des épaules et des triceps.",
+      "instructions": [
+        "Allongez-vous sur un banc plat, les yeux sous la barre et les pieds bien ancrés au sol.",
+        "Saisissez la barre légèrement plus large que les épaules et décrochez-la au-dessus de la poitrine.",
+        "Descendez la barre avec contrôle jusqu'au milieu de la poitrine, coudes à environ 45 degrés.",
+        "Poussez la barre vers le haut jusqu'à l'extension complète en gardant les omoplates serrées."
+      ]
+    },
+    "barbell_back_squat": {
+      "name": "Squat Arrière à la Barre",
+      "description": "Exercice polyarticulaire phare du bas du corps pour la force des jambes, la puissance des hanches et le gainage.",
+      "instructions": [
+        "Placez la barre sur vos trapèzes supérieurs dans le rack à squat et décrochez-la en gainant le tronc.",
+        "Reculez avec les pieds à la largeur des épaules et les pointes légèrement tournées vers l'extérieur.",
+        "Descendez les hanches vers l'arrière jusqu'à ce que les cuisses soient au moins parallèles au sol.",
+        "Poussez sur le milieu du pied pour remonter en gardant le buste fier."
+      ]
+    },
+    "barbell_deadlift": {
+      "name": "Soulevé de Terre à la Barre",
+      "description": "Charnière complète de la chaîne postérieure développant la force de tirage globale et la poigne.",
+      "instructions": [
+        "Placez-vous le milieu du pied sous la barre, pieds à la largeur des hanches.",
+        "Fléchissez les hanches et saisissez la barre juste à l'extérieur des genoux avec le dos plat.",
+        "Gainez le tronc, poussez le sol avec les pieds et étendez hanches et genoux ensemble pour vous redresser.",
+        "Redescendez la barre au sol en reculant d'abord les hanches et en la gardant proche des jambes."
+      ]
+    },
+    "barbell_overhead_press": {
+      "name": "Développé Militaire à la Barre",
+      "description": "Poussée verticale stricte debout renforçant les épaules, les triceps et le gainage du tronc.",
+      "instructions": [
+        "Tenez la barre au niveau des clavicules, mains juste à l'extérieur de la largeur des épaules.",
+        "Contractez les fessiers et les abdominaux pour éviter de cambrer le bas du dos.",
+        "Poussez la barre droit au-dessus de la tête jusqu'à tendre les bras, biceps près des oreilles.",
+        "Redescendez la barre en douceur jusqu'à l'avant des épaules."
+      ]
+    },
+    "barbell_bent_over_row": {
+      "name": "Rowing Penché à la Barre",
+      "description": "Tirage horizontal lourd ciblant l'épaisseur du haut du dos, les dorsaux et la posture.",
+      "instructions": [
+        "Saisissez une barre en pronation légèrement plus large que les épaules.",
+        "Penchez le buste à environ 45 degrés en gardant le dos bien droit.",
+        "Tirez la barre vers les côtes inférieures en serrant les omoplates.",
+        "Redescendez la barre avec contrôle jusqu'à tendre les bras et répétez."
+      ]
+    },
+    "barbell_romanian_deadlift": {
+      "name": "Soulevé de Terre Roumain à la Barre",
+      "description": "Charnière de hanche axée sur la phase excentrique pour les ischio-jambiers, les fessiers et le contrôle lombaire.",
+      "instructions": [
+        "Tenez-vous droit avec la barre contre les cuisses et les genoux légèrement déverrouillés.",
+        "Poussez les hanches vers l'arrière en faisant glisser la barre près de vos jambes.",
+        "Descendez jusqu'à ressentir un fort étirement des ischio-jambiers avec le dos neutre.",
+        "Poussez les hanches vers l'avant et contractez les fessiers pour revenir debout."
+      ]
+    },
+    "barbell_front_squat": {
+      "name": "Squat Avant à la Barre",
+      "description": "Variante de squat au buste droit mettant l'accent sur les quadriceps et le gainage thoracique.",
+      "instructions": [
+        "Posez la barre sur l'avant des épaules en prise d'épaulé ou bras croisés.",
+        "Gardez les coudes bien hauts et reculez hors du rack à squat.",
+        "Descendez en squat entre vos talons tout en gardant le buste vertical.",
+        "Remontez avec puissance en maintenant les coudes élevés."
+      ]
+    },
+    "barbell_hip_thrust": {
+      "name": "Hip Thrust à la Barre",
+      "description": "Extension de hanche chargée maximisant la force des fessiers et la puissance explosive.",
+      "instructions": [
+        "Asseyez-vous au sol, haut du dos appuyé contre un banc et barre protégée posée sur les hanches.",
+        "Placez les pieds à plat pour que les tibias soient verticaux en haut du mouvement.",
+        "Poussez dans les talons pour lever les hanches jusqu'à ce que le buste soit parallèle au sol.",
+        "Contractez fort les fessiers 1 seconde en haut, puis redescendez avec contrôle."
+      ]
+    },
+    "dumbbell_bench_press": {
+      "name": "Développé Couché aux Haltères",
+      "description": "Poussée horizontale permettant une rotation naturelle des poignets et un développement équilibré.",
+      "instructions": [
+        "Allongez-vous sur un banc plat avec un haltère dans chaque main au niveau de la poitrine.",
+        "Ancrez les pieds au sol et gardez les omoplates plaquées contre le banc.",
+        "Poussez les deux haltères vers le haut jusqu'à tendre les bras au-dessus de la poitrine.",
+        "Redescendez lentement, coudes à 45 degrés, jusqu'au niveau de la poitrine."
+      ]
+    },
+    "dumbbell_incline_press": {
+      "name": "Développé Incliné aux Haltères",
+      "description": "Poussée inclinée ciblant le haut des pectoraux et l'avant des épaules.",
+      "instructions": [
+        "Réglez un banc à 30 à 45 degrés d'inclinaison et allongez-vous avec les haltères aux épaules.",
+        "Poussez les haltères vers le haut et légèrement vers l'intérieur au-dessus du haut de la poitrine.",
+        "Marquez une courte pause en haut sans entrechoquer les poids.",
+        "Redescendez avec contrôle jusqu'à la position de départ."
+      ]
+    },
+    "dumbbell_goblet_squat": {
+      "name": "Squat Goblet avec Haltère",
+      "description": "Squat à charge frontale accessible favorisant la profondeur et le maintien du buste droit.",
+      "instructions": [
+        "Tenez un haltère verticalement contre votre poitrine en soutenant l'extrémité supérieure à deux mains.",
+        "Placez les pieds légèrement plus larges que les épaules, pointes légèrement ouvertes.",
+        "Descendez en squat profond en gardant les coudes à l'intérieur des genoux et le buste droit.",
+        "Poussez dans les talons pour remonter."
+      ]
+    },
+    "dumbbell_single_arm_row": {
+      "name": "Rowing Unilatéral avec Haltère",
+      "description": "Tirage unilatéral avec appui développant un dos symétrique sans tension lombaire.",
+      "instructions": [
+        "Posez un genou et la main du même côté sur un banc plat en gardant le dos droit.",
+        "Tenez un haltère dans la main opposée, bras tendu vers le sol.",
+        "Tirez l'haltère vers votre hanche en reculant le coude.",
+        "Redescendez en douceur jusqu'à l'étirement complet avant de changer de côté."
+      ]
+    },
+    "dumbbell_shoulder_press": {
+      "name": "Développé Épaules aux Haltères",
+      "description": "Développé vertical classique renforçant les trois faisceaux du deltoïde et les stabilisateurs.",
+      "instructions": [
+        "Debout ou assis droit, tenez les haltères au niveau des oreilles, paumes vers l'avant.",
+        "Gainez le tronc et poussez les deux haltères en douceur au-dessus de la tête.",
+        "Évitez de hausser les épaules ou de cambrer le bas du dos.",
+        "Redescendez au niveau des oreilles avec contrôle."
+      ]
+    },
+    "dumbbell_lateral_raise": {
+      "name": "Élévations Latérales aux Haltères",
+      "description": "Mouvement d'isolation ciblant le deltoïde moyen pour la force et la largeur des épaules.",
+      "instructions": [
+        "Tenez-vous droit avec les haltères le long du corps et les coudes légèrement fléchis.",
+        "Élevez les bras sur les côtés jusqu'à hauteur d'épaules.",
+        "Dirigez le mouvement par les coudes et marquez une brève pause en haut.",
+        "Redescendez lentement sans donner d'élan."
+      ]
+    },
+    "dumbbell_bicep_curl": {
+      "name": "Curl Biceps aux Haltères",
+      "description": "Flexion contrôlée des bras isolant les biceps et les fléchisseurs de l'avant-bras.",
+      "instructions": [
+        "Tenez-vous droit avec les haltères le long du corps, paumes vers l'avant.",
+        "Gardez les coudes collés aux côtes et montez les poids vers les épaules.",
+        "Contractez les biceps en haut sans balancer le buste.",
+        "Redescendez lentement les haltères jusqu'à l'extension complète."
+      ]
+    },
+    "dumbbell_romanian_deadlift": {
+      "name": "Soulevé de Terre Roumain aux Haltères",
+      "description": "Charnière de hanche aux haltères renforçant la chaîne postérieure avec une charge facile à ajuster.",
+      "instructions": [
+        "Tenez les haltères devant vos cuisses avec les genoux souples.",
+        "Reculez les hanches et faites glisser les haltères près de l'avant de vos jambes.",
+        "Arrêtez-vous lorsque le buste approche l'horizontale ou dès un bon étirement des ischio-jambiers.",
+        "Poussez les hanches vers l'avant pour revenir debout."
+      ]
+    },
+    "dumbbell_bulgarian_split_squat": {
+      "name": "Squat Bulgare aux Haltères",
+      "description": "Squat unilatéral exigeant qui corrige les déséquilibres et renforce quadriceps et fessiers.",
+      "instructions": [
+        "Tenez-vous à deux pas devant un banc avec des haltères et posez le pied arrière sur le banc.",
+        "Descendez le genou arrière vers le sol en gardant le genou avant aligné avec les orteils.",
+        "Poussez dans le pied avant pour remonter.",
+        "Terminez toutes vos répétitions d'une jambe avant de changer de côté."
+      ]
+    },
+    "dumbbell_tricep_overhead_extension": {
+      "name": "Extension Triceps au-dessus de la Tête avec Haltère",
+      "description": "Exercice d'isolation à grand étirement ciblant la longue portion du triceps.",
+      "instructions": [
+        "Debout ou assis droit, tenez un haltère au-dessus de la tête en soutenant le disque supérieur à deux mains.",
+        "Gardez les bras près de la tête et descendez le poids derrière la nuque.",
+        "Tendez les coudes pour remonter l'haltère au sommet.",
+        "Maintenez le tronc gainé à chaque répétition."
+      ]
+    },
+    "kettlebell_swing": {
+      "name": "Swing Kettlebell",
+      "description": "Charnière de hanche balistique explosive développant la puissance postérieure et le cardio.",
+      "instructions": [
+        "Placez les pieds un peu plus larges que les épaules avec le kettlebell au sol devant vous.",
+        "Fléchissez les hanches, lancez le kettlebell entre les cuisses puis étendez vivement les hanches.",
+        "Laissez l'élan amener le kettlebell à hauteur de poitrine, bras tendus.",
+        "Fléchissez de nouveau les hanches à la descente et enchaînez en rythme."
+      ]
+    },
+    "kettlebell_goblet_squat": {
+      "name": "Squat Goblet Kettlebell",
+      "description": "Squat frontal au kettlebell renforçant la posture droite et la mobilité profonde des hanches.",
+      "instructions": [
+        "Tenez le kettlebell par les cornes bien plaqué contre la poitrine.",
+        "Descendez les hanches entre les genoux en gardant les talons au sol.",
+        "Marquez une courte pause en bas, poitrine ouverte.",
+        "Poussez dans les pieds pour remonter."
+      ]
+    },
+    "kettlebell_clean_and_press": {
+      "name": "Épaulé-Jeté Kettlebell",
+      "description": "Complexe dynamique complet combinant un épaulé explosif et un développé strict au-dessus de la tête.",
+      "instructions": [
+        "Amenez le kettlebell avec fluidité en position de rack frontal contre votre poitrine.",
+        "Contractez fermement les abdominaux et les fessiers en position de rack.",
+        "Poussez le kettlebell droit au-dessus de la tête jusqu'à verrouiller le bras.",
+        "Redescendez au rack puis enchaînez sur la répétition suivante."
+      ]
+    },
+    "cable_lat_pulldown": {
+      "name": "Tirage Vertical à la Poulie",
+      "description": "Tirage vertical guidé développant la largeur du dos et la force de traction avec charge modulable.",
+      "instructions": [
+        "Asseyez-vous au poste de tirage, bloquez les cuisses sous le boudin et saisissez la barre largement.",
+        "Inclinez légèrement le buste en arrière et tirez la barre vers le haut de la poitrine.",
+        "Amenez les coudes vers le bas et serrez les dorsaux en bas du mouvement.",
+        "Contrôlez la remontée de la barre jusqu'à l'étirement complet."
+      ]
+    },
+    "cable_seated_row": {
+      "name": "Tirage Horizontal Assis à la Poulie",
+      "description": "Tirage à tension constante renforçant le milieu du dos et les fixateurs d'omoplates.",
+      "instructions": [
+        "Asseyez-vous droit, pieds calés sur les supports, et saisissez la poignée.",
+        "Tirez la poignée vers le bas des côtes en gardant les coudes près du corps.",
+        "Serrez les omoplates pendant 1 seconde sans trop pencher en arrière.",
+        "Allongez les bras en douceur pour revenir au départ."
+      ]
+    },
+    "cable_tricep_pushdown": {
+      "name": "Extension Triceps à la Poulie",
+      "description": "Exercice d'isolation fluide maintenant une tension continue sur les triceps jusqu'à l'extension.",
+      "instructions": [
+        "Fixez une corde ou une barre droite à la poulie haute et placez-vous face à la colonne.",
+        "Collez les coudes aux flancs et poussez la poignée vers le bas jusqu'à tendre les bras.",
+        "Marquez une courte pause en contractant les triceps en bas.",
+        "Remontez la poignée à hauteur de poitrine avec contrôle."
+      ]
+    },
+    "cable_face_pull": {
+      "name": "Face Pull à la Poulie",
+      "description": "Exercice clé pour la santé des épaules renforçant les deltoïdes postérieurs et la coiffe des rotateurs.",
+      "instructions": [
+        "Réglez la corde à hauteur du haut de la poitrine ou des yeux et saisissez les extrémités pouces vers l'arrière.",
+        "Reculez pour tendre le câble et tirez la corde vers votre front.",
+        "Écartez les coudes haut et tournez les poignets afin que les mains arrivent près des oreilles.",
+        "Revenez lentement jusqu'à tendre les bras."
+      ]
+    },
+    "cable_woodchop": {
+      "name": "Bûcheron à la Poulie",
+      "description": "Exercice rotatif diagonal développant la puissance du tronc et le contrôle anti-rotation.",
+      "instructions": [
+        "Placez-vous de profil par rapport à une poulie haute et saisissez la poignée à deux mains.",
+        "Bras presque tendus, faites pivoter le buste en diagonale vers le bas jusqu'à la hanche opposée.",
+        "Pivotez naturellement le pied arrière tout en gardant le tronc gainé.",
+        "Contrôlez le retour vers la position haute de départ."
+      ]
+    },
+    "machine_leg_press": {
+      "name": "Presse à Cuisses",
+      "description": "Poussée guidée du bas du corps permettant un travail lourd des jambes avec maintien lombaire.",
+      "instructions": [
+        "Asseyez-vous dans la presse avec le bas du dos et les hanches bien plaqués au dossier.",
+        "Placez les pieds à largeur d'épaules sur le plateau et déverrouillez les sécurités.",
+        "Descendez le plateau jusqu'à fléchir les genoux à environ 90 degrés sans décoller les hanches.",
+        "Poussez sur le milieu du pied pour tendre les jambes sans verrouiller brusquement les genoux."
+      ]
+    },
+    "machine_leg_curl": {
+      "name": "Leg Curl sur Machine",
+      "description": "Flexion isolée du genou renforçant les ischio-jambiers et la stabilité articulaire.",
+      "instructions": [
+        "Réglez la machine afin que le boudin repose confortablement au-dessus de vos talons.",
+        "Plaquez les hanches contre le siège et ramenez les talons en douceur vers les fessiers.",
+        "Maintenez 1 seconde en contraction maximale.",
+        "Redescendez la charge lentement jusqu'à la position initiale."
+      ]
+    },
+    "machine_chest_press": {
+      "name": "Presse Pectoraux sur Machine",
+      "description": "Poussée assise stable à trajectoire guidée idéale pour débuter ou travailler en hypertrophie.",
+      "instructions": [
+        "Réglez le siège afin que les poignées soient alignées avec le milieu de la poitrine.",
+        "Ancrez les pieds au sol, serrez les omoplates et saisissez les poignées.",
+        "Poussez vers l'avant jusqu'à tendre les bras sans hausser les épaules.",
+        "Ramenez lentement les poignées jusqu'à ce que les coudes passent légèrement derrière le buste."
+      ]
+    },
+    "machine_seated_calf_raise": {
+      "name": "Extension Mollets Assis sur Machine",
+      "description": "Élévation genoux fléchis ciblant le soléaire profond et la force de la cheville.",
+      "instructions": [
+        "Asseyez-vous sur la machine avec le coussin calé fermement sur le bas des cuisses.",
+        "Posez l'avant des pieds sur la cale et descendez les talons pour un léger étirement.",
+        "Montez le plus haut possible sur les pointes et contractez les mollets 1 seconde.",
+        "Redescendez lentement les talons sous le niveau de la cale."
+      ]
+    },
+    "pull_ups": {
+      "name": "Tractions Pronation",
+      "description": "Tirage vertical de référence au poids du corps pour la largeur du dos, la poigne et la force relative.",
+      "instructions": [
+        "Suspendez-vous à une barre de traction en pronation, mains un peu plus larges que les épaules.",
+        "Engagez les dorsaux en abaissant et resserrant les omoplates.",
+        "Tirez la poitrine vers la barre jusqu'à passer le menton au-dessus.",
+        "Redescendez avec contrôle jusqu'à la suspension complète."
+      ]
+    },
+    "chin_ups": {
+      "name": "Tractions Supination",
+      "description": "Variante paumes vers soi mettant davantage l'accent sur les biceps et le bas des dorsaux.",
+      "instructions": [
+        "Saisissez la barre de traction paumes vers vous à la largeur des épaules.",
+        "Gainez le tronc et hissez-vous avec fluidité jusqu'à passer le menton au-dessus de la barre.",
+        "Contractez les biceps et les dorsaux au sommet.",
+        "Redescendez lentement jusqu'à tendre complètement les bras."
+      ]
+    },
+    "hanging_leg_raises": {
+      "name": "Relevés de Jambes Suspendu",
+      "description": "Exercice exigeant en suspension développant la force abdominale et l'endurance de poigne.",
+      "instructions": [
+        "Suspendez-vous à une barre de traction, bras tendus et épaules engagées.",
+        "Gainez les abdominaux et levez les jambes tendues (ou genoux fléchis) à hauteur des hanches ou plus.",
+        "Évitez de balancer en contrôlant l'enroulement du bassin.",
+        "Redescendez les jambes en douceur jusqu'à la position initiale."
+      ]
+    },
+    "banded_chest_press": {
+      "name": "Développé Poitrine avec Bande Élastique",
+      "description": "Poussée horizontale nomade offrant une résistance progressive maximale en fin de mouvement.",
+      "instructions": [
+        "Passez une bande élastique derrière le haut du dos ou fixez-la derrière vous à hauteur de poitrine.",
+        "Tenez les extrémités au niveau de la poitrine en position fendue stable.",
+        "Poussez les deux mains droit devant vous jusqu'à tendre les bras.",
+        "Revenez lentement à la poitrine en conservant la tension de l'élastique."
+      ]
+    },
+    "banded_seated_row": {
+      "name": "Rowing Assis avec Bande Élastique",
+      "description": "Tirage doux pour les articulations renforçant la posture du dos partout sans machine.",
+      "instructions": [
+        "Asseyez-vous au sol, jambes tendues, et passez solidement une bande élastique autour de vos pieds.",
+        "Redressez le dos et saisissez les deux extrémités de la bande.",
+        "Tirez les coudes vers l'arrière le long des côtes en serrant les omoplates.",
+        "Allongez lentement les bras vers l'avant avec contrôle."
+      ]
+    },
+    "banded_squat": {
+      "name": "Squat avec Bande Élastique",
+      "description": "Squat à tension progressive utilisant une bande longue pour renforcer les jambes partout.",
+      "instructions": [
+        "Placez les pieds à largeur d'épaules sur le centre d'une longue bande élastique.",
+        "Passez le haut de la bande sur vos épaules ou tenez-la à hauteur d'épaules.",
+        "Descendez en squat complet en gardant les genoux alignés sur les orteils.",
+        "Remontez en poussant contre la tension croissante de la bande."
+      ]
+    },
+    "bench_dips": {
+      "name": "Dips sur Banc",
+      "description": "Exercice accessible au poids du corps ciblant les triceps à l'aide d'un banc stable.",
+      "instructions": [
+        "Placez les mains à largeur d'épaules sur le bord d'un banc, jambes tendues devant vous.",
+        "Descendez le corps en fléchissant les coudes vers l'arrière jusqu'à environ 90 degrés.",
+        "Gardez les hanches proches du banc et les épaules basses.",
+        "Poussez dans les paumes pour revenir en haut."
       ]
     }
   },

@@ -94,7 +94,7 @@ export interface AnalyticsEventMap {
     has_video: boolean;
   };
   exercise_filtered: {
-    filter_type: "category" | "body_part";
+    filter_type: "category" | "body_part" | "equipment";
     value: string;
   };
   badge_unlocked: {
