@@ -2255,6 +2255,25 @@
     "noDataInRange": "No entries in this time range.",
     "showAll": "Show All"
   },
+  "deload": {
+    "promptTitle": "Welcome Back! Time to Deload?",
+    "promptMessage": "It's been %{days} days since your last workout. Lightening your lifting weights helps you ease back in safely.",
+    "manualTitle": "Deload Workout",
+    "manualMessage": "Choose how much to lighten this workout's weights. Your original weights are saved so you can ramp back up.",
+    "recommendedBadge": "Recommended",
+    "roundingHintLbs": "Weights round down to the nearest 5 lbs.",
+    "roundingHintKg": "Weights round down to the nearest 2.5 kg.",
+    "applyButton": "Apply %{percent}% Deload",
+    "noThanksButton": "No thanks",
+    "manualButton": "Deload",
+    "bannerTitle": "Deload Active • %{percent}% of Baseline",
+    "bannerStepSuggestion": "Ready to progress? Try +5% (%{nextPercent}% of baseline).",
+    "bannerAtBaseline": "Back at 100% baseline! Complete this session to finish your comeback.",
+    "stepUpButton": "Step Up +5%",
+    "restoreOriginalButton": "Restore Original Weights",
+    "keepCurrentButton": "Keep Current Weights",
+    "baselineHint": "Baseline: %{weight}"
+  },
   "routines": {
     "createTitle": "Create Routine",
     "editTitle": "Edit Routine",

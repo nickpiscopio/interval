@@ -123,3 +123,7 @@ _Avoid_: Raw Emoji Badges, Flat Icon Circles, Raster Medal Images
 **Instant Achievement Alert**:
 A root-level Badge & Award Modal Overlay (`AchievementAlertProvider`) paired with an active workout session guard (`isWorkoutSessionActive`) that immediately celebrates badges unlocked outside an active Timer or Weight Lifting session with haptics and share support, while suppressing mid-session popups so active workouts are never interrupted and deferred badges surface upon completion.
 _Avoid_: Mid-Workout Toast, Blocking Banner, Duplicate Badge Popup
+
+**Deload & Comeback Progression**:
+An automatic 7-day cross-workout inactivity prompt (evaluating both HIIT Timers and Weight Lifting sessions with snoozing per inactivity gap) and manual per-workout deload control offering 5%, 10% (recommended default), or 15% weight reductions rounded down (`Math.floor`) to real gym plate increments (`5 lbs` or `2.5 kg`), snapshotting pre-deload `baselineWeightsLbs`, guiding gradual +5% per-session step-ups with one-tap Restore Original Weights or Keep Current Weights actions, and awarding Comeback Deload Recovery badge credit upon completing a session at or above 100% baseline.
+_Avoid_: Weight Reset, Automatic De-training Penalty, Permanent Weight Downgrade

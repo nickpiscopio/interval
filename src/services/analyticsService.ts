@@ -155,6 +155,17 @@ export interface AnalyticsEventMap {
     mode: "create" | "edit";
     unit: "lbs" | "kg";
   };
+  deload_applied: {
+    source: "inactivity_prompt" | "manual";
+    deload_percent: number;
+    workout_count: number;
+    unit: "lbs" | "kg";
+  };
+  deload_recovered: {
+    workout_id: string;
+    deload_percent: number;
+    days_to_recover: number;
+  };
   routine_created: {
     mode: "create" | "edit";
     slot_count: number;
