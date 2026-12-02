@@ -37,7 +37,9 @@ import { getUserStats, recordShare } from "../services/badgeService";
 import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
+import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
 import { useAlert } from "../context/AlertContext";
+import { usePreferences } from "../context/PreferencesContext";
 import { t } from "../i18n";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
@@ -66,6 +68,7 @@ export default function SelectTimerScreen({
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(120);
   const [showLegalGate, setShowLegalGate] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showLegalReview, setShowLegalReview] = useState(false);
   const [legalAcceptedDate, setLegalAcceptedDate] = useState<string | null>(null);
   const [selectedTimerIds, setSelectedTimerIds] = useState<string[]>([]);
@@ -100,6 +103,8 @@ export default function SelectTimerScreen({
       getUserStats().then(setUserStats);
     }
   }, [isFocused]);
+
+  const { weightUnit, setWeightUnit } = usePreferences();
 
   async function loadTimers() {
     const isInitial = !hasLoadedRef.current;
@@ -617,13 +622,17 @@ export default function SelectTimerScreen({
             </View>
             <View style={styles.headerActionsRow}>
               <TouchableOpacity
-                testID="legal-info-header-btn"
+                testID="settings-header-btn"
+                accessibilityLabel={t("settings.openSettings")}
                 style={styles.infoButton}
                 activeOpacity={0.8}
-                onPress={() => setShowLegalReview(true)}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowSettings(true);
+                }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Ionicons name="information-circle-outline" size={22} color="#6B7280" />
+                <Ionicons name="settings-outline" size={22} color={Colors.textScale.secondary} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -781,6 +790,21 @@ export default function SelectTimerScreen({
         visible={showLegalGate}
         mode="gate"
         onAccept={handleAcceptLegal}
+      />
+
+      {/* Settings Bottom Sheet */}
+      <SettingsBottomSheet
+        visible={showSettings}
+        weightUnit={weightUnit}
+        acceptedDate={legalAcceptedDate}
+        onChangeWeightUnit={(unit) => {
+          void setWeightUnit(unit);
+        }}
+        onOpenLegalReview={() => {
+          setShowSettings(false);
+          setShowLegalReview(true);
+        }}
+        onClose={() => setShowSettings(false)}
       />
 
       {/* Reviewable Legal & Medical Info Modal */}
