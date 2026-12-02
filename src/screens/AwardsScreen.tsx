@@ -76,7 +76,9 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
           badge_id: badge.id,
           category: badge.category,
         });
-        const { newlyUnlocked, stats: updatedStats } = await recordShare(result.activityType);
+        const { newlyUnlocked, stats: updatedStats } = await recordShare(result.activityType, {
+          suppressImmediateAlert: true,
+        });
         setStats(updatedStats);
         await loadData();
         if (newlyUnlocked.length > 0) {
@@ -99,7 +101,9 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
       });
 
       if (result.action === Share.sharedAction) {
-        const { newlyUnlocked, stats: updatedStats } = await recordShare(result.activityType);
+        const { newlyUnlocked, stats: updatedStats } = await recordShare(result.activityType, {
+          suppressImmediateAlert: true,
+        });
         setStats(updatedStats);
         await loadData();
         if (newlyUnlocked.length > 0) {

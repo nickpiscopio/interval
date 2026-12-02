@@ -21,6 +21,47 @@ describe("badges Constants", () => {
     expect(categories.has("streak")).toBe(true);
     expect(categories.has("sharing")).toBe(true);
     expect(categories.has("variety")).toBe(true);
+    expect(categories.has("lifting")).toBe(true);
+    expect(categories.has("comeback")).toBe(true);
+  });
+
+  it("contains Lifting Sessions Completed (1, 10, 50, 100) and Comeback Deload Recovery (1, 3, 5, 10) Bronze/Silver/Gold/Mythic ladders", () => {
+    const expectedLifting = [
+      { id: "lifting_1", tier: "bronze", shape: "hexagon" },
+      { id: "lifting_10", tier: "silver", shape: "hexagon" },
+      { id: "lifting_50", tier: "gold", shape: "hexagon" },
+      { id: "lifting_100", tier: "mythic", shape: "hexagon" },
+    ];
+    const expectedComeback = [
+      { id: "comeback_1", tier: "bronze", shape: "crest" },
+      { id: "comeback_3", tier: "silver", shape: "crest" },
+      { id: "comeback_5", tier: "gold", shape: "crest" },
+      { id: "comeback_10", tier: "mythic", shape: "crest" },
+    ];
+
+    const liftingBadges = BADGE_CATALOG.filter((b) => b.category === "lifting");
+    expect(liftingBadges).toHaveLength(4);
+    for (const expected of expectedLifting) {
+      const badge = BADGE_CATALOG.find((b) => b.id === expected.id);
+      expect(badge).toBeDefined();
+      expect(badge?.category).toBe("lifting");
+      expect(badge?.medalTier).toBe(expected.tier);
+      expect(badge?.medalShape).toBe(expected.shape);
+      expect(badge?.tierLabel).toBeTruthy();
+      expect(badge?.emblem).toBeTruthy();
+    }
+
+    const comebackBadges = BADGE_CATALOG.filter((b) => b.category === "comeback");
+    expect(comebackBadges).toHaveLength(4);
+    for (const expected of expectedComeback) {
+      const badge = BADGE_CATALOG.find((b) => b.id === expected.id);
+      expect(badge).toBeDefined();
+      expect(badge?.category).toBe("comeback");
+      expect(badge?.medalTier).toBe(expected.tier);
+      expect(badge?.medalShape).toBe(expected.shape);
+      expect(badge?.tierLabel).toBeTruthy();
+      expect(badge?.emblem).toBeTruthy();
+    }
   });
 
   it("contains timer variety badges with distinct metadata and 'different timers' descriptions", () => {
@@ -83,8 +124,8 @@ describe("badges Constants", () => {
     expect(allLocalized.length).toBe(BADGE_CATALOG.length);
   });
 
-  it("maps all 49 badges to valid category silhouettes, metallic tiers, and unique custom emblems", () => {
-    expect(BADGE_CATALOG).toHaveLength(49);
+  it("maps all 57 badges to valid category silhouettes, metallic tiers, and unique custom emblems", () => {
+    expect(BADGE_CATALOG).toHaveLength(57);
 
     const expectedShapeByCategory: Record<string, string> = {
       streak: "shield",
@@ -95,6 +136,8 @@ describe("badges Constants", () => {
       sharing: "pentagon",
       discovery: "octagon",
       corrective: "crest",
+      lifting: "hexagon",
+      comeback: "crest",
     };
 
     const validTiers = new Set(["bronze", "silver", "gold", "mythic"]);
@@ -115,7 +158,7 @@ describe("badges Constants", () => {
     // All 7 shapes and all 4 tiers are represented across the catalog
     expect(seenShapes.size).toBe(7);
     expect(seenTiers.size).toBe(4);
-    expect(seenEmblems.size).toBe(49);
+    expect(seenEmblems.size).toBe(57);
   });
 
   it("uses lightened, on-brand gradient palettes anchored to Interval primary blue and accent green with no overly dark end-stops", () => {

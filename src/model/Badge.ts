@@ -16,7 +16,17 @@ export interface Badge {
   iconName: string;
   tagline: string;
   description: string;
-  category: "streak" | "volume" | "feat" | "timing" | "sharing" | "discovery" | "corrective" | "variety";
+  category:
+    | "streak"
+    | "volume"
+    | "feat"
+    | "timing"
+    | "sharing"
+    | "discovery"
+    | "corrective"
+    | "variety"
+    | "lifting"
+    | "comeback";
   gradientColors: [string, string];
   medalShape: BadgeShape;
   medalTier: BadgeTier;
@@ -54,4 +64,6 @@ export interface UserStats {
   consecutiveTwoADayDays?: number;
   lastThreeADayDate?: string;
   consecutiveThreeADayDays?: number;
+  totalLiftingWorkouts?: number;
+  totalDeloadRecoveries?: number;
 }

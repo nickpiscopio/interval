@@ -20,6 +20,7 @@ import { RootStackScreenProps } from "../types";
 import { Interval } from "../model/Interval";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
+import { useWorkoutSessionGuard } from "../context/AchievementAlertContext";
 import Colors from "../constants/Colors";
 import Spacing from "../constants/Spacing";
 import { PAUSE_SOUND_SOURCE, resolveSoundId, resolveSoundSource } from "../constants/Sounds";
@@ -36,6 +37,7 @@ export default function TimerScreen({
   route,
   navigation,
 }: RootStackScreenProps<"Timer">) {
+  useWorkoutSessionGuard(true);
   const { showAlert, hideAlert } = useAlert();
   const { timer } = route.params;
   const { width, height } = useWindowDimensions();

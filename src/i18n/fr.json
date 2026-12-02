@@ -231,6 +231,8 @@
     "unlockedOn": "Débloqué le %{date}",
     "howToUnlock": "Comment Débloquer",
     "shareBadge": "Partager le Succès",
+    "instantUnlockBanner": "Succès Débloqué !",
+    "instantUnlockNext": "Succès Suivant (%{remaining})",
     "shareAppTitle": "Rejoins-moi sur Interval",
     "shareAppMessage": "🔥 Rejoins-moi sur Interval — le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nPlay Store : %{playStoreLink}"
   },
@@ -2014,6 +2016,46 @@
       "name": "Maître de la Variété",
       "tagline": "Des routines infinies maîtrisées !",
       "description": "A terminé 50 minuteurs différents. Une polyvalence inégalée dans chaque style d'entraînement !"
+    },
+    "lifting_1": {
+      "name": "Initié de la Fonte",
+      "tagline": "Premiers disques chargés !",
+      "description": "A terminé votre toute première séance de musculation."
+    },
+    "lifting_10": {
+      "name": "Pousseur de Fonte",
+      "tagline": "Des habitudes de fer !",
+      "description": "A terminé 10 séances de musculation. La force devient une seconde nature !"
+    },
+    "lifting_50": {
+      "name": "Vétéran de la Fonte",
+      "tagline": "Cinquante séances d'acier !",
+      "description": "A terminé 50 séances de musculation. Une véritable force en salle de sport !"
+    },
+    "lifting_100": {
+      "name": "Titan de la Fonte",
+      "tagline": "Centurion de la force !",
+      "description": "A terminé 100 séances de musculation. Un dévouement mythique à la fonte !"
+    },
+    "comeback_1": {
+      "name": "Décharge Intelligente",
+      "tagline": "De retour à pleine puissance !",
+      "description": "A accepté une décharge et est remonté à 100 % de vos charges précédentes."
+    },
+    "comeback_3": {
+      "name": "Athlète Résilient",
+      "tagline": "Chaque pause prépare un retour !",
+      "description": "A réussi 3 retours après décharge jusqu'à 100 % de vos charges précédentes."
+    },
+    "comeback_5": {
+      "name": "Retour Inébranlable",
+      "tagline": "Maître de la progression durable !",
+      "description": "A réussi 5 retours après décharge. Longévité et force en parfait équilibre !"
+    },
+    "comeback_10": {
+      "name": "Phénix de la Fonte",
+      "tagline": "Renaît plus fort à chaque fois !",
+      "description": "A réussi 10 retours après décharge. Une maîtrise totale de la musculation durable !"
     }
   },
   "legal": {

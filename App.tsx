@@ -9,6 +9,7 @@ import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
 import { PreferencesProvider } from "./src/context/PreferencesContext";
+import { AchievementAlertProvider } from "./src/context/AchievementAlertContext";
 import { getLocale } from "./src/i18n";
 import { initAnalytics } from "./src/services/analyticsService";
 import {
@@ -37,8 +38,10 @@ export default function App() {
             <BottomSheetModalProvider>
               <PreferencesProvider>
                 <AlertProvider>
-                  <Navigation />
-                  <StatusBar style="dark" />
+                  <AchievementAlertProvider>
+                    <Navigation />
+                    <StatusBar style="dark" />
+                  </AchievementAlertProvider>
                 </AlertProvider>
               </PreferencesProvider>
             </BottomSheetModalProvider>

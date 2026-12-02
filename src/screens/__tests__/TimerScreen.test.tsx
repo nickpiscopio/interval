@@ -12,6 +12,12 @@ import {
   INTERVAL_TIMELINE_TOP_PADDING,
 } from "../../components/IntervalTimeline";
 import { AlertProvider } from "../../context/AlertContext";
+import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
+import {
+  isWorkoutSessionActive,
+  resetAchievementAlertState,
+} from "../../services/achievementAlertBus";
+import { recordExerciseSearch } from "../../services/badgeService";
 import { Timer } from "../../model/Timer";
 import Spacing from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
@@ -776,5 +782,32 @@ describe("TimerScreen", () => {
       (global as any).__DEV__ = originalDev;
       warnSpy.mockRestore();
     }
+  });
+
+  it("activates the workout session guard while mounted to suppress mid-session instant achievement alerts", async () => {
+    resetAchievementAlertState();
+    const { queryByTestId, unmount } = render(
+      <AlertProvider>
+        <AchievementAlertProvider>
+          <TimerScreen
+            navigation={{ goBack: jest.fn(), replace: jest.fn() } as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        </AchievementAlertProvider>
+      </AlertProvider>
+    );
+
+    expect(isWorkoutSessionActive()).toBe(true);
+
+    await act(async () => {
+      await recordExerciseSearch("knees");
+    });
+
+    // Mid-session badge unlock must NOT pop up over the active Timer
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+
+    unmount();
+    expect(isWorkoutSessionActive()).toBe(false);
+    resetAchievementAlertState();
   });
 });

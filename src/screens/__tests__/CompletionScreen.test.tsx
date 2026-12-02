@@ -8,6 +8,11 @@ import CompletionScreen from "../CompletionScreen";
 import { Timer } from "../../model/Timer";
 import * as badgeService from "../../services/badgeService";
 import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/badgeService";
+import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
+import {
+  setWorkoutSessionActive,
+  resetAchievementAlertState,
+} from "../../services/achievementAlertBus";
 import { BADGE_CATALOG } from "../../constants/badges";
 import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
@@ -778,4 +783,29 @@ describe("CompletionScreen", () => {
       }
     }
   );
+
+  it("merges deferred mid-session badge unlocks on completion without triggering a duplicate root instant alert modal", async () => {
+    resetAchievementAlertState();
+    setWorkoutSessionActive(true);
+    await badgeService.recordExerciseSearch("knees");
+    setWorkoutSessionActive(false);
+
+    const { getAllByText, queryByTestId } = render(
+      <AchievementAlertProvider>
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      </AchievementAlertProvider>
+    );
+
+    await waitFor(() => {
+      expect(getAllByText("First Step Hero").length).toBeGreaterThan(0);
+      expect(getAllByText("Curious Explorer").length).toBeGreaterThan(0);
+    });
+
+    // Root Instant Achievement Alert overlay must NOT duplicate CompletionScreen's own modal
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    resetAchievementAlertState();
+  });
 });

@@ -1,0 +1,228 @@
+import React from "react";
+import { Text, Share, Modal, StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
+import {
+  AchievementAlertProvider,
+  useAchievementAlert,
+  useWorkoutSessionGuard,
+} from "../AchievementAlertContext";
+import {
+  recordExerciseSearch,
+  recordShare,
+  recordDeloadRecovery,
+} from "../../services/badgeService";
+import {
+  isWorkoutSessionActive,
+  setWorkoutSessionActive,
+  peekDeferredBadgeUnlocks,
+  consumeDeferredBadgeUnlocks,
+  resetAchievementAlertState,
+} from "../../services/achievementAlertBus";
+import Colors from "../../constants/Colors";
+import { RADIUS } from "../../constants/Spacing";
+
+function SessionGuardConsumer({ active }: { active: boolean }) {
+  useWorkoutSessionGuard(active);
+  const { isWorkoutSessionActive: activeFlag } = useAchievementAlert();
+  return <Text testID="session-active-flag">{String(activeFlag)}</Text>;
+}
+
+describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+    resetAchievementAlertState();
+  });
+
+  afterEach(() => {
+    resetAchievementAlertState();
+  });
+
+  it("immediately presents the standardized Badge & Award Modal Overlay with haptics when a badge unlocks out-of-session", async () => {
+    const { getByTestId, getByText, queryByTestId, UNSAFE_getByType } = render(
+      <AchievementAlertProvider>
+        <Text>RootContent</Text>
+      </AchievementAlertProvider>
+    );
+
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+
+    await act(async () => {
+      await recordExerciseSearch("knees");
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("instant-achievement-overlay")).toBeTruthy();
+      expect(getByText("Achievement Unlocked!")).toBeTruthy();
+      expect(getByText("Curious Explorer")).toBeTruthy();
+      expect(getByTestId("instant-achievement-medal-curious_explorer")).toBeTruthy();
+    });
+
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+      Haptics.NotificationFeedbackType.Success
+    );
+
+    // Verify standardized Badge & Award Modal Overlay tokens
+    const modal = UNSAFE_getByType(Modal);
+    expect(modal.props.statusBarTranslucent).toBe(true);
+    expect(modal.props.transparent).toBe(true);
+
+    const overlayStyle = StyleSheet.flatten(
+      getByTestId("instant-achievement-overlay").props.style
+    );
+    expect(overlayStyle.backgroundColor).toBe(Colors.surface.overlay);
+
+    const cardStyle = StyleSheet.flatten(
+      getByTestId("instant-achievement-modal-content").props.style
+    );
+    expect(cardStyle.borderRadius).toBe(RADIUS.md);
+
+    // Tap backdrop dismisses the modal
+    fireEvent.press(getByTestId("instant-achievement-overlay"));
+    await waitFor(() => {
+      expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    });
+  });
+
+  it("supports sharing an unlocked badge directly from the Instant Achievement Alert modal", async () => {
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.sharedAction,
+      activityType: "com.apple.UIKit.activity.Message",
+    });
+
+    const { getByTestId, getByText } = render(
+      <AchievementAlertProvider>
+        <Text>RootContent</Text>
+      </AchievementAlertProvider>
+    );
+
+    await act(async () => {
+      await recordDeloadRecovery();
+    });
+
+    await waitFor(() => {
+      expect(getByText("Smart Deload")).toBeTruthy();
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId("instant-achievement-share-btn"));
+    });
+
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+
+    // Dismiss Smart Deload -> queued share badges (Megaphone Maestro / Squad Recruiter) appear next
+    fireEvent.press(getByTestId("instant-achievement-dismiss-btn"));
+    await waitFor(() => {
+      expect(getByText("Megaphone Maestro")).toBeTruthy();
+    });
+  });
+
+  it("suppresses immediate badge alerts during an active workout session and queues them for completion", async () => {
+    const { getByTestId, queryByTestId, getByText, unmount } = render(
+      <AchievementAlertProvider>
+        <SessionGuardConsumer active={true} />
+      </AchievementAlertProvider>
+    );
+
+    expect(getByTestId("session-active-flag").props.children).toBe("true");
+    expect(isWorkoutSessionActive()).toBe(true);
+
+    // Trigger badge unlocks while session is active
+    await act(async () => {
+      await recordExerciseSearch("chest");
+      await recordShare("sms");
+    });
+
+    // Modal must NOT appear during active workout
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+
+    // Deferred badges are preserved for completion
+    const deferred = consumeDeferredBadgeUnlocks();
+    expect(deferred.map((b) => b.id)).toEqual(
+      expect.arrayContaining(["curious_explorer", "megaphone_maestro", "squad_recruiter"])
+    );
+
+    // Ending session restores normal out-of-session alerts
+    unmount();
+    expect(isWorkoutSessionActive()).toBe(false);
+
+    const nextTree = render(
+      <AchievementAlertProvider>
+        <Text>AfterSession</Text>
+      </AchievementAlertProvider>
+    );
+
+    await act(async () => {
+      await recordDeloadRecovery();
+    });
+
+    await waitFor(() => {
+      expect(nextTree.getByText("Smart Deload")).toBeTruthy();
+    });
+  });
+
+  it("flushes deferred badges when flushDeferredBadges is called after session ends", async () => {
+    let flushFn: (() => void) | undefined;
+
+    function Controls() {
+      const { flushDeferredBadges } = useAchievementAlert();
+      flushFn = flushDeferredBadges;
+      return <Text>Controls</Text>;
+    }
+
+    const { getByText, getByTestId, queryByTestId } = render(
+      <AchievementAlertProvider>
+        <Controls />
+      </AchievementAlertProvider>
+    );
+
+    act(() => {
+      setWorkoutSessionActive(true);
+    });
+
+    await act(async () => {
+      await recordDeloadRecovery();
+    });
+
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+
+    act(() => {
+      setWorkoutSessionActive(false);
+      flushFn?.();
+    });
+
+    await waitFor(() => {
+      expect(getByText("Smart Deload")).toBeTruthy();
+    });
+
+    // Close button dismisses modal cleanly
+    fireEvent.press(getByTestId("instant-achievement-close-btn"));
+    await waitFor(() => {
+      expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    });
+  });
+
+  it("handles inactive session guard, peekDeferredBadgeUnlocks, and throws when useAchievementAlert is used outside provider", async () => {
+    const { getByTestId } = render(
+      <AchievementAlertProvider>
+        <SessionGuardConsumer active={false} />
+      </AchievementAlertProvider>
+    );
+
+    expect(getByTestId("session-active-flag").props.children).toBe("false");
+    expect(peekDeferredBadgeUnlocks()).toEqual([]);
+
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    function OutsideConsumer() {
+      useAchievementAlert();
+      return null;
+    }
+    expect(() => render(<OutsideConsumer />)).toThrow(
+      "useAchievementAlert must be used within an AchievementAlertProvider"
+    );
+    consoleErrorSpy.mockRestore();
+  });
+});

@@ -231,6 +231,8 @@
     "unlockedOn": "Unlocked on %{date}",
     "howToUnlock": "How to Unlock",
     "shareBadge": "Share Achievement",
+    "instantUnlockBanner": "Achievement Unlocked!",
+    "instantUnlockNext": "Next Achievement (%{remaining})",
     "shareAppTitle": "Join me on Interval",
     "shareAppMessage": "🔥 Join me on Interval — the cleanest, most powerful HIIT timer for workouts and training!\n\nDownload for free:\nPlay Store: %{playStoreLink}"
   },
@@ -2014,6 +2016,46 @@
       "name": "Master of Variety",
       "tagline": "Endless routines mastered!",
       "description": "Completed 50 different timers. Unmatched range across every style of training!"
+    },
+    "lifting_1": {
+      "name": "Iron Initiate",
+      "tagline": "First plates loaded!",
+      "description": "Completed your very first weight lifting workout session."
+    },
+    "lifting_10": {
+      "name": "Plate Pusher",
+      "tagline": "Building real iron habits!",
+      "description": "Completed 10 weight lifting workout sessions. Strength is becoming second nature!"
+    },
+    "lifting_50": {
+      "name": "Iron Veteran",
+      "tagline": "Fifty sessions of steel!",
+      "description": "Completed 50 weight lifting workout sessions. A seasoned force in the weight room!"
+    },
+    "lifting_100": {
+      "name": "Titan of Iron",
+      "tagline": "Centurion of strength!",
+      "description": "Completed 100 weight lifting workout sessions. Mythic dedication to the iron!"
+    },
+    "comeback_1": {
+      "name": "Smart Deload",
+      "tagline": "Back to full strength!",
+      "description": "Accepted a deload and ramped back up to 100% of your pre-deload lifting weights."
+    },
+    "comeback_3": {
+      "name": "Resilient Lifter",
+      "tagline": "Every setback fuels a comeback!",
+      "description": "Completed 3 Comeback Deload Recoveries back to 100% of your pre-deload weights."
+    },
+    "comeback_5": {
+      "name": "Unbreakable Comeback",
+      "tagline": "Master of smart progression!",
+      "description": "Completed 5 Comeback Deload Recoveries. Longevity and strength in perfect balance!"
+    },
+    "comeback_10": {
+      "name": "Phoenix of Iron",
+      "tagline": "Rises stronger every time!",
+      "description": "Completed 10 Comeback Deload Recoveries. True mastery of sustainable lifelong lifting!"
     }
   },
   "legal": {
