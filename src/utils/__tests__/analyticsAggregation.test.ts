@@ -1,0 +1,207 @@
+import { LiftingSessionLog } from "../../model/LiftingWorkout";
+import { BodyWeightLog } from "../../services/bodyWeightService";
+import {
+  aggregateBodyWeightSeries,
+  aggregateExerciseProgressionSeries,
+  aggregateTotalVolumeSeries,
+  getLoggedExerciseOptions,
+  getTimeRangeCutoffTimestamp,
+} from "../analyticsAggregation";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = new Date(2026, 5, 15, 12, 0, 0, 0).getTime(); // June 15, 2026
+
+function makeSession(
+  id: string,
+  daysAgo: number,
+  exercises: LiftingSessionLog["exercises"],
+  totalVolumeLbs?: number
+): LiftingSessionLog {
+  const completedAt = NOW - daysAgo * DAY_MS;
+  return {
+    id,
+    workoutId: "w1",
+    workoutName: "Upper Body",
+    completedAt,
+    durationSeconds: 1800,
+    exercises,
+    totalVolumeLbs: totalVolumeLbs ?? 0,
+  };
+}
+
+describe("analyticsAggregation", () => {
+  const sessions: LiftingSessionLog[] = [
+    // 200 days ago (outside 1M/3M/6M, inside 1Y/ALL)
+    makeSession(
+      "s1",
+      200,
+      [
+        {
+          id: "ex1",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          usedBand: false,
+          sets: [
+            { id: "set1", reps: 10, weightLbs: 135, completed: true },
+            { id: "set2", reps: 8, weightLbs: 155, completed: true },
+          ],
+        },
+      ],
+      10 * 135 + 8 * 155 // 2590
+    ),
+    // 45 days ago (outside 1M, inside 3M/6M/1Y/ALL)
+    makeSession(
+      "s2",
+      45,
+      [
+        {
+          id: "ex2",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          usedBand: false,
+          sets: [
+            { id: "set3", reps: 5, weightLbs: 185, completed: true },
+            { id: "set4", reps: 5, weightLbs: 205, completed: false }, // incomplete set ignored
+          ],
+        },
+        {
+          id: "ex3",
+          name: "Custom Cable Row",
+          usedBand: false,
+          sets: [{ id: "set5", reps: 12, weightLbs: 100, completed: true }],
+        },
+      ],
+      5 * 185 + 12 * 100 // 2125
+    ),
+    // 5 days ago (inside 1M) — two sessions on the same day should aggregate volume
+    makeSession(
+      "s3a",
+      5,
+      [
+        {
+          id: "ex4",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          usedBand: false,
+          sets: [{ id: "set6", reps: 5, weightLbs: 200, completed: true }],
+        },
+      ],
+      1000
+    ),
+    makeSession(
+      "s3b",
+      5,
+      [
+        {
+          id: "ex5",
+          name: "custom cable row",
+          usedBand: false,
+          sets: [{ id: "set7", reps: 10, weightLbs: 110, completed: true }],
+        },
+      ],
+      1100
+    ),
+  ];
+
+  it("computes time range cutoffs accurately for 1M, 3M, 6M, 1Y, and ALL", () => {
+    expect(getTimeRangeCutoffTimestamp("ALL", NOW)).toBeNull();
+    expect(getTimeRangeCutoffTimestamp("1M", NOW)).toBe(NOW - 30 * DAY_MS);
+    expect(getTimeRangeCutoffTimestamp("3M", NOW)).toBe(NOW - 90 * DAY_MS);
+    expect(getTimeRangeCutoffTimestamp("6M", NOW)).toBe(NOW - 180 * DAY_MS);
+    expect(getTimeRangeCutoffTimestamp("1Y", NOW)).toBe(NOW - 365 * DAY_MS);
+  });
+
+  it("aggregates total lifting volume per day in lbs and kg across time ranges", () => {
+    const allLbs = aggregateTotalVolumeSeries(sessions, "lbs", "ALL", NOW);
+    expect(allLbs).toHaveLength(3);
+    expect(allLbs.map((p) => p.value)).toEqual([2590, 2125, 2100]);
+
+    const oneMonthLbs = aggregateTotalVolumeSeries(sessions, "lbs", "1M", NOW);
+    expect(oneMonthLbs).toHaveLength(1);
+    expect(oneMonthLbs[0].value).toBe(2100);
+
+    const threeMonthKg = aggregateTotalVolumeSeries(sessions, "kg", "3M", NOW);
+    expect(threeMonthKg).toHaveLength(2);
+    // 2125 lbs * 0.45359237 = 963.88 -> 963.9 kg
+    expect(threeMonthKg[0].value).toBeCloseTo(963.9, 1);
+    // 2100 lbs * 0.45359237 = 952.54 -> 952.5 kg
+    expect(threeMonthKg[1].value).toBeCloseTo(952.5, 1);
+  });
+
+  it("extracts unique logged exercise options sorted by most recently performed", () => {
+    const options = getLoggedExerciseOptions(sessions);
+    expect(options).toHaveLength(2);
+    expect(options.map((o) => o.key)).toEqual([
+      "id:barbell-bench-press",
+      "name:custom cable row",
+    ]);
+    expect(options[0].sessionCount).toBe(3);
+    expect(options[1].sessionCount).toBe(2);
+  });
+
+  it("aggregates per-exercise max working weight progression ignoring incomplete sets", () => {
+    const benchLbs = aggregateExerciseProgressionSeries(
+      sessions,
+      "id:barbell-bench-press",
+      "lbs",
+      "ALL",
+      NOW
+    );
+    expect(benchLbs).toHaveLength(3);
+    // s1 max=155, s2 max=185 (205 was incomplete), s3a max=200
+    expect(benchLbs.map((p) => p.value)).toEqual([155, 185, 200]);
+
+    const benchKg = aggregateExerciseProgressionSeries(
+      sessions,
+      "id:barbell-bench-press",
+      "kg",
+      "3M",
+      NOW
+    );
+    expect(benchKg).toHaveLength(2);
+    expect(benchKg[0].value).toBeCloseTo(83.9, 1);
+    expect(benchKg[1].value).toBeCloseTo(90.7, 1);
+
+    const rowLbs = aggregateExerciseProgressionSeries(
+      sessions,
+      "name:custom cable row",
+      "lbs",
+      "ALL",
+      NOW
+    );
+    expect(rowLbs.map((p) => p.value)).toEqual([100, 110]);
+  });
+
+  it("aggregates body weight series with unit conversion and time-range filtering", () => {
+    const logs: BodyWeightLog[] = [
+      {
+        id: "bw1",
+        date: "2025-01-10",
+        timestamp: NOW - 520 * DAY_MS,
+        weightLbs: 190,
+      },
+      {
+        id: "bw2",
+        date: "2026-05-01",
+        timestamp: NOW - 45 * DAY_MS,
+        weightLbs: 184,
+      },
+      {
+        id: "bw3",
+        date: "2026-06-10",
+        timestamp: NOW - 5 * DAY_MS,
+        weightLbs: 180,
+      },
+    ];
+
+    const allLbs = aggregateBodyWeightSeries(logs, "lbs", "ALL", NOW);
+    expect(allLbs.map((p) => p.value)).toEqual([190, 184, 180]);
+
+    const oneYearLbs = aggregateBodyWeightSeries(logs, "lbs", "1Y", NOW);
+    expect(oneYearLbs.map((p) => p.value)).toEqual([184, 180]);
+
+    const oneMonthKg = aggregateBodyWeightSeries(logs, "kg", "1M", NOW);
+    expect(oneMonthKg).toHaveLength(1);
+    expect(oneMonthKg[0].value).toBeCloseTo(81.6, 1);
+  });
+});

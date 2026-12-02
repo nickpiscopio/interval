@@ -141,6 +141,10 @@ export interface AnalyticsEventMap {
     duration_seconds: number;
     from_routine: boolean;
   };
+  body_weight_logged: {
+    mode: "create" | "edit";
+    unit: "lbs" | "kg";
+  };
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;

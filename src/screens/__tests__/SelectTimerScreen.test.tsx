@@ -91,7 +91,9 @@ describe("SelectTimerScreen", () => {
 
     // Switch to Analytics tab: no FAB
     fireEvent.press(getByTestId("tab-analytics"));
-    expect(getByTestId("analytics-tab-placeholder")).toBeTruthy();
+    await waitFor(() => {
+      expect(getByTestId("analytics-tab-view")).toBeTruthy();
+    });
     expect(queryByTestId("btn-add-routine")).toBeNull();
     expect(queryByTestId("btn-add-workout")).toBeNull();
 
