@@ -1,0 +1,313 @@
+import React, { useMemo } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+
+import { ResolvedRoutineSlot, Routine } from "../model/Routine";
+import { Timer } from "../model/Timer";
+import { LiftingWorkout } from "../model/LiftingWorkout";
+import { resolveRoutineSlots, sortRoutines } from "../services/routineService";
+import { t } from "../i18n";
+import Colors from "../constants/Colors";
+import FontSize from "../constants/FontSize";
+import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+
+export interface RoutinesTabViewProps {
+  routines: Routine[];
+  timers: Timer[];
+  liftingWorkouts: LiftingWorkout[];
+  headerHeight: number;
+  bottomDockOffset: number;
+  onPressRoutine: (routine: Routine) => void;
+  onStartNextSlot: (routine: Routine, nextSlot: ResolvedRoutineSlot) => void;
+  onScrollChange?: (isScrolled: boolean) => void;
+}
+
+function formatLastPerformed(timestamp?: number): string {
+  if (!timestamp) {
+    return t("routines.neverPerformed");
+  }
+  const formatted = new Date(timestamp).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  return t("routines.lastPerformed", { date: formatted });
+}
+
+export function RoutinesTabView({
+  routines,
+  timers,
+  liftingWorkouts,
+  headerHeight,
+  bottomDockOffset,
+  onPressRoutine,
+  onStartNextSlot,
+  onScrollChange,
+}: RoutinesTabViewProps) {
+  const sortedRoutines = useMemo(() => sortRoutines(routines), [routines]);
+
+  if (sortedRoutines.length === 0) {
+    return (
+      <View
+        testID="routines-empty-state"
+        style={[
+          styles.emptyContainer,
+          { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
+        ]}
+      >
+        <Ionicons
+          name="time-outline"
+          size={64}
+          color={Colors.textScale.muted}
+        />
+        <Text style={styles.emptyTitle}>
+          {t("selectTimer.routinesEmptyTitle")}
+        </Text>
+        <Text style={styles.emptySubtitle}>
+          {t("selectTimer.routinesEmptySubtitle")}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView
+      testID="routines-list"
+      style={styles.scrollView}
+      contentContainerStyle={[
+        styles.listContent,
+        {
+          paddingTop: headerHeight + Spacing.sm,
+          paddingBottom: bottomDockOffset + 80,
+        },
+      ]}
+      onScroll={(e) => {
+        onScrollChange?.(e.nativeEvent.contentOffset.y > 0);
+      }}
+      scrollEventThrottle={16}
+    >
+      {sortedRoutines.map((routine) => {
+        const resolvedSlots = resolveRoutineSlots(
+          routine,
+          timers,
+          liftingWorkouts
+        );
+        const nextSlot = resolvedSlots[0];
+        const nextWorkoutName = nextSlot
+          ? nextSlot.workoutType === "timer"
+            ? nextSlot.timer?.name
+            : nextSlot.liftingWorkout?.name
+          : undefined;
+        const slotCount = resolvedSlots.length;
+
+        return (
+          <TouchableOpacity
+            key={routine.id}
+            testID={`routine-card-${routine.id}`}
+            style={styles.card}
+            activeOpacity={0.8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onPressRoutine(routine);
+            }}
+          >
+            <View style={styles.cardRow}>
+              <View style={styles.cardMeta}>
+                <Text style={styles.cardTitle} numberOfLines={1}>
+                  {routine.name}
+                </Text>
+
+                {nextWorkoutName ? (
+                  <View style={styles.nextUpRow}>
+                    <View
+                      style={[
+                        styles.nextUpTypeDot,
+                        nextSlot.workoutType === "lifting"
+                          ? styles.liftingDot
+                          : styles.timerDot,
+                      ]}
+                    />
+                    <Text
+                      testID={`routine-next-up-${routine.id}`}
+                      style={styles.nextUpText}
+                      numberOfLines={1}
+                    >
+                      {t("routines.nextUpPrefix", { name: nextWorkoutName })}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.noWorkoutsText}>
+                    {t("routines.noAvailableWorkouts")}
+                  </Text>
+                )}
+
+                <View style={styles.badgeRow}>
+                  <View style={styles.badge}>
+                    <Ionicons
+                      name="repeat"
+                      size={12}
+                      color={Colors.textScale.secondary}
+                    />
+                    <Text style={styles.badgeText}>
+                      {slotCount === 1
+                        ? t("routines.workoutCountSingular")
+                        : t("routines.workoutCount", { count: slotCount })}
+                    </Text>
+                  </View>
+
+                  <View style={styles.badge}>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={12}
+                      color={Colors.textScale.secondary}
+                    />
+                    <Text style={styles.badgeText}>
+                      {formatLastPerformed(routine.lastPerformedAt)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {nextSlot && (
+                <TouchableOpacity
+                  testID={`btn-play-routine-${routine.id}`}
+                  accessibilityLabel={t("routines.startNext")}
+                  style={[
+                    styles.playButton,
+                    nextSlot.workoutType === "lifting" &&
+                      styles.liftingPlayButton,
+                  ]}
+                  activeOpacity={0.75}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    onStartNextSlot(routine, nextSlot);
+                  }}
+                >
+                  <Ionicons name="play" size={20} color={Colors.white} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrollView: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 0,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  emptyTitle: {
+    fontSize: FontSize.lg,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.heading,
+    marginTop: Spacing.md,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
+    marginTop: Spacing.xs,
+    textAlign: "center",
+    lineHeight: FontSize.lineHeight.sm,
+  },
+  card: {
+    backgroundColor: Colors.surface.card,
+    borderRadius: RADIUS.md,
+    marginHorizontal: Spacing.md,
+    marginBottom: Spacing.cardGap,
+    padding: Spacing.md,
+    ...SHADOWS.card,
+  },
+  cardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  cardMeta: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: FontSize.base,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+  },
+  nextUpRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.xs,
+    gap: 6,
+  },
+  nextUpTypeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: RADIUS.full,
+  },
+  liftingDot: {
+    backgroundColor: Colors.primaryDark,
+  },
+  timerDot: {
+    backgroundColor: Colors.primary,
+  },
+  nextUpText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.primary,
+  },
+  noWorkoutsText: {
+    marginTop: Spacing.xs,
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.muted,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
+    marginTop: Spacing.sm,
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.surface.screen,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+  },
+  badgeText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.textScale.secondary,
+  },
+  playButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  liftingPlayButton: {
+    backgroundColor: Colors.primaryDark,
+  },
+});

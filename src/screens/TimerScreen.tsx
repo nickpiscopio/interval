@@ -39,7 +39,7 @@ export default function TimerScreen({
 }: RootStackScreenProps<"Timer">) {
   useWorkoutSessionGuard(true);
   const { showAlert, hideAlert } = useAlert();
-  const { timer } = route.params;
+  const { timer, routineId, routineSlotId } = route.params;
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
   const insets = useSafeAreaInsets();
@@ -296,6 +296,8 @@ export default function TimerScreen({
             performedSeconds,
             completedIntervals,
             qualifiesForCredit,
+            ...(routineId ? { routineId } : {}),
+            ...(routineSlotId ? { routineSlotId } : {}),
           });
         } else {
           jumpToInterval(nextIdx);

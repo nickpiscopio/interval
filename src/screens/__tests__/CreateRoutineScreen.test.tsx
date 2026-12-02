@@ -1,0 +1,178 @@
+import React from "react";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+import CreateRoutineScreen from "../CreateRoutineScreen";
+import { AlertProvider } from "../../context/AlertContext";
+import { Timer } from "../../model/Timer";
+import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Routine } from "../../model/Routine";
+import { saveLiftingWorkouts } from "../../services/liftingService";
+import { getRoutines, upsertRoutine } from "../../services/routineService";
+import * as analyticsService from "../../services/analyticsService";
+
+const sampleTimer: Timer = {
+  id: "timer_1",
+  name: "HIIT Blast",
+  rounds: 3,
+  intervals: [{ id: "i1", name: "Sprint", duration: 30, color: "#1A6CCC" }],
+  createdAt: 1000,
+};
+
+const sampleLifting: LiftingWorkout = {
+  id: "lift_1",
+  name: "Push Day",
+  createdAt: 1000,
+  updatedAt: 1000,
+  exercises: [
+    {
+      id: "ex1",
+      name: "Bench Press",
+      usedBand: false,
+      sets: [{ id: "s1", reps: 8, weightLbs: 135 }],
+    },
+  ],
+};
+
+const renderScreen = (props: any) =>
+  render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AlertProvider>
+        <CreateRoutineScreen {...props} />
+      </AlertProvider>
+    </GestureHandlerRootView>
+  );
+
+describe("CreateRoutineScreen", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([sampleTimer]));
+    await saveLiftingWorkouts([sampleLifting]);
+  });
+
+  it("validates missing name and empty slots before saving", async () => {
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, getByText } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    fireEvent.press(getByTestId("primary-button-surface"));
+    await waitFor(() => {
+      expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+    });
+    fireEvent.press(getByText("OK"));
+
+    fireEvent.changeText(getByTestId("input-routine-name"), "Hybrid Split");
+    fireEvent.press(getByTestId("primary-button-surface"));
+    await waitFor(() => {
+      expect(
+        getByText("Please add at least one workout to your routine.")
+      ).toBeTruthy();
+    });
+    expect(mockNav.goBack).not.toHaveBeenCalled();
+  });
+
+  it("creates a routine with mixed Timers, Weight Lifting Workouts, and duplicate slots, and logs routine_created", async () => {
+    const logEventSpy = jest.spyOn(analyticsService, "logEvent");
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    fireEvent.changeText(getByTestId("input-routine-name"), "Push HIIT Push");
+
+    // Add Push Day (1st time)
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
+    fireEvent.press(getByTestId("pick-lifting-lift_1"));
+
+    // Add HIIT Blast
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
+    fireEvent.press(getByTestId("pick-timer-timer_1"));
+
+    // Add Push Day (2nd time - duplicate)
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
+    fireEvent.press(getByTestId("pick-lifting-lift_1"));
+
+    fireEvent.press(getByTestId("primary-button-surface"));
+
+    await waitFor(() => {
+      expect(mockNav.goBack).toHaveBeenCalled();
+    });
+
+    const saved = await getRoutines();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].name).toBe("Push HIIT Push");
+    expect(saved[0].headIndex).toBe(0);
+    expect(saved[0].slots).toHaveLength(3);
+    expect(saved[0].slots.map((s) => s.workoutId)).toEqual([
+      "lift_1",
+      "timer_1",
+      "lift_1",
+    ]);
+    // Each duplicate slot has a distinct slotId
+    expect(saved[0].slots[0].slotId).not.toBe(saved[0].slots[2].slotId);
+
+    expect(logEventSpy).toHaveBeenCalledWith("routine_created", {
+      mode: "create",
+      slot_count: 3,
+      timer_count: 1,
+      lifting_count: 2,
+    });
+  });
+
+  it("edits an existing routine in rotated order, allows removing a slot, resets headIndex to 0, and supports deletion", async () => {
+    const existing: Routine = {
+      id: "r_edit",
+      name: "Old Split",
+      createdAt: 1000,
+      lastPerformedAt: 2000,
+      headIndex: 1, // timer_1 is currently at head
+      slots: [
+        { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+    await upsertRoutine(existing);
+
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, getByText } = renderScreen({
+      navigation: mockNav,
+      route: { params: { routine: existing } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-slot_b")).toBeTruthy();
+      expect(getByTestId("routine-slot-row-slot_a")).toBeTruthy();
+    });
+
+    // Remove slot_a, rename, save
+    fireEvent.press(getByTestId("btn-remove-slot-slot_a"));
+    fireEvent.changeText(getByTestId("input-routine-name"), "Updated Split");
+    fireEvent.press(getByTestId("primary-button-surface"));
+
+    await waitFor(() => expect(mockNav.goBack).toHaveBeenCalled());
+
+    const afterSave = await getRoutines();
+    expect(afterSave).toHaveLength(1);
+    expect(afterSave[0].name).toBe("Updated Split");
+    expect(afterSave[0].headIndex).toBe(0);
+    expect(afterSave[0].slots.map((s) => s.slotId)).toEqual(["slot_b"]);
+
+    // Delete routine
+    fireEvent.press(getByTestId("btn-delete-routine"));
+    await waitFor(() => expect(getByText("Delete")).toBeTruthy());
+    fireEvent.press(getByText("Delete"));
+
+    await waitFor(async () => {
+      expect(await getRoutines()).toEqual([]);
+      expect(mockNav.navigate).toHaveBeenCalledWith("Root");
+    });
+  });
+});

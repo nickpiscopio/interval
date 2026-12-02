@@ -25,6 +25,7 @@ import ReorderableList, {
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
+import { ResolvedRoutineSlot, Routine } from "../model/Routine";
 import { INTERVAL_COLORS, normalizeInterval } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import {
@@ -36,6 +37,10 @@ import {
   saveLiftingWorkouts,
   saveUnifiedWorkoutOrder,
 } from "../services/liftingService";
+import {
+  cleanupDeletedWorkoutsFromRoutines,
+  getRoutines,
+} from "../services/routineService";
 import { DEFAULT_AI_TIMERS } from "../constants/defaultTimers";
 import { buildPreWorkoutShareMessage } from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
@@ -46,6 +51,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getUserStats, recordShare } from "../services/badgeService";
 import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
+import { RoutinesTabView } from "../components/RoutinesTabView";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
 import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
@@ -58,7 +64,6 @@ import { RootTabScreen, trackRootTabScreen } from "../navigation/screenTracking"
 
 const STORAGE_KEY = "@hiit_timers";
 const INITIALIZED_KEY = "@hiit_initialized";
-const ROUTINES_STORAGE_KEY = "@interval_routines";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
 const PRIMARY_FAB_SIZE = 56;
@@ -85,18 +90,6 @@ const TAB_SCREEN_NAME: Record<RootTab, RootTabScreen> = {
   library: "ExerciseLibrary",
 };
 
-function hasPersistedRoutines(raw: string | null): boolean {
-  if (!raw) {
-    return false;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0;
-  } catch {
-    return false;
-  }
-}
-
 export default function SelectTimerScreen({
   navigation,
 }: RootStackScreenProps<"Root">) {
@@ -104,6 +97,7 @@ export default function SelectTimerScreen({
   const [activeTab, setActiveTab] = useState<RootTab>("workouts");
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
   const [unifiedWorkouts, setUnifiedWorkouts] = useState<UnifiedWorkoutItem[]>(
     []
   );
@@ -154,12 +148,29 @@ export default function SelectTimerScreen({
 
   function handleCreateRoutine() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    showAlert({
-      title: t("selectTimer.routineComingSoonTitle"),
-      message: t("selectTimer.routineComingSoonMessage"),
-      icon: "info",
-      buttons: [{ text: t("common.ok") }],
-    });
+    navigation.navigate("CreateRoutine");
+  }
+
+  function handleStartNextRoutineSlot(
+    routine: Routine,
+    nextSlot: ResolvedRoutineSlot
+  ) {
+    if (nextSlot.workoutType === "timer" && nextSlot.timer) {
+      navigation.navigate("Timer", {
+        timer: nextSlot.timer,
+        routineId: routine.id,
+        routineSlotId: nextSlot.slot.slotId,
+      });
+    } else if (
+      nextSlot.workoutType === "lifting" &&
+      nextSlot.liftingWorkout
+    ) {
+      navigation.navigate("LiftingWorkout", {
+        workout: nextSlot.liftingWorkout,
+        routineId: routine.id,
+        routineSlotId: nextSlot.slot.slotId,
+      });
+    }
   }
 
   useEffect(() => {
@@ -206,18 +217,19 @@ export default function SelectTimerScreen({
       }
       setTimers(loadedTimers);
 
-      const [loadedLifting, savedOrder] = await Promise.all([
+      const [loadedLifting, savedOrder, loadedRoutines] = await Promise.all([
         getLiftingWorkouts(),
         getUnifiedWorkoutOrder(),
+        getRoutines(),
       ]);
       setLiftingWorkouts(loadedLifting);
+      setRoutines(loadedRoutines);
       setUnifiedWorkouts(
         mergeUnifiedWorkouts(loadedTimers, loadedLifting, savedOrder)
       );
 
       if (isInitial) {
-        const routinesRaw = await AsyncStorage.getItem(ROUTINES_STORAGE_KEY);
-        if (!userSelectedTabRef.current && hasPersistedRoutines(routinesRaw)) {
+        if (!userSelectedTabRef.current && loadedRoutines.length > 0) {
           activeTabProgress.value = TAB_INDEX.routines;
           setActiveTab("routines");
           trackRootTabScreen("Routines");
@@ -426,6 +438,13 @@ export default function SelectTimerScreen({
               }
               if (deletedLiftingIds.length > 0) {
                 await deleteLiftingWorkouts(deletedLiftingIds);
+              }
+              if (deletedTimerIds.length > 0 || deletedLiftingIds.length > 0) {
+                const cleanedRoutines = await cleanupDeletedWorkoutsFromRoutines(
+                  deletedTimerIds,
+                  deletedLiftingIds
+                );
+                setRoutines(cleanedRoutines);
               }
               await saveUnifiedWorkoutOrder(
                 remainingUnified.map((item) => ({
@@ -697,17 +716,20 @@ export default function SelectTimerScreen({
       <StatusBar style="dark" />
 
       {activeTab === "routines" ? (
-        <View
-          testID="routines-tab-placeholder"
-          style={[
-            styles.emptyContainer,
-            { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
-          ]}
-        >
-          <Ionicons name="time-outline" size={64} color={Colors.textScale.muted} />
-          <Text style={styles.emptyTitle}>{t("selectTimer.routinesEmptyTitle")}</Text>
-          <Text style={styles.emptySubtitle}>{t("selectTimer.routinesEmptySubtitle")}</Text>
-        </View>
+        <RoutinesTabView
+          routines={routines}
+          timers={timers}
+          liftingWorkouts={liftingWorkouts}
+          headerHeight={headerHeight}
+          bottomDockOffset={bottomDockOffset}
+          onPressRoutine={(routine) =>
+            navigation.navigate("RoutineDetail", { routineId: routine.id })
+          }
+          onStartNextSlot={handleStartNextRoutineSlot}
+          onScrollChange={(scrolled) =>
+            setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev))
+          }
+        />
       ) : activeTab === "workouts" ? (
         loading ? (
           <View style={styles.loadingContainer}>
@@ -808,7 +830,9 @@ export default function SelectTimerScreen({
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
         style={[
           styles.header,
-          isScrolled && activeTab === "workouts" ? styles.headerScrolled : styles.headerUnscrolled,
+          isScrolled && (activeTab === "workouts" || activeTab === "routines")
+            ? styles.headerScrolled
+            : styles.headerUnscrolled,
           { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
         ]}
       >
@@ -950,7 +974,7 @@ export default function SelectTimerScreen({
         )}
       </View>
 
-      {isScrolled && activeTab === "workouts" && (
+      {isScrolled && (activeTab === "workouts" || activeTab === "routines") && (
         <LinearGradient
           colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
           style={[

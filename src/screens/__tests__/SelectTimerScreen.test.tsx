@@ -79,15 +79,12 @@ describe("SelectTimerScreen", () => {
 
     // Switch to Routines tab
     fireEvent.press(getByTestId("tab-routines"));
-    expect(getByTestId("routines-tab-placeholder")).toBeTruthy();
+    expect(getByTestId("routines-empty-state")).toBeTruthy();
     expect(getByTestId("btn-add-routine")).toBeTruthy();
     expect(queryByTestId("btn-add-workout")).toBeNull();
 
     fireEvent.press(getByTestId("btn-add-routine"));
-    await waitFor(() => {
-      expect(getByText("Create Routine")).toBeTruthy();
-    });
-    fireEvent.press(getByText("OK"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateRoutine");
 
     // Switch to Analytics tab: no FAB
     fireEvent.press(getByTestId("tab-analytics"));
@@ -114,7 +111,8 @@ describe("SelectTimerScreen", () => {
 
     await waitFor(() => {
       expect(getByText("Routines")).toBeTruthy();
-      expect(getByTestId("routines-tab-placeholder")).toBeTruthy();
+      expect(getByTestId("routines-list")).toBeTruthy();
+      expect(getByTestId("routine-card-r1")).toBeTruthy();
       expect(getByTestId("btn-add-routine")).toBeTruthy();
     }, { timeout: 3500 });
 
