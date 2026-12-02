@@ -36,6 +36,8 @@ export type ScreenName =
   | "CreateTimer"
   | "CreateLiftingWorkout"
   | "LiftingWorkout"
+  | "CreateRoutine"
+  | "RoutineDetail"
   | "Timer"
   | "GenerateTimer"
   | "Completion"
@@ -140,6 +142,12 @@ export interface AnalyticsEventMap {
     total_volume_lbs: number;
     duration_seconds: number;
     from_routine: boolean;
+  };
+  routine_created: {
+    mode: "create" | "edit";
+    slot_count: number;
+    timer_count: number;
+    lifting_count: number;
   };
 }
 

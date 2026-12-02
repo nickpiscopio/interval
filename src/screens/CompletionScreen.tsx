@@ -25,6 +25,7 @@ import {
   buildPostWorkoutShareMessage,
 } from "../utils/timerSharing";
 import { recordWorkoutCompletion, recordShare, getUserStats } from "../services/badgeService";
+import { recordRoutineSlotCompletion } from "../services/routineService";
 import {
   consumeDeferredBadgeUnlocks,
   runWithSuppressedInstantAlerts,
@@ -53,6 +54,8 @@ export default function CompletionScreen({
     performedSeconds,
     completedIntervals,
     qualifiesForCredit = true,
+    routineId,
+    routineSlotId,
   } = route.params;
 
   const [newlyUnlockedBadges, setNewlyUnlockedBadges] = useState<Badge[]>([]);
@@ -111,6 +114,10 @@ export default function CompletionScreen({
 
     async function processCompletion() {
       try {
+        if (routineId && routineSlotId) {
+          await recordRoutineSlotCompletion(routineId, routineSlotId);
+        }
+
         const deferredBadges = consumeDeferredBadgeUnlocks();
 
         if (!qualifiesForCredit) {
