@@ -173,7 +173,7 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
       return <Text>Controls</Text>;
     }
 
-    const { getByText, queryByTestId } = render(
+    const { getByText, getByTestId, queryByTestId } = render(
       <AchievementAlertProvider>
         <Controls />
       </AchievementAlertProvider>
