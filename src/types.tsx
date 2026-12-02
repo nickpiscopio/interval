@@ -5,6 +5,7 @@
 
 import { StackScreenProps } from "@react-navigation/stack";
 import { Timer } from "./model/Timer";
+import { LiftingSessionLog, LiftingWorkout } from "./model/LiftingWorkout";
 
 declare global {
   namespace ReactNavigation {
@@ -16,6 +17,13 @@ export type RootStackParamList = {
   Root: undefined;
   AddWorkoutChooser: undefined;
   CreateTimer: { timer?: Timer } | undefined;
+  CreateLiftingWorkout: { workout?: LiftingWorkout } | undefined;
+  LiftingWorkout: {
+    workout: LiftingWorkout;
+    routineId?: string;
+    routineSlotId?: string;
+    onComplete?: (session: LiftingSessionLog) => void;
+  };
   Timer: { timer: Timer };
   GenerateTimer: undefined;
   Completion: {

@@ -1,0 +1,150 @@
+import React from "react";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import SelectTimerScreen from "../SelectTimerScreen";
+import { AlertProvider } from "../../context/AlertContext";
+import { PreferencesProvider } from "../../context/PreferencesContext";
+import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
+import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Timer } from "../../model/Timer";
+
+const SAMPLE_TIMER: Timer = {
+  id: "timer_hiit_1",
+  name: "Tabata Sprint",
+  rounds: 4,
+  intervals: [{ id: "i1", name: "Sprint", duration: 20, color: "#1ACC6C" }],
+  createdAt: 1700000000000,
+};
+
+const SAMPLE_LIFTING: LiftingWorkout = {
+  id: "lift_push_1",
+  name: "Push Strength",
+  createdAt: 1700000000000,
+  updatedAt: 1700000000000,
+  exercises: [
+    {
+      id: "ex_1",
+      name: "Barbell Bench Press",
+      usedBand: false,
+      sets: [
+        { id: "s1", reps: 8, weightLbs: 135 },
+        { id: "s2", reps: 8, weightLbs: 145 },
+      ],
+    },
+    {
+      id: "ex_2",
+      name: "Overhead Press",
+      usedBand: false,
+      sets: [{ id: "s3", reps: 10, weightLbs: 95 }],
+    },
+  ],
+};
+
+function renderSelectTimerScreen() {
+  const mockNavigation: any = {
+    navigate: jest.fn(),
+    goBack: jest.fn(),
+  };
+
+  const utils = render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <PreferencesProvider>
+        <AlertProvider>
+          <SelectTimerScreen
+            navigation={mockNavigation}
+            route={{ key: "Root", name: "Root" } as any}
+          />
+        </AlertProvider>
+      </PreferencesProvider>
+    </GestureHandlerRootView>
+  );
+
+  return { ...utils, mockNavigation };
+}
+
+describe("SelectTimerScreen unified Workouts list", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+    await AsyncStorage.setItem("@hiit_initialized", "true");
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([SAMPLE_TIMER]));
+    await saveLiftingWorkouts([SAMPLE_LIFTING]);
+    jest.clearAllMocks();
+  });
+
+  it("displays both Timers and Weight Lifting Workouts together with clear visual distinction and navigation", async () => {
+    const { getByTestId, getByText, mockNavigation } =
+      renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("timer-card-timer_hiit_1")).toBeTruthy();
+        expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    expect(getByText("Tabata Sprint")).toBeTruthy();
+    expect(getByText("Push Strength")).toBeTruthy();
+    expect(getByText("Weight Lifting")).toBeTruthy();
+    expect(getByText("2 exercises")).toBeTruthy();
+    expect(getByText("3 sets")).toBeTruthy();
+
+    // Tapping lifting card edits the workout
+    fireEvent.press(getByTestId("lifting-card-lift_push_1"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      "CreateLiftingWorkout",
+      { workout: expect.objectContaining({ id: "lift_push_1" }) }
+    );
+
+    // Tapping lifting play button launches the session logger
+    fireEvent.press(getByTestId("btn-play-lifting-lift_push_1"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+      workout: expect.objectContaining({ id: "lift_push_1" }),
+    });
+  });
+
+  it("supports Contextual Selection & batch deletion for Weight Lifting Workouts and hides share button for non-timer selection", async () => {
+    const { getByTestId, queryByTestId, getByText } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    // Long-press lifting card enters selection mode
+    fireEvent(getByTestId("lifting-card-lift_push_1"), "longPress");
+
+    await waitFor(() => {
+      expect(getByText("1 Selected")).toBeTruthy();
+    });
+
+    // Share button should NOT show when a lifting workout is selected
+    expect(queryByTestId("btn-header-share")).toBeNull();
+
+    // Enter reorder mode and exit cleanly
+    fireEvent.press(getByTestId("btn-header-reorder"));
+    await waitFor(() => {
+      expect(getByTestId("drag-handle-lifting-lift_push_1")).toBeTruthy();
+    });
+    fireEvent.press(getByTestId("btn-header-done-reorder"));
+
+    // Select lifting workout again and delete
+    fireEvent(getByTestId("lifting-card-lift_push_1"), "longPress");
+    fireEvent.press(getByTestId("btn-header-delete"));
+
+    await waitFor(() => {
+      expect(getByText("Delete")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Delete"));
+
+    await waitFor(async () => {
+      expect(queryByTestId("lifting-card-lift_push_1")).toBeNull();
+      expect(getByTestId("timer-card-timer_hiit_1")).toBeTruthy();
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+  });
+});

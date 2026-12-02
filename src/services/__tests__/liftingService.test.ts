@@ -1,0 +1,283 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  BAND_COLORS,
+  BAND_COLOR_HEX,
+  LiftingWorkout,
+  LiftingSessionLog,
+  calculateExerciseVolumeLbs,
+  calculateSessionVolumeLbs,
+  isValidBandColor,
+} from "../../model/LiftingWorkout";
+import {
+  LIFTING_WORKOUTS_STORAGE_KEY,
+  LIFTING_SESSIONS_STORAGE_KEY,
+  UNIFIED_WORKOUT_ORDER_STORAGE_KEY,
+  getLiftingWorkouts,
+  saveLiftingWorkouts,
+  getLiftingWorkoutById,
+  upsertLiftingWorkout,
+  deleteLiftingWorkouts,
+  getLiftingSessions,
+  getLiftingSessionsForWorkout,
+  appendLiftingSession,
+  completeLiftingSession,
+  getUnifiedWorkoutOrder,
+  saveUnifiedWorkoutOrder,
+  mergeUnifiedWorkouts,
+} from "../liftingService";
+import { Timer } from "../../model/Timer";
+
+function makeWorkout(overrides: Partial<LiftingWorkout> = {}): LiftingWorkout {
+  return {
+    id: "lift_1",
+    name: "Upper Push",
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+    exercises: [
+      {
+        id: "ex_1",
+        exerciseId: "barbell_bench_press",
+        name: "Barbell Bench Press",
+        notes: "Pause on chest",
+        usedBand: false,
+        sets: [
+          { id: "s1", reps: 8, weightLbs: 135 },
+          { id: "s2", reps: 8, weightLbs: 155 },
+        ],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function makeTimer(id: string, name: string): Timer {
+  return {
+    id,
+    name,
+    rounds: 3,
+    intervals: [{ id: "i1", name: "Work", duration: 30, color: "#1ACC6C" }],
+    createdAt: 1700000000000,
+  };
+}
+
+describe("LiftingWorkout model helpers", () => {
+  it("defines the 6 standard resistance band colors with hex swatches", () => {
+    expect(BAND_COLORS).toEqual([
+      "yellow",
+      "red",
+      "green",
+      "blue",
+      "black",
+      "purple",
+    ]);
+    for (const color of BAND_COLORS) {
+      expect(BAND_COLOR_HEX[color]).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      expect(isValidBandColor(color)).toBe(true);
+    }
+    expect(isValidBandColor("orange")).toBe(false);
+    expect(isValidBandColor(undefined)).toBe(false);
+  });
+
+  it("calculates exercise and session volume in lbs across completed sets only", () => {
+    const sets = [
+      { id: "s1", reps: 10, weightLbs: 100, completed: true },
+      { id: "s2", reps: 8, weightLbs: 120, completed: true },
+      { id: "s3", reps: 8, weightLbs: 120, completed: false },
+    ];
+    expect(calculateExerciseVolumeLbs(sets)).toBe(10 * 100 + 8 * 120);
+
+    expect(
+      calculateSessionVolumeLbs([
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          usedBand: false,
+          sets,
+        },
+        {
+          id: "ex_2",
+          name: "Band Pull-Apart",
+          usedBand: true,
+          bandColor: "red",
+          sets: [{ id: "s4", reps: 15, weightLbs: 0, completed: true }],
+        },
+      ])
+    ).toBe(1960);
+  });
+});
+
+describe("liftingService persistence", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+  });
+
+  it("returns empty arrays when storage is empty or corrupted", async () => {
+    expect(await getLiftingWorkouts()).toEqual([]);
+    expect(await getLiftingSessions()).toEqual([]);
+    expect(await getUnifiedWorkoutOrder()).toEqual([]);
+
+    await AsyncStorage.setItem(LIFTING_WORKOUTS_STORAGE_KEY, "{not-json");
+    await AsyncStorage.setItem(LIFTING_SESSIONS_STORAGE_KEY, "null");
+    await AsyncStorage.setItem(UNIFIED_WORKOUT_ORDER_STORAGE_KEY, "invalid");
+
+    expect(await getLiftingWorkouts()).toEqual([]);
+    expect(await getLiftingSessions()).toEqual([]);
+    expect(await getUnifiedWorkoutOrder()).toEqual([]);
+  });
+
+  it("upserts, fetches by id, and deletes lifting workout templates", async () => {
+    const w1 = makeWorkout({ id: "lift_1", name: "Push Day" });
+    const w2 = makeWorkout({ id: "lift_2", name: "Pull Day" });
+
+    await upsertLiftingWorkout(w1);
+    await upsertLiftingWorkout(w2);
+
+    const stored = await getLiftingWorkouts();
+    expect(stored).toHaveLength(2);
+    expect((await getLiftingWorkoutById("lift_2"))?.name).toBe("Pull Day");
+
+    // Update existing template in place
+    await upsertLiftingWorkout({ ...w1, name: "Push Day v2" });
+    const updated = await getLiftingWorkouts();
+    expect(updated).toHaveLength(2);
+    expect(updated[0].name).toBe("Push Day v2");
+
+    // Delete one template
+    const afterDelete = await deleteLiftingWorkouts(["lift_1"]);
+    expect(afterDelete).toHaveLength(1);
+    expect(afterDelete[0].id).toBe("lift_2");
+  });
+
+  it("appends timestamped session logs and filters by workoutId", async () => {
+    const session1: LiftingSessionLog = {
+      id: "sess_1",
+      workoutId: "lift_1",
+      workoutName: "Push Day",
+      completedAt: 1700001000000,
+      durationSeconds: 1800,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          usedBand: false,
+          sets: [{ id: "s1", reps: 10, weightLbs: 135, completed: true }],
+        },
+      ],
+      totalVolumeLbs: 1350,
+    };
+    const session2: LiftingSessionLog = {
+      ...session1,
+      id: "sess_2",
+      workoutId: "lift_2",
+      workoutName: "Pull Day",
+      completedAt: 1700002000000,
+    };
+
+    await appendLiftingSession(session1);
+    await appendLiftingSession(session2);
+
+    const all = await getLiftingSessions();
+    expect(all).toHaveLength(2);
+
+    const onlyLift1 = await getLiftingSessionsForWorkout("lift_1");
+    expect(onlyLift1).toHaveLength(1);
+    expect(onlyLift1[0].id).toBe("sess_1");
+  });
+
+  it("completeLiftingSession appends session with totalVolumeLbs and updates template last-performed values", async () => {
+    const template = makeWorkout({
+      id: "lift_push",
+      name: "Push",
+      exercises: [
+        {
+          id: "ex_1",
+          exerciseId: "barbell_bench_press",
+          name: "Bench Press",
+          notes: "Old note",
+          usedBand: false,
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135 },
+            { id: "s2", reps: 8, weightLbs: 135 },
+          ],
+        },
+      ],
+    });
+    await saveLiftingWorkouts([template]);
+
+    const completedAt = 1700050000000;
+    const { session, updatedWorkout } = await completeLiftingSession({
+      workoutId: "lift_push",
+      workoutName: "Push",
+      routineId: "routine_1",
+      routineSlotId: "slot_2",
+      completedAt,
+      durationSeconds: 2400,
+      exercises: [
+        {
+          id: "ex_1",
+          exerciseId: "barbell_bench_press",
+          name: "Bench Press",
+          notes: "Felt strong, add 5 lbs next time",
+          usedBand: true,
+          bandColor: "purple",
+          sets: [
+            { id: "s1", reps: 10, weightLbs: 145, completed: true },
+            { id: "s2", reps: 9, weightLbs: 145, completed: true },
+            { id: "s3", reps: 8, weightLbs: 145, completed: false },
+          ],
+        },
+      ],
+    });
+
+    // Session log persisted with exact volume of completed sets only: (10 + 9) * 145 = 2755
+    expect(session.totalVolumeLbs).toBe(2755);
+    expect(session.routineId).toBe("routine_1");
+    expect(session.routineSlotId).toBe("slot_2");
+    expect(session.completedAt).toBe(completedAt);
+
+    const sessions = await getLiftingSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].totalVolumeLbs).toBe(2755);
+
+    // Template updated with lastPerformedAt and new sets/notes/band settings
+    expect(updatedWorkout?.lastPerformedAt).toBe(completedAt);
+    expect(updatedWorkout?.exercises[0].notes).toBe(
+      "Felt strong, add 5 lbs next time"
+    );
+    expect(updatedWorkout?.exercises[0].usedBand).toBe(true);
+    expect(updatedWorkout?.exercises[0].bandColor).toBe("purple");
+    expect(updatedWorkout?.exercises[0].sets).toEqual([
+      { id: "s1", reps: 10, weightLbs: 145 },
+      { id: "s2", reps: 9, weightLbs: 145 },
+      { id: "s3", reps: 8, weightLbs: 145 },
+    ]);
+
+    const reloaded = await getLiftingWorkoutById("lift_push");
+    expect(reloaded?.lastPerformedAt).toBe(completedAt);
+  });
+
+  it("merges timers and lifting workouts respecting saved unified order and appending new items", async () => {
+    const timers = [makeTimer("t1", "HIIT 1"), makeTimer("t2", "HIIT 2")];
+    const workouts = [
+      makeWorkout({ id: "l1", name: "Lift 1" }),
+      makeWorkout({ id: "l2", name: "Lift 2" }),
+    ];
+
+    const savedOrder = [
+      { type: "lifting" as const, id: "l2" },
+      { type: "timer" as const, id: "t1" },
+      { type: "timer" as const, id: "stale_deleted" },
+    ];
+    await saveUnifiedWorkoutOrder(savedOrder);
+    const loadedOrder = await getUnifiedWorkoutOrder();
+
+    const merged = mergeUnifiedWorkouts(timers, workouts, loadedOrder);
+    expect(merged.map((item) => item.key)).toEqual([
+      "lifting:l2",
+      "timer:t1",
+      "timer:t2",
+      "lifting:l1",
+    ]);
+  });
+});

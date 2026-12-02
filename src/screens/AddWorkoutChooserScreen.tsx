@@ -42,12 +42,7 @@ export default function AddWorkoutChooserScreen({
 
   function handleCreateLifting() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    showAlert({
-      title: t("addWorkoutChooser.comingSoonTitle"),
-      message: t("addWorkoutChooser.comingSoonMessage"),
-      icon: "info",
-      buttons: [{ text: t("common.ok") }],
-    });
+    navigation.navigate("CreateLiftingWorkout");
   }
 
   function handleCreateTimer() {
