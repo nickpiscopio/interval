@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 
 import CreateRoutineScreen from "../CreateRoutineScreen";
 import { AlertProvider } from "../../context/AlertContext";
@@ -256,5 +257,48 @@ describe("CreateRoutineScreen", () => {
       },
     });
     expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
+  });
+
+  it("emits routine_deleted analytics event at the Firebase SDK seam when deleting a routine", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const existing: Routine = {
+        id: "r_del",
+        name: "Private Routine Title",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+          { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId, getByText } = renderScreen({
+        navigation: mockNav,
+        route: { params: { routine: existing } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("btn-delete-routine")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-delete-routine"));
+      await waitFor(() => expect(getByText("Delete")).toBeTruthy());
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_deleted",
+          { slot_count: 2 }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

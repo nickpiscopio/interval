@@ -1,5 +1,6 @@
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { DeloadPromptModal } from "../DeloadPromptModal";
 
 describe("DeloadPromptModal", () => {
@@ -84,5 +85,55 @@ describe("DeloadPromptModal", () => {
 
     fireEvent.press(getByTestId("deload-dismiss-btn"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("emits deload_prompt_dismissed with matching source for inactivity and manual modes", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const { getByTestId, rerender } = render(
+        <DeloadPromptModal
+          visible={true}
+          mode="inactivity"
+          daysInactive={10}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      fireEvent.press(getByTestId("deload-dismiss-btn"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_prompt_dismissed",
+          { source: "inactivity_prompt" }
+        );
+      });
+
+      rerender(
+        <DeloadPromptModal
+          visible={true}
+          mode="manual"
+          weightUnit="kg"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      fireEvent.press(getByTestId("deload-dismiss-btn"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_prompt_dismissed",
+          { source: "manual" }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });
