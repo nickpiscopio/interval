@@ -24,6 +24,7 @@ import { Exercise } from "../model/Exercise";
 import { Spacer } from "./Spacer";
 import { BottomSheetFrame } from "./BottomSheetFrame";
 import { ExercisePickerView } from "./ExercisePickerView";
+import { SelectableChip } from "./SelectableChip";
 import { recordNonFatalError } from "../services/crashlyticsService";
 import { t } from "../i18n";
 import {
@@ -385,20 +386,13 @@ export function EditIntervalModal({
             ].map((sound) => {
               const isSelected = resolveSoundId(interval.sound) === sound.id;
               return (
-                <TouchableOpacity
+                <SelectableChip
                   key={sound.id}
                   testID={`sound-pill-${sound.id}`}
+                  label={sound.label}
+                  selected={isSelected}
                   onPress={() => handleSelectSound(sound.id)}
-                  style={[styles.soundPill, isSelected && styles.soundPillSelected]}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    testID={`sound-pill-text-${sound.id}`}
-                    style={[styles.soundPillText, isSelected && styles.soundPillTextSelected]}
-                  >
-                    {sound.label}
-                  </Text>
-                </TouchableOpacity>
+                />
               );
             })}
           </View>
@@ -485,7 +479,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   libraryPickerIcon: {
-    transform: [{ translateY: -1 }, { translateX: -1 }],
+    transform: [{ translateY: 0 }, { translateX: -1 }],
   },
   libraryPickerBtnText: {
     fontSize: FontSize.xs,
@@ -538,32 +532,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
     marginBottom: Spacing.lg,
-  },
-  soundPill: {
-    minHeight: TOUCH_TARGET.min,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.full,
-    borderWidth: 1.5,
-    borderColor: Colors.borderInput,
-    backgroundColor: Colors.surface.card,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  soundPillSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface.tintActive,
-  },
-  soundPillText: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Medium",
-    color: Colors.textScale.primary,
-    textAlign: "center",
-  },
-  soundPillTextSelected: {
-    color: Colors.primary,
-    fontFamily: "Poppins-Bold",
   },
   intervalActions: {
     flexDirection: "row",

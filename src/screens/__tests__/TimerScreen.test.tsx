@@ -89,7 +89,7 @@ describe("TimerScreen", () => {
       popToTop: jest.fn(),
     };
 
-    const { getByText, getByTestId, queryByText } = render(
+    const { getByText, getByTestId, getByRole, queryByText } = render(
       <AlertProvider>
         <TimerScreen
           navigation={mockNavigation}
@@ -99,6 +99,10 @@ describe("TimerScreen", () => {
     );
 
     expect(queryByText("close")).toBeNull();
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Quick HIIT");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
 
     const backBtn = getByTestId("timer-back-button");
     expect(within(backBtn).getByText("arrow-back")).toBeTruthy();

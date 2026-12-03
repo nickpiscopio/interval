@@ -18,6 +18,7 @@ import {
   DELOAD_PERCENT_OPTIONS,
   DeloadPercent,
 } from "../services/deloadService";
+import { PrimaryButton } from "./PrimaryButton";
 import { t } from "../i18n";
 
 export interface DeloadPromptModalProps {
@@ -155,21 +156,12 @@ export function DeloadPromptModal({
 
           <Text style={styles.roundingHint}>{roundingHint}</Text>
 
-          <Pressable
+          <PrimaryButton
             testID="deload-apply-btn"
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.primaryButton,
-              {
-                backgroundColor: pressed ? Colors.primaryDark : Colors.primary,
-              },
-            ]}
+            title={t("deload.applyButton", { percent: selectedPercent })}
             onPress={handleApply}
-          >
-            <Text style={styles.primaryButtonText}>
-              {t("deload.applyButton", { percent: selectedPercent })}
-            </Text>
-          </Pressable>
+            style={styles.primaryButtonWrap}
+          />
 
           <TouchableOpacity
             testID="deload-dismiss-btn"
@@ -282,19 +274,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.md,
   },
-  primaryButton: {
+  primaryButtonWrap: {
     width: "100%",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
-  },
-  primaryButtonText: {
-    fontSize: FontSize.base,
-    fontFamily: FONT_FAMILY.bold,
-    color: Colors.textScale.inverse,
   },
   secondaryButton: {
     width: "100%",

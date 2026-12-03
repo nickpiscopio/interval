@@ -37,6 +37,8 @@ import {
 } from "../utils/weightUnits";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { SetResistanceRow } from "../components/SetResistanceRow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -381,30 +383,10 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-        ]}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back")}
-          activeOpacity={0.6}
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-          {isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
-        </Text>
-        <View style={styles.headerRightPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -623,21 +605,11 @@ export default function CreateLiftingWorkoutScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
-          <Pressable
+          <PrimaryButton
             testID="save-lifting-workout-btn"
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveButton,
-              {
-                backgroundColor: pressed ? Colors.primaryDark : Colors.primary,
-              },
-            ]}
+            title={t("lifting.saveWorkout")}
             onPress={handleSave}
-          >
-            <Text style={styles.saveButtonText}>
-              {t("lifting.saveWorkout")}
-            </Text>
-          </Pressable>
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -664,31 +636,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    maxWidth: "70%",
-    textAlign: "center",
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
   },
   scrollContent: {
     paddingTop: Spacing.sm,

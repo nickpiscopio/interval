@@ -28,6 +28,7 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
 import { logEvent } from "../services/analyticsService";
@@ -583,22 +584,10 @@ export default function CreateTimerScreen({
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}>
-            <TouchableOpacity
-              testID="header-back-button"
-              accessibilityLabel={t("common.back", { defaultValue: "Back" })}
-              activeOpacity={0.6}
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.textScale.primary} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-              {headerTitle}
-            </Text>
-            <View style={styles.headerRightPlaceholder} />
-          </View>
+          <ScreenHeader
+            title={headerTitle}
+            onBack={() => navigation.goBack()}
+          />
         )}
 
         {/* Header Banner */}
@@ -619,7 +608,12 @@ export default function CreateTimerScreen({
               onPress={addInterval}
               activeOpacity={0.7}
             >
-              <Ionicons name="add-circle" size={18} color={Colors.primary} />
+              <Ionicons
+                name="add-circle"
+                size={18}
+                color={Colors.primary}
+                style={styles.addIntervalIcon}
+              />
               <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
             </TouchableOpacity>
           )}
@@ -794,16 +788,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginLeft: -10,
   },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontWeight: "700",
-    color: Colors.textScale.primary,
-    maxWidth: "70%",
-    textAlign: "center",
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
-  },
   reorderHeaderTitle: {
     fontSize: FontSize.lg,
     lineHeight: FontSize.lineHeight.lg,
@@ -870,6 +854,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+  },
+  addIntervalIcon: {
+    transform: [{ translateY: -1 }],
   },
   addIntervalLinkText: {
     fontSize: FontSize.sm,

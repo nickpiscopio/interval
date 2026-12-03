@@ -61,6 +61,8 @@ import { buildBadgeShareMessage } from "../utils/timerSharing";
 import BadgeMedal from "../components/BadgeMedal";
 import { BandColorPicker } from "../components/BandColorPicker";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -606,21 +608,12 @@ export default function LiftingWorkoutScreen({
             </View>
           )}
 
-          <Pressable
+          <PrimaryButton
             testID="lifting-completion-done-btn"
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.primaryButton,
-              {
-                backgroundColor: pressed ? Colors.primaryDark : Colors.primary,
-              },
-            ]}
+            title={t("lifting.doneButton")}
             onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.primaryButtonText}>
-              {t("lifting.doneButton")}
-            </Text>
-          </Pressable>
+            style={styles.fullWidthButton}
+          />
         </ScrollView>
 
         {activeModalBadge && (
@@ -678,26 +671,15 @@ export default function LiftingWorkoutScreen({
                   {activeModalBadge.description}
                 </Text>
 
-                <Pressable
+                <PrimaryButton
                   testID="lifting-badge-modal-share-btn"
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.modalShareBtn,
-                    {
-                      backgroundColor: pressed
-                        ? Colors.primaryDark
-                        : Colors.primary,
-                    },
-                  ]}
+                  title={t("completion.shareBadge")}
+                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
                   onPress={() => {
                     void handleShareBadge(activeModalBadge);
                   }}
-                >
-                  <Ionicons name="share-social" size={20} color={Colors.white} />
-                  <Text style={styles.modalShareText}>
-                    {t("completion.shareBadge")}
-                  </Text>
-                </Pressable>
+                  style={styles.modalShareBtnWrap}
+                />
 
                 <TouchableOpacity
                   testID="lifting-badge-modal-close-btn"
@@ -720,57 +702,32 @@ export default function LiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-        ]}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back")}
-          activeOpacity={0.6}
-          onPress={handleBackPress}
-          style={styles.backButton}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text
-            style={styles.headerTitle}
-            numberOfLines={1}
-            ellipsizeMode="tail"
+      <ScreenHeader
+        title={workout.name}
+        subtitle={t("lifting.sessionProgress", {
+          completed: completedSetCount,
+          total: totalSetCount,
+        })}
+        onBack={handleBackPress}
+        rightAction={
+          <TouchableOpacity
+            testID="lifting-manual-deload-btn"
+            accessibilityRole="button"
+            accessibilityLabel={t("deload.manualButton")}
+            activeOpacity={0.7}
+            style={styles.deloadHeaderBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowManualDeloadModal(true);
+            }}
           >
-            {workout.name}
-          </Text>
-          <Text style={styles.headerProgress}>
-            {t("lifting.sessionProgress", {
-              completed: completedSetCount,
-              total: totalSetCount,
-            })}
-          </Text>
-        </View>
-        <TouchableOpacity
-          testID="lifting-manual-deload-btn"
-          accessibilityRole="button"
-          accessibilityLabel={t("deload.manualButton")}
-          activeOpacity={0.7}
-          style={styles.deloadHeaderBtn}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowManualDeloadModal(true);
-          }}
-        >
-          <Ionicons name="trending-down" size={16} color={Colors.primary} />
-          <Text style={styles.deloadHeaderBtnText}>
-            {t("deload.manualButton")}
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <Ionicons name="trending-down" size={16} color={Colors.primary} />
+            <Text style={styles.deloadHeaderBtnText}>
+              {t("deload.manualButton")}
+            </Text>
+          </TouchableOpacity>
+        }
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -1046,22 +1003,12 @@ export default function LiftingWorkoutScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
-          <Pressable
+          <PrimaryButton
             testID="finish-lifting-workout-btn"
-            accessibilityRole="button"
-            disabled={isSaving}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              {
-                backgroundColor: pressed ? Colors.primaryDark : Colors.primary,
-              },
-            ]}
+            title={t("lifting.finishWorkout")}
             onPress={handleFinishPress}
-          >
-            <Text style={styles.primaryButtonText}>
-              {t("lifting.finishWorkout")}
-            </Text>
-          </Pressable>
+            disabled={isSaving}
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -1086,36 +1033,8 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: Spacing.sm,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-  },
-  headerProgress: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.secondary,
+  fullWidthButton: {
+    width: "100%",
   },
   deloadHeaderBtn: {
     flexDirection: "row",
@@ -1513,24 +1432,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
-  modalShareBtn: {
+  modalShareBtnWrap: {
     width: "100%",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.min,
     marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  modalShareText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
   modalContinueBtn: {
     width: "100%",
