@@ -183,13 +183,17 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
                 />
               </View>
 
-              <Text style={styles.modalBadgeName}>{activeBadge.name}</Text>
+              <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                {activeBadge.name}
+              </Text>
               <Text style={styles.modalBadgeTagline}>{activeBadge.tagline}</Text>
               <Text style={styles.modalBadgeDesc}>{activeBadge.description}</Text>
 
               <View style={styles.modalActions}>
                 <Pressable
                   testID="instant-achievement-share-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("awards.shareBadge")}
                   style={({ pressed }) => [
                     styles.modalShareBtn,
                     { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
@@ -202,6 +206,12 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
 
                 <Pressable
                   testID="instant-achievement-dismiss-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    remainingCount > 0
+                      ? t("awards.instantUnlockNext", { remaining: remainingCount })
+                      : t("common.done")
+                  }
                   style={({ pressed }) => [
                     styles.modalDismissBtn,
                     {

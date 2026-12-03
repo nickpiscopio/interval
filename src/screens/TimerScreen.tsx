@@ -587,6 +587,7 @@ export default function TimerScreen({
         <View style={[styles.detailsContainer, isLandscape && styles.landscapeInnerPadding]}>
           <Text
             testID="hero-interval-name"
+            accessibilityLiveRegion="polite"
             style={styles.intervalName}
             numberOfLines={isLandscape ? 2 : undefined}
             adjustsFontSizeToFit={isLandscape}
@@ -595,6 +596,7 @@ export default function TimerScreen({
           </Text>
           <Text
             testID="hero-countdown"
+            maxFontSizeMultiplier={1.4}
             style={[styles.countdown, isLandscape && styles.countdownLandscape]}
           >
             {`${durationLeft}s`}
@@ -614,6 +616,12 @@ export default function TimerScreen({
 
           <TouchableOpacity
             testID="timer-play-pause-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              isPaused
+                ? t("accessibility.resumeTimer")
+                : t("accessibility.pauseTimer")
+            }
             style={styles.controlBtn}
             onPress={togglePlayPause}
             activeOpacity={0.8}

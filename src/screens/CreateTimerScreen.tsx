@@ -500,6 +500,15 @@ export default function CreateTimerScreen({
       return (
         <TouchableOpacity
           testID={`interval-row-${item.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name}, ${formatSeconds(item.duration)}`}
+          accessibilityHint={
+            isReorderMode
+              ? t("accessibility.dragToReorderHint")
+              : canReorder
+                ? t("accessibility.longPressToReorderHint")
+                : undefined
+          }
           activeOpacity={0.8}
           onPress={() => {
             if (!isReorderMode) {
@@ -523,6 +532,11 @@ export default function CreateTimerScreen({
           {isReorderMode && (
             <TouchableOpacity
               testID={`interval-drag-handle-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={t("accessibility.reorderItemLabel", {
+                name: item.name,
+              })}
+              accessibilityHint={t("accessibility.dragToReorderHint")}
               onPressIn={drag}
               style={styles.intervalDragHandle}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -561,6 +575,7 @@ export default function CreateTimerScreen({
           >
             <TouchableOpacity
               testID="btn-close-reorder"
+              accessibilityRole="button"
               accessibilityLabel={t("common.cancel")}
               activeOpacity={0.6}
               onPress={exitReorderMode}
@@ -568,11 +583,18 @@ export default function CreateTimerScreen({
             >
               <Ionicons name="close" size={26} color={Colors.textScale.primary} />
             </TouchableOpacity>
-            <Text style={styles.reorderHeaderTitle} numberOfLines={1} ellipsizeMode="tail">
+            <Text
+              accessibilityRole="header"
+              style={styles.reorderHeaderTitle}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {t("createTimer.reorderTitle")}
             </Text>
             <TouchableOpacity
               testID="btn-done-reorder"
+              accessibilityRole="button"
+              accessibilityLabel={t("createTimer.doneReorder")}
               style={styles.doneReorderButton}
               activeOpacity={0.7}
               onPress={() => {
@@ -604,6 +626,8 @@ export default function CreateTimerScreen({
           {!isReorderMode && (
             <TouchableOpacity
               testID="btn-add-interval"
+              accessibilityRole="button"
+              accessibilityLabel={t("createTimer.addInterval")}
               style={styles.addIntervalLink}
               onPress={addInterval}
               activeOpacity={0.7}
@@ -674,6 +698,7 @@ export default function CreateTimerScreen({
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>{t("createTimer.timerNameLabel")}</Text>
               <TextInput
+                accessibilityLabel={t("createTimer.timerNameLabel")}
                 style={styles.editorTextInput}
                 value={timerName}
                 onChangeText={setTimerName}
@@ -687,6 +712,9 @@ export default function CreateTimerScreen({
               <View testID="timer-rounds-control" style={styles.roundsControl}>
                 <TouchableOpacity
                   testID="btn-rounds-decrement"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.decreaseRounds")}
+                  accessibilityState={{ disabled: rounds <= 1 }}
                   onPress={() => setRounds(Math.max(1, rounds - 1))}
                   style={styles.roundButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -696,6 +724,8 @@ export default function CreateTimerScreen({
                 <Text style={styles.roundsValue}>{rounds}</Text>
                 <TouchableOpacity
                   testID="btn-rounds-increment"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.increaseRounds")}
                   onPress={() => setRounds(rounds + 1)}
                   style={styles.roundButton}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -711,6 +741,7 @@ export default function CreateTimerScreen({
             {editTimer && !isImportMode && (
               <TouchableOpacity
                 testID="btn-delete-timer"
+                accessibilityRole="button"
                 accessibilityLabel={t("common.delete")}
                 onPress={deleteTimer}
                 style={styles.deleteIconButton}
@@ -721,6 +752,7 @@ export default function CreateTimerScreen({
             <View style={styles.actionSpacer} />
             <TouchableOpacity
               testID="btn-save-timer"
+              accessibilityRole="button"
               accessibilityLabel={t("common.save")}
               onPress={saveTimer}
               style={styles.saveIconButton}
@@ -729,6 +761,7 @@ export default function CreateTimerScreen({
             </TouchableOpacity>
             <TouchableOpacity
               testID="btn-start-timer"
+              accessibilityRole="button"
               accessibilityLabel={t("common.play", { defaultValue: "Start" })}
               onPress={startTimer}
               style={styles.startIconButton}
@@ -803,7 +836,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",
-    minHeight: 36,
+    minHeight: TOUCH_TARGET.icon,
     marginTop: 1,
   },
   doneReorderText: {

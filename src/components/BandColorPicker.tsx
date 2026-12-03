@@ -37,6 +37,7 @@ export function BandColorPicker({
       <TouchableOpacity
         testID={toggleTestID}
         accessibilityRole="switch"
+        accessibilityLabel={t("lifting.fitnessBandLabel")}
         accessibilityState={{ checked: usedBand }}
         style={styles.bandToggleRow}
         activeOpacity={0.7}
@@ -68,7 +69,9 @@ export function BandColorPicker({
                   key={color}
                   testID={`${colorTestIDPrefix}-${color}`}
                   accessibilityRole="button"
+                  accessibilityLabel={t(`lifting.bandColors.${color}`)}
                   accessibilityState={{ selected }}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   style={[
                     styles.bandColorChip,
                     selected && styles.bandColorChipSelected,

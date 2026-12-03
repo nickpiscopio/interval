@@ -281,7 +281,9 @@ export default function GenerateLiftingWorkoutScreen({
                 style={styles.exerciseCard}
               >
                 <View style={styles.exerciseIndexBadge}>
-                  <Text style={styles.exerciseIndexText}>{index + 1}</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={styles.exerciseIndexText}>
+                    {index + 1}
+                  </Text>
                 </View>
                 <View style={styles.exerciseBody}>
                   <Text style={styles.exerciseName}>{exercise.name}</Text>
@@ -344,6 +346,8 @@ export default function GenerateLiftingWorkoutScreen({
 
             <TouchableOpacity
               testID="customize-generated-lifting-button"
+              accessibilityRole="button"
+              accessibilityLabel={t("generateLifting.customizeButton")}
               style={styles.customizeButton}
               activeOpacity={0.85}
               onPress={handleCustomizeWorkout}

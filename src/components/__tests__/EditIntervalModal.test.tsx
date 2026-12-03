@@ -782,6 +782,22 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(queryByTestId("exercise-detail-header")).toBeNull();
     expect(queryByTestId("exercise-library-sheet-header")).toBeNull();
   });
+
+  it("declares header role, button roles, labels, and color selection states", () => {
+    const { getByRole, getByTestId, getByLabelText } = renderSheet();
+
+    expect(getByRole("header").props.children).toBe("Edit Interval");
+    expect(getByTestId("edit-interval-done-btn").props.accessibilityRole).toBe("button");
+    expect(getByTestId("edit-interval-library-btn").props.accessibilityRole).toBe("button");
+    expect(getByTestId("edit-interval-delete-btn").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Delete")).toBeTruthy();
+    expect(getByTestId("edit-interval-duplicate-btn").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Duplicate interval")).toBeTruthy();
+
+    const selectedColor = getByLabelText("Select color #3B82F6");
+    expect(selectedColor.props.accessibilityRole).toBe("button");
+    expect(selectedColor.props.accessibilityState).toEqual({ selected: true });
+  });
 });
 
 

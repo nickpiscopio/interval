@@ -9,12 +9,16 @@ export function ImageButton({
   backgroundColor,
   onPress,
   style,
+  accessibilityLabel,
+  accessibilityHint,
 }: {
   intervalImage: IntervalImage;
   gradientColors?: string[];
   backgroundColor?: string;
   onPress: Function;
   style?: ViewStyle | ViewStyle[];
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
   function onPressHandler() {
     onPress();
@@ -28,7 +32,12 @@ export function ImageButton({
 
   return (
     <View style={style}>
-      <Pressable onPress={onPressHandler}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        onPress={onPressHandler}
+      >
         {({ pressed }) => (
           <View
             style={[

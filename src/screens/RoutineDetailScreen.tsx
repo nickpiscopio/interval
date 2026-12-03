@@ -112,6 +112,7 @@ export default function RoutineDetailScreen({
           routine ? (
             <TouchableOpacity
               testID="btn-edit-routine"
+              accessibilityRole="button"
               accessibilityLabel={t("routines.editTitle")}
               style={styles.editButton}
               onPress={() => {
@@ -186,6 +187,8 @@ export default function RoutineDetailScreen({
               <TouchableOpacity
                 key={resolved.slot.slotId}
                 testID={`routine-detail-slot-${resolved.slot.slotId}`}
+                accessibilityRole="button"
+                accessibilityLabel={title}
                 style={styles.slotCard}
                 activeOpacity={0.8}
                 onPress={() => handleLaunchSlot(resolved)}
@@ -198,6 +201,7 @@ export default function RoutineDetailScreen({
                     ]}
                   >
                     <Text
+                      maxFontSizeMultiplier={1.3}
                       style={[
                         styles.positionText,
                         isUpNext && styles.upNextPositionText,
@@ -250,6 +254,7 @@ export default function RoutineDetailScreen({
 
                   <TouchableOpacity
                     testID={`btn-start-slot-${resolved.slot.slotId}`}
+                    accessibilityRole="button"
                     accessibilityLabel={t("routines.startSlot")}
                     style={[
                       styles.startIconButton,

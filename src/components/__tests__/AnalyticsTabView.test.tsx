@@ -255,4 +255,18 @@ describe("AnalyticsTabView", () => {
     expect(inactivePillStyle.borderRadius).toBe(RADIUS.md);
     expect(inactivePillStyle.backgroundColor).toBe(Colors.neutralAction.surface);
   });
+
+  it("meets accessibility roles, labels, selection states, and 44px touch targets on range pills and actions", async () => {
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const activeRange = await findByTestId("analytics-range-3M");
+    expect(activeRange.props.accessibilityRole).toBe("button");
+    expect(activeRange.props.accessibilityLabel).toBe("3M");
+    expect(activeRange.props.accessibilityState).toEqual({ selected: true });
+    expect(StyleSheet.flatten(activeRange.props.style).minHeight).toBeGreaterThanOrEqual(44);
+
+    expect(getByTestId("btn-open-log-weight").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-empty-start-lifting").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-empty-log-body-weight").props.accessibilityRole).toBe("button");
+  });
 });

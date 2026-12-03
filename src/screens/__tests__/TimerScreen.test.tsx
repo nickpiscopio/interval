@@ -814,4 +814,32 @@ describe("TimerScreen", () => {
     expect(isWorkoutSessionActive()).toBe(false);
     resetAchievementAlertState();
   });
+
+  it("announces interval transitions via polite live region and exposes accessible play/pause and timeline semantics", () => {
+    const { getByTestId, getByLabelText } = render(
+      <AlertProvider>
+        <TimerScreen
+          navigation={{ goBack: jest.fn(), replace: jest.fn() } as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      </AlertProvider>
+    );
+
+    const intervalName = getByTestId("hero-interval-name");
+    expect(intervalName.props.accessibilityLiveRegion).toBe("polite");
+
+    const countdown = getByTestId("hero-countdown");
+    expect(countdown.props.maxFontSizeMultiplier).toBe(1.4);
+
+    const playPauseBtn = getByLabelText("Pause timer");
+    expect(playPauseBtn.props.accessibilityRole).toBe("button");
+
+    fireEvent.press(playPauseBtn);
+    expect(getByLabelText("Resume timer").props.accessibilityRole).toBe("button");
+
+    const firstRow = getByTestId("interval-timeline-row-0");
+    expect(firstRow.props.accessibilityRole).toBe("button");
+    expect(firstRow.props.accessibilityLabel).toBe("Jumping Jacks, 2 sec");
+    expect(firstRow.props.accessibilityState).toEqual({ selected: true });
+  });
 });

@@ -35,6 +35,7 @@ export function Input({
         <View style={styles.inputContainer}>
           {prefix && <Text style={styles.prefix}>{prefix}</Text>}
           <TextInput
+            accessibilityLabel={title}
             style={[
               styles.input,
               { textAlign: leftAlignText ? "left" : "right" },

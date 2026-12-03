@@ -64,6 +64,7 @@ export default function AddWorkoutChooserScreen({
 
         <TouchableOpacity
           testID="chooser-generate-lifting"
+          accessibilityRole="button"
           accessibilityLabel={t("addWorkoutChooser.generateLiftingTitle")}
           style={styles.card}
           activeOpacity={0.85}
@@ -94,6 +95,7 @@ export default function AddWorkoutChooserScreen({
 
         <TouchableOpacity
           testID="chooser-generate-hiit"
+          accessibilityRole="button"
           accessibilityLabel={t("addWorkoutChooser.generateHiitTitle")}
           style={styles.card}
           activeOpacity={0.85}
@@ -124,6 +126,7 @@ export default function AddWorkoutChooserScreen({
 
         <TouchableOpacity
           testID="chooser-create-lifting"
+          accessibilityRole="button"
           accessibilityLabel={t("addWorkoutChooser.createLiftingTitle")}
           style={styles.card}
           activeOpacity={0.85}
@@ -149,6 +152,7 @@ export default function AddWorkoutChooserScreen({
 
         <TouchableOpacity
           testID="chooser-create-timer"
+          accessibilityRole="button"
           accessibilityLabel={t("addWorkoutChooser.createTimerTitle")}
           style={styles.card}
           activeOpacity={0.85}

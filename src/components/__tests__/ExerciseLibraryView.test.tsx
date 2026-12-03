@@ -689,4 +689,44 @@ describe("ExerciseLibraryView Component", () => {
     expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
     expect(titleStyle.color).toBe(Colors.textScale.heading);
   });
+
+  it("exposes accessible filter pills, sheet header, clear search button, and exercise cards", () => {
+    const { getByRole, getByTestId, getByPlaceholderText } = render(
+      <ExerciseLibraryView
+        onBack={jest.fn()}
+        onClose={jest.fn()}
+        onSelect={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    expect(getByTestId("exercise-picker-back-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("exercise-picker-close-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+
+    const allCategoryPill = getByTestId("category-filter-pill-all");
+    expect(allCategoryPill.props.accessibilityRole).toBe("button");
+    expect(allCategoryPill.props.accessibilityState).toEqual({ selected: true });
+
+    const allEquipmentPill = getByTestId("equipment-filter-pill-all");
+    expect(allEquipmentPill.props.accessibilityRole).toBe("button");
+    expect(allEquipmentPill.props.accessibilityState).toEqual({ selected: true });
+
+    fireEvent.changeText(
+      getByPlaceholderText("Search exercises..."),
+      "bench"
+    );
+    const clearBtn = getByTestId("clear-search-btn");
+    expect(clearBtn.props.accessibilityRole).toBe("button");
+    expect(clearBtn.props.accessibilityLabel).toBe("Clear search");
+
+    const card = getByTestId("exercise-card-barbell_bench_press");
+    expect(card.props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-quick-add-barbell_bench_press").props.accessibilityRole).toBe(
+      "button"
+    );
+  });
 });

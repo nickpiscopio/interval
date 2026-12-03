@@ -1,0 +1,222 @@
+import React from "react";
+import { render, fireEvent } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import AddWorkoutChooserScreen from "../screens/AddWorkoutChooserScreen";
+import NotFoundScreen from "../screens/NotFoundScreen";
+import { CustomAlertModal } from "../components/CustomAlertModal";
+import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
+import { BandColorPicker } from "../components/BandColorPicker";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { ImageButton } from "../components/ImageButton";
+import { Input } from "../components/Input";
+import { AchievementAlertProvider, useAchievementAlert } from "../context/AchievementAlertContext";
+import { BADGE_CATALOG } from "../constants/badges";
+import { IntervalImage } from "../enum/IntervalImage";
+
+const safeAreaMetrics = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 44, left: 0, right: 0, bottom: 34 },
+};
+
+function renderWithSafeArea(ui: React.ReactElement) {
+  return render(
+    <SafeAreaProvider initialMetrics={safeAreaMetrics}>{ui}</SafeAreaProvider>
+  );
+}
+
+describe("App-Wide Accessibility Baseline Compliance", () => {
+  it("AddWorkoutChooserScreen exposes header and button roles on all chooser cards", () => {
+    const { getByRole, getByTestId } = renderWithSafeArea(
+      <AddWorkoutChooserScreen
+        navigation={{ navigate: jest.fn(), goBack: jest.fn() } as any}
+        route={{} as any}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    expect(getByTestId("chooser-generate-lifting").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("chooser-generate-hiit").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("chooser-create-lifting").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("chooser-create-timer").props.accessibilityRole).toBe(
+      "button"
+    );
+  });
+
+  it("NotFoundScreen exposes header and home navigation button role", () => {
+    const { getByRole } = renderWithSafeArea(
+      <NotFoundScreen
+        navigation={{ replace: jest.fn() } as any}
+        route={{} as any}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    expect(getByRole("button")).toBeTruthy();
+  });
+
+  it("CustomAlertModal exposes header role and button roles for actions", () => {
+    const { getByRole, getByLabelText } = renderWithSafeArea(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Confirm Delete",
+          message: "Are you sure?",
+          buttons: [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header").props.children).toBe("Confirm Delete");
+    expect(getByLabelText("Cancel").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Delete").props.accessibilityRole).toBe("button");
+  });
+
+  it("DeloadPromptModal exposes header role, labeled radio options, and labeled dismiss button", () => {
+    const { getByRole, getByLabelText, getByTestId } = renderWithSafeArea(
+      <DeloadPromptModal
+        visible={true}
+        mode="manual"
+        weightUnit="lbs"
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    const tenPct = getByLabelText("-10%");
+    expect(tenPct.props.accessibilityRole).toBe("radio");
+    expect(tenPct.props.accessibilityState).toEqual({ selected: true });
+    expect(getByTestId("deload-dismiss-btn").props.accessibilityLabel).toBe(
+      "Cancel"
+    );
+  });
+
+  it("LegalDisclaimerModal exposes header role and close button semantics when visible and hides header when closed", () => {
+    const { getByRole, getByTestId, queryByRole, rerender } = renderWithSafeArea(
+      <LegalDisclaimerModal
+        visible={true}
+        mode="review"
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    const closeBtn = getByTestId("legal-modal-close-btn");
+    expect(closeBtn.props.accessibilityRole).toBe("button");
+    expect(closeBtn.props.accessibilityLabel).toBe("Close");
+
+    rerender(
+      <SafeAreaProvider initialMetrics={safeAreaMetrics}>
+        <LegalDisclaimerModal
+          visible={false}
+          mode="review"
+          onClose={jest.fn()}
+        />
+      </SafeAreaProvider>
+    );
+    expect(queryByRole("header")).toBeNull();
+  });
+
+  it("BandColorPicker exposes switch label and color chip labels", () => {
+    const { getByTestId } = render(
+      <BandColorPicker
+        usedBand={true}
+        bandColor="red"
+        onToggleBand={jest.fn()}
+        onSelectColor={jest.fn()}
+        toggleTestID="band-toggle"
+        colorTestIDPrefix="band-color"
+      />
+    );
+
+    const toggle = getByTestId("band-toggle");
+    expect(toggle.props.accessibilityRole).toBe("switch");
+    expect(toggle.props.accessibilityLabel).toBeTruthy();
+    expect(toggle.props.accessibilityState).toEqual({ checked: true });
+
+    const redChip = getByTestId("band-color-red");
+    expect(redChip.props.accessibilityRole).toBe("button");
+    expect(redChip.props.accessibilityLabel).toBe("Red");
+    expect(redChip.props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("ErrorBoundary fallback exposes header role and retry button", () => {
+    const consoleErrorSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const ThrowingChild = () => {
+      throw new Error("Boom");
+    };
+
+    try {
+      const { getByRole, getByTestId } = render(
+        <ErrorBoundary>
+          <ThrowingChild />
+        </ErrorBoundary>
+      );
+
+      expect(getByRole("header")).toBeTruthy();
+      expect(getByTestId("error-boundary-retry-button").props.accessibilityRole).toBe(
+        "button"
+      );
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it("ImageButton and Input expose accessible button and input labels", () => {
+    const { getByRole, getByLabelText } = render(
+      <>
+        <ImageButton
+          intervalImage={IntervalImage.PLAY}
+          accessibilityLabel="Play interval"
+          onPress={jest.fn()}
+        />
+        <Input title="Workout Title" />
+      </>
+    );
+
+    expect(getByRole("button").props.accessibilityLabel).toBe("Play interval");
+    expect(getByLabelText("Workout Title")).toBeTruthy();
+  });
+
+  it("AchievementAlertProvider modal exposes header role and button roles on share and dismiss", () => {
+    const Trigger = () => {
+      const { showBadges } = useAchievementAlert();
+      return (
+        <ImageButton
+          intervalImage={IntervalImage.PLAY}
+          accessibilityLabel="Trigger badge"
+          onPress={() => showBadges([BADGE_CATALOG[0]])}
+        />
+      );
+    };
+
+    const { getByLabelText, getByRole, getByTestId } = renderWithSafeArea(
+      <AchievementAlertProvider>
+        <Trigger />
+      </AchievementAlertProvider>
+    );
+
+    fireEvent.press(getByLabelText("Trigger badge"));
+    expect(getByRole("header")).toBeTruthy();
+    expect(getByTestId("instant-achievement-share-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(
+      getByTestId("instant-achievement-dismiss-btn").props.accessibilityRole
+    ).toBe("button");
+  });
+});

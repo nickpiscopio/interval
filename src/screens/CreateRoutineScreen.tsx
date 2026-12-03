@@ -266,6 +266,11 @@ export default function CreateRoutineScreen({
         >
           <TouchableOpacity
             testID={`drag-handle-slot-${item.slotId}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("accessibility.reorderItemLabel", {
+              name: item.workoutName,
+            })}
+            accessibilityHint={t("accessibility.dragToReorderHint")}
             onPressIn={drag}
             style={styles.dragHandle}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -278,7 +283,9 @@ export default function CreateRoutineScreen({
           </TouchableOpacity>
 
           <View style={styles.slotOrderBadge}>
-            <Text style={styles.slotOrderText}>{index + 1}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.slotOrderText}>
+              {index + 1}
+            </Text>
           </View>
 
           <View style={styles.slotInfo}>
@@ -306,6 +313,7 @@ export default function CreateRoutineScreen({
 
           <TouchableOpacity
             testID={`btn-remove-slot-${item.slotId}`}
+            accessibilityRole="button"
             accessibilityLabel={t("routines.removeSlot")}
             style={styles.removeSlotButton}
             onPress={() => handleRemoveSlot(item.slotId)}
@@ -328,6 +336,7 @@ export default function CreateRoutineScreen({
         <Text style={styles.inputLabel}>{t("routines.nameLabel")}</Text>
         <TextInput
           testID="input-routine-name"
+          accessibilityLabel={t("routines.nameLabel")}
           style={styles.textInput}
           value={name}
           onChangeText={setName}
@@ -389,6 +398,8 @@ export default function CreateRoutineScreen({
         {isEditing && (
           <TouchableOpacity
             testID="btn-delete-routine"
+            accessibilityRole="button"
+            accessibilityLabel={t("routines.deleteRoutine")}
             style={styles.deleteButton}
             activeOpacity={0.8}
             onPress={handleDelete}
@@ -452,10 +463,15 @@ export default function CreateRoutineScreen({
         visible={isPickerVisible}
         onClose={handleClosePicker}
       >
+        {isPickerVisible && (
+        <>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>{t("routines.pickerTitle")}</Text>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
+            {t("routines.pickerTitle")}
+          </Text>
           <TouchableOpacity
             testID="btn-close-workout-picker"
+            accessibilityRole="button"
             accessibilityLabel={t("common.close")}
             style={styles.sheetCloseButton}
             onPress={handleClosePicker}
@@ -505,6 +521,8 @@ export default function CreateRoutineScreen({
                     <TouchableOpacity
                       key={`pick-lifting-${workout.id}`}
                       testID={`pick-lifting-${workout.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={workout.name}
                       style={styles.pickerRow}
                       activeOpacity={0.75}
                       onPress={() =>
@@ -540,6 +558,8 @@ export default function CreateRoutineScreen({
                     <TouchableOpacity
                       key={`pick-timer-${timer.id}`}
                       testID={`pick-timer-${timer.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={timer.name}
                       style={styles.pickerRow}
                       activeOpacity={0.75}
                       onPress={() => handleAddSlot("timer", timer.id, timer.name)}
@@ -565,6 +585,8 @@ export default function CreateRoutineScreen({
               )}
             </BottomSheetScrollView>
           </View>
+        )}
+        </>
         )}
       </BottomSheetFrame>
     </View>

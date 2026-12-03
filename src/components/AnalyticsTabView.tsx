@@ -322,6 +322,7 @@ export function AnalyticsTabView({
               key={range}
               testID={`analytics-range-${range}`}
               accessibilityRole="button"
+              accessibilityLabel={t(RANGE_LABEL_KEY[range])}
               accessibilityState={{ selected: isActive }}
               activeOpacity={0.75}
               style={[
@@ -387,6 +388,8 @@ export function AnalyticsTabView({
             </Text>
             <TouchableOpacity
               testID="btn-empty-start-lifting"
+              accessibilityRole="button"
+              accessibilityLabel={t("analytics.startLiftingCta")}
               style={styles.primaryCtaButton}
               activeOpacity={0.8}
               onPress={onStartLiftingWorkout}
@@ -404,6 +407,8 @@ export function AnalyticsTabView({
             </Text>
             <TouchableOpacity
               testID="btn-volume-show-all"
+              accessibilityRole="button"
+              accessibilityLabel={t("analytics.showAll")}
               style={styles.showAllButton}
               onPress={() => setSelectedRange("ALL")}
             >
@@ -474,6 +479,9 @@ export function AnalyticsTabView({
                   <TouchableOpacity
                     key={option.key}
                     testID={`analytics-exercise-chip-${option.key}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={option.name}
+                    accessibilityState={{ selected: isSelected }}
                     activeOpacity={0.75}
                     style={[
                       styles.exerciseChip,
@@ -512,6 +520,8 @@ export function AnalyticsTabView({
                 </Text>
                 <TouchableOpacity
                   testID="btn-exercise-show-all"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("analytics.showAll")}
                   style={styles.showAllButton}
                   onPress={() => setSelectedRange("ALL")}
                 >
@@ -554,6 +564,8 @@ export function AnalyticsTabView({
 
           <TouchableOpacity
             testID="btn-open-log-weight"
+            accessibilityRole="button"
+            accessibilityLabel={t("analytics.logWeight")}
             style={styles.inlineLogButton}
             activeOpacity={0.8}
             onPress={openCreateBodyWeightForm}
@@ -580,6 +592,9 @@ export function AnalyticsTabView({
                 </Text>
                 <TextInput
                   testID="input-body-weight"
+                  accessibilityLabel={t("analytics.weightInputLabel", {
+                    unit: weightUnit,
+                  })}
                   style={styles.textInput}
                   value={weightInput}
                   onChangeText={(text) => {
@@ -600,6 +615,9 @@ export function AnalyticsTabView({
                   </Text>
                   <TouchableOpacity
                     testID="btn-body-weight-today"
+                    accessibilityRole="button"
+                    accessibilityLabel={t("analytics.today")}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     onPress={() => {
                       setDateInput(formatLocalDateKey(new Date()));
                       if (formError) setFormError(null);
@@ -610,6 +628,7 @@ export function AnalyticsTabView({
                 </View>
                 <TextInput
                   testID="input-body-weight-date"
+                  accessibilityLabel={t("analytics.dateInputLabel")}
                   style={styles.textInput}
                   value={dateInput}
                   onChangeText={(text) => {
@@ -633,6 +652,9 @@ export function AnalyticsTabView({
             <View style={styles.formActionsRow}>
               <TouchableOpacity
                 testID="btn-cancel-body-weight"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.cancel")}
+                accessibilityState={{ disabled: isSavingEntry }}
                 style={styles.secondaryCtaButton}
                 activeOpacity={0.75}
                 onPress={closeBodyWeightForm}
@@ -645,6 +667,13 @@ export function AnalyticsTabView({
 
               <TouchableOpacity
                 testID="btn-save-body-weight"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  editingEntryId
+                    ? t("analytics.updateEntry")
+                    : t("analytics.saveEntry")
+                }
+                accessibilityState={{ disabled: isSavingEntry }}
                 style={[styles.primaryCtaButton, styles.formPrimaryButton]}
                 activeOpacity={0.8}
                 onPress={handleSaveBodyWeight}
@@ -677,6 +706,8 @@ export function AnalyticsTabView({
             {!isBodyWeightFormOpen && (
               <TouchableOpacity
                 testID="btn-empty-log-body-weight"
+                accessibilityRole="button"
+                accessibilityLabel={t("analytics.logBodyWeight")}
                 style={styles.primaryCtaButton}
                 activeOpacity={0.8}
                 onPress={openCreateBodyWeightForm}
@@ -700,6 +731,8 @@ export function AnalyticsTabView({
                 </Text>
                 <TouchableOpacity
                   testID="btn-body-weight-show-all"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("analytics.showAll")}
                   style={styles.showAllButton}
                   onPress={() => setSelectedRange("ALL")}
                 >
@@ -737,6 +770,7 @@ export function AnalyticsTabView({
                   <View style={styles.entryActions}>
                     <TouchableOpacity
                       testID={`btn-edit-body-weight-${entry.id}`}
+                      accessibilityRole="button"
                       accessibilityLabel={t("common.edit")}
                       style={styles.entryIconButton}
                       onPress={() => openEditBodyWeightForm(entry)}
@@ -750,6 +784,7 @@ export function AnalyticsTabView({
 
                     <TouchableOpacity
                       testID={`btn-delete-body-weight-${entry.id}`}
+                      accessibilityRole="button"
                       accessibilityLabel={t("common.delete")}
                       style={styles.entryIconButton}
                       onPress={() => handleDeleteBodyWeight(entry)}
@@ -796,7 +831,7 @@ const styles = StyleSheet.create({
   },
   rangePill: {
     flex: 1,
-    minHeight: 36,
+    minHeight: TOUCH_TARGET.icon,
     borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",

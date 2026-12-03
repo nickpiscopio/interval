@@ -834,6 +834,7 @@ export default function LiftingWorkoutScreen({
                     key={badge.id}
                     testID={`lifting-unlocked-badge-${badge.id}`}
                     accessibilityRole="button"
+                    accessibilityLabel={badge.name}
                     activeOpacity={0.8}
                     style={styles.badgeItem}
                     onPress={() => {
@@ -910,7 +911,7 @@ export default function LiftingWorkoutScreen({
                   />
                 </View>
 
-                <Text style={styles.modalBadgeName}>
+                <Text accessibilityRole="header" style={styles.modalBadgeName}>
                   {activeModalBadge.name}
                 </Text>
                 <Text style={styles.modalBadgeTagline}>
@@ -936,6 +937,7 @@ export default function LiftingWorkoutScreen({
                 <TouchableOpacity
                   testID="lifting-badge-modal-close-btn"
                   accessibilityRole="button"
+                  accessibilityLabel={t("common.ok")}
                   style={styles.modalContinueBtn}
                   activeOpacity={0.8}
                   onPress={() => setActiveModalBadge(null)}
@@ -1016,6 +1018,7 @@ export default function LiftingWorkoutScreen({
                   <TouchableOpacity
                     testID="deload-step-up-btn"
                     accessibilityRole="button"
+                    accessibilityLabel={t("deload.stepUpButton")}
                     activeOpacity={0.8}
                     style={styles.deloadPrimaryChip}
                     onPress={() => {
@@ -1030,6 +1033,7 @@ export default function LiftingWorkoutScreen({
                 <TouchableOpacity
                   testID="deload-restore-btn"
                   accessibilityRole="button"
+                  accessibilityLabel={t("deload.restoreOriginalButton")}
                   activeOpacity={0.8}
                   style={styles.deloadSecondaryChip}
                   onPress={() => {
@@ -1043,6 +1047,7 @@ export default function LiftingWorkoutScreen({
                 <TouchableOpacity
                   testID="deload-keep-current-btn"
                   accessibilityRole="button"
+                  accessibilityLabel={t("deload.keepCurrentButton")}
                   activeOpacity={0.8}
                   style={styles.deloadNeutralChip}
                   onPress={() => {
@@ -1192,6 +1197,7 @@ export default function LiftingWorkoutScreen({
                     <TouchableOpacity
                       testID={`session-add-set-${exIndex}`}
                       accessibilityRole="button"
+                      accessibilityLabel={t("lifting.addSet")}
                       style={styles.addSetBtn}
                       onPress={() => handleAddSet(exIndex)}
                     >

@@ -271,9 +271,16 @@ export function EditIntervalModal({
         >
           {/* Header Bar */}
           <View testID="edit-interval-header" style={styles.header}>
-            <Text testID="edit-interval-title" style={styles.title}>{t("createTimer.titleEdit")}</Text>
+            <Text
+              testID="edit-interval-title"
+              accessibilityRole="header"
+              style={styles.title}
+            >
+              {t("createTimer.titleEdit")}
+            </Text>
             <TouchableOpacity
               testID="edit-interval-done-btn"
+              accessibilityRole="button"
               accessibilityLabel={t("common.done", { defaultValue: "Done" })}
               onPress={handleDone}
               style={styles.doneIconButton}
@@ -297,9 +304,11 @@ export function EditIntervalModal({
                 </Text>
                 <TouchableOpacity
                   testID="edit-interval-library-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("exercisePicker.chooseExercise", { defaultValue: "Library" })}
                   style={styles.libraryPickerBtn}
                   onPress={handleOpenLibrary}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Ionicons
                     name="barbell-outline"
@@ -315,6 +324,7 @@ export function EditIntervalModal({
               <BottomSheetTextInput
                 key={`interval-name-${interval.id}-${nameInputKey}`}
                 testID="edit-interval-name-input"
+                accessibilityLabel={t("createTimer.intervalNameLabel")}
                 style={styles.editorTextInput}
                 defaultValue={nameInputDefault}
                 onChangeText={handleNameChange}
@@ -341,6 +351,7 @@ export function EditIntervalModal({
               </View>
               <BottomSheetTextInput
                 testID="edit-interval-duration-input"
+                accessibilityLabel={t("common.duration")}
                 style={styles.timeInput}
                 value={durationInputText}
                 onChangeText={handleDurationChange}
@@ -363,8 +374,14 @@ export function EditIntervalModal({
               return (
                 <TouchableOpacity
                   key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.intervalColorOption", {
+                    color,
+                  })}
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => onUpdate({ color })}
                   style={[styles.colorCircle, { backgroundColor: color }]}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   activeOpacity={0.8}
                 >
                   {isSelected && (
@@ -401,6 +418,8 @@ export function EditIntervalModal({
           <View testID="edit-interval-actions" style={styles.intervalActions}>
             <TouchableOpacity
               testID="edit-interval-delete-btn"
+              accessibilityRole="button"
+              accessibilityLabel={t("common.delete")}
               onPress={handleDelete}
               style={styles.deleteIconButton}
             >
@@ -409,6 +428,8 @@ export function EditIntervalModal({
             <Spacer />
             <TouchableOpacity
               testID="edit-interval-duplicate-btn"
+              accessibilityRole="button"
+              accessibilityLabel={t("accessibility.duplicateInterval")}
               onPress={onDuplicate}
               style={styles.duplicateIconButton}
             >

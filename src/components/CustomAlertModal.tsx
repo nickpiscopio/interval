@@ -241,7 +241,9 @@ export function CustomAlertModal({
               <View style={[styles.iconContainer, { backgroundColor: iconConfig.bgColor }]}>
                 <Ionicons name={iconConfig.name} size={32} color={iconConfig.color} />
               </View>
-              <Text style={styles.title}>{title}</Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                {title}
+              </Text>
             </View>
 
             {/* Scrollable Message Body */}
@@ -284,6 +286,8 @@ export function CustomAlertModal({
                 return (
                   <TouchableOpacity
                     key={`${btn.text}-${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={btn.text}
                     style={[
                       styles.baseButton,
                       btnStyle,

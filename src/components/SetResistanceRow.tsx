@@ -91,6 +91,7 @@ export function SetResistanceRow({
               : t("lifting.switchToBand", { set: setNumber })
           }
           accessibilityState={{ selected: isBand }}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           activeOpacity={0.7}
           style={[
             styles.modeToggleBtn,
@@ -173,6 +174,7 @@ export function SetResistanceRow({
               testID={removeButtonTestID}
               accessibilityRole="button"
               accessibilityLabel={t("lifting.removeSet")}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={styles.removeSetBtn}
               onPress={onRemove}
             >
@@ -197,6 +199,7 @@ export function SetResistanceRow({
                 accessibilityRole="button"
                 accessibilityLabel={t(`lifting.bandColors.${color}`)}
                 accessibilityState={{ selected }}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 activeOpacity={0.7}
                 style={[
                   styles.colorDotTouch,
