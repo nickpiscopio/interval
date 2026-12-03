@@ -405,6 +405,7 @@ export default function CreateLiftingWorkoutScreen({
             <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
             <TextInput
               testID="lifting-workout-name-input"
+              accessibilityLabel={t("lifting.workoutNameLabel")}
               style={styles.textInput}
               placeholder={t("lifting.workoutNamePlaceholder")}
               placeholderTextColor={Colors.textScale.muted}
@@ -444,6 +445,7 @@ export default function CreateLiftingWorkoutScreen({
                     </Text>
                     <TextInput
                       testID={`exercise-name-input-${exIndex}`}
+                      accessibilityLabel={t("lifting.exerciseNameLabel")}
                       style={styles.textInput}
                       placeholder={t("lifting.exerciseNamePlaceholder")}
                       placeholderTextColor={Colors.textScale.muted}
@@ -455,6 +457,7 @@ export default function CreateLiftingWorkoutScreen({
                   </View>
                   <TouchableOpacity
                     testID={`remove-exercise-btn-${exIndex}`}
+                    accessibilityRole="button"
                     accessibilityLabel={t("lifting.removeExercise")}
                     style={styles.removeExerciseBtn}
                     onPress={() => handleRemoveExercise(exIndex)}
@@ -527,6 +530,8 @@ export default function CreateLiftingWorkoutScreen({
 
                 <TouchableOpacity
                   testID={`btn-add-set-${exIndex}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("lifting.addSet")}
                   style={styles.addSetBtn}
                   onPress={() => handleAddSet(exIndex)}
                 >
@@ -545,6 +550,7 @@ export default function CreateLiftingWorkoutScreen({
                   </Text>
                   <TextInput
                     testID={`exercise-notes-input-${exIndex}`}
+                    accessibilityLabel={t("lifting.notesLabel")}
                     style={[styles.textInput, styles.notesInput]}
                     placeholder={t("lifting.notesPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
@@ -563,6 +569,8 @@ export default function CreateLiftingWorkoutScreen({
           <View style={styles.addActionsContainer}>
             <TouchableOpacity
               testID="btn-add-from-library"
+              accessibilityRole="button"
+              accessibilityLabel={t("lifting.addFromLibrary")}
               style={styles.secondaryActionBtn}
               activeOpacity={0.8}
               onPress={() => {
@@ -582,6 +590,8 @@ export default function CreateLiftingWorkoutScreen({
 
             <TouchableOpacity
               testID="btn-add-custom-exercise"
+              accessibilityRole="button"
+              accessibilityLabel={t("lifting.addCustomExercise")}
               style={styles.secondaryActionBtn}
               activeOpacity={0.8}
               onPress={handleAddCustomExercise}
@@ -620,10 +630,12 @@ export default function CreateLiftingWorkoutScreen({
         noPadding
         snapPoints={["90%"]}
       >
-        <ExercisePickerView
-          onBack={() => setShowExercisePicker(false)}
-          onSelect={handleSelectLibraryExercise}
-        />
+        {showExercisePicker && (
+          <ExercisePickerView
+            onBack={() => setShowExercisePicker(false)}
+            onSelect={handleSelectLibraryExercise}
+          />
+        )}
       </BottomSheetFrame>
     </View>
   );

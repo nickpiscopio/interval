@@ -1170,4 +1170,43 @@ describe("CreateTimerScreen", () => {
       { translateY: -1 },
     ]);
   });
+
+  it("declares accessible button roles, labels, and long-press/drag reorder hints", () => {
+    const timerWithTwo: Timer = {
+      id: "timer-a11y",
+      name: "HIIT Circuit",
+      rounds: 3,
+      createdAt: 123,
+      intervals: [
+        { id: "i1", name: "Work", duration: 30, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+
+    const { getByTestId, getByLabelText, getByRole } = renderCreateTimerScreen({
+      timer: timerWithTwo,
+    });
+
+    const row = getByTestId("interval-row-i1");
+    expect(row.props.accessibilityRole).toBe("button");
+    expect(row.props.accessibilityHint).toBe("Long press to reorder intervals");
+
+    expect(getByTestId("btn-add-interval").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Decrease rounds").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Increase rounds").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-delete-timer").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-save-timer").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-start-timer").props.accessibilityRole).toBe("button");
+
+    // Enter reorder mode via long-press
+    fireEvent(row, "longPress");
+    expect(getByRole("header").props.children).toBe("Reorder Intervals");
+    expect(getByTestId("btn-close-reorder").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-done-reorder").props.accessibilityRole).toBe("button");
+    const dragHandle = getByTestId("interval-drag-handle-i1");
+    expect(dragHandle.props.accessibilityRole).toBe("button");
+    expect(dragHandle.props.accessibilityHint).toBe(
+      "Press and drag to change order"
+    );
+  });
 });

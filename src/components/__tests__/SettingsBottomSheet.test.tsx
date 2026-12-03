@@ -159,6 +159,31 @@ describe("SettingsBottomSheet", () => {
     expect(onChangeWorkoutLayout).toHaveBeenCalledWith("expanded");
   });
 
+  it("exposes header role, close button role, radio labels, and legal row button semantics", () => {
+    const { getByRole, getByTestId, getByLabelText } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        workoutLayout="compact"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onChangeWorkoutLayout={jest.fn()}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header").props.children).toBe("Settings");
+    expect(getByTestId("settings-modal-close-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByLabelText("lbs").props.accessibilityRole).toBe("radio");
+    expect(getByLabelText("kg").props.accessibilityRole).toBe("radio");
+    expect(getByTestId("settings-legal-row").props.accessibilityRole).toBe(
+      "button"
+    );
+  });
+
   it("emits weight_unit_changed and workout_layout_changed analytics events only when values actually change", async () => {
     const originalDev = (global as any).__DEV__;
     (global as any).__DEV__ = false;

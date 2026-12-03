@@ -102,12 +102,15 @@ export function DeloadPromptModal({
             <Ionicons name="barbell" size={28} color={Colors.primary} />
           </View>
 
-          <Text style={styles.title}>{title}</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            {title}
+          </Text>
           <Text style={styles.message}>{message}</Text>
 
           <View
             style={styles.optionsRow}
             accessibilityRole="radiogroup"
+            accessibilityLabel={title}
             testID="deload-percent-options"
           >
             {DELOAD_PERCENT_OPTIONS.map((percent) => {
@@ -119,6 +122,7 @@ export function DeloadPromptModal({
                   key={percent}
                   testID={`deload-option-${percent}`}
                   accessibilityRole="radio"
+                  accessibilityLabel={`-${percent}%`}
                   accessibilityState={{ selected: isSelected }}
                   style={[
                     styles.optionPill,
@@ -170,6 +174,7 @@ export function DeloadPromptModal({
           <TouchableOpacity
             testID="deload-dismiss-btn"
             accessibilityRole="button"
+            accessibilityLabel={dismissLabel}
             style={styles.secondaryButton}
             activeOpacity={0.7}
             onPress={handleDismiss}

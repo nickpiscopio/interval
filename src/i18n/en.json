@@ -2330,5 +2330,18 @@
     "title": "Something went wrong",
     "message": "An unexpected error occurred. Please try again to continue your workout.",
     "tryAgain": "Try Again"
+  },
+  "accessibility": {
+    "longPressToSelectHint": "Long press to select multiple workouts",
+    "longPressToReorderHint": "Long press to reorder intervals",
+    "dragToReorderHint": "Press and drag to change order",
+    "reorderItemLabel": "Reorder %{name}",
+    "pauseTimer": "Pause timer",
+    "resumeTimer": "Resume timer",
+    "decreaseRounds": "Decrease rounds",
+    "increaseRounds": "Increase rounds",
+    "duplicateInterval": "Duplicate interval",
+    "clearSearch": "Clear search",
+    "intervalColorOption": "Select color %{color}"
   }
 }

@@ -222,6 +222,7 @@ export function ExerciseLibraryView({
             {onBack && (
               <TouchableOpacity
                 testID="exercise-picker-back-btn"
+                accessibilityRole="button"
                 accessibilityLabel={t("common.back")}
                 style={styles.backButton}
                 onPress={onBack}
@@ -230,12 +231,16 @@ export function ExerciseLibraryView({
               </TouchableOpacity>
             )}
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.headerTitle}>{t("exercisePicker.title")}</Text>
+              <Text accessibilityRole="header" style={styles.headerTitle}>
+                {t("exercisePicker.title")}
+              </Text>
             </View>
           </View>
           {onClose && (
             <TouchableOpacity
               testID="exercise-picker-close-btn"
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close")}
               style={styles.closeButton}
               onPress={onClose}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -253,6 +258,11 @@ export function ExerciseLibraryView({
       >
         <Ionicons name="search" size={18} color="#9CA3AF" style={styles.searchIcon} />
         <TextInput
+          accessibilityLabel={
+            onSelect
+              ? t("exercisePicker.searchPlaceholder", { defaultValue: "Search exercises..." })
+              : t("exercises.searchPlaceholder")
+          }
           style={styles.searchInput}
           placeholder={
             onSelect
@@ -269,8 +279,10 @@ export function ExerciseLibraryView({
         {searchQuery.length > 0 && (
           <TouchableOpacity
             testID="clear-search-btn"
+            accessibilityRole="button"
+            accessibilityLabel={t("accessibility.clearSearch")}
             onPress={() => setSearchQuery("")}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="close-circle" size={18} color="#9CA3AF" />
           </TouchableOpacity>
@@ -287,10 +299,18 @@ export function ExerciseLibraryView({
         >
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
+            const catLabel =
+              cat === "all"
+                ? t("exercises.allCategories")
+                : getLocalizedCategoryName(cat);
             return (
               <TouchableOpacity
                 key={cat}
                 testID={`category-filter-pill-${cat}`}
+                accessibilityRole="button"
+                accessibilityLabel={catLabel}
+                accessibilityState={{ selected: isSelected }}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 style={[
                   styles.filterPill,
                   isSelected && styles.filterPillSelected,
@@ -310,9 +330,7 @@ export function ExerciseLibraryView({
                     isSelected && styles.filterPillTextSelected,
                   ]}
                 >
-                  {cat === "all"
-                    ? t("exercises.allCategories")
-                    : getLocalizedCategoryName(cat)}
+                  {catLabel}
                 </Text>
               </TouchableOpacity>
             );
@@ -329,6 +347,10 @@ export function ExerciseLibraryView({
           contentContainerStyle={styles.bodyPartPillsRow}
         >
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t("exercises.allBodyParts")}
+            accessibilityState={{ selected: selectedBodyPart === "all" }}
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             style={[
               styles.bodyPartPill,
               selectedBodyPart === "all" && styles.bodyPartPillSelected,
@@ -354,9 +376,14 @@ export function ExerciseLibraryView({
 
           {BODY_PART_CATALOG.map((bp) => {
             const isSelected = selectedBodyPart === bp.id;
+            const bpLabel = getLocalizedBodyPartName(bp.id);
             return (
               <TouchableOpacity
                 key={bp.id}
+                accessibilityRole="button"
+                accessibilityLabel={bpLabel}
+                accessibilityState={{ selected: isSelected }}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 style={[
                   styles.bodyPartPill,
                   isSelected && styles.bodyPartPillSelected,
@@ -369,7 +396,7 @@ export function ExerciseLibraryView({
                     isSelected && styles.bodyPartPillTextSelected,
                   ]}
                 >
-                  {getLocalizedBodyPartName(bp.id)}
+                  {bpLabel}
                 </Text>
               </TouchableOpacity>
             );
@@ -387,6 +414,10 @@ export function ExerciseLibraryView({
         >
           <TouchableOpacity
             testID="equipment-filter-pill-all"
+            accessibilityRole="button"
+            accessibilityLabel={t("exercises.allEquipment")}
+            accessibilityState={{ selected: selectedEquipment === "all" }}
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             style={[
               styles.bodyPartPill,
               selectedEquipment === "all" && styles.bodyPartPillSelected,
@@ -405,10 +436,15 @@ export function ExerciseLibraryView({
 
           {EQUIPMENT_CATALOG.map((eq) => {
             const isSelected = selectedEquipment === eq.id;
+            const eqLabel = getLocalizedEquipmentName(eq.id);
             return (
               <TouchableOpacity
                 key={eq.id}
                 testID={`equipment-filter-pill-${eq.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={eqLabel}
+                accessibilityState={{ selected: isSelected }}
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                 style={[
                   styles.bodyPartPill,
                   isSelected && styles.bodyPartPillSelected,
@@ -421,7 +457,7 @@ export function ExerciseLibraryView({
                     isSelected && styles.bodyPartPillTextSelected,
                   ]}
                 >
-                  {getLocalizedEquipmentName(eq.id)}
+                  {eqLabel}
                 </Text>
               </TouchableOpacity>
             );
@@ -462,6 +498,8 @@ export function ExerciseLibraryView({
           return (
             <TouchableOpacity
               testID={`exercise-card-${item.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={item.name}
               style={styles.exerciseCard}
               activeOpacity={0.7}
               onPress={() => handleCardPress(item)}
@@ -494,6 +532,8 @@ export function ExerciseLibraryView({
                   {onSelect && (
                     <TouchableOpacity
                       testID={`btn-quick-add-${item.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t("exercisePicker.addBtn", { defaultValue: "Add" })} ${item.name}`}
                       style={styles.quickAddButton}
                       activeOpacity={0.8}
                       onPress={(e) => {

@@ -2330,5 +2330,18 @@
     "title": "Une erreur est survenue",
     "message": "Une erreur inattendue s'est produite. Veuillez réessayer pour continuer votre entraînement.",
     "tryAgain": "Réessayer"
+  },
+  "accessibility": {
+    "longPressToSelectHint": "Appui long pour sélectionner plusieurs entraînements",
+    "longPressToReorderHint": "Appui long pour réorganiser les intervalles",
+    "dragToReorderHint": "Appuyez et faites glisser pour changer l'ordre",
+    "reorderItemLabel": "Réorganiser %{name}",
+    "pauseTimer": "Mettre le minuteur en pause",
+    "resumeTimer": "Reprendre le minuteur",
+    "decreaseRounds": "Diminuer les séries",
+    "increaseRounds": "Augmenter les séries",
+    "duplicateInterval": "Dupliquer l'intervalle",
+    "clearSearch": "Effacer la recherche",
+    "intervalColorOption": "Sélectionner la couleur %{color}"
   }
 }

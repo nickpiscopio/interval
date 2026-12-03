@@ -76,6 +76,7 @@ export function ExerciseDetailView({
       <View testID="exercise-detail-header" style={styles.detailHeader}>
         <TouchableOpacity
           testID="exercise-detail-back-btn"
+          accessibilityRole="button"
           accessibilityLabel={t("common.back")}
           style={styles.backButton}
           onPress={handleBack}
@@ -84,7 +85,13 @@ export function ExerciseDetailView({
         </TouchableOpacity>
 
         <View style={styles.detailHeaderTitleContainer}>
-          <Text testID="exercise-detail-title" style={styles.detailTitle}>{exercise.name}</Text>
+          <Text
+            testID="exercise-detail-title"
+            accessibilityRole="header"
+            style={styles.detailTitle}
+          >
+            {exercise.name}
+          </Text>
           <View testID="exercise-detail-tags-row" style={styles.tagsRow}>
             <View
               testID="exercise-detail-category-badge"
@@ -204,6 +211,8 @@ export function ExerciseDetailView({
 
               <TouchableOpacity
                 testID="exercise-detail-create-custom-btn"
+                accessibilityRole="button"
+                accessibilityLabel={t("exercises.createCustomWorkout")}
                 style={styles.createCustomButton}
                 activeOpacity={0.85}
                 onPress={handleCreateCustomTimer}

@@ -259,6 +259,48 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
   });
 
+  it("declares drag-to-reorder hint, button roles, and picker sheet header role", async () => {
+    const existingRoutine = {
+      id: "r_a11y",
+      name: "PPL Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "lifting" as const, workoutId: "lift_1" },
+      ],
+    };
+
+    const { getByTestId, getAllByRole, findByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existingRoutine } },
+    });
+
+    const dragHandle = await findByTestId("drag-handle-slot-slot_1");
+    expect(dragHandle.props.accessibilityRole).toBe("button");
+    expect(dragHandle.props.accessibilityHint).toBe(
+      "Press and drag to change order"
+    );
+
+    expect(getByTestId("btn-remove-slot-slot_1").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("btn-delete-routine").props.accessibilityRole).toBe(
+      "button"
+    );
+
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    const headers = getAllByRole("header");
+    expect(headers.some((h) => h.props.children === "Add Workout to Routine")).toBe(
+      true
+    );
+    expect(getByTestId("btn-close-workout-picker").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("pick-lifting-lift_1").props.accessibilityRole).toBe(
+      "button"
+    );
+  });
+
   it("emits routine_deleted analytics event at the Firebase SDK seam when deleting a routine", async () => {
     const originalDev = (global as any).__DEV__;
     (global as any).__DEV__ = false;

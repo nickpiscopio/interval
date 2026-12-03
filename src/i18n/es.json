@@ -2330,5 +2330,18 @@
     "title": "Algo salió mal",
     "message": "Ocurrió un error inesperado. Inténtalo de nuevo para continuar con tu entrenamiento.",
     "tryAgain": "Intentar de nuevo"
+  },
+  "accessibility": {
+    "longPressToSelectHint": "Mantén presionado para seleccionar varios entrenamientos",
+    "longPressToReorderHint": "Mantén presionado para reordenar intervalos",
+    "dragToReorderHint": "Presiona y arrastra para cambiar el orden",
+    "reorderItemLabel": "Reordenar %{name}",
+    "pauseTimer": "Pausar temporizador",
+    "resumeTimer": "Reanudar temporizador",
+    "decreaseRounds": "Disminuir rondas",
+    "increaseRounds": "Aumentar rondas",
+    "duplicateInterval": "Duplicar intervalo",
+    "clearSearch": "Borrar búsqueda",
+    "intervalColorOption": "Seleccionar color %{color}"
   }
 }

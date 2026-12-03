@@ -99,6 +99,8 @@ export function RoutinesTabView({
           <TouchableOpacity
             key={routine.id}
             testID={`routine-card-${routine.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={routine.name}
             style={styles.card}
             activeOpacity={0.8}
             onPress={() => {
@@ -166,6 +168,7 @@ export function RoutinesTabView({
               {nextSlot && (
                 <TouchableOpacity
                   testID={`btn-play-routine-${routine.id}`}
+                  accessibilityRole="button"
                   accessibilityLabel={t("routines.startNext")}
                   style={[
                     styles.playButton,

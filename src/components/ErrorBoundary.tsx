@@ -56,7 +56,9 @@ export default class ErrorBoundary extends Component<
                 color={Colors.destructive}
               />
             </View>
-            <Text style={styles.title}>{t("errorBoundary.title")}</Text>
+            <Text accessibilityRole="header" style={styles.title}>
+              {t("errorBoundary.title")}
+            </Text>
             <Text style={styles.message}>{t("errorBoundary.message")}</Text>
             <PrimaryButton
               testID="error-boundary-retry-button"

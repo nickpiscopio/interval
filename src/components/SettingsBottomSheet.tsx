@@ -62,9 +62,12 @@ export function SettingsBottomSheet({
         <>
           {/* Header Row */}
           <View testID="settings-sheet-header" style={styles.headerRow}>
-            <Text style={styles.title}>{t("settings.title")}</Text>
+            <Text accessibilityRole="header" style={styles.title}>
+              {t("settings.title")}
+            </Text>
             <TouchableOpacity
               testID="settings-modal-close-btn"
+              accessibilityRole="button"
               accessibilityLabel={t("common.close")}
               style={styles.closeButton}
               activeOpacity={0.7}
@@ -85,10 +88,12 @@ export function SettingsBottomSheet({
               testID="settings-unit-toggle"
               style={styles.segmentedControl}
               accessibilityRole="radiogroup"
+              accessibilityLabel={t("settings.weightUnitLabel")}
             >
               <TouchableOpacity
                 testID="settings-unit-lbs"
                 accessibilityRole="radio"
+                accessibilityLabel={t("settings.unitLbs")}
                 accessibilityState={{ selected: weightUnit === "lbs" }}
                 style={[
                   styles.segmentOption,
@@ -110,6 +115,7 @@ export function SettingsBottomSheet({
               <TouchableOpacity
                 testID="settings-unit-kg"
                 accessibilityRole="radio"
+                accessibilityLabel={t("settings.unitKg")}
                 accessibilityState={{ selected: weightUnit === "kg" }}
                 style={[
                   styles.segmentOption,
@@ -199,6 +205,8 @@ export function SettingsBottomSheet({
 
             <TouchableOpacity
               testID="settings-legal-row"
+              accessibilityRole="button"
+              accessibilityLabel={t("settings.legalDisclaimerRow")}
               style={styles.actionCard}
               activeOpacity={0.8}
               onPress={handleOpenLegal}

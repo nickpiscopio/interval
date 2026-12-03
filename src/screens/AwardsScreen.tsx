@@ -147,6 +147,8 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
     return (
       <TouchableOpacity
         key={badge.id}
+        accessibilityRole="button"
+        accessibilityLabel={badge.name}
         style={[styles.badgeCard, !isUnlocked && styles.badgeCardLocked]}
         activeOpacity={0.85}
         onPress={() => handleSelectBadge(badge)}
@@ -238,6 +240,8 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         {/* Invite Friends & Viral Rewards Banner */}
         <Pressable
           testID="awards-invite-banner"
+          accessibilityRole="button"
+          accessibilityLabel={t("awards.inviteBannerTitle")}
           style={({ pressed }) => [
             styles.inviteBanner,
             { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
@@ -325,7 +329,9 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
                 />
               </View>
 
-              <Text style={styles.modalBadgeName}>{selectedBadge.name}</Text>
+              <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                {selectedBadge.name}
+              </Text>
               <Text style={styles.modalBadgeTagline}>{selectedBadge.tagline}</Text>
               <Text
                 testID="awards-modal-badge-desc"
