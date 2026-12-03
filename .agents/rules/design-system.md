@@ -10,6 +10,14 @@ There should **NEVER** be an instance where colors, sizes, or spacing are hardco
 
 ---
 
+## 0. Mandatory Reuse-First Consistency Check
+Before introducing or modifying **any** UI element, layout, button, chip, header, segmented control, empty state, card, or bottom sheet:
+1. **Inspect Existing Primitives & Patterns First**: Search `src/components/` and `src/constants/` (as well as neighboring screens) to identify existing shared primitives (`PrimaryButton`, `SelectableChip`, `EmptyState`, `ScreenHeader`, `BottomSheetFrame`, etc.) and established design-system patterns.
+2. **Reuse Instead of Duplicating**: Always reuse and compose existing shared primitives and token patterns rather than creating one-off custom styles or parallel components. If an existing primitive needs a small, generally useful variant, extend the shared primitive cleanly instead of duplicating it.
+3. **Strict Consistency Unless Explicitly Overridden**: Stay 100% consistent with existing typography, corner radii, surfaces, spacing, shadows, icon alignment, and interaction patterns across the entire app unless the user explicitly specifies otherwise. Any user-authorized exception MUST be documented in an ADR explaining the reasoning and exact scope.
+
+---
+
 ## 1. Zero Hardcoding Policy
 - **Colors**: Always import from `src/constants/Colors.ts`. Never use hardcoded hex codes, RGB(A) literals, or generic color strings.
 - **Spacing**: Always import from `src/constants/Spacing.ts` (`Spacing.xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `screen: 16`, `cardGap: 8`).
