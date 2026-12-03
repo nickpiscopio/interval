@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -53,11 +53,19 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-empty")).toBeTruthy();
     expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
 
-    fireEvent.press(getByTestId("btn-empty-start-lifting"));
+    // Primary CTAs are rendered with the shared PrimaryButton component
+    const startLiftingBtn = getByTestId("btn-empty-start-lifting");
+    expect(within(startLiftingBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    fireEvent.press(startLiftingBtn);
     expect(onStartLiftingWorkout).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId("btn-empty-log-body-weight"));
+    const logWeightBtn = getByTestId("btn-empty-log-body-weight");
+    expect(within(logWeightBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    fireEvent.press(logWeightBtn);
     expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(
+      within(getByTestId("btn-save-body-weight")).getByTestId("primary-button-surface")
+    ).toBeTruthy();
   });
 
   it("supports creating, editing, validating, and deleting body weight entries with analytics logging", async () => {

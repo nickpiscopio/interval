@@ -32,6 +32,7 @@ import {
   flushDeferredBadgeUnlocks,
 } from "../services/achievementAlertBus";
 import BadgeMedal from "../components/BadgeMedal";
+import { PrimaryButton } from "../components/PrimaryButton";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
@@ -190,19 +191,19 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
               <Text style={styles.modalBadgeDesc}>{activeBadge.description}</Text>
 
               <View style={styles.modalActions}>
-                <Pressable
+                <PrimaryButton
                   testID="instant-achievement-share-btn"
-                  accessibilityRole="button"
+                  title={t("awards.shareBadge")}
                   accessibilityLabel={t("awards.shareBadge")}
-                  style={({ pressed }) => [
-                    styles.modalShareBtn,
-                    { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
-                  ]}
+                  icon={
+                    <Ionicons
+                      name="share-social-outline"
+                      size={18}
+                      color={Colors.white}
+                    />
+                  }
                   onPress={() => handleShareBadge(activeBadge)}
-                >
-                  <Ionicons name="share-social-outline" size={18} color={Colors.white} />
-                  <Text style={styles.modalShareBtnText}>{t("awards.shareBadge")}</Text>
-                </Pressable>
+                />
 
                 <Pressable
                   testID="instant-achievement-dismiss-btn"
@@ -326,20 +327,6 @@ const styles = StyleSheet.create({
   modalActions: {
     width: "100%",
     gap: Spacing.sm,
-  },
-  modalShareBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.sm,
-  },
-  modalShareBtnText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
   modalDismissBtn: {
     alignItems: "center",

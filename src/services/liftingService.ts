@@ -128,12 +128,8 @@ function normalizeExercise(exercise: LiftingExercise): LiftingExercise {
       )
     : [];
   const firstBandSet = sets.find((set) => set.resistanceType === "band");
-  const usedBand = Boolean(firstBandSet) || legacyUsedBand;
-  const bandColor = firstBandSet?.bandColor
-    ? firstBandSet.bandColor
-    : legacyUsedBand
-      ? legacyBandColor ?? DEFAULT_BAND_COLOR
-      : undefined;
+  const usedBand = Boolean(firstBandSet);
+  const bandColor = firstBandSet?.bandColor;
 
   return {
     ...exercise,
@@ -156,12 +152,8 @@ function normalizeLoggedExercise(
       )
     : [];
   const firstBandSet = sets.find((set) => set.resistanceType === "band");
-  const usedBand = Boolean(firstBandSet) || legacyUsedBand;
-  const bandColor = firstBandSet?.bandColor
-    ? firstBandSet.bandColor
-    : legacyUsedBand
-      ? legacyBandColor ?? DEFAULT_BAND_COLOR
-      : undefined;
+  const usedBand = Boolean(firstBandSet);
+  const bandColor = firstBandSet?.bandColor;
 
   return {
     ...exercise,

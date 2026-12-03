@@ -1,7 +1,10 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { SetResistanceRow } from "../SetResistanceRow";
 import { BAND_COLORS } from "../../model/LiftingWorkout";
+import Colors from "../../constants/Colors";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("SetResistanceRow", () => {
   it("renders weight mode with numeric weight and reps inputs and toggles to band mode", () => {
@@ -104,5 +107,90 @@ describe("SetResistanceRow", () => {
     // Remove button works
     fireEvent.press(getByTestId("remove-set-btn-0-1"));
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces design-system radius and 44–48px minimum touch targets on all interactive controls", () => {
+    const { getByTestId, rerender } = render(
+      <SetResistanceRow
+        setNumber={1}
+        resistanceType="weight"
+        weightText="135"
+        bandColor="red"
+        repsText="10"
+        weightUnit="lbs"
+        canRemove={true}
+        onToggleResistanceType={jest.fn()}
+        onChangeWeight={jest.fn()}
+        onSelectBandColor={jest.fn()}
+        onChangeReps={jest.fn()}
+        onRemove={jest.fn()}
+        weightInputTestID="set-weight-input-0-0"
+        repsInputTestID="set-reps-input-0-0"
+        modeToggleTestID="set-mode-toggle-0-0"
+        bandPillTestID="set-band-pill-0-0"
+        bandPickerTestID="set-band-picker-0-0"
+        bandColorTestIDPrefix="set-band-color-0-0"
+        removeButtonTestID="remove-set-btn-0-0"
+      />
+    );
+
+    const weightStyle = StyleSheet.flatten(
+      getByTestId("set-weight-input-0-0").props.style
+    );
+    const repsStyle = StyleSheet.flatten(
+      getByTestId("set-reps-input-0-0").props.style
+    );
+    const modeToggleStyle = StyleSheet.flatten(
+      getByTestId("set-mode-toggle-0-0").props.style
+    );
+    const removeStyle = StyleSheet.flatten(
+      getByTestId("remove-set-btn-0-0").props.style
+    );
+
+    expect(weightStyle.borderRadius).toBe(RADIUS.sm);
+    expect(weightStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(repsStyle.borderRadius).toBe(RADIUS.sm);
+    expect(repsStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(modeToggleStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(modeToggleStyle.minHeight).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(removeStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(removeStyle.height).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    rerender(
+      <SetResistanceRow
+        setNumber={1}
+        resistanceType="band"
+        weightText=""
+        bandColor="blue"
+        repsText="10"
+        weightUnit="lbs"
+        canRemove={true}
+        onToggleResistanceType={jest.fn()}
+        onChangeWeight={jest.fn()}
+        onSelectBandColor={jest.fn()}
+        onChangeReps={jest.fn()}
+        onRemove={jest.fn()}
+        weightInputTestID="set-weight-input-0-0"
+        repsInputTestID="set-reps-input-0-0"
+        modeToggleTestID="set-mode-toggle-0-0"
+        bandPillTestID="set-band-pill-0-0"
+        bandPickerTestID="set-band-picker-0-0"
+        bandColorTestIDPrefix="set-band-color-0-0"
+        removeButtonTestID="remove-set-btn-0-0"
+      />
+    );
+
+    const bandPillStyle = StyleSheet.flatten(
+      getByTestId("set-band-pill-0-0").props.style
+    );
+    expect(bandPillStyle.minHeight).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    fireEvent.press(getByTestId("set-band-pill-0-0"));
+    const unselectedDotStyle = StyleSheet.flatten(
+      getByTestId("set-band-color-0-0-red").props.style
+    );
+    expect(unselectedDotStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(unselectedDotStyle.height).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(unselectedDotStyle.borderColor).toBe(Colors.transparent);
   });
 });

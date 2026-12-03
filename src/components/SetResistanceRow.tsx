@@ -21,6 +21,15 @@ import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
+export const SET_ROW_COL_INDEX_WIDTH = 24;
+export const SET_ROW_COL_MODE_WIDTH = TOUCH_TARGET.icon;
+export const SET_ROW_COL_ACTION_WIDTH = TOUCH_TARGET.icon;
+export const SET_ROW_WEIGHT_OFFSET =
+  SET_ROW_COL_INDEX_WIDTH +
+  Spacing.xs +
+  SET_ROW_COL_MODE_WIDTH +
+  Spacing.xs;
+
 export interface SetResistanceRowProps {
   setNumber: number;
   resistanceType: SetResistanceType;
@@ -236,7 +245,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   setColIndex: {
-    width: 24,
+    width: SET_ROW_COL_INDEX_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -246,8 +255,8 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
   },
   modeToggleBtn: {
-    width: 38,
-    minHeight: 40,
+    width: SET_ROW_COL_MODE_WIDTH,
+    minHeight: TOUCH_TARGET.min,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: Colors.borderInput,
@@ -266,21 +275,21 @@ const styles = StyleSheet.create({
     flex: 0.85,
   },
   setColAction: {
-    width: 32,
+    width: SET_ROW_COL_ACTION_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
   setInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.primary,
     textAlign: "center",
-    minHeight: 40,
+    minHeight: TOUCH_TARGET.min,
   },
   bandPill: {
     flexDirection: "row",
@@ -289,11 +298,11 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.surface.card,
-    minHeight: 40,
+    minHeight: TOUCH_TARGET.min,
   },
   bandPillOpen: {
     borderColor: Colors.primary,
@@ -312,8 +321,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   removeSetBtn: {
-    width: 32,
-    height: 32,
+    width: SET_ROW_COL_ACTION_WIDTH,
+    height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -328,13 +337,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.neutralAction.surface,
   },
   colorDotTouch: {
-    width: TOUCH_TARGET.icon - 4,
-    height: TOUCH_TARGET.icon - 4,
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: "transparent",
+    borderColor: Colors.transparent,
   },
   colorDotTouchSelected: {
     borderColor: Colors.primary,

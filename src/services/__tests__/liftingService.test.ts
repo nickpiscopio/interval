@@ -241,13 +241,13 @@ describe("liftingService persistence", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0].totalVolumeLbs).toBe(2755);
 
-    // Template updated with lastPerformedAt and new sets/notes/band settings
+    // Template updated with lastPerformedAt and new sets/notes; deprecated band fields derived from canonical sets
     expect(updatedWorkout?.lastPerformedAt).toBe(completedAt);
     expect(updatedWorkout?.exercises[0].notes).toBe(
       "Felt strong, add 5 lbs next time"
     );
-    expect(updatedWorkout?.exercises[0].usedBand).toBe(true);
-    expect(updatedWorkout?.exercises[0].bandColor).toBe("purple");
+    expect(updatedWorkout?.exercises[0].usedBand).toBe(false);
+    expect(updatedWorkout?.exercises[0].bandColor).toBeUndefined();
     expect(updatedWorkout?.exercises[0].sets).toEqual([
       { id: "s1", reps: 10, weightLbs: 145, resistanceType: "weight" },
       { id: "s2", reps: 9, weightLbs: 145, resistanceType: "weight" },
@@ -363,6 +363,89 @@ describe("liftingService persistence", () => {
         id: "s2",
         reps: 12,
         weightLbs: 25,
+        completed: true,
+        resistanceType: "weight",
+      },
+    ]);
+  });
+
+  it("clears deprecated usedBand and bandColor when a legacy exercise has usedBand: true but all sets are weighted", async () => {
+    const legacyWeightedWorkouts = [
+      {
+        id: "legacy_weighted_band_flag",
+        name: "Weighted Only",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_weighted",
+            name: "Barbell Squat",
+            usedBand: true,
+            bandColor: "purple",
+            sets: [
+              { id: "s1", reps: 5, weightLbs: 185 },
+              { id: "s2", reps: 5, weightLbs: 205 },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const legacyWeightedSessions = [
+      {
+        id: "legacy_weighted_sess",
+        workoutId: "legacy_weighted_band_flag",
+        workoutName: "Weighted Only",
+        completedAt: 1700005000000,
+        durationSeconds: 1200,
+        totalVolumeLbs: 1950,
+        exercises: [
+          {
+            id: "ex_weighted",
+            name: "Barbell Squat",
+            usedBand: true,
+            bandColor: "purple",
+            sets: [
+              { id: "s1", reps: 5, weightLbs: 185, completed: true },
+              { id: "s2", reps: 5, weightLbs: 205, completed: true },
+            ],
+          },
+        ],
+      },
+    ];
+
+    await AsyncStorage.setItem(
+      LIFTING_WORKOUTS_STORAGE_KEY,
+      JSON.stringify(legacyWeightedWorkouts)
+    );
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(legacyWeightedSessions)
+    );
+
+    const [workout] = await getLiftingWorkouts();
+    expect(workout.exercises[0].usedBand).toBe(false);
+    expect(workout.exercises[0].bandColor).toBeUndefined();
+    expect(workout.exercises[0].sets).toEqual([
+      { id: "s1", reps: 5, weightLbs: 185, resistanceType: "weight" },
+      { id: "s2", reps: 5, weightLbs: 205, resistanceType: "weight" },
+    ]);
+
+    const [session] = await getLiftingSessions();
+    expect(session.exercises[0].usedBand).toBe(false);
+    expect(session.exercises[0].bandColor).toBeUndefined();
+    expect(session.exercises[0].sets).toEqual([
+      {
+        id: "s1",
+        reps: 5,
+        weightLbs: 185,
+        completed: true,
+        resistanceType: "weight",
+      },
+      {
+        id: "s2",
+        reps: 5,
+        weightLbs: 205,
         completed: true,
         resistanceType: "weight",
       },

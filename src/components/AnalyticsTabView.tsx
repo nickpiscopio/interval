@@ -49,6 +49,7 @@ import {
   toCanonicalLbs,
 } from "../utils/weightUnits";
 import { AnalyticsLineChart } from "./AnalyticsLineChart";
+import { PrimaryButton } from "./PrimaryButton";
 
 export interface AnalyticsTabViewProps {
   headerHeight: number;
@@ -393,19 +394,14 @@ export function AnalyticsTabView({
             <Text style={styles.emptySubtitle}>
               {t("analytics.emptyVolumeSubtitle")}
             </Text>
-            <TouchableOpacity
+            <PrimaryButton
               testID="btn-empty-start-lifting"
-              accessibilityRole="button"
+              title={t("analytics.startLiftingCta")}
               accessibilityLabel={t("analytics.startLiftingCta")}
-              style={styles.primaryCtaButton}
-              activeOpacity={0.8}
+              icon={<Ionicons name="barbell" size={18} color={Colors.white} />}
+              style={styles.emptyPrimaryCta}
               onPress={onStartLiftingWorkout}
-            >
-              <Ionicons name="barbell" size={18} color={Colors.white} />
-              <Text style={styles.primaryCtaText}>
-                {t("analytics.startLiftingCta")}
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
         ) : totalVolumeSeries.length === 0 ? (
           <View testID="analytics-volume-range-empty" style={styles.rangeEmptyBox}>
@@ -672,26 +668,22 @@ export function AnalyticsTabView({
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              <PrimaryButton
                 testID="btn-save-body-weight"
-                accessibilityRole="button"
+                title={
+                  editingEntryId
+                    ? t("analytics.updateEntry")
+                    : t("analytics.saveEntry")
+                }
                 accessibilityLabel={
                   editingEntryId
                     ? t("analytics.updateEntry")
                     : t("analytics.saveEntry")
                 }
-                accessibilityState={{ disabled: isSavingEntry }}
-                style={[styles.primaryCtaButton, styles.formPrimaryButton]}
-                activeOpacity={0.8}
-                onPress={handleSaveBodyWeight}
                 disabled={isSavingEntry}
-              >
-                <Text style={styles.primaryCtaText}>
-                  {editingEntryId
-                    ? t("analytics.updateEntry")
-                    : t("analytics.saveEntry")}
-                </Text>
-              </TouchableOpacity>
+                style={styles.formPrimaryButton}
+                onPress={handleSaveBodyWeight}
+              />
             </View>
           </View>
         )}
@@ -711,19 +703,16 @@ export function AnalyticsTabView({
               {t("analytics.emptyBodyWeightSubtitle")}
             </Text>
             {!isBodyWeightFormOpen && (
-              <TouchableOpacity
+              <PrimaryButton
                 testID="btn-empty-log-body-weight"
-                accessibilityRole="button"
+                title={t("analytics.logBodyWeight")}
                 accessibilityLabel={t("analytics.logBodyWeight")}
-                style={styles.primaryCtaButton}
-                activeOpacity={0.8}
+                icon={
+                  <Ionicons name="add-circle" size={18} color={Colors.white} />
+                }
+                style={styles.emptyPrimaryCta}
                 onPress={openCreateBodyWeightForm}
-              >
-                <Ionicons name="add-circle" size={18} color={Colors.white} />
-                <Text style={styles.primaryCtaText}>
-                  {t("analytics.logBodyWeight")}
-                </Text>
-              </TouchableOpacity>
+              />
             )}
           </View>
         ) : (
@@ -941,21 +930,8 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     lineHeight: FontSize.lineHeight.sm,
   },
-  primaryCtaButton: {
+  emptyPrimaryCta: {
     marginTop: Spacing.md,
-    minHeight: TOUCH_TARGET.cta,
-    paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-  },
-  primaryCtaText: {
-    fontFamily: FontSize.fontFamily.bold,
-    fontSize: FontSize.sm,
-    color: Colors.textScale.inverse,
   },
   secondaryCtaButton: {
     flex: 1,
@@ -1095,7 +1071,6 @@ const styles = StyleSheet.create({
   },
   formPrimaryButton: {
     flex: 1,
-    marginTop: 0,
   },
   entriesSection: {
     marginTop: Spacing.md,

@@ -20,13 +20,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackScreenProps } from "../types";
 import {
   BandColor,
-  DEFAULT_BAND_COLOR,
   DeloadState,
   LiftingSessionLog,
   LiftingWorkout,
   LoggedLiftingExercise,
-  SetResistanceType,
-  generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Badge } from "../model/Badge";
 import { getLocalizedBadge } from "../constants/badges";
@@ -61,83 +58,52 @@ import {
   WeightUnit,
 } from "../utils/weightUnits";
 import { buildBadgeShareMessage } from "../utils/timerSharing";
+import {
+  EditableLiftingSet,
+  appendEditableSet,
+  exerciseSetsToEditableSets,
+  parseRepsInput,
+  parseWeightInput,
+  removeEditableSet,
+  selectEditableSetBandColor,
+  toggleEditableSetResistanceType,
+  updateEditableSetField,
+} from "../utils/liftingSetHelpers";
 import BadgeMedal from "../components/BadgeMedal";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
-import { SetResistanceRow } from "../components/SetResistanceRow";
+import {
+  SET_ROW_COL_ACTION_WIDTH,
+  SET_ROW_COL_INDEX_WIDTH,
+  SET_ROW_COL_MODE_WIDTH,
+  SET_ROW_WEIGHT_OFFSET,
+  SetResistanceRow,
+} from "../components/SetResistanceRow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
-
-interface ActiveSet {
-  id: string;
-  resistanceType: SetResistanceType;
-  weightText: string;
-  bandColor: BandColor;
-  repsText: string;
-}
 
 interface ActiveExercise {
   id: string;
   exerciseId?: string;
   name: string;
   notes: string;
-  sets: ActiveSet[];
-}
-
-function parseWeightInput(raw: string): number {
-  const cleaned = raw.replace(/[^0-9.]/g, "");
-  const parsed = Number.parseFloat(cleaned);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-}
-
-function parseRepsInput(raw: string): number {
-  const cleaned = raw.replace(/[^0-9]/g, "");
-  const parsed = Number.parseInt(cleaned, 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  sets: EditableLiftingSet[];
 }
 
 function buildInitialActiveExercises(
   workout: LiftingWorkout,
   unit: WeightUnit
 ): ActiveExercise[] {
-  return workout.exercises.map((ex) => {
-    const legacyBandColor = ex.bandColor ?? DEFAULT_BAND_COLOR;
-    return {
-      id: ex.id,
-      exerciseId: ex.exerciseId,
-      name: ex.name,
-      notes: ex.notes ?? "",
-      sets:
-        ex.sets.length > 0
-          ? ex.sets.map((s) => {
-              const isBand =
-                s.resistanceType === "band" ||
-                (!s.resistanceType && Boolean(ex.usedBand) && s.weightLbs === 0);
-              return {
-                id: s.id,
-                resistanceType: isBand ? "band" : "weight",
-                weightText:
-                  !isBand && s.weightLbs > 0
-                    ? formatWeightValue(s.weightLbs, unit, 1)
-                    : "",
-                bandColor: s.bandColor ?? legacyBandColor,
-                repsText: s.reps > 0 ? String(s.reps) : "",
-              };
-            })
-          : [
-              {
-                id: generateLiftingId("set"),
-                resistanceType: "weight",
-                weightText: "",
-                bandColor: legacyBandColor,
-                repsText: "10",
-              },
-            ],
-    };
-  });
+  return workout.exercises.map((ex) => ({
+    id: ex.id,
+    exerciseId: ex.exerciseId,
+    name: ex.name,
+    notes: ex.notes ?? "",
+    sets: exerciseSetsToEditableSets(ex, unit),
+  }));
 }
 
 function buildInitialExpandedMap(
@@ -155,7 +121,7 @@ function buildInitialExpandedMap(
 }
 
 function formatCompactExerciseSummary(
-  sets: ActiveSet[],
+  sets: EditableLiftingSet[],
   weightUnit: WeightUnit
 ): string {
   const parsed = sets.map((s) => ({
@@ -385,25 +351,14 @@ export default function LiftingWorkoutScreen({
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: ex.sets.map((s, idx) =>
-        idx === setIndex ? { ...s, [field]: value } : s
-      ),
+      sets: updateEditableSetField(ex.sets, setIndex, field, value),
     }));
   }
 
   function handleToggleSetResistanceType(exIndex: number, setIndex: number) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: ex.sets.map((s, idx) => {
-        if (idx !== setIndex) return s;
-        const nextType: SetResistanceType =
-          s.resistanceType === "band" ? "weight" : "band";
-        return {
-          ...s,
-          resistanceType: nextType,
-          weightText: nextType === "band" ? "" : s.weightText,
-        };
-      }),
+      sets: toggleEditableSetResistanceType(ex.sets, setIndex),
     }));
   }
 
@@ -414,44 +369,24 @@ export default function LiftingWorkoutScreen({
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: ex.sets.map((s, idx) =>
-        idx === setIndex ? { ...s, bandColor: color } : s
-      ),
+      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
     }));
   }
 
   function handleAddSet(exIndex: number) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => {
-      const lastSet = ex.sets[ex.sets.length - 1];
-      return {
-        ...ex,
-        sets: [
-          ...ex.sets,
-          {
-            id: generateLiftingId("set"),
-            resistanceType: lastSet?.resistanceType ?? "weight",
-            weightText:
-              lastSet?.resistanceType === "band"
-                ? ""
-                : (lastSet?.weightText ?? ""),
-            bandColor: lastSet?.bandColor ?? DEFAULT_BAND_COLOR,
-            repsText: lastSet?.repsText ?? "10",
-          },
-        ],
-      };
-    });
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: appendEditableSet(ex.sets),
+    }));
   }
 
   function handleRemoveSet(exIndex: number, setIndex: number) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => {
-      if (ex.sets.length <= 1) return ex;
-      return {
-        ...ex,
-        sets: ex.sets.filter((_, idx) => idx !== setIndex),
-      };
-    });
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: removeEditableSet(ex.sets, setIndex),
+    }));
   }
 
   function handleBackPress() {
@@ -1407,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   accordionHeaderText: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xs,
   },
   exerciseTitle: {
     fontSize: FontSize.base,
@@ -1438,10 +1373,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   setColIndex: {
-    width: 24,
+    width: SET_ROW_COL_INDEX_WIDTH,
   },
   setColModeSpacer: {
-    width: 38,
+    width: SET_ROW_COL_MODE_WIDTH,
   },
   setColWeight: {
     flex: 1.25,
@@ -1450,7 +1385,7 @@ const styles = StyleSheet.create({
     flex: 0.85,
   },
   setColActionSpacer: {
-    width: 32,
+    width: SET_ROW_COL_ACTION_WIDTH,
   },
   setRowWrapper: {
     marginBottom: Spacing.xs,
@@ -1459,7 +1394,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
-    marginLeft: 66,
+    marginLeft: SET_ROW_WEIGHT_OFFSET,
     marginTop: -Spacing.xs,
     marginBottom: Spacing.xs,
   },

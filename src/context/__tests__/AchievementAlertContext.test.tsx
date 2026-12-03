@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, Share, Modal, StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import {
@@ -106,8 +106,11 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
       expect(getByText("Smart Deload")).toBeTruthy();
     });
 
+    const shareBtn = getByTestId("instant-achievement-share-btn");
+    expect(within(shareBtn).getByTestId("primary-button-surface")).toBeTruthy();
+
     await act(async () => {
-      fireEvent.press(getByTestId("instant-achievement-share-btn"));
+      fireEvent.press(shareBtn);
     });
 
     expect(shareSpy).toHaveBeenCalledTimes(1);
