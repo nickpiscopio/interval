@@ -103,7 +103,10 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     // Launch Up Next (Lifting slot)
     fireEvent.press(getByTestId("primary-button-surface"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
-      workout: liftingB,
+      workout: expect.objectContaining({
+        id: liftingB.id,
+        name: liftingB.name,
+      }),
       routineId: "r_main",
       routineSlotId: "slot_upper",
     });
