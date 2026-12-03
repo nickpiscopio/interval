@@ -27,45 +27,40 @@ import { upsertLiftingWorkout } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
+import { toCanonicalLbs, WeightUnit } from "../utils/weightUnits";
 import {
-  formatWeightValue,
-  toCanonicalLbs,
-  WeightUnit,
-} from "../utils/weightUnits";
-import { BandColorPicker } from "../components/BandColorPicker";
+  EditableLiftingSet,
+  appendEditableSet,
+  createDefaultEditableSet,
+  exerciseSetsToEditableSets,
+  parseRepsInput,
+  parseWeightInput,
+  removeEditableSet,
+  selectEditableSetBandColor,
+  toggleEditableSetResistanceType,
+  updateEditableSetField,
+} from "../utils/liftingSetHelpers";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
+import {
+  SET_ROW_COL_ACTION_WIDTH,
+  SET_ROW_COL_INDEX_WIDTH,
+  SET_ROW_COL_MODE_WIDTH,
+  SetResistanceRow,
+} from "../components/SetResistanceRow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
-
-interface DraftSet {
-  id: string;
-  weightText: string;
-  repsText: string;
-}
 
 interface DraftExercise {
   id: string;
   exerciseId?: string;
   name: string;
   notes: string;
-  usedBand: boolean;
-  bandColor: BandColor;
-  sets: DraftSet[];
-}
-
-function parseNumericInput(raw: string): number {
-  const cleaned = raw.replace(/[^0-9.]/g, "");
-  const parsed = Number.parseFloat(cleaned);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-}
-
-function parseRepsInput(raw: string): number {
-  const cleaned = raw.replace(/[^0-9]/g, "");
-  const parsed = Number.parseInt(cleaned, 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  sets: EditableLiftingSet[];
 }
 
 function workoutToDraftExercises(
@@ -77,23 +72,7 @@ function workoutToDraftExercises(
     exerciseId: ex.exerciseId,
     name: ex.name,
     notes: ex.notes ?? "",
-    usedBand: ex.usedBand,
-    bandColor: ex.bandColor ?? "red",
-    sets:
-      ex.sets.length > 0
-        ? ex.sets.map((s) => ({
-            id: s.id,
-            weightText:
-              s.weightLbs > 0 ? formatWeightValue(s.weightLbs, unit, 1) : "",
-            repsText: s.reps > 0 ? String(s.reps) : "",
-          }))
-        : [
-            {
-              id: generateLiftingId("set"),
-              weightText: "",
-              repsText: "10",
-            },
-          ],
+    sets: exerciseSetsToEditableSets(ex, unit),
   }));
 }
 
@@ -131,15 +110,7 @@ export default function CreateLiftingWorkoutScreen({
         id: generateLiftingId("lex"),
         name: "",
         notes: "",
-        usedBand: false,
-        bandColor: "red",
-        sets: [
-          {
-            id: generateLiftingId("set"),
-            weightText: "",
-            repsText: "10",
-          },
-        ],
+        sets: [createDefaultEditableSet()],
       },
     ]);
   }
@@ -153,12 +124,10 @@ export default function CreateLiftingWorkoutScreen({
         exerciseId: exercise.id,
         name: exercise.name,
         notes: "",
-        usedBand: false,
-        bandColor: "red",
         sets: [
-          { id: generateLiftingId("set"), weightText: "", repsText: "10" },
-          { id: generateLiftingId("set"), weightText: "", repsText: "10" },
-          { id: generateLiftingId("set"), weightText: "", repsText: "10" },
+          createDefaultEditableSet(),
+          createDefaultEditableSet(),
+          createDefaultEditableSet(),
         ],
       },
     ]);
@@ -181,31 +150,18 @@ export default function CreateLiftingWorkoutScreen({
 
   function handleAddSet(exIndex: number) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => {
-      const lastSet = ex.sets[ex.sets.length - 1];
-      return {
-        ...ex,
-        sets: [
-          ...ex.sets,
-          {
-            id: generateLiftingId("set"),
-            weightText: lastSet?.weightText ?? "",
-            repsText: lastSet?.repsText ?? "10",
-          },
-        ],
-      };
-    });
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: appendEditableSet(ex.sets),
+    }));
   }
 
   function handleRemoveSet(exIndex: number, setIndex: number) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => {
-      if (ex.sets.length <= 1) return ex;
-      return {
-        ...ex,
-        sets: ex.sets.filter((_, idx) => idx !== setIndex),
-      };
-    });
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: removeEditableSet(ex.sets, setIndex),
+    }));
   }
 
   function handleUpdateSetField(
@@ -216,9 +172,25 @@ export default function CreateLiftingWorkoutScreen({
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: ex.sets.map((s, idx) =>
-        idx === setIndex ? { ...s, [field]: value } : s
-      ),
+      sets: updateEditableSetField(ex.sets, setIndex, field, value),
+    }));
+  }
+
+  function handleToggleSetResistanceType(exIndex: number, setIndex: number) {
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: toggleEditableSetResistanceType(ex.sets, setIndex),
+    }));
+  }
+
+  function handleSelectSetBandColor(
+    exIndex: number,
+    setIndex: number,
+    color: BandColor
+  ) {
+    updateExercise(exIndex, (ex) => ({
+      ...ex,
+      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
     }));
   }
 
@@ -236,19 +208,37 @@ export default function CreateLiftingWorkoutScreen({
 
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
-      .map((ex) => ({
-        id: ex.id,
-        exerciseId: ex.exerciseId,
-        name: ex.name.trim(),
-        notes: ex.notes.trim() || undefined,
-        usedBand: ex.usedBand,
-        bandColor: ex.usedBand ? ex.bandColor : undefined,
-        sets: ex.sets.map((s) => ({
-          id: s.id,
-          weightLbs: toCanonicalLbs(parseNumericInput(s.weightText), weightUnit),
-          reps: parseRepsInput(s.repsText),
-        })),
-      }));
+      .map((ex) => {
+        const sets = ex.sets.map((s) =>
+          s.resistanceType === "band"
+            ? {
+                id: s.id,
+                weightLbs: 0,
+                reps: parseRepsInput(s.repsText),
+                resistanceType: "band" as const,
+                bandColor: s.bandColor,
+              }
+            : {
+                id: s.id,
+                weightLbs: toCanonicalLbs(
+                  parseWeightInput(s.weightText),
+                  weightUnit
+                ),
+                reps: parseRepsInput(s.repsText),
+                resistanceType: "weight" as const,
+              }
+        );
+        const firstBandSet = sets.find((s) => s.resistanceType === "band");
+        return {
+          id: ex.id,
+          exerciseId: ex.exerciseId,
+          name: ex.name.trim(),
+          notes: ex.notes.trim() || undefined,
+          usedBand: Boolean(firstBandSet),
+          bandColor: firstBandSet?.bandColor,
+          sets,
+        };
+      });
 
     if (validExercises.length === 0) {
       showAlert({
@@ -291,30 +281,10 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-        ]}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back")}
-          activeOpacity={0.6}
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-          {isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
-        </Text>
-        <View style={styles.headerRightPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -333,6 +303,7 @@ export default function CreateLiftingWorkoutScreen({
             <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
             <TextInput
               testID="lifting-workout-name-input"
+              accessibilityLabel={t("lifting.workoutNameLabel")}
               style={styles.textInput}
               placeholder={t("lifting.workoutNamePlaceholder")}
               placeholderTextColor={Colors.textScale.muted}
@@ -372,6 +343,7 @@ export default function CreateLiftingWorkoutScreen({
                     </Text>
                     <TextInput
                       testID={`exercise-name-input-${exIndex}`}
+                      accessibilityLabel={t("lifting.exerciseNameLabel")}
                       style={styles.textInput}
                       placeholder={t("lifting.exerciseNamePlaceholder")}
                       placeholderTextColor={Colors.textScale.muted}
@@ -383,6 +355,7 @@ export default function CreateLiftingWorkoutScreen({
                   </View>
                   <TouchableOpacity
                     testID={`remove-exercise-btn-${exIndex}`}
+                    accessibilityRole="button"
                     accessibilityLabel={t("lifting.removeExercise")}
                     style={styles.removeExerciseBtn}
                     onPress={() => handleRemoveExercise(exIndex)}
@@ -400,73 +373,63 @@ export default function CreateLiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColIndex]}>
                     {t("lifting.setHeader")}
                   </Text>
-                  <Text style={[styles.setHeaderText, styles.setColInput]}>
+                  <View style={styles.setColMode} />
+                  <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
                   </Text>
-                  <Text style={[styles.setHeaderText, styles.setColInput]}>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
                     {t("lifting.repsHeader")}
                   </Text>
                   <View style={styles.setColAction} />
                 </View>
 
                 {exercise.sets.map((set, setIndex) => (
-                  <View key={set.id} style={styles.setRow}>
-                    <View style={styles.setColIndex}>
-                      <Text style={styles.setNumber}>{setIndex + 1}</Text>
-                    </View>
-                    <TextInput
-                      testID={`set-weight-input-${exIndex}-${setIndex}`}
-                      style={[styles.setInput, styles.setColInput]}
-                      keyboardType="decimal-pad"
-                      placeholder="0"
-                      placeholderTextColor={Colors.textScale.muted}
-                      value={set.weightText}
-                      onChangeText={(text) =>
-                        handleUpdateSetField(
-                          exIndex,
-                          setIndex,
-                          "weightText",
-                          text
-                        )
-                      }
-                    />
-                    <TextInput
-                      testID={`set-reps-input-${exIndex}-${setIndex}`}
-                      style={[styles.setInput, styles.setColInput]}
-                      keyboardType="number-pad"
-                      placeholder="10"
-                      placeholderTextColor={Colors.textScale.muted}
-                      value={set.repsText}
-                      onChangeText={(text) =>
-                        handleUpdateSetField(
-                          exIndex,
-                          setIndex,
-                          "repsText",
-                          text
-                        )
-                      }
-                    />
-                    <View style={styles.setColAction}>
-                      {exercise.sets.length > 1 && (
-                        <TouchableOpacity
-                          testID={`remove-set-btn-${exIndex}-${setIndex}`}
-                          accessibilityLabel={t("lifting.removeSet")}
-                          style={styles.removeSetBtn}
-                          onPress={() => handleRemoveSet(exIndex, setIndex)}
-                        >
-                          <Ionicons
-                            name="close-circle-outline"
-                            size={20}
-                            color={Colors.textScale.muted}
-                          />
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
+                  <SetResistanceRow
+                    key={set.id}
+                    setNumber={setIndex + 1}
+                    resistanceType={set.resistanceType}
+                    weightText={set.weightText}
+                    bandColor={set.bandColor}
+                    repsText={set.repsText}
+                    weightUnit={weightUnit}
+                    canRemove={exercise.sets.length > 1}
+                    onToggleResistanceType={() =>
+                      handleToggleSetResistanceType(exIndex, setIndex)
+                    }
+                    onChangeWeight={(text) =>
+                      handleUpdateSetField(
+                        exIndex,
+                        setIndex,
+                        "weightText",
+                        text
+                      )
+                    }
+                    onSelectBandColor={(color) =>
+                      handleSelectSetBandColor(exIndex, setIndex, color)
+                    }
+                    onChangeReps={(text) =>
+                      handleUpdateSetField(
+                        exIndex,
+                        setIndex,
+                        "repsText",
+                        text
+                      )
+                    }
+                    onRemove={() => handleRemoveSet(exIndex, setIndex)}
+                    weightInputTestID={`set-weight-input-${exIndex}-${setIndex}`}
+                    repsInputTestID={`set-reps-input-${exIndex}-${setIndex}`}
+                    modeToggleTestID={`set-mode-toggle-${exIndex}-${setIndex}`}
+                    bandPillTestID={`set-band-pill-${exIndex}-${setIndex}`}
+                    bandPickerTestID={`set-band-picker-${exIndex}-${setIndex}`}
+                    bandColorTestIDPrefix={`set-band-color-${exIndex}-${setIndex}`}
+                    removeButtonTestID={`remove-set-btn-${exIndex}-${setIndex}`}
+                  />
                 ))}
 
                 <TouchableOpacity
                   testID={`btn-add-set-${exIndex}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("lifting.addSet")}
                   style={styles.addSetBtn}
                   onPress={() => handleAddSet(exIndex)}
                 >
@@ -485,6 +448,7 @@ export default function CreateLiftingWorkoutScreen({
                   </Text>
                   <TextInput
                     testID={`exercise-notes-input-${exIndex}`}
+                    accessibilityLabel={t("lifting.notesLabel")}
                     style={[styles.textInput, styles.notesInput]}
                     placeholder={t("lifting.notesPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
@@ -495,27 +459,6 @@ export default function CreateLiftingWorkoutScreen({
                     }
                   />
                 </View>
-
-                {/* Fitness Band Toggle + 6 Band Colors */}
-                <BandColorPicker
-                  usedBand={exercise.usedBand}
-                  bandColor={exercise.bandColor}
-                  onToggleBand={() =>
-                    updateExercise(exIndex, (ex) => ({
-                      ...ex,
-                      usedBand: !ex.usedBand,
-                    }))
-                  }
-                  onSelectColor={(color) =>
-                    updateExercise(exIndex, (ex) => ({
-                      ...ex,
-                      bandColor: color,
-                    }))
-                  }
-                  toggleTestID={`band-toggle-${exIndex}`}
-                  colorTestIDPrefix={`band-color-${exIndex}`}
-                  showColorLabel
-                />
               </View>
             ))
           )}
@@ -524,6 +467,8 @@ export default function CreateLiftingWorkoutScreen({
           <View style={styles.addActionsContainer}>
             <TouchableOpacity
               testID="btn-add-from-library"
+              accessibilityRole="button"
+              accessibilityLabel={t("lifting.addFromLibrary")}
               style={styles.secondaryActionBtn}
               activeOpacity={0.8}
               onPress={() => {
@@ -543,6 +488,8 @@ export default function CreateLiftingWorkoutScreen({
 
             <TouchableOpacity
               testID="btn-add-custom-exercise"
+              accessibilityRole="button"
+              accessibilityLabel={t("lifting.addCustomExercise")}
               style={styles.secondaryActionBtn}
               activeOpacity={0.8}
               onPress={handleAddCustomExercise}
@@ -566,21 +513,11 @@ export default function CreateLiftingWorkoutScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
-          <Pressable
+          <PrimaryButton
             testID="save-lifting-workout-btn"
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveButton,
-              {
-                backgroundColor: pressed ? Colors.primaryDark : Colors.primary,
-              },
-            ]}
+            title={t("lifting.saveWorkout")}
             onPress={handleSave}
-          >
-            <Text style={styles.saveButtonText}>
-              {t("lifting.saveWorkout")}
-            </Text>
-          </Pressable>
+          />
         </View>
       </KeyboardAvoidingView>
 
@@ -591,10 +528,12 @@ export default function CreateLiftingWorkoutScreen({
         noPadding
         snapPoints={["90%"]}
       >
-        <ExercisePickerView
-          onBack={() => setShowExercisePicker(false)}
-          onSelect={handleSelectLibraryExercise}
-        />
+        {showExercisePicker && (
+          <ExercisePickerView
+            onBack={() => setShowExercisePicker(false)}
+            onSelect={handleSelectLibraryExercise}
+          />
+        )}
       </BottomSheetFrame>
     </View>
   );
@@ -607,31 +546,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    maxWidth: "70%",
-    textAlign: "center",
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
   },
   scrollContent: {
     paddingTop: Spacing.sm,
@@ -701,7 +615,7 @@ const styles = StyleSheet.create({
   setHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.xs,
     marginBottom: Spacing.xs,
   },
   setHeaderText: {
@@ -709,45 +623,22 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.secondary,
   },
-  setRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
   setColIndex: {
-    width: 32,
+    width: SET_ROW_COL_INDEX_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
-  setColInput: {
-    flex: 1,
+  setColMode: {
+    width: SET_ROW_COL_MODE_WIDTH,
+  },
+  setColWeight: {
+    flex: 1.25,
+  },
+  setColReps: {
+    flex: 0.85,
   },
   setColAction: {
-    width: 32,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  setNumber: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-  },
-  setInput: {
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-    minHeight: 40,
-  },
-  removeSetBtn: {
-    width: 32,
-    height: 32,
+    width: SET_ROW_COL_ACTION_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -797,19 +688,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  saveButton: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.md,
-    ...SHADOWS.card,
-  },
-  saveButtonText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
 });

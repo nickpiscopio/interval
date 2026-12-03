@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
@@ -262,6 +263,39 @@ describe("routineService", () => {
     it("returns empty array on malformed JSON in storage", async () => {
       await AsyncStorage.setItem(ROUTINES_STORAGE_KEY, "{bad-json");
       expect(await getRoutines()).toEqual([]);
+    });
+
+    it("emits routine_slot_completed analytics event when recording a valid routine slot completion", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      (firebaseLogEvent as jest.Mock).mockClear();
+      try {
+        const routine: Routine = {
+          id: "r_analytics",
+          name: "Private Split Name",
+          createdAt: 1000,
+          headIndex: 0,
+          slots: [
+            { slotId: "s1", workoutType: "timer", workoutId: "t1" },
+            { slotId: "s2", workoutType: "lifting", workoutId: "l1" },
+          ],
+        };
+        await upsertRoutine(routine);
+
+        await recordRoutineSlotCompletion("r_analytics", "s1", 5000);
+
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_slot_completed",
+          {
+            workout_type: "timer",
+            slot_count: 2,
+            next_head_index: 1,
+          }
+        );
+      } finally {
+        (global as any).__DEV__ = originalDev;
+      }
     });
   });
 });

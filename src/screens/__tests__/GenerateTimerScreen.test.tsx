@@ -56,30 +56,35 @@ describe("GenerateTimerScreen", () => {
     expect(contentStyle.padding).toBe(Spacing.md);
   });
 
-  it("renders fitness survey questions, options, and 48px/16px AI gradient CTA button", () => {
-    const { getByText, getByTestId } = render(
+  it("renders fitness survey questions, options, unified left-aligned ScreenHeader, and PrimaryButton AI gradient CTA", () => {
+    const { getByText, getByTestId, getByRole } = render(
       <GenerateTimerScreen navigation={{} as any} route={{} as any} />
     );
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Workout Generator");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
 
     expect(getByText("What is your fitness goal?")).toBeTruthy();
     expect(getByText("Lose weight")).toBeTruthy();
     expect(getByText("Get toned")).toBeTruthy();
     expect(getByText("Bulk up")).toBeTruthy();
-    expect(getByText("Generate Timer")).toBeTruthy();
+    const ctaText = getByText("Generate Timer");
+    expect(ctaText).toBeTruthy();
+    expect(StyleSheet.flatten(ctaText.props.style).fontSize).toBe(14);
+    expect(StyleSheet.flatten(ctaText.props.style).fontFamily).toBe("Poppins-Bold");
 
-    const buttonContainer = getByTestId("generate-timer-button");
-    const containerStyle = StyleSheet.flatten(buttonContainer.props.style);
-    expect(containerStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(containerStyle.borderRadius).toBe(RADIUS.md);
+    expect(getByTestId("generate-timer-button")).toBeTruthy();
 
-    const gradient = getByTestId("generate-timer-gradient");
+    const gradient = getByTestId("primary-button-surface");
     const gradientStyle = StyleSheet.flatten(gradient.props.style);
     expect(gradient.props.colors).toEqual(Colors.aiGradient);
     expect(gradientStyle.minHeight).toBe(TOUCH_TARGET.min);
     expect(gradientStyle.borderRadius).toBe(RADIUS.md);
   });
 
-  it("renders all option chips with consistent Poppins-Bold typography and 2px border across selected and unselected states", () => {
+  it("renders all option chips with shared SelectableChip (Poppins-Bold and 1.5px border across selected and unselected states)", () => {
     const getChipContainerStyle = (node: any) => {
       let current = node.parent;
       while (current) {
@@ -107,7 +112,6 @@ describe("GenerateTimerScreen", () => {
     expect(unselectedTextStyle.color).toBe(Colors.textScale.primary);
     expect(selectedTextStyle.flexShrink).toBe(0);
     expect(selectedTextStyle.includeFontPadding).toBe(false);
-    expect(selectedTextStyle.paddingHorizontal).toBeGreaterThanOrEqual(2);
     expect(selectedLabel.props.textBreakStrategy).toBe("simple");
     expect(selectedLabel.props.numberOfLines).toBeUndefined();
 
@@ -115,14 +119,14 @@ describe("GenerateTimerScreen", () => {
     const unselectedChipStyle = getChipContainerStyle(unselectedLabel);
     expect(selectedChipStyle.flexShrink).toBe(0);
     expect(unselectedChipStyle.flexShrink).toBe(0);
-    expect(selectedChipStyle.borderWidth).toBe(2);
-    expect(unselectedChipStyle.borderWidth).toBe(2);
+    expect(selectedChipStyle.borderWidth).toBe(1.5);
+    expect(unselectedChipStyle.borderWidth).toBe(1.5);
     expect(selectedChipStyle.borderColor).toBe(Colors.primary);
     expect(selectedChipStyle.backgroundColor).toBe(Colors.surface.tintActive);
     expect(unselectedChipStyle.borderColor).toBe(Colors.borderInput);
     expect(unselectedChipStyle.backgroundColor).toBe(Colors.surface.card);
 
-    // Selecting another multi-word chip preserves bold font and 2px border on both chips
+    // Selecting another multi-word chip preserves bold font and 1.5px border on both chips
     fireEvent.press(unselectedLabel);
 
     const nextSelectedTextStyle = StyleSheet.flatten(getByText("Lower body").props.style);
@@ -134,10 +138,10 @@ describe("GenerateTimerScreen", () => {
 
     const nextSelectedChipStyle = getChipContainerStyle(getByText("Lower body"));
     const prevSelectedChipStyle = getChipContainerStyle(getByText("Total body"));
-    expect(nextSelectedChipStyle.borderWidth).toBe(2);
+    expect(nextSelectedChipStyle.borderWidth).toBe(1.5);
     expect(nextSelectedChipStyle.borderColor).toBe(Colors.primary);
     expect(nextSelectedChipStyle.backgroundColor).toBe(Colors.surface.tintActive);
-    expect(prevSelectedChipStyle.borderWidth).toBe(2);
+    expect(prevSelectedChipStyle.borderWidth).toBe(1.5);
     expect(prevSelectedChipStyle.borderColor).toBe(Colors.borderInput);
     expect(prevSelectedChipStyle.backgroundColor).toBe(Colors.surface.card);
   });

@@ -6,10 +6,17 @@ import { PreferencesProvider, usePreferences } from "../PreferencesContext";
 import { USER_PREFERENCES_KEY } from "../../services/preferencesService";
 
 function Consumer({ label }: { label: string }) {
-  const { weightUnit, setWeightUnit, isLoaded } = usePreferences();
+  const {
+    weightUnit,
+    selectedEquipment,
+    setWeightUnit,
+    setSelectedEquipment,
+    isLoaded,
+  } = usePreferences();
   return (
     <View>
       <Text testID={`unit-${label}`}>{weightUnit}</Text>
+      <Text testID={`equipment-${label}`}>{selectedEquipment.join(",")}</Text>
       <Text testID={`loaded-${label}`}>{isLoaded ? "loaded" : "loading"}</Text>
       <TouchableOpacity
         testID={`set-kg-${label}`}
@@ -22,6 +29,12 @@ function Consumer({ label }: { label: string }) {
         onPress={() => void setWeightUnit("lbs")}
       >
         <Text>lbs</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        testID={`set-barbell-${label}`}
+        onPress={() => void setSelectedEquipment(["barbell", "bench"])}
+      >
+        <Text>barbell</Text>
       </TouchableOpacity>
     </View>
   );
@@ -50,6 +63,8 @@ describe("PreferencesContext", () => {
       expect(getByTestId("loaded-a").props.children).toBe("loaded");
       expect(getByTestId("unit-a").props.children).toBe("kg");
       expect(getByTestId("unit-b").props.children).toBe("kg");
+      expect(getByTestId("equipment-a").props.children).toBe("bodyweight,dumbbells");
+      expect(getByTestId("equipment-b").props.children).toBe("bodyweight,dumbbells");
     });
 
     fireEvent.press(getByTestId("set-lbs-a"));
@@ -58,7 +73,28 @@ describe("PreferencesContext", () => {
       expect(getByTestId("unit-a").props.children).toBe("lbs");
       expect(getByTestId("unit-b").props.children).toBe("lbs");
       const stored = await AsyncStorage.getItem(USER_PREFERENCES_KEY);
-      expect(stored).toBe(JSON.stringify({ weightUnit: "lbs" }));
+      expect(stored).toBe(
+        JSON.stringify({
+          weightUnit: "lbs",
+          selectedEquipment: ["bodyweight", "dumbbells"],
+          workoutLayout: "compact",
+        })
+      );
+    });
+
+    fireEvent.press(getByTestId("set-barbell-a"));
+
+    await waitFor(async () => {
+      expect(getByTestId("equipment-a").props.children).toBe("barbell,bench");
+      expect(getByTestId("equipment-b").props.children).toBe("barbell,bench");
+      const stored = await AsyncStorage.getItem(USER_PREFERENCES_KEY);
+      expect(stored).toBe(
+        JSON.stringify({
+          weightUnit: "lbs",
+          selectedEquipment: ["barbell", "bench"],
+          workoutLayout: "compact",
+        })
+      );
     });
   });
 
@@ -68,6 +104,9 @@ describe("PreferencesContext", () => {
     await waitFor(() => {
       expect(getByTestId("loaded-solo").props.children).toBe("loaded");
       expect(getByTestId("unit-solo").props.children).toBe("lbs");
+      expect(getByTestId("equipment-solo").props.children).toBe(
+        "bodyweight,dumbbells"
+      );
     });
 
     fireEvent.press(getByTestId("set-kg-solo"));
@@ -75,7 +114,46 @@ describe("PreferencesContext", () => {
     await waitFor(async () => {
       expect(getByTestId("unit-solo").props.children).toBe("kg");
       const stored = await AsyncStorage.getItem(USER_PREFERENCES_KEY);
-      expect(stored).toBe(JSON.stringify({ weightUnit: "kg" }));
+      expect(stored).toBe(
+        JSON.stringify({
+          weightUnit: "kg",
+          selectedEquipment: ["bodyweight", "dumbbells"],
+          workoutLayout: "compact",
+        })
+      );
+    });
+  });
+
+  it("persists and shares workoutLayout, defaulting to compact", async () => {
+    function LayoutConsumer() {
+      const { workoutLayout, setWorkoutLayout, isLoaded } = usePreferences();
+      return (
+        <View>
+          <Text testID="layout">{isLoaded ? workoutLayout : "loading"}</Text>
+          <TouchableOpacity
+            testID="set-expanded"
+            onPress={() => void setWorkoutLayout("expanded")}
+          >
+            <Text>x</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    const { getByTestId } = render(
+      <PreferencesProvider>
+        <LayoutConsumer />
+      </PreferencesProvider>
+    );
+    await waitFor(() =>
+      expect(getByTestId("layout").props.children).toBe("compact")
+    );
+    fireEvent.press(getByTestId("set-expanded"));
+    await waitFor(async () => {
+      expect(getByTestId("layout").props.children).toBe("expanded");
+      const stored = JSON.parse(
+        (await AsyncStorage.getItem(USER_PREFERENCES_KEY)) as string
+      );
+      expect(stored.workoutLayout).toBe("expanded");
     });
   });
 });

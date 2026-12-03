@@ -1,10 +1,14 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
+import Colors from "../../constants/Colors";
+import { RADIUS } from "../../constants/Spacing";
 import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
@@ -49,11 +53,19 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-empty")).toBeTruthy();
     expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
 
-    fireEvent.press(getByTestId("btn-empty-start-lifting"));
+    // Primary CTAs are rendered with the shared PrimaryButton component
+    const startLiftingBtn = getByTestId("btn-empty-start-lifting");
+    expect(within(startLiftingBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    fireEvent.press(startLiftingBtn);
     expect(onStartLiftingWorkout).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId("btn-empty-log-body-weight"));
+    const logWeightBtn = getByTestId("btn-empty-log-body-weight");
+    expect(within(logWeightBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    fireEvent.press(logWeightBtn);
     expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(
+      within(getByTestId("btn-save-body-weight")).getByTestId("primary-button-surface")
+    ).toBeTruthy();
   });
 
   it("supports creating, editing, validating, and deleting body weight entries with analytics logging", async () => {
@@ -232,5 +244,85 @@ describe("AnalyticsTabView", () => {
     );
     expect(added).toBeDefined();
     expect(added.weightLbs).toBeCloseTo(176.37, 1);
+  });
+
+  it("styles time range segmented control with neutral gray deselected pills, primary blue selected pill, and RADIUS.md outer and inner corners", async () => {
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const rangeBar = await findByTestId("analytics-time-range-bar");
+    const outerStyle = StyleSheet.flatten(rangeBar.props.style);
+    const activePillStyle = StyleSheet.flatten(
+      getByTestId("analytics-range-3M").props.style
+    );
+    const inactivePillStyle = StyleSheet.flatten(
+      getByTestId("analytics-range-1M").props.style
+    );
+
+    expect(outerStyle.borderRadius).toBe(RADIUS.md);
+    expect(activePillStyle.borderRadius).toBe(RADIUS.md);
+    expect(activePillStyle.backgroundColor).toBe(Colors.primary);
+    expect(inactivePillStyle.borderRadius).toBe(RADIUS.md);
+    expect(inactivePillStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+  });
+
+  it("meets accessibility roles, labels, selection states, and 44px touch targets on range pills and actions", async () => {
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const activeRange = await findByTestId("analytics-range-3M");
+    expect(activeRange.props.accessibilityRole).toBe("button");
+    expect(activeRange.props.accessibilityLabel).toBe("3M");
+    expect(activeRange.props.accessibilityState).toEqual({ selected: true });
+    expect(StyleSheet.flatten(activeRange.props.style).minHeight).toBeGreaterThanOrEqual(44);
+
+    expect(getByTestId("btn-open-log-weight").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-empty-start-lifting").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-empty-log-body-weight").props.accessibilityRole).toBe("button");
+  });
+
+  it("emits analytics_range_changed and body_weight_deleted GA4 events at the Firebase SDK seam", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const entry = await addBodyWeightLog({
+        date: "2026-06-05",
+        weightLbs: 175,
+      });
+
+      const { findByTestId, getByTestId, getByText } = renderAnalytics();
+      await findByTestId("analytics-time-range-bar");
+
+      // Pressing already-selected 3M range should not emit
+      fireEvent.press(getByTestId("analytics-range-3M"));
+      expect(firebaseLogEvent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "analytics_range_changed",
+        expect.anything()
+      );
+
+      // Switching range to 6M emits analytics_range_changed
+      fireEvent.press(getByTestId("analytics-range-6M"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "analytics_range_changed",
+          { range: "6M" }
+        );
+      });
+
+      // Deleting a body weight entry emits body_weight_deleted after confirm
+      fireEvent.press(getByTestId(`btn-delete-body-weight-${entry.id}`));
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "body_weight_deleted",
+          { unit: "lbs" }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

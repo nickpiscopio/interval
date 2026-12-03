@@ -1,10 +1,11 @@
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import Colors from "../constants/Colors";
 import FontSize, { FONT_FAMILY, LINE_HEIGHT } from "../constants/FontSize";
-import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
+import { PrimaryButton } from "./PrimaryButton";
 import { t } from "../i18n";
 import {
   logBreadcrumb,
@@ -55,19 +56,16 @@ export default class ErrorBoundary extends Component<
                 color={Colors.destructive}
               />
             </View>
-            <Text style={styles.title}>{t("errorBoundary.title")}</Text>
+            <Text accessibilityRole="header" style={styles.title}>
+              {t("errorBoundary.title")}
+            </Text>
             <Text style={styles.message}>{t("errorBoundary.message")}</Text>
-            <TouchableOpacity
-              style={styles.button}
-              activeOpacity={0.8}
-              onPress={this.handleReset}
-              accessibilityRole="button"
+            <PrimaryButton
               testID="error-boundary-retry-button"
-            >
-              <Text style={styles.buttonText}>
-                {t("errorBoundary.tryAgain")}
-              </Text>
-            </TouchableOpacity>
+              title={t("errorBoundary.tryAgain")}
+              onPress={this.handleReset}
+              style={styles.buttonWrap}
+            />
           </View>
         </View>
       );
@@ -113,20 +111,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
-  button: {
+  buttonWrap: {
     width: "100%",
-    minHeight: TOUCH_TARGET.cta,
-    backgroundColor: Colors.primary,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  buttonText: {
-    fontFamily: FONT_FAMILY.bold,
-    fontWeight: "700",
-    fontSize: FontSize.md,
-    color: Colors.white,
   },
 });

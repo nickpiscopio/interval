@@ -2,6 +2,7 @@ import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import LiftingWorkoutScreen from "../LiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -15,6 +16,7 @@ import {
   getLiftingWorkoutById,
   saveLiftingWorkouts,
 } from "../../services/liftingService";
+import { setWorkoutLayoutPreference } from "../../services/preferencesService";
 import { getUserStats } from "../../services/badgeService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
@@ -31,11 +33,63 @@ function makeSampleWorkout(): LiftingWorkout {
         exerciseId: "barbell_bench_press",
         name: "Barbell Bench Press",
         notes: "Control the eccentric",
-        usedBand: true,
-        bandColor: "blue",
         sets: [
-          { id: "s1", reps: 8, weightLbs: 135 },
-          { id: "s2", reps: 8, weightLbs: 145 },
+          { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" },
+          { id: "s2", reps: 8, weightLbs: 145, resistanceType: "weight" },
+        ],
+      },
+    ],
+  };
+}
+
+function makeMultiSummaryWorkout(): LiftingWorkout {
+  return {
+    id: "lift_multi_1",
+    name: "Full Body Mix",
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+    exercises: [
+      {
+        id: "ex_uniform_weight",
+        name: "Back Squat",
+        sets: [
+          { id: "uw1", reps: 10, weightLbs: 185, resistanceType: "weight" },
+          { id: "uw2", reps: 10, weightLbs: 185, resistanceType: "weight" },
+          { id: "uw3", reps: 10, weightLbs: 185, resistanceType: "weight" },
+        ],
+      },
+      {
+        id: "ex_uniform_band",
+        name: "Band Pull-Apart",
+        sets: [
+          {
+            id: "ub1",
+            reps: 15,
+            weightLbs: 0,
+            resistanceType: "band",
+            bandColor: "red",
+          },
+          {
+            id: "ub2",
+            reps: 15,
+            weightLbs: 0,
+            resistanceType: "band",
+            bandColor: "red",
+          },
+        ],
+      },
+      {
+        id: "ex_mixed",
+        name: "Assisted Pull-Up",
+        sets: [
+          { id: "m1", reps: 8, weightLbs: 25, resistanceType: "weight" },
+          {
+            id: "m2",
+            reps: 10,
+            weightLbs: 0,
+            resistanceType: "band",
+            bandColor: "blue",
+          },
         ],
       },
     ],
@@ -93,120 +147,225 @@ describe("LiftingWorkoutScreen", () => {
     resetAchievementAlertState();
   });
 
-  it("pre-fills exercises, sets, notes, and band color from template and activates workout session guard", () => {
-    const workout = makeSampleWorkout();
-    const { getByTestId, getByText } = renderScreen(workout);
+  it("defaults to Compact mode with concise summary rows, no checkboxes, and tap-to-expand inline accordion editing", () => {
+    const workout = makeMultiSummaryWorkout();
+    const { getByTestId, getByText, queryByTestId } = renderScreen(workout);
 
-    expect(getByText("Upper Strength")).toBeTruthy();
-    expect(getByText("Barbell Bench Press")).toBeTruthy();
-    expect(getByTestId("session-weight-input-0-0").props.value).toBe("135");
-    expect(getByTestId("session-reps-input-0-0").props.value).toBe("8");
-    expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
-    expect(getByTestId("session-notes-input-0").props.value).toBe(
-      "Control the eccentric"
+    expect(getByText("Full Body Mix")).toBeTruthy();
+    expect(getByText("Back Squat")).toBeTruthy();
+    expect(getByText("Band Pull-Apart")).toBeTruthy();
+    expect(getByText("Assisted Pull-Up")).toBeTruthy();
+
+    // Concise compact summaries
+    expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+      "3 × 10 • 185 lbs"
     );
-    expect(
-      getByTestId("session-band-color-0-blue").props.accessibilityState.selected
-    ).toBe(true);
+    expect(getByTestId("session-exercise-summary-1").props.children).toBe(
+      "2 × 15 • Red Band"
+    );
+    expect(getByTestId("session-exercise-summary-2").props.children).toBe(
+      "2 sets • 25 lbs + Blue Band"
+    );
+
+    // Collapsed by default: inputs not rendered, no checkboxes, no legacy band toggle
+    expect(queryByTestId("session-weight-input-0-0")).toBeNull();
+    expect(queryByTestId("toggle-set-complete-0-0")).toBeNull();
+    expect(queryByTestId("session-band-toggle-0")).toBeNull();
 
     // Session guard is active while logging
     expect(isWorkoutSessionActive()).toBe(true);
+
+    // Tap first row to expand inline
+    const firstRow = getByTestId("session-exercise-row-0");
+    expect(firstRow.props.accessibilityState).toEqual({ expanded: false });
+    fireEvent.press(firstRow);
+
+    expect(getByTestId("session-exercise-row-0").props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(getByTestId("session-weight-input-0-0").props.value).toBe("185");
+    expect(getByTestId("session-reps-input-0-0").props.value).toBe("10");
+
+    // Tap again to collapse
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    expect(queryByTestId("session-weight-input-0-0")).toBeNull();
   });
 
-  it("allows live edits, saves timestamped session log, updates template, credits badgeService, calls onComplete, and displays unlocked badges on completion", async () => {
+  it("opens all exercises expanded by default when workoutLayout preference is 'expanded'", async () => {
+    await setWorkoutLayoutPreference("expanded");
+    const workout = makeSampleWorkout();
+    const { getByTestId } = renderScreen(workout);
+
+    await waitFor(() => {
+      expect(getByTestId("session-weight-input-0-0").props.value).toBe("135");
+      expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
+      expect(getByTestId("session-notes-input-0").props.value).toBe(
+        "Control the eccentric"
+      );
+    });
+  });
+
+  it("allows frictionless one-tap Finish in Compact mode without checkboxes, persists startedAt/completedAt, and displays start -> end time range + duration", async () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
     const onComplete = jest.fn();
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
 
-    const { getByTestId, getByText, queryByTestId, mockNavigation } =
-      renderScreen(workout, {
-        routineId: "routine_ppl",
-        routineSlotId: "slot_1",
-        onComplete,
+    const startMs = new Date(2026, 11, 3, 9, 0, 0).getTime();
+    const endMs = new Date(2026, 11, 3, 9, 42, 0).getTime();
+    const dateNowSpy = jest
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(startMs)
+      .mockReturnValue(endMs);
+
+    try {
+      const { getByTestId, getByText, queryByText, mockNavigation } =
+        renderScreen(workout, {
+          routineId: "routine_ppl",
+          routineSlotId: "slot_1",
+          onComplete,
+        });
+
+      // Immediately tap Finish Workout without expanding or checking any boxes
+      fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+      // Must NOT show "No Completed Sets" warning
+      expect(queryByText("No Completed Sets")).toBeNull();
+
+      await waitFor(() => {
+        expect(getByText("Workout Logged!")).toBeTruthy();
+        expect(getByTestId("lifting-completion-time-summary")).toBeTruthy();
       });
 
-    // Edit set 1 weight & reps and mark both sets completed
+      const timeSummaryText = String(
+        getByTestId("lifting-completion-time-summary").props.children
+      );
+      expect(timeSummaryText).toContain("→");
+      expect(timeSummaryText).toContain("42m");
+
+      // Session guard released
+      expect(isWorkoutSessionActive()).toBe(false);
+
+      // Verify persisted session log: both sets with reps > 0 logged as completed: true
+      // Total volume = 135*8 + 145*8 = 1080 + 1160 = 2240 lbs
+      const sessions = await getLiftingSessions();
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].startedAt).toBe(startMs);
+      expect(sessions[0].completedAt).toBe(endMs);
+      expect(sessions[0].durationSeconds).toBe(42 * 60);
+      expect(sessions[0].totalVolumeLbs).toBe(2240);
+      expect(sessions[0].exercises[0].sets.every((s) => s.completed)).toBe(true);
+      expect(sessions[0].routineId).toBe("routine_ppl");
+      expect(sessions[0].routineSlotId).toBe("slot_1");
+
+      // Verify badgeService stats credited
+      const stats = await getUserStats();
+      expect(stats.totalLiftingWorkouts).toBe(1);
+      expect(stats.totalWorkouts).toBe(1);
+      expect(stats.unlockedBadgeIds).toContain("lifting_1");
+
+      // Verify onComplete hook & analytics
+      expect(onComplete).toHaveBeenCalledTimes(1);
+      expect(onComplete.mock.calls[0][0].startedAt).toBe(startMs);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        "lifting_session_completed",
+        expect.objectContaining({
+          workout_id: "lift_upper_1",
+          exercise_count: 1,
+          completed_sets: 2,
+          total_volume_lbs: 2240,
+          from_routine: true,
+        })
+      );
+
+      // Tap Done navigates back
+      fireEvent.press(getByTestId("lifting-completion-done-btn"));
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
+
+  it("supports inline per-set weight/band mode toggle, per-set band color switching, + Add Set inheritance, and saves updates to template", async () => {
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+
+    const { getByTestId, getByText } = renderScreen(workout);
+
+    // Expand exercise inline
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+
+    // Edit set 1 weight & reps
     fireEvent.changeText(getByTestId("session-weight-input-0-0"), "140");
     fireEvent.changeText(getByTestId("session-reps-input-0-0"), "10");
-    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
-    fireEvent.press(getByTestId("toggle-set-complete-0-1"));
 
-    // Add a 3rd set and complete it
+    // Switch set 2 to resistance band and pick purple
+    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
+    fireEvent.press(getByTestId("session-band-pill-0-1"));
+    fireEvent.press(getByTestId("session-band-color-0-1-purple"));
+
+    // Add a 3rd set -> inherits band mode, purple color, and 8 reps from set 2
     fireEvent.press(getByTestId("session-add-set-0"));
-    fireEvent.changeText(getByTestId("session-weight-input-0-2"), "150");
-    fireEvent.changeText(getByTestId("session-reps-input-0-2"), "6");
-    fireEvent.press(getByTestId("toggle-set-complete-0-2"));
+    expect(getByTestId("session-band-pill-0-2")).toBeTruthy();
 
-    // Update note and band color
+    // Update note
     fireEvent.changeText(getByTestId("session-notes-input-0"), "New PR!");
-    fireEvent.press(getByTestId("session-band-color-0-black"));
-
-    // No instant achievement modal popup while active
-    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
 
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
-    // Completion summary should appear with newly unlocked badges
     await waitFor(() => {
       expect(getByText("Workout Logged!")).toBeTruthy();
-      expect(getByText("New Achievements Unlocked")).toBeTruthy();
     });
 
-    // Session guard released
-    expect(isWorkoutSessionActive()).toBe(false);
-
-    // Verify persisted session log
-    // Total volume = 140*10 + 145*8 + 150*6 = 1400 + 1160 + 900 = 3460 lbs
+    // Total volume = only weighted set 1: 140 * 10 = 1400 lbs
     const sessions = await getLiftingSessions();
     expect(sessions).toHaveLength(1);
-    expect(sessions[0].totalVolumeLbs).toBe(3460);
-    expect(sessions[0].routineId).toBe("routine_ppl");
-    expect(sessions[0].routineSlotId).toBe("slot_1");
+    expect(sessions[0].totalVolumeLbs).toBe(1400);
+    expect(sessions[0].exercises[0].sets).toEqual([
+      expect.objectContaining({
+        reps: 10,
+        weightLbs: 140,
+        resistanceType: "weight",
+        completed: true,
+      }),
+      expect.objectContaining({
+        reps: 8,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+        completed: true,
+      }),
+      expect.objectContaining({
+        reps: 8,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+        completed: true,
+      }),
+    ]);
 
-    // Verify template updated with last-performed values & lastPerformedAt
     const updatedTemplate = await getLiftingWorkoutById("lift_upper_1");
     expect(updatedTemplate?.lastPerformedAt).toBeDefined();
     expect(updatedTemplate?.exercises[0].notes).toBe("New PR!");
-    expect(updatedTemplate?.exercises[0].bandColor).toBe("black");
     expect(updatedTemplate?.exercises[0].sets).toHaveLength(3);
-    expect(updatedTemplate?.exercises[0].sets[0]).toMatchObject({
-      weightLbs: 140,
-      reps: 10,
+    expect(updatedTemplate?.exercises[0].sets[1]).toMatchObject({
+      resistanceType: "band",
+      bandColor: "purple",
+      weightLbs: 0,
     });
-
-    // Verify badgeService stats credited
-    const stats = await getUserStats();
-    expect(stats.totalLiftingWorkouts).toBe(1);
-    expect(stats.totalWorkouts).toBe(1);
-    expect(stats.unlockedBadgeIds).toContain("lifting_1");
-
-    // Verify onComplete hook called with saved session
-    expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(onComplete.mock.calls[0][0].totalVolumeLbs).toBe(3460);
-
-    // Verify analytics event
-    expect(logEventSpy).toHaveBeenCalledWith(
-      "lifting_session_completed",
-      expect.objectContaining({
-        workout_id: "lift_upper_1",
-        exercise_count: 1,
-        completed_sets: 3,
-        total_volume_lbs: 3460,
-        from_routine: true,
-      })
-    );
-
-    // Tap Done navigates back
-    fireEvent.press(getByTestId("lifting-completion-done-btn"));
-    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it("prompts for confirmation when pressing back after logging a set", async () => {
+  it("prompts for confirmation when pressing back after editing a set, and exits immediately if untouched", async () => {
     const workout = makeSampleWorkout();
     const { getByTestId, getByText, mockNavigation } = renderScreen(workout);
 
-    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
+    // Untouched: goes back immediately
+    fireEvent.press(getByTestId("header-back-button"));
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+
+    // Edit a set then press back: prompts confirmation
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    fireEvent.changeText(getByTestId("session-weight-input-0-0"), "155");
     fireEvent.press(getByTestId("header-back-button"));
 
     await waitFor(() => {
@@ -214,7 +373,7 @@ describe("LiftingWorkoutScreen", () => {
     });
 
     fireEvent.press(getByText("Leave"));
-    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(2);
   });
 
   it("applies manual deload, shows comeback banner & baseline indicators, supports +5% step-up, and unlocks Comeback badge on baseline recovery", async () => {
@@ -223,6 +382,9 @@ describe("LiftingWorkoutScreen", () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
 
     const { getByTestId, getByText } = renderScreen(workout);
+
+    // Expand exercise to inspect live weights & baseline hints
+    fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Tap manual Deload button in header
     fireEvent.press(getByTestId("lifting-manual-deload-btn"));
@@ -265,9 +427,7 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
     });
 
-    // Complete sets and finish session -> credits Comeback Deload Recovery
-    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
-    fireEvent.press(getByTestId("toggle-set-complete-0-1"));
+    // Frictionless finish -> credits Comeback Deload Recovery
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
@@ -298,8 +458,8 @@ describe("LiftingWorkoutScreen", () => {
         {
           ...makeSampleWorkout().exercises[0],
           sets: [
-            { id: "s1", reps: 8, weightLbs: 120 },
-            { id: "s2", reps: 8, weightLbs: 130 },
+            { id: "s1", reps: 8, weightLbs: 120, resistanceType: "weight" },
+            { id: "s2", reps: 8, weightLbs: 130, resistanceType: "weight" },
           ],
         },
       ],
@@ -331,7 +491,7 @@ describe("LiftingWorkoutScreen", () => {
     expect(stats.totalDeloadRecoveries).toBe(0);
   });
 
-  it("does not credit lifting workouts or Comeback recovery when finishing with 0 completed sets", async () => {
+  it("does not credit lifting workouts or Comeback recovery when all sets have 0 reps", async () => {
     const deloadedWorkout: LiftingWorkout = {
       ...makeSampleWorkout(),
       deloadState: {
@@ -347,13 +507,10 @@ describe("LiftingWorkoutScreen", () => {
 
     const { getByTestId, getByText } = renderScreen(deloadedWorkout);
 
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    fireEvent.changeText(getByTestId("session-reps-input-0-0"), "0");
+    fireEvent.changeText(getByTestId("session-reps-input-0-1"), "0");
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
-
-    await waitFor(() => {
-      expect(getByText("Finish Anyway")).toBeTruthy();
-    });
-
-    fireEvent.press(getByText("Finish Anyway"));
 
     await waitFor(() => {
       expect(getByText("Workout Logged!")).toBeTruthy();
@@ -361,6 +518,7 @@ describe("LiftingWorkoutScreen", () => {
 
     const sessions = await getLiftingSessions();
     expect(sessions).toHaveLength(1);
+    expect(sessions[0].exercises[0].sets.every((s) => !s.completed)).toBe(true);
 
     const stats = await getUserStats();
     expect(stats.totalLiftingWorkouts).toBe(0);
@@ -379,8 +537,8 @@ describe("LiftingWorkoutScreen", () => {
         {
           ...makeSampleWorkout().exercises[0],
           sets: [
-            { id: "s1", reps: 8, weightLbs: 120 },
-            { id: "s2", reps: 8, weightLbs: 130 },
+            { id: "s1", reps: 8, weightLbs: 120, resistanceType: "weight" },
+            { id: "s2", reps: 8, weightLbs: 130, resistanceType: "weight" },
           ],
         },
       ],
@@ -396,6 +554,7 @@ describe("LiftingWorkoutScreen", () => {
     await saveLiftingWorkouts([deloadedWorkout]);
 
     const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+    fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Manual step-up: 90% -> 95%
     fireEvent.press(getByTestId("deload-step-up-btn"));
@@ -403,9 +562,6 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("session-weight-input-0-0").props.value).toBe("125");
     });
 
-    // Complete sets at 95% and finish
-    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
-    fireEvent.press(getByTestId("toggle-set-complete-0-1"));
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
@@ -424,7 +580,6 @@ describe("LiftingWorkoutScreen", () => {
 
     const { getByTestId, queryByTestId } = renderScreen(workout);
 
-    fireEvent.press(getByTestId("toggle-set-complete-0-0"));
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     // Modal auto-opens for the first unlocked badge
@@ -444,5 +599,94 @@ describe("LiftingWorkoutScreen", () => {
     await waitFor(() => {
       expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
     });
+  });
+
+  it("renders unified left-aligned ScreenHeader with subtitle and PrimaryButton Finish CTA", () => {
+    const workout = makeSampleWorkout();
+    const { getByRole, getByTestId } = renderScreen(workout);
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Upper Strength");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+    expect(getByTestId("finish-lifting-workout-btn")).toBeTruthy();
+    expect(getByTestId("primary-button-surface")).toBeTruthy();
+  });
+
+  it("emits lifting_session_started, deload_step_up, deload_restored, and deload_kept_current GA4 events at the Firebase SDK seam", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const deloadedWorkout: LiftingWorkout = {
+        ...makeSampleWorkout(),
+        deloadState: {
+          deloadPercent: 15,
+          currentStepPercent: 85,
+          startedAt: 1700000000000,
+          baselineWeightsLbs: {
+            ex_bench: [135, 145],
+          },
+        },
+      };
+      await saveLiftingWorkouts([deloadedWorkout]);
+
+      const { getByTestId } = renderScreen(deloadedWorkout);
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "lifting_session_started",
+          {
+            is_ai_generated: false,
+            exercise_count: 1,
+            total_sets: 2,
+            from_routine: false,
+            layout: "compact",
+          }
+        );
+      });
+
+      // Step up: 85% -> 90%
+      fireEvent.press(getByTestId("deload-step-up-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_step_up",
+          {
+            from_percent: 85,
+            to_percent: 90,
+            unit: "lbs",
+          }
+        );
+      });
+
+      // Restore original weights: from 90%
+      fireEvent.press(getByTestId("deload-restore-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_restored",
+          {
+            from_percent: 90,
+            deload_percent: 15,
+          }
+        );
+      });
+
+      // Keep current weights & clear deload: at 100%
+      fireEvent.press(getByTestId("deload-keep-current-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_kept_current",
+          {
+            at_percent: 100,
+            deload_percent: 15,
+          }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

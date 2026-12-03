@@ -165,24 +165,34 @@ describe("EditIntervalModal sound picker", () => {
     expect(queryByTestId("sound-checkmark-beep_3")).toBeNull();
     expect(queryByTestId("sound-checkmark-none")).toBeNull();
 
-    // Active pill styling (AI Workout Generator style)
-    const beepPill = styleOf(getByTestId("sound-pill-beep"));
+    // Active pill styling (shared SelectableChip primitive)
+    const beepTouchable = getByTestId("sound-pill-beep");
+    expect(beepTouchable.props.accessibilityState).toEqual({
+      selected: true,
+      disabled: false,
+    });
+    const beepPill = styleOf(beepTouchable);
     expect(beepPill.borderWidth).toBe(1.5);
     expect(beepPill.borderColor).toBe(Colors.primary);
     expect(beepPill.backgroundColor).toBe(Colors.surface.tintActive);
 
-    const beepText = styleOf(getByTestId("sound-pill-text-beep"));
+    const beepText = styleOf(getByText("Beep"));
     expect(beepText.fontFamily).toBe("Poppins-Bold");
     expect(beepText.color).toBe(Colors.primary);
 
-    // Resting pill styling
-    const nonePill = styleOf(getByTestId("sound-pill-none"));
+    // Resting pill styling (Poppins-Bold in both states so text never shifts weight)
+    const noneTouchable = getByTestId("sound-pill-none");
+    expect(noneTouchable.props.accessibilityState).toEqual({
+      selected: false,
+      disabled: false,
+    });
+    const nonePill = styleOf(noneTouchable);
     expect(nonePill.borderWidth).toBe(1.5);
     expect(nonePill.borderColor).toBe(Colors.borderInput);
     expect(nonePill.backgroundColor).toBe(Colors.surface.card);
 
-    const noneText = styleOf(getByTestId("sound-pill-text-none"));
-    expect(noneText.fontFamily).toBe("Poppins-Medium");
+    const noneText = styleOf(getByText("None"));
+    expect(noneText.fontFamily).toBe("Poppins-Bold");
     expect(noneText.color).toBe(Colors.textScale.primary);
   });
 
@@ -461,14 +471,14 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(sound.gap).toBe(Spacing.sm);
   });
 
-  it("styles library button with 4px gap and -1px offsets on the dumbbell icon", () => {
+  it("styles library button with 4px gap and translateY: 0 optical alignment on the barbell icon", () => {
     const { getByTestId } = renderSheet();
     const libraryBtn = styleOf(getByTestId("edit-interval-library-btn"));
     expect(libraryBtn.gap).toBe(4);
 
     const icon = getByTestId("icon-barbell-outline");
     const iconStyle = styleOf(icon);
-    expect(iconStyle.transform).toEqual([{ translateY: -1 }, { translateX: -1 }]);
+    expect(iconStyle.transform).toEqual([{ translateY: 0 }, { translateX: -1 }]);
   });
 
   it("applies safe-area-aware bottom padding on the scroll container and bottom margin on action buttons", () => {
@@ -771,6 +781,22 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(getByTestId("edit-interval-header")).toBeTruthy();
     expect(queryByTestId("exercise-detail-header")).toBeNull();
     expect(queryByTestId("exercise-library-sheet-header")).toBeNull();
+  });
+
+  it("declares header role, button roles, labels, and color selection states", () => {
+    const { getByRole, getByTestId, getByLabelText } = renderSheet();
+
+    expect(getByRole("header").props.children).toBe("Edit Interval");
+    expect(getByTestId("edit-interval-done-btn").props.accessibilityRole).toBe("button");
+    expect(getByTestId("edit-interval-library-btn").props.accessibilityRole).toBe("button");
+    expect(getByTestId("edit-interval-delete-btn").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Delete")).toBeTruthy();
+    expect(getByTestId("edit-interval-duplicate-btn").props.accessibilityRole).toBe("button");
+    expect(getByLabelText("Duplicate interval")).toBeTruthy();
+
+    const selectedColor = getByLabelText("Select color #3B82F6");
+    expect(selectedColor.props.accessibilityRole).toBe("button");
+    expect(selectedColor.props.accessibilityState).toEqual({ selected: true });
   });
 });
 

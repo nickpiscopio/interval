@@ -53,6 +53,7 @@ import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
 import { AnalyticsTabView } from "../components/AnalyticsTabView";
 import { RoutinesTabView } from "../components/RoutinesTabView";
+import { EmptyState } from "../components/EmptyState";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
@@ -154,6 +155,7 @@ export default function SelectTimerScreen({
         TAB_INDEX[tab],
         TAB_INDICATOR_SPRING_CONFIG
       );
+      setIsScrolled(false);
       setActiveTab(tab);
       trackRootTabScreen(TAB_SCREEN_NAME[tab]);
     }
@@ -169,6 +171,11 @@ export default function SelectTimerScreen({
     nextSlot: ResolvedRoutineSlot
   ) {
     if (nextSlot.workoutType === "timer" && nextSlot.timer) {
+      void logEvent("routine_started", {
+        workout_type: "timer",
+        slot_count: routine.slots.length,
+        source: "routines_tab",
+      });
       navigation.navigate("Timer", {
         timer: nextSlot.timer,
         routineId: routine.id,
@@ -178,6 +185,11 @@ export default function SelectTimerScreen({
       nextSlot.workoutType === "lifting" &&
       nextSlot.liftingWorkout
     ) {
+      void logEvent("routine_started", {
+        workout_type: "lifting",
+        slot_count: routine.slots.length,
+        source: "routines_tab",
+      });
       navigation.navigate("LiftingWorkout", {
         workout: nextSlot.liftingWorkout,
         routineId: routine.id,
@@ -193,7 +205,8 @@ export default function SelectTimerScreen({
     }
   }, [isFocused]);
 
-  const { weightUnit, setWeightUnit } = usePreferences();
+  const { weightUnit, setWeightUnit, workoutLayout, setWorkoutLayout } =
+    usePreferences();
 
   async function loadTimers() {
     const isInitial = !hasLoadedRef.current;
@@ -462,6 +475,9 @@ export default function SelectTimerScreen({
               }
               if (deletedLiftingIds.length > 0) {
                 await deleteLiftingWorkouts(deletedLiftingIds);
+                void logEvent("lifting_workout_deleted", {
+                  count: deletedLiftingIds.length,
+                });
               }
               if (deletedTimerIds.length > 0 || deletedLiftingIds.length > 0) {
                 const cleanedRoutines = await cleanupDeletedWorkoutsFromRoutines(
@@ -503,6 +519,18 @@ export default function SelectTimerScreen({
         return (
           <TouchableOpacity
             testID={`lifting-card-${workout.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={workout.name}
+            accessibilityState={
+              isSelectionActive ? { selected: isSelected } : undefined
+            }
+            accessibilityHint={
+              isReorderMode
+                ? t("accessibility.dragToReorderHint")
+                : !isSelectionActive
+                  ? t("accessibility.longPressToSelectHint")
+                  : undefined
+            }
             style={[styles.card, { marginBottom: Spacing.cardGap }]}
             activeOpacity={0.8}
             onPress={() => {
@@ -543,6 +571,11 @@ export default function SelectTimerScreen({
               {isReorderMode && (
                 <TouchableOpacity
                   testID={`drag-handle-lifting-${workout.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.reorderItemLabel", {
+                    name: workout.name,
+                  })}
+                  accessibilityHint={t("accessibility.dragToReorderHint")}
                   onPressIn={drag}
                   style={styles.dragHandle}
                   hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
@@ -605,6 +638,7 @@ export default function SelectTimerScreen({
               {!isSelectionActive && !isReorderMode && (
                 <TouchableOpacity
                   testID={`btn-play-lifting-${workout.id}`}
+                  accessibilityRole="button"
                   accessibilityLabel={t("common.play")}
                   style={[styles.cardPlayButton, styles.liftingPlayButton]}
                   activeOpacity={0.7}
@@ -626,6 +660,18 @@ export default function SelectTimerScreen({
       return (
         <TouchableOpacity
           testID={`timer-card-${timer.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={timer.name}
+          accessibilityState={
+            isSelectionActive ? { selected: isSelected } : undefined
+          }
+          accessibilityHint={
+            isReorderMode
+              ? t("accessibility.dragToReorderHint")
+              : !isSelectionActive
+                ? t("accessibility.longPressToSelectHint")
+                : undefined
+          }
           style={[
             styles.card,
             { marginBottom: Spacing.cardGap },
@@ -669,6 +715,11 @@ export default function SelectTimerScreen({
             {isReorderMode && (
               <TouchableOpacity
                 testID={`drag-handle-${timer.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={t("accessibility.reorderItemLabel", {
+                  name: timer.name,
+                })}
+                accessibilityHint={t("accessibility.dragToReorderHint")}
                 onPressIn={drag}
                 style={styles.dragHandle}
                 hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
@@ -717,6 +768,7 @@ export default function SelectTimerScreen({
             {!isSelectionActive && !isReorderMode && (
               <TouchableOpacity
                 testID={`btn-play-timer-${timer.id}`}
+                accessibilityRole="button"
                 accessibilityLabel={t("common.play")}
                 style={styles.cardPlayButton}
                 activeOpacity={0.7}
@@ -760,17 +812,13 @@ export default function SelectTimerScreen({
             <ActivityIndicator size="large" color={Colors.primary} />
           </View>
         ) : unifiedWorkouts.length === 0 ? (
-          <View
+          <EmptyState
             testID="empty-timers-state"
-            style={[
-              styles.emptyContainer,
-              { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
-            ]}
-          >
-            <Ionicons name="timer-outline" size={64} color={Colors.textScale.muted} />
-            <Text style={styles.emptyTitle}>{t("selectTimer.emptyTitle")}</Text>
-            <Text style={styles.emptySubtitle}>{t("selectTimer.emptySubtitle")}</Text>
-          </View>
+            icon="timer-outline"
+            title={t("selectTimer.emptyTitle")}
+            subtitle={t("selectTimer.emptySubtitle")}
+            style={{ paddingTop: headerHeight, paddingBottom: bottomDockOffset }}
+          />
         ) : (
           <ReorderableList
             testID="timer-reorderable-list"
@@ -830,6 +878,12 @@ export default function SelectTimerScreen({
         <AnalyticsTabView
           headerHeight={headerHeight}
           bottomPadding={bottomDockOffset + 20}
+          onScrollOffsetChange={(offsetY) => {
+            const nextScrolled = offsetY > 0;
+            setIsScrolled((prev) =>
+              prev !== nextScrolled ? nextScrolled : prev
+            );
+          }}
           onStartLiftingWorkout={() => {
             if (liftingWorkouts.length > 0) {
               handleSelectTab("workouts");
@@ -854,7 +908,10 @@ export default function SelectTimerScreen({
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
         style={[
           styles.header,
-          isScrolled && (activeTab === "workouts" || activeTab === "routines")
+          isScrolled &&
+          (activeTab === "workouts" ||
+            activeTab === "routines" ||
+            activeTab === "analytics")
             ? styles.headerScrolled
             : styles.headerUnscrolled,
           { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
@@ -864,6 +921,7 @@ export default function SelectTimerScreen({
           <View style={styles.headerSelectionRow}>
             <TouchableOpacity
               testID="btn-close-selection"
+              accessibilityRole="button"
               accessibilityLabel={t("common.cancel")}
               style={styles.headerIconButton}
               activeOpacity={0.6}
@@ -873,7 +931,11 @@ export default function SelectTimerScreen({
               <Ionicons name="close" size={26} color={Colors.textScale.primary} />
             </TouchableOpacity>
 
-            <Text style={styles.selectionTitle} numberOfLines={1}>
+            <Text
+              accessibilityRole="header"
+              style={styles.selectionTitle}
+              numberOfLines={1}
+            >
               {isReorderMode
                 ? t("selectTimer.reorderTitle")
                 : t("selectTimer.selectedCount", { count: selectedWorkoutKeys.length })}
@@ -883,6 +945,7 @@ export default function SelectTimerScreen({
               {!isReorderMode && Boolean(selectedSingleTimer) && (
                 <TouchableOpacity
                   testID="btn-header-share"
+                  accessibilityRole="button"
                   accessibilityLabel={t("common.share")}
                   style={styles.headerIconButton}
                   activeOpacity={0.6}
@@ -896,6 +959,7 @@ export default function SelectTimerScreen({
               {!isReorderMode && (
                 <TouchableOpacity
                   testID="btn-header-reorder"
+                  accessibilityRole="button"
                   accessibilityLabel={t("selectTimer.reorderTitle")}
                   style={styles.headerIconButton}
                   activeOpacity={0.6}
@@ -913,6 +977,7 @@ export default function SelectTimerScreen({
               {!isReorderMode && (
                 <TouchableOpacity
                   testID="btn-header-delete"
+                  accessibilityRole="button"
                   accessibilityLabel={t("common.delete")}
                   style={styles.headerIconButton}
                   activeOpacity={0.6}
@@ -926,6 +991,8 @@ export default function SelectTimerScreen({
               {isReorderMode && (
                 <TouchableOpacity
                   testID="btn-header-done-reorder"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("selectTimer.doneReorder")}
                   style={styles.doneReorderButton}
                   activeOpacity={0.7}
                   onPress={() => {
@@ -941,7 +1008,7 @@ export default function SelectTimerScreen({
         ) : (
           <View style={styles.headerTopRow}>
             <View style={styles.headerTitles}>
-              <Text style={styles.greeting}>
+              <Text accessibilityRole="header" style={styles.greeting}>
                 {activeTab === "routines"
                   ? t("selectTimer.routinesTitle")
                   : activeTab === "workouts"
@@ -963,6 +1030,7 @@ export default function SelectTimerScreen({
             <View style={styles.headerActionsRow}>
               <TouchableOpacity
                 testID="settings-header-btn"
+                accessibilityRole="button"
                 accessibilityLabel={t("settings.openSettings")}
                 style={styles.infoButton}
                 activeOpacity={0.8}
@@ -977,6 +1045,7 @@ export default function SelectTimerScreen({
 
               <TouchableOpacity
                 testID="btn-achievements"
+                accessibilityRole="button"
                 accessibilityLabel={t("awards.title")}
                 style={styles.trophyButton}
                 activeOpacity={0.8}
@@ -998,16 +1067,20 @@ export default function SelectTimerScreen({
         )}
       </View>
 
-      {isScrolled && (activeTab === "workouts" || activeTab === "routines") && (
-        <LinearGradient
-          colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-          style={[
-            styles.headerShadowGradient,
-            { top: headerHeight },
-          ]}
-          pointerEvents="none"
-        />
-      )}
+      {isScrolled &&
+        (activeTab === "workouts" ||
+          activeTab === "routines" ||
+          activeTab === "analytics") && (
+          <LinearGradient
+            testID="root-header-scroll-shadow"
+            colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
+            style={[
+              styles.headerShadowGradient,
+              { top: headerHeight },
+            ]}
+            pointerEvents="none"
+          />
+        )}
 
       {/* Floating Action Button (Workouts & Routines Tabs) */}
       {(activeTab === "workouts" || activeTab === "routines") && (
@@ -1022,6 +1095,7 @@ export default function SelectTimerScreen({
           {activeTab === "workouts" ? (
             <TouchableOpacity
               testID="btn-add-workout"
+              accessibilityRole="button"
               accessibilityLabel={t("selectTimer.addWorkout")}
               style={styles.primaryFab}
               activeOpacity={0.85}
@@ -1035,6 +1109,7 @@ export default function SelectTimerScreen({
           ) : (
             <TouchableOpacity
               testID="btn-add-routine"
+              accessibilityRole="button"
               accessibilityLabel={t("selectTimer.addRoutine")}
               style={styles.primaryFab}
               activeOpacity={0.85}
@@ -1061,6 +1136,7 @@ export default function SelectTimerScreen({
           <View testID="floating-tab-bar-surface" style={styles.floatingTabBarSurface}>
             <View
               testID="floating-tab-bar-track"
+              accessibilityRole="tablist"
               style={styles.floatingTabBarTrack}
               onLayout={(e) => {
                 const nextSlotWidth = e.nativeEvent.layout.width / TAB_COUNT;
@@ -1084,7 +1160,9 @@ export default function SelectTimerScreen({
 
               <TouchableOpacity
                 testID="tab-routines"
+                accessibilityRole="tab"
                 accessibilityLabel={t("selectTimer.routinesTab")}
+                accessibilityState={{ selected: activeTab === "routines" }}
                 style={styles.floatingTab}
                 activeOpacity={0.8}
                 onPress={() => handleSelectTab("routines")}
@@ -1102,7 +1180,9 @@ export default function SelectTimerScreen({
 
               <TouchableOpacity
                 testID="tab-workouts"
+                accessibilityRole="tab"
                 accessibilityLabel={t("selectTimer.workoutsTab")}
+                accessibilityState={{ selected: activeTab === "workouts" }}
                 style={styles.floatingTab}
                 activeOpacity={0.8}
                 onPress={() => handleSelectTab("workouts")}
@@ -1120,7 +1200,9 @@ export default function SelectTimerScreen({
 
               <TouchableOpacity
                 testID="tab-analytics"
+                accessibilityRole="tab"
                 accessibilityLabel={t("selectTimer.analyticsTab")}
+                accessibilityState={{ selected: activeTab === "analytics" }}
                 style={styles.floatingTab}
                 activeOpacity={0.8}
                 onPress={() => handleSelectTab("analytics")}
@@ -1142,7 +1224,9 @@ export default function SelectTimerScreen({
 
               <TouchableOpacity
                 testID="tab-library"
+                accessibilityRole="tab"
                 accessibilityLabel={t("selectTimer.libraryTab")}
+                accessibilityState={{ selected: activeTab === "library" }}
                 style={styles.floatingTab}
                 activeOpacity={0.8}
                 onPress={() => handleSelectTab("library")}
@@ -1173,9 +1257,13 @@ export default function SelectTimerScreen({
       <SettingsBottomSheet
         visible={showSettings}
         weightUnit={weightUnit}
+        workoutLayout={workoutLayout}
         acceptedDate={legalAcceptedDate}
         onChangeWeightUnit={(unit) => {
           void setWeightUnit(unit);
+        }}
+        onChangeWorkoutLayout={(layout) => {
+          void setWorkoutLayout(layout);
         }}
         onOpenLegalReview={() => {
           setShowSettings(false);
@@ -1290,7 +1378,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",
-    minHeight: 36,
+    minHeight: TOUCH_TARGET.icon,
     marginTop: 1,
   },
   doneReorderText: {
@@ -1323,12 +1411,9 @@ const styles = StyleSheet.create({
   infoButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.neutralAction.surface,
+    backgroundColor: Colors.transparent,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
   },
   trophyButton: {
     padding: Spacing.xs,
@@ -1529,23 +1614,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.xl,
-    fontWeight: "700",
-    color: Colors.textScale.heading,
-    marginTop: Spacing.md,
-    marginBottom: 4,
-  },
-  emptySubtitle: {
-    fontSize: FontSize.sm,
-    color: Colors.textScale.muted,
-    textAlign: "center",
   },
 });

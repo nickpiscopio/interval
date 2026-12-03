@@ -1,12 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  BandColor,
+  DEFAULT_BAND_COLOR,
   LiftingExercise,
   LiftingSessionLog,
+  LiftingSet,
   LiftingWorkout,
   LoggedLiftingExercise,
+  LoggedLiftingSet,
+  SetResistanceType,
   calculateSessionVolumeLbs,
   generateLiftingId,
   isValidBandColor,
+  isValidResistanceType,
 } from "../model/LiftingWorkout";
 import { Timer } from "../model/Timer";
 import { recordNonFatalError } from "./crashlyticsService";
@@ -41,37 +47,119 @@ export interface CompleteLiftingSessionInput {
   workoutName: string;
   routineId?: string;
   routineSlotId?: string;
+  startedAt?: number;
   completedAt?: number;
   durationSeconds: number;
   exercises: LoggedLiftingExercise[];
 }
 
+function normalizeLiftingSet(
+  set: LiftingSet,
+  legacyUsedBand: boolean,
+  legacyBandColor?: BandColor
+): LiftingSet {
+  const reps =
+    typeof set.reps === "number" && Number.isFinite(set.reps) && set.reps >= 0
+      ? set.reps
+      : 0;
+  const rawWeightLbs =
+    typeof set.weightLbs === "number" &&
+    Number.isFinite(set.weightLbs) &&
+    set.weightLbs >= 0
+      ? set.weightLbs
+      : 0;
+
+  let resistanceType: SetResistanceType;
+  if (isValidResistanceType(set.resistanceType)) {
+    resistanceType = set.resistanceType;
+  } else if (legacyUsedBand && rawWeightLbs === 0) {
+    resistanceType = "band";
+  } else {
+    resistanceType = "weight";
+  }
+
+  if (resistanceType === "band") {
+    const resolvedBandColor: BandColor = isValidBandColor(set.bandColor)
+      ? set.bandColor
+      : isValidBandColor(legacyBandColor)
+        ? legacyBandColor
+        : DEFAULT_BAND_COLOR;
+    return {
+      id: set.id,
+      reps,
+      weightLbs: 0,
+      resistanceType: "band",
+      bandColor: resolvedBandColor,
+    };
+  }
+
+  return {
+    id: set.id,
+    reps,
+    weightLbs: rawWeightLbs,
+    resistanceType: "weight",
+  };
+}
+
+function normalizeLoggedLiftingSet(
+  set: LoggedLiftingSet,
+  legacyUsedBand: boolean,
+  legacyBandColor?: BandColor
+): LoggedLiftingSet {
+  const normalizedBase = normalizeLiftingSet(
+    set,
+    legacyUsedBand,
+    legacyBandColor
+  );
+  return {
+    ...normalizedBase,
+    completed: Boolean(set.completed),
+  };
+}
+
 function normalizeExercise(exercise: LiftingExercise): LiftingExercise {
-  const usedBand = Boolean(exercise.usedBand);
+  const legacyUsedBand = Boolean(exercise.usedBand);
+  const legacyBandColor = isValidBandColor(exercise.bandColor)
+    ? exercise.bandColor
+    : undefined;
+  const sets = Array.isArray(exercise.sets)
+    ? exercise.sets.map((set) =>
+        normalizeLiftingSet(set, legacyUsedBand, legacyBandColor)
+      )
+    : [];
+  const firstBandSet = sets.find((set) => set.resistanceType === "band");
+  const usedBand = Boolean(firstBandSet);
+  const bandColor = firstBandSet?.bandColor;
+
   return {
     ...exercise,
     usedBand,
-    bandColor:
-      usedBand && isValidBandColor(exercise.bandColor)
-        ? exercise.bandColor
-        : usedBand
-          ? "red"
-          : undefined,
-    sets: Array.isArray(exercise.sets)
-      ? exercise.sets.map((set) => ({
-          id: set.id,
-          reps:
-            typeof set.reps === "number" && Number.isFinite(set.reps) && set.reps >= 0
-              ? set.reps
-              : 0,
-          weightLbs:
-            typeof set.weightLbs === "number" &&
-            Number.isFinite(set.weightLbs) &&
-            set.weightLbs >= 0
-              ? set.weightLbs
-              : 0,
-        }))
-      : [],
+    bandColor,
+    sets,
+  };
+}
+
+function normalizeLoggedExercise(
+  exercise: LoggedLiftingExercise
+): LoggedLiftingExercise {
+  const legacyUsedBand = Boolean(exercise.usedBand);
+  const legacyBandColor = isValidBandColor(exercise.bandColor)
+    ? exercise.bandColor
+    : undefined;
+  const sets = Array.isArray(exercise.sets)
+    ? exercise.sets.map((set) =>
+        normalizeLoggedLiftingSet(set, legacyUsedBand, legacyBandColor)
+      )
+    : [];
+  const firstBandSet = sets.find((set) => set.resistanceType === "band");
+  const usedBand = Boolean(firstBandSet);
+  const bandColor = firstBandSet?.bandColor;
+
+  return {
+    ...exercise,
+    usedBand,
+    bandColor,
+    sets,
   };
 }
 
@@ -80,6 +168,28 @@ function normalizeWorkout(workout: LiftingWorkout): LiftingWorkout {
     ...workout,
     exercises: Array.isArray(workout.exercises)
       ? workout.exercises.map(normalizeExercise)
+      : [],
+  };
+}
+
+function normalizeSessionLog(session: LiftingSessionLog): LiftingSessionLog {
+  const durationSeconds =
+    typeof session.durationSeconds === "number" &&
+    Number.isFinite(session.durationSeconds) &&
+    session.durationSeconds >= 0
+      ? Math.round(session.durationSeconds)
+      : 0;
+  const startedAt =
+    typeof session.startedAt === "number" && Number.isFinite(session.startedAt)
+      ? session.startedAt
+      : session.completedAt - durationSeconds * 1000;
+
+  return {
+    ...session,
+    startedAt,
+    durationSeconds,
+    exercises: Array.isArray(session.exercises)
+      ? session.exercises.map(normalizeLoggedExercise)
       : [],
   };
 }
@@ -156,7 +266,7 @@ export async function getLiftingSessions(): Promise<LiftingSessionLog[]> {
     if (!Array.isArray(parsed)) {
       return [];
     }
-    return parsed as LiftingSessionLog[];
+    return parsed.map(normalizeSessionLog);
   } catch (e) {
     recordNonFatalError(e, "storage.getLiftingSessions");
     return [];
@@ -173,8 +283,9 @@ export async function getLiftingSessionsForWorkout(
 export async function appendLiftingSession(
   session: LiftingSessionLog
 ): Promise<LiftingSessionLog[]> {
+  const normalized = normalizeSessionLog(session);
   const existing = await getLiftingSessions();
-  const updated = [...existing, session];
+  const updated = [...existing, normalized];
   try {
     await AsyncStorage.setItem(
       LIFTING_SESSIONS_STORAGE_KEY,
@@ -194,7 +305,13 @@ export async function completeLiftingSession(
   updatedWorkout?: LiftingWorkout;
 }> {
   const completedAt = input.completedAt ?? Date.now();
-  const totalVolumeLbs = calculateSessionVolumeLbs(input.exercises);
+  const durationSeconds = Math.max(0, Math.round(input.durationSeconds));
+  const startedAt =
+    typeof input.startedAt === "number" && Number.isFinite(input.startedAt)
+      ? input.startedAt
+      : completedAt - durationSeconds * 1000;
+  const normalizedExercises = input.exercises.map(normalizeLoggedExercise);
+  const totalVolumeLbs = calculateSessionVolumeLbs(normalizedExercises);
 
   const session: LiftingSessionLog = {
     id: generateLiftingId("lsess"),
@@ -202,9 +319,10 @@ export async function completeLiftingSession(
     workoutName: input.workoutName,
     routineId: input.routineId,
     routineSlotId: input.routineSlotId,
+    startedAt,
     completedAt,
-    durationSeconds: Math.max(0, Math.round(input.durationSeconds)),
-    exercises: input.exercises,
+    durationSeconds,
+    exercises: normalizedExercises,
     totalVolumeLbs,
   };
 
@@ -216,19 +334,23 @@ export async function completeLiftingSession(
 
   if (existingIdx >= 0) {
     const prev = workouts[existingIdx];
-    const updatedExercises: LiftingExercise[] = input.exercises.map((ex) => ({
-      id: ex.id,
-      exerciseId: ex.exerciseId,
-      name: ex.name,
-      notes: ex.notes,
-      usedBand: ex.usedBand,
-      bandColor: ex.usedBand ? ex.bandColor : undefined,
-      sets: ex.sets.map((set) => ({
-        id: set.id,
-        reps: set.reps,
-        weightLbs: set.weightLbs,
-      })),
-    }));
+    const updatedExercises: LiftingExercise[] = normalizedExercises.map(
+      (ex) => ({
+        id: ex.id,
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        notes: ex.notes,
+        usedBand: ex.usedBand,
+        bandColor: ex.usedBand ? ex.bandColor : undefined,
+        sets: ex.sets.map((set) => ({
+          id: set.id,
+          reps: set.reps,
+          weightLbs: set.weightLbs,
+          resistanceType: set.resistanceType,
+          bandColor: set.bandColor,
+        })),
+      })
+    );
 
     updatedWorkout = normalizeWorkout({
       ...prev,
@@ -243,7 +365,10 @@ export async function completeLiftingSession(
     await saveLiftingWorkouts(nextWorkouts);
   }
 
-  if (input.routineId && input.routineSlotId) {
+  const hasQualifyingSet = input.exercises.some((ex) =>
+    ex.sets.some((set) => set.reps > 0)
+  );
+  if (input.routineId && input.routineSlotId && hasQualifyingSet) {
     await recordRoutineSlotCompletion(
       input.routineId,
       input.routineSlotId,

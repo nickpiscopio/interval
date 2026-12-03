@@ -6,6 +6,10 @@ export type BandColor =
   | "black"
   | "purple";
 
+export type SetResistanceType = "weight" | "band";
+
+export const DEFAULT_BAND_COLOR: BandColor = "red";
+
 export const BAND_COLORS: BandColor[] = [
   "yellow",
   "red",
@@ -28,6 +32,8 @@ export interface LiftingSet {
   id: string;
   reps: number;
   weightLbs: number;
+  resistanceType?: SetResistanceType;
+  bandColor?: BandColor;
 }
 
 export interface LoggedLiftingSet extends LiftingSet {
@@ -39,7 +45,9 @@ export interface LiftingExercise {
   exerciseId?: string;
   name: string;
   notes?: string;
-  usedBand: boolean;
+  /** @deprecated Legacy exercise-level band toggle; per-set resistanceType/bandColor is canonical. */
+  usedBand?: boolean;
+  /** @deprecated Legacy exercise-level band color; per-set bandColor is canonical. */
   bandColor?: BandColor;
   sets: LiftingSet[];
 }
@@ -49,7 +57,9 @@ export interface LoggedLiftingExercise {
   exerciseId?: string;
   name: string;
   notes?: string;
-  usedBand: boolean;
+  /** @deprecated Legacy exercise-level band toggle; per-set resistanceType/bandColor is canonical. */
+  usedBand?: boolean;
+  /** @deprecated Legacy exercise-level band color; per-set bandColor is canonical. */
   bandColor?: BandColor;
   sets: LoggedLiftingSet[];
 }
@@ -78,6 +88,7 @@ export interface LiftingSessionLog {
   workoutName: string;
   routineId?: string;
   routineSlotId?: string;
+  startedAt?: number;
   completedAt: number;
   durationSeconds: number;
   exercises: LoggedLiftingExercise[];
@@ -95,11 +106,22 @@ export function isValidBandColor(color: unknown): color is BandColor {
   return typeof color === "string" && (BAND_COLORS as string[]).includes(color);
 }
 
+export function isValidResistanceType(
+  value: unknown
+): value is SetResistanceType {
+  return value === "weight" || value === "band";
+}
+
 export function calculateExerciseVolumeLbs(
-  sets: Array<{ reps: number; weightLbs: number; completed?: boolean }>
+  sets: Array<{
+    reps: number;
+    weightLbs: number;
+    completed?: boolean;
+    resistanceType?: SetResistanceType;
+  }>
 ): number {
   const total = sets.reduce((sum, set) => {
-    if (set.completed === false) {
+    if (set.completed === false || set.resistanceType === "band") {
       return sum;
     }
     const reps = Number.isFinite(set.reps) && set.reps > 0 ? set.reps : 0;

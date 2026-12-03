@@ -613,26 +613,19 @@ describe("CompletionScreen", () => {
     expect(celebrationStyle.borderBottomLeftRadius).toBe(RADIUS.md);
     expect(celebrationStyle.borderBottomRightRadius).toBe(RADIUS.md);
 
-    // Modal Share button uses Pressable with solid Colors.primary -> Colors.primaryDark on press, 16px radius, 48px height
+    // Modal Share button uses shared PrimaryButton (solid Colors.primary, 16px radius, 48px height, 14px bold label)
     const shareBtn = getByTestId("completion-modal-share-btn");
-    const shareBtnStyle = StyleSheet.flatten(
-      typeof shareBtn.props.style === "function"
-        ? shareBtn.props.style({ pressed: false })
-        : shareBtn.props.style
+    expect(shareBtn).toBeTruthy();
+    const shareSurfaceStyle = StyleSheet.flatten(
+      getByTestId("primary-button-surface").props.style
     );
-    expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
-    expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
-    expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
-    if (typeof shareBtn.props.style === "function") {
-      const pressedShareStyle = StyleSheet.flatten(
-        shareBtn.props.style({ pressed: true })
-      );
-      expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
-    }
+    expect(shareSurfaceStyle.backgroundColor).toBe(Colors.primary);
+    expect(shareSurfaceStyle.borderRadius).toBe(RADIUS.md);
+    expect(shareSurfaceStyle.minHeight).toBe(TOUCH_TARGET.min);
 
     const shareLabelStyle = StyleSheet.flatten(getByText("Share Badge").props.style);
     expect(shareLabelStyle.fontSize).toBe(FontSize.button.title);
-    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.md);
+    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
     expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
 
     // Modal Continue/OK button uses 16px radius and 48px height

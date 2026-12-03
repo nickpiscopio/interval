@@ -16,6 +16,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import { t } from "../i18n";
 import { BottomSheetFrame } from "./BottomSheetFrame";
+import { PrimaryButton } from "./PrimaryButton";
 import * as Application from 'expo-application';
 import { logEvent } from "../services/analyticsService";
 
@@ -134,7 +135,9 @@ export function LegalDisclaimerModal({
           <View style={styles.gateHeader}>
             {/* Row 1: Flex row with Title on the left */}
             <View style={styles.headerRow1}>
-              <Text style={styles.title}>{t("legal.title")}</Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                {t("legal.title")}
+              </Text>
             </View>
 
             {/* Row 2: App version text caption */}
@@ -160,17 +163,12 @@ export function LegalDisclaimerModal({
             <Text style={styles.termsNoticeText}>
               {t("legal.termsNotice")}
             </Text>
-            <TouchableOpacity
+            <PrimaryButton
               testID="legal-agree-button"
-              style={styles.primaryButton}
-              activeOpacity={0.85}
+              title={t("legal.agreeButton")}
+              icon={<Ionicons name="checkmark-circle" size={20} color={Colors.white} />}
               onPress={handleAccept}
-            >
-              <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-              <Text style={styles.primaryButtonText}>
-                {t("legal.agreeButton")}
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
         </SafeAreaView>
       </Modal>
@@ -186,13 +184,19 @@ const LEGAL_SHEET_SNAP_POINTS = ["90%"];
       snapPoints={LEGAL_SHEET_SNAP_POINTS}
       noPadding
     >
+      {visible && (
+      <>
       {/* Header Bar */}
       <View testID="legal-sheet-header" style={styles.sheetHeader}>
         {/* Row 1: Flex row with Title on the left and transparent Close Button on the right */}
         <View testID="legal-header-row" style={styles.headerRow1}>
-          <Text style={styles.title}>{t("legal.title")}</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t("legal.title")}
+          </Text>
           <TouchableOpacity
             testID="legal-modal-close-btn"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
             style={styles.closeButton}
             onPress={handleClose}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -236,6 +240,8 @@ const LEGAL_SHEET_SNAP_POINTS = ["90%"];
       >
         {renderLegalCards()}
       </BottomSheetScrollView>
+      </>
+      )}
     </BottomSheetFrame>
   );
 }
@@ -381,20 +387,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.xs,
     lineHeight: 16,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    gap: 8,
-    ...SHADOWS.card,
-  },
-  primaryButtonText: {
-    color: Colors.white,
-    fontSize: FontSize.base,
-    fontWeight: "700",
   },
 });

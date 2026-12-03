@@ -1,7 +1,9 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 
 import CreateRoutineScreen from "../CreateRoutineScreen";
 import { AlertProvider } from "../../context/AlertContext";
@@ -85,8 +87,8 @@ describe("CreateRoutineScreen", () => {
 
     fireEvent.changeText(getByTestId("input-routine-name"), "Push HIIT Push");
 
-    // Add Push Day (1st time)
-    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    // Add Push Day (1st time) via tappable empty card
+    fireEvent.press(getByTestId("empty-routine-slots"));
     await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
     fireEvent.press(getByTestId("pick-lifting-lift_1"));
 
@@ -174,5 +176,171 @@ describe("CreateRoutineScreen", () => {
       expect(await getRoutines()).toEqual([]);
       expect(mockNav.navigate).toHaveBeenCalledWith("Root");
     });
+  });
+
+  it("renders unified left-aligned ScreenHeader with arrow-back", () => {
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByRole, getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Create Routine");
+    expect(getByTestId("btn-back-create-routine")).toBeTruthy();
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+  });
+
+  it("renders tappable empty card and hides Add Workout button when empty, then reveals compact Add Workout button once a slot is added", async () => {
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, queryByTestId, getByText } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    const emptyCard = getByTestId("empty-routine-slots");
+    expect(emptyCard.props.accessibilityRole).toBe("button");
+    expect(
+      getByText(
+        "+ Add workout to build your split with Timers, Weight Lifting Workouts, or both."
+      )
+    ).toBeTruthy();
+    expect(queryByTestId("btn-add-routine-slot")).toBeNull();
+
+    // Tapping the empty card opens the workout picker sheet
+    fireEvent.press(emptyCard);
+    await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
+
+    // Selecting a workout hides the empty card and shows the Add Workout button below the list
+    fireEvent.press(getByTestId("pick-lifting-lift_1"));
+    expect(queryByTestId("empty-routine-slots")).toBeNull();
+    expect(getByTestId("btn-add-routine-slot")).toBeTruthy();
+  });
+
+  it("uses dynamic sizing without a 420px cap in the Add Workout to Routine sheet and renders a 12px scroll shadow when scrolled", async () => {
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, queryByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    await waitFor(() =>
+      expect(getByTestId("routine-picker-scroll-view")).toBeTruthy()
+    );
+
+    const pickerScroll = getByTestId("routine-picker-scroll-view");
+    const scrollStyle = StyleSheet.flatten(pickerScroll.props.style);
+    expect(scrollStyle?.maxHeight).toBeUndefined();
+
+    // Unscrolled initially -> no shadow
+    expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
+
+    // Scroll down -> 12px shadow appears beneath sheet header
+    fireEvent.scroll(pickerScroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const shadow = getByTestId("routine-picker-scroll-shadow");
+    expect(shadow).toBeTruthy();
+    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
+
+    // Scroll back to top -> shadow hides
+    fireEvent.scroll(pickerScroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
+  });
+
+  it("declares drag-to-reorder hint, button roles, and picker sheet header role", async () => {
+    const existingRoutine = {
+      id: "r_a11y",
+      name: "PPL Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "lifting" as const, workoutId: "lift_1" },
+      ],
+    };
+
+    const { getByTestId, getAllByRole, findByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existingRoutine } },
+    });
+
+    const dragHandle = await findByTestId("drag-handle-slot-slot_1");
+    expect(dragHandle.props.accessibilityRole).toBe("button");
+    expect(dragHandle.props.accessibilityHint).toBe(
+      "Press and drag to change order"
+    );
+
+    expect(getByTestId("btn-remove-slot-slot_1").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("btn-delete-routine").props.accessibilityRole).toBe(
+      "button"
+    );
+
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    const headers = getAllByRole("header");
+    expect(headers.some((h) => h.props.children === "Add Workout to Routine")).toBe(
+      true
+    );
+    expect(getByTestId("btn-close-workout-picker").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("pick-lifting-lift_1").props.accessibilityRole).toBe(
+      "button"
+    );
+  });
+
+  it("emits routine_deleted analytics event at the Firebase SDK seam when deleting a routine", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const existing: Routine = {
+        id: "r_del",
+        name: "Private Routine Title",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+          { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId, getByText } = renderScreen({
+        navigation: mockNav,
+        route: { params: { routine: existing } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("btn-delete-routine")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-delete-routine"));
+      await waitFor(() => expect(getByText("Delete")).toBeTruthy());
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_deleted",
+          { slot_count: 2 }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

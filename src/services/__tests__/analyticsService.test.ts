@@ -164,6 +164,62 @@ describe("analyticsService", () => {
         logEvent("legal_disclaimer_accepted", { app_version: "2026.12.02" })
       ).resolves.toBeUndefined();
     });
+
+    it("dispatches all fitness-log GA4 events with zero-PII snake_case payloads", async () => {
+      await logEvent("workout_chooser_selected", {
+        workout_type: "lifting",
+        creation_mode: "ai",
+      });
+      await logEvent("weight_unit_changed", { unit: "kg" });
+      await logEvent("workout_layout_changed", { layout: "expanded" });
+      await logEvent("routine_started", {
+        workout_type: "lifting",
+        slot_count: 3,
+        source: "routine_detail",
+      });
+      await logEvent("routine_slot_completed", {
+        workout_type: "timer",
+        slot_count: 3,
+        next_head_index: 1,
+      });
+      await logEvent("routine_deleted", { slot_count: 3 });
+      await logEvent("lifting_session_started", {
+        is_ai_generated: false,
+        exercise_count: 4,
+        total_sets: 12,
+        from_routine: true,
+        layout: "compact",
+      });
+      await logEvent("lifting_workout_deleted", { count: 2 });
+      await logEvent("analytics_range_changed", { range: "6M" });
+      await logEvent("body_weight_deleted", { unit: "lbs" });
+      await logEvent("deload_prompt_dismissed", { source: "inactivity_prompt" });
+      await logEvent("deload_step_up", {
+        from_percent: 80,
+        to_percent: 90,
+        unit: "lbs",
+      });
+      await logEvent("deload_restored", {
+        from_percent: 80,
+        deload_percent: 20,
+      });
+      await logEvent("deload_kept_current", {
+        at_percent: 80,
+        deload_percent: 20,
+      });
+
+      expect(firebaseLogEvent).toHaveBeenCalledTimes(14);
+      expect(firebaseLogEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        "workout_chooser_selected",
+        { workout_type: "lifting", creation_mode: "ai" }
+      );
+      expect(firebaseLogEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        "deload_kept_current",
+        { at_percent: 80, deload_percent: 20 }
+      );
+    });
   });
 
   describe("when native Firebase Analytics module is unavailable (Expo Go)", () => {

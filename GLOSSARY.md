@@ -129,11 +129,11 @@ An automatic 7-day cross-workout inactivity prompt (evaluating both HIIT Timers 
 _Avoid_: Weight Reset, Automatic De-training Penalty, Permanent Weight Downgrade
 
 **Weight Lifting Workout**:
-A reusable strength training template (`LiftingWorkout`) consisting of an ordered list of lifting Exercises with per-set weight (stored canonically in `lbs`) and rep targets, exercise-level notes, optional Fitness Band Tracking, and optional active `deloadState`. Pre-fills each session with the last-performed weights, reps, notes, and band settings.
+A reusable strength training template (`LiftingWorkout`) consisting of an ordered list of lifting Exercises with per-set resistance (`resistanceType`: `"weight"` stored canonically in `lbs`, or `"band"` via Fitness Band Tracking with a per-set `bandColor`) and rep targets, exercise-level notes, and optional active `deloadState`. Pre-fills each active session with the last-performed weights, reps, notes, and per-set resistance settings, defaults to Compact Workout View during active sessions, and logs all sets with `reps > 0` implicitly on Finish without per-set checkboxes.
 _Avoid_: Strength Timer, Lifting Preset, Gym Plan
 
 **Weight Lifting Session Log**:
-An immutable, timestamped record (`LiftingSessionLog`) appended upon completing a Weight Lifting Workout, storing exact performed sets (`reps`, `weightLbs`, `completed`), exercise notes, fitness band usage, duration, optional `routineId`/`routineSlotId` origin, and computed `totalVolumeLbs` (`Σ reps × weightLbs`) to power Analytics charts.
+An immutable, timestamped record (`LiftingSessionLog`) appended upon completing a Weight Lifting Workout, storing both `startedAt` and `completedAt` timestamps alongside `durationSeconds` (with legacy logs deriving `startedAt` from `completedAt - durationSeconds * 1000`), exact performed sets (`reps`, `weightLbs`, `resistanceType`, optional `bandColor`, and `completed: true` implicitly for sets with `reps > 0`), exercise notes, optional `routineId`/`routineSlotId` origin, and computed `totalVolumeLbs` (`Σ reps × weightLbs` across weighted sets) to power Analytics charts while sessions containing band sets still count toward workout totals, streaks, and Routine completion.
 _Avoid_: Workout History Entry, Raw Set Dump
 
 **Routine**:
@@ -149,5 +149,9 @@ The user-selectable imperial (`lbs`, default) or metric (`kg`) display unit pers
 _Avoid_: Destructive Unit Migration, Per-Workout Unit Override
 
 **Fitness Band Tracking**:
-Per-exercise resistance band metadata (`usedBand` toggle + standard `bandColor` enum: `yellow`, `red`, `green`, `blue`, `black`, `purple`) rendered with accessible color swatches and localized labels across Weight Lifting Workout templates and daily session logs.
-_Avoid_: Freeform Band Text, Accessory Note Tag
+Per-set resistance band mode (`resistanceType: "band"` paired with the standard 6-color `bandColor` enum: `yellow`, `red`, `green`, `blue`, `black`, `purple`, storing `weightLbs: 0`) allowing individual sets within the same Exercise to independently use either weight (`lbs`/`kg`) or a specific resistance band color, with newly added sets inheriting the previous set's resistance mode and band color, accessible color swatches and localized labels, and automatic idempotent on-load migration from legacy exercise-level `usedBand`/`bandColor` fields.
+_Avoid_: Exercise-Level Band Toggle, Freeform Band Text, Accessory Note Tag
+
+**Compact Workout View**:
+The default active Weight Lifting Workout layout preference (`workoutLayout: "compact" | "expanded"` persisted in `@interval_user_preferences` and configurable in Settings) that renders each Exercise as a single/minimal-line summary row (`sets × reps • weight`, `sets × reps • <Color> Band`, or a concise mixed-set summary) with tap-to-expand inline accordion editing so users can scan their full workout at a glance and adjust only the Exercises that change, while Create/Edit Weight Lifting Workout templates remain expanded.
+_Avoid_: Collapsed Card List, Read-Only Summary Mode, Template Compact Mode

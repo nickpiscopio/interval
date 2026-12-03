@@ -2,6 +2,7 @@ import { TurboModuleRegistry } from "react-native";
 import type { LLMChatSession, LLMModel } from "react-native-executorch";
 import { getLocale } from "../i18n";
 import type { GeneratorParams } from "./timerGenerator";
+import type { LiftingFocus, LiftingGeneratorParams } from "./liftingGenerator";
 
 type ExecuTorchModule = typeof import("react-native-executorch");
 
@@ -77,6 +78,15 @@ const AREA_PROMPT_DESCRIPTIONS: Record<GeneratorParams["area"], string> = {
   cardio: "high-intensity cardio",
   upper: "upper body and arms",
   surprise: "wildcard surprise full body",
+};
+
+const LIFTING_FOCUS_PROMPT_DESCRIPTIONS: Record<LiftingFocus, string> = {
+  full_body: "full body strength",
+  upper_body: "upper body chest, back, and arms",
+  lower_body: "lower body legs and glutes",
+  push: "push muscles chest, shoulders, and triceps",
+  pull: "pull muscles back and biceps",
+  core: "core and abs strength",
 };
 
 const WHIMSICAL_FALLBACK_POOLS: Record<
@@ -199,6 +209,126 @@ const WHIMSICAL_FALLBACK_POOLS: Record<
   },
 };
 
+const WHIMSICAL_LIFTING_FALLBACK_POOLS: Record<
+  SupportedLocale,
+  Record<LiftingFocus, readonly string[]>
+> = {
+  en: {
+    full_body: [
+      "Iron Goblin Gala",
+      "Gravity Defiance Club",
+      "Barbell Wizard Quest",
+      "Full Body Titan",
+    ],
+    upper_body: [
+      "Bicep Bandit Banquet",
+      "Noodle Arm Retirement",
+      "Shoulder Boulder Express",
+      "Iron Sleeve Fiesta",
+    ],
+    lower_body: [
+      "Staircase Nemesis Club",
+      "Quadzilla Rampage Tour",
+      "Glute Gravity Revolt",
+      "Squat Rack Shenanigans",
+    ],
+    push: [
+      "Bench Press Shenanigans",
+      "Tricep Thunder Party",
+      "Chest Quest Express",
+      "Pressing Matter Club",
+    ],
+    pull: [
+      "Row Boat Rodeo",
+      "Lat Attack Fiesta",
+      "Curl Goblin Syndicate",
+      "Pull Day Pandemonium",
+    ],
+    core: [
+      "Iron Plank Circus",
+      "Abs of Titanium",
+      "Core Fortress Quest",
+      "Torso Torque Fiesta",
+    ],
+  },
+  es: {
+    full_body: [
+      "Fiesta del Hierro",
+      "Club Anti Gravedad",
+      "Misión Titán Total",
+      "Circo de Pesas",
+    ],
+    upper_body: [
+      "Rescate de Bíceps",
+      "Furia Tren Superior",
+      "Hombros de Roca",
+      "Banquete de Mancuernas",
+    ],
+    lower_body: [
+      "Terror de Escaleras",
+      "Festival de Sentadillas",
+      "Piernas de Acero",
+      "Rebelión de Glúteos",
+    ],
+    push: [
+      "Fiesta de Empuje",
+      "Trueno de Tríceps",
+      "Misión Pecho Fuerte",
+      "Locura de Press",
+    ],
+    pull: [
+      "Rodeo de Remo",
+      "Ataque de Espalda",
+      "Club de Tracción",
+      "Furia de Bíceps",
+    ],
+    core: [
+      "Abdomen de Titanio",
+      "Fortaleza del Core",
+      "Circo de Planchas",
+      "Tormenta de Hierro",
+    ],
+  },
+  fr: {
+    full_body: [
+      "Gala de Fonte",
+      "Club Anti-Gravité",
+      "Quête Titan Total",
+      "Cirque des Haltères",
+    ],
+    upper_body: [
+      "Banquet des Biceps",
+      "Épaules en Granit",
+      "Folie Haut Corps",
+      "Adieu Bras Nouilles",
+    ],
+    lower_body: [
+      "Terreur des Escaliers",
+      "Festival de Squats",
+      "Jambes en Acier",
+      "Révolte des Fessiers",
+    ],
+    push: [
+      "Fête de Poussée",
+      "Tonnerre des Triceps",
+      "Mission Pecs Béton",
+      "Défi Développé Fou",
+    ],
+    pull: [
+      "Rodéo du Rowing",
+      "Attaque du Dos",
+      "Club du Tirage",
+      "Blitz des Biceps",
+    ],
+    core: [
+      "Abdos en Titane",
+      "Forteresse du Gainage",
+      "Cirque de Planches",
+      "Tempête du Core",
+    ],
+  },
+};
+
 let cachedLocalModel: LLMModel | null = null;
 let cachedSession: LLMChatSession | null = null;
 let warmupPromise: Promise<LLMChatSession | null> | null = null;
@@ -231,6 +361,20 @@ export function getFallbackWhimsicalName(
 }
 
 /**
+ * Returns a playful, whimsical 2–4 word fallback weight lifting workout title
+ * in the target locale tailored to the user's selected focus area.
+ */
+export function getFallbackWhimsicalLiftingName(
+  params: Pick<LiftingGeneratorParams, "focus">,
+  locale?: string
+): string {
+  const resolvedLocale = resolveSupportedLocale(locale ?? getLocale());
+  const localePools = WHIMSICAL_LIFTING_FALLBACK_POOLS[resolvedLocale];
+  const focusPool = localePools[params.focus] ?? localePools.full_body;
+  return focusPool[Math.floor(Math.random() * focusPool.length)];
+}
+
+/**
  * Builds a tight instruction prompt asking the on-device LLM for a single
  * short, whimsical, funny 2–4 word HIIT timer name in the active language.
  */
@@ -245,6 +389,25 @@ export function buildWhimsicalNamePrompt(
   return (
     `Invent one whimsical, funny, punchy 2 to 4 word HIIT workout title in ${language}. ` +
     `Workout focus: ${areaDesc}, goal: ${goalDesc}, level: ${params.experience}. ` +
+    `Reply with ONLY the title in ${language}. No quotes, no numbering, no explanation.`
+  );
+}
+
+/**
+ * Builds a tight instruction prompt asking the on-device LLM for a single
+ * short, whimsical, funny 2–4 word Weight Lifting Workout title in the active language.
+ */
+export function buildWhimsicalLiftingNamePrompt(
+  params: LiftingGeneratorParams,
+  locale: SupportedLocale
+): string {
+  const language = LANGUAGE_LABELS[locale];
+  const focusDesc =
+    LIFTING_FOCUS_PROMPT_DESCRIPTIONS[params.focus] ?? "full body strength";
+
+  return (
+    `Invent one whimsical, funny, punchy 2 to 4 word weight lifting workout title in ${language}. ` +
+    `Workout focus: ${focusDesc}, level: ${params.experience}. ` +
     `Reply with ONLY the title in ${language}. No quotes, no numbering, no explanation.`
   );
 }
@@ -380,20 +543,11 @@ export async function warmupTimerNameModel(): Promise<void> {
   await ensureModelReady();
 }
 
-/**
- * Generates a whimsical, funny 2–4 word timer title using on-device ExecuTorch
- * (SmolLM2 135M). Reuses the singleton background warmup and cached session,
- * waiting only within the tight budget aligned to the 2000ms loading floor.
- * Falls back cleanly to a localized curated whimsical title if the background
- * warmup is still in flight, offline, or inference fails/exceeds budget, while
- * letting the background download complete uninterrupted.
- */
-export async function generateWhimsicalTimerName(
-  params: GeneratorParams,
-  options?: GenerateWhimsicalNameOptions
+async function runWhimsicalNameInference(
+  prompt: string,
+  getFallback: () => string,
+  timeoutMs: number
 ): Promise<string> {
-  const locale = resolveSupportedLocale(options?.locale ?? getLocale());
-  const timeoutMs = options?.timeoutMs ?? LLM_NAME_TIMEOUT_MS;
   let timedOut = false;
   let activeSession: LLMChatSession | null = null;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -406,7 +560,6 @@ export async function generateWhimsicalTimerName(
       }
 
       activeSession = session;
-      const prompt = buildWhimsicalNamePrompt(params, locale);
       const result = await session.sendMessage(prompt);
       activeSession = null;
       if (timedOut) {
@@ -440,12 +593,53 @@ export async function generateWhimsicalTimerName(
     if (generated) {
       return generated;
     }
-    return getFallbackWhimsicalName(params, locale);
+    return getFallback();
   } finally {
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
     }
   }
+}
+
+/**
+ * Generates a whimsical, funny 2–4 word timer title using on-device ExecuTorch
+ * (SmolLM2 135M). Reuses the singleton background warmup and cached session,
+ * waiting only within the tight budget aligned to the 2000ms loading floor.
+ * Falls back cleanly to a localized curated whimsical title if the background
+ * warmup is still in flight, offline, or inference fails/exceeds budget, while
+ * letting the background download complete uninterrupted.
+ */
+export async function generateWhimsicalTimerName(
+  params: GeneratorParams,
+  options?: GenerateWhimsicalNameOptions
+): Promise<string> {
+  const locale = resolveSupportedLocale(options?.locale ?? getLocale());
+  const timeoutMs = options?.timeoutMs ?? LLM_NAME_TIMEOUT_MS;
+  const prompt = buildWhimsicalNamePrompt(params, locale);
+  return runWhimsicalNameInference(
+    prompt,
+    () => getFallbackWhimsicalName(params, locale),
+    timeoutMs
+  );
+}
+
+/**
+ * Generates a whimsical, funny 2–4 word Weight Lifting Workout title using the
+ * shared on-device ExecuTorch (SmolLM2 135M) session, 2000ms timeout, and
+ * output sanitizer, falling back to curated localized lifting pools.
+ */
+export async function generateWhimsicalLiftingName(
+  params: LiftingGeneratorParams,
+  options?: GenerateWhimsicalNameOptions
+): Promise<string> {
+  const locale = resolveSupportedLocale(options?.locale ?? getLocale());
+  const timeoutMs = options?.timeoutMs ?? LLM_NAME_TIMEOUT_MS;
+  const prompt = buildWhimsicalLiftingNamePrompt(params, locale);
+  return runWhimsicalNameInference(
+    prompt,
+    () => getFallbackWhimsicalLiftingName(params, locale),
+    timeoutMs
+  );
 }
 
 /**

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +12,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
@@ -38,6 +39,7 @@ import ReorderableList, {
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -68,7 +70,19 @@ export default function CreateRoutineScreen({
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>([]);
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
+  const [isPickerScrolled, setIsPickerScrolled] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  const handleOpenPicker = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsPickerScrolled(false);
+    setIsPickerVisible(true);
+  }, []);
+
+  const handleClosePicker = useCallback(() => {
+    setIsPickerScrolled(false);
+    setIsPickerVisible(false);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -144,7 +158,7 @@ export default function CreateRoutineScreen({
         workoutName,
       },
     ]);
-    setIsPickerVisible(false);
+    handleClosePicker();
   }
 
   function handleRemoveSlot(slotId: string) {
@@ -229,6 +243,9 @@ export default function CreateRoutineScreen({
           style: "destructive",
           onPress: async () => {
             await deleteRoutine(existingRoutine.id);
+            void logEvent("routine_deleted", {
+              slot_count: existingRoutine.slots.length,
+            });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             navigation.navigate("Root");
           },
@@ -252,6 +269,11 @@ export default function CreateRoutineScreen({
         >
           <TouchableOpacity
             testID={`drag-handle-slot-${item.slotId}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("accessibility.reorderItemLabel", {
+              name: item.workoutName,
+            })}
+            accessibilityHint={t("accessibility.dragToReorderHint")}
             onPressIn={drag}
             style={styles.dragHandle}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -264,7 +286,9 @@ export default function CreateRoutineScreen({
           </TouchableOpacity>
 
           <View style={styles.slotOrderBadge}>
-            <Text style={styles.slotOrderText}>{index + 1}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={styles.slotOrderText}>
+              {index + 1}
+            </Text>
           </View>
 
           <View style={styles.slotInfo}>
@@ -292,6 +316,7 @@ export default function CreateRoutineScreen({
 
           <TouchableOpacity
             testID={`btn-remove-slot-${item.slotId}`}
+            accessibilityRole="button"
             accessibilityLabel={t("routines.removeSlot")}
             style={styles.removeSlotButton}
             onPress={() => handleRemoveSlot(item.slotId)}
@@ -314,6 +339,7 @@ export default function CreateRoutineScreen({
         <Text style={styles.inputLabel}>{t("routines.nameLabel")}</Text>
         <TextInput
           testID="input-routine-name"
+          accessibilityLabel={t("routines.nameLabel")}
           style={styles.textInput}
           value={name}
           onChangeText={setName}
@@ -330,43 +356,53 @@ export default function CreateRoutineScreen({
         </View>
 
         {slots.length === 0 && (
-          <View testID="empty-routine-slots" style={styles.emptySlotsCard}>
+          <TouchableOpacity
+            testID="empty-routine-slots"
+            accessibilityRole="button"
+            accessibilityLabel={t("routines.addWorkout")}
+            style={styles.emptySlotsCard}
+            activeOpacity={0.8}
+            onPress={handleOpenPicker}
+          >
             <Ionicons
-              name="layers-outline"
+              name="add-circle"
               size={32}
-              color={Colors.textScale.muted}
+              color={Colors.primary}
             />
             <Text style={styles.emptySlotsText}>
               {t("routines.emptySlotsHint")}
             </Text>
-          </View>
+          </TouchableOpacity>
         )}
       </View>
     ),
-    [name, slots.length]
+    [name, slots.length, handleOpenPicker]
   );
 
   const listFooter = useMemo(
     () => (
       <View style={styles.formFooterSection}>
-        <TouchableOpacity
-          testID="btn-add-routine-slot"
-          style={styles.addWorkoutButton}
-          activeOpacity={0.8}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setIsPickerVisible(true);
-          }}
-        >
-          <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
-          <Text style={styles.addWorkoutButtonText}>
-            {t("routines.addWorkout")}
-          </Text>
-        </TouchableOpacity>
+        {slots.length > 0 && (
+          <TouchableOpacity
+            testID="btn-add-routine-slot"
+            accessibilityRole="button"
+            accessibilityLabel={t("routines.addWorkout")}
+            style={styles.addWorkoutButton}
+            activeOpacity={0.8}
+            onPress={handleOpenPicker}
+          >
+            <Ionicons name="add" size={18} color={Colors.primary} />
+            <Text style={styles.addWorkoutButtonText}>
+              {t("routines.addWorkout")}
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {isEditing && (
           <TouchableOpacity
             testID="btn-delete-routine"
+            accessibilityRole="button"
+            accessibilityLabel={t("routines.deleteRoutine")}
             style={styles.deleteButton}
             activeOpacity={0.8}
             onPress={handleDelete}
@@ -379,38 +415,18 @@ export default function CreateRoutineScreen({
         )}
       </View>
     ),
-    [isEditing, existingRoutine]
+    [isEditing, existingRoutine, slots.length, handleOpenPicker]
   );
 
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
-        ]}
-      >
-        <TouchableOpacity
-          testID="btn-back-create-routine"
-          accessibilityLabel={t("common.back")}
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="chevron-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {isEditing ? t("routines.editTitle") : t("routines.createTitle")}
-        </Text>
-
-        <View style={styles.headerRightSpacer} />
-      </View>
+      <ScreenHeader
+        title={isEditing ? t("routines.editTitle") : t("routines.createTitle")}
+        onBack={() => navigation.goBack()}
+        backTestID="btn-back-create-routine"
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -448,15 +464,20 @@ export default function CreateRoutineScreen({
 
       <BottomSheetFrame
         visible={isPickerVisible}
-        onClose={() => setIsPickerVisible(false)}
+        onClose={handleClosePicker}
       >
+        {isPickerVisible && (
+        <>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>{t("routines.pickerTitle")}</Text>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
+            {t("routines.pickerTitle")}
+          </Text>
           <TouchableOpacity
             testID="btn-close-workout-picker"
+            accessibilityRole="button"
             accessibilityLabel={t("common.close")}
             style={styles.sheetCloseButton}
-            onPress={() => setIsPickerVisible(false)}
+            onPress={handleClosePicker}
           >
             <Ionicons name="close" size={24} color={Colors.textScale.primary} />
           </TouchableOpacity>
@@ -469,78 +490,106 @@ export default function CreateRoutineScreen({
             </Text>
           </View>
         ) : (
-          <ScrollView
-            style={styles.pickerScroll}
-            contentContainerStyle={styles.pickerScrollContent}
-          >
-            {liftingWorkouts.length > 0 && (
-              <View style={styles.pickerSection}>
-                <Text style={styles.pickerSectionLabel}>
-                  {t("routines.liftingSection")}
-                </Text>
-                {liftingWorkouts.map((workout) => (
-                  <TouchableOpacity
-                    key={`pick-lifting-${workout.id}`}
-                    testID={`pick-lifting-${workout.id}`}
-                    style={styles.pickerRow}
-                    activeOpacity={0.75}
-                    onPress={() =>
-                      handleAddSlot("lifting", workout.id, workout.name)
-                    }
-                  >
-                    <View style={[styles.pickerIconWrap, styles.liftingIconWrap]}>
-                      <Ionicons
-                        name="barbell"
-                        size={18}
-                        color={Colors.primaryDark}
-                      />
-                    </View>
-                    <Text style={styles.pickerRowTitle} numberOfLines={1}>
-                      {workout.name}
-                    </Text>
-                    <Ionicons
-                      name="add-circle"
-                      size={22}
-                      color={Colors.primary}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
+          <View style={styles.pickerScrollWrapper}>
+            {isPickerScrolled && (
+              <LinearGradient
+                testID="routine-picker-scroll-shadow"
+                colors={[
+                  "rgba(0, 0, 0, 0.15)",
+                  "rgba(0, 0, 0, 0.05)",
+                  "transparent",
+                ]}
+                style={styles.pickerScrollShadow}
+                pointerEvents="none"
+              />
             )}
-
-            {timers.length > 0 && (
-              <View style={styles.pickerSection}>
-                <Text style={styles.pickerSectionLabel}>
-                  {t("routines.timersSection")}
-                </Text>
-                {timers.map((timer) => (
-                  <TouchableOpacity
-                    key={`pick-timer-${timer.id}`}
-                    testID={`pick-timer-${timer.id}`}
-                    style={styles.pickerRow}
-                    activeOpacity={0.75}
-                    onPress={() => handleAddSlot("timer", timer.id, timer.name)}
-                  >
-                    <View style={styles.pickerIconWrap}>
+            <BottomSheetScrollView
+              testID="routine-picker-scroll-view"
+              style={styles.pickerScroll}
+              contentContainerStyle={styles.pickerScrollContent}
+              showsVerticalScrollIndicator={false}
+              onScroll={(e) => {
+                const nextScrolled = e.nativeEvent.contentOffset.y > 0;
+                setIsPickerScrolled((prev) =>
+                  prev !== nextScrolled ? nextScrolled : prev
+                );
+              }}
+            >
+              {liftingWorkouts.length > 0 && (
+                <View style={styles.pickerSection}>
+                  <Text style={styles.pickerSectionLabel}>
+                    {t("routines.liftingSection")}
+                  </Text>
+                  {liftingWorkouts.map((workout) => (
+                    <TouchableOpacity
+                      key={`pick-lifting-${workout.id}`}
+                      testID={`pick-lifting-${workout.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={workout.name}
+                      style={styles.pickerRow}
+                      activeOpacity={0.75}
+                      onPress={() =>
+                        handleAddSlot("lifting", workout.id, workout.name)
+                      }
+                    >
+                      <View style={[styles.pickerIconWrap, styles.liftingIconWrap]}>
+                        <Ionicons
+                          name="barbell"
+                          size={18}
+                          color={Colors.primaryDark}
+                        />
+                      </View>
+                      <Text style={styles.pickerRowTitle} numberOfLines={1}>
+                        {workout.name}
+                      </Text>
                       <Ionicons
-                        name="timer-outline"
-                        size={18}
+                        name="add-circle"
+                        size={22}
                         color={Colors.primary}
                       />
-                    </View>
-                    <Text style={styles.pickerRowTitle} numberOfLines={1}>
-                      {timer.name}
-                    </Text>
-                    <Ionicons
-                      name="add-circle"
-                      size={22}
-                      color={Colors.primary}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </ScrollView>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
+              {timers.length > 0 && (
+                <View style={styles.pickerSection}>
+                  <Text style={styles.pickerSectionLabel}>
+                    {t("routines.timersSection")}
+                  </Text>
+                  {timers.map((timer) => (
+                    <TouchableOpacity
+                      key={`pick-timer-${timer.id}`}
+                      testID={`pick-timer-${timer.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={timer.name}
+                      style={styles.pickerRow}
+                      activeOpacity={0.75}
+                      onPress={() => handleAddSlot("timer", timer.id, timer.name)}
+                    >
+                      <View style={styles.pickerIconWrap}>
+                        <Ionicons
+                          name="timer-outline"
+                          size={18}
+                          color={Colors.primary}
+                        />
+                      </View>
+                      <Text style={styles.pickerRowTitle} numberOfLines={1}>
+                        {timer.name}
+                      </Text>
+                      <Ionicons
+                        name="add-circle"
+                        size={22}
+                        color={Colors.primary}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </BottomSheetScrollView>
+          </View>
+        )}
+        </>
         )}
       </BottomSheetFrame>
     </View>
@@ -554,30 +603,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    marginLeft: -10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginLeft: Spacing.xs,
-  },
-  headerRightSpacer: {
-    width: TOUCH_TARGET.icon,
   },
   formHeaderSection: {
     paddingHorizontal: Spacing.md,
@@ -621,8 +646,8 @@ const styles = StyleSheet.create({
   },
   emptySlotsText: {
     fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.heading,
     textAlign: "center",
     lineHeight: FontSize.lineHeight.sm,
   },
@@ -697,15 +722,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET.cta,
+    alignSelf: "center",
+    gap: Spacing.xs,
+    minHeight: TOUCH_TARGET.icon,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.card,
     borderWidth: 1,
     borderColor: Colors.primary,
   },
   addWorkoutButtonText: {
-    fontSize: FontSize.base,
+    fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
   },
@@ -732,7 +760,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   sheetTitle: {
     fontSize: FontSize.lg,
@@ -756,10 +784,23 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
     textAlign: "center",
   },
+  pickerScrollWrapper: {
+    flexShrink: 1,
+    position: "relative",
+  },
+  pickerScrollShadow: {
+    position: "absolute",
+    top: 0,
+    left: -Spacing.md,
+    right: -Spacing.md,
+    height: 12,
+    zIndex: 9,
+  },
   pickerScroll: {
-    maxHeight: 420,
+    flexShrink: 1,
   },
   pickerScrollContent: {
+    paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
   },
   pickerSection: {

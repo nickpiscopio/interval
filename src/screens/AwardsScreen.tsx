@@ -29,6 +29,8 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -145,6 +147,8 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
     return (
       <TouchableOpacity
         key={badge.id}
+        accessibilityRole="button"
+        accessibilityLabel={badge.name}
         style={[styles.badgeCard, !isUnlocked && styles.badgeCardLocked]}
         activeOpacity={0.85}
         onPress={() => handleSelectBadge(badge)}
@@ -172,22 +176,11 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
       <StatusBar style="dark" />
 
       {/* Header Bar */}
-      <View
-        style={[styles.header, { paddingTop: Math.max(insets.top, 16) + Spacing.xs }]}
-        onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back", { defaultValue: "Back" })}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.6}
-          style={styles.backButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="arrow-back" size={24} color={Colors.textScale.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t("awards.title")}</Text>
-        <View style={styles.headerRightPlaceholder} />
+      <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+        <ScreenHeader
+          title={t("awards.title")}
+          onBack={() => navigation.goBack()}
+        />
       </View>
 
       {isScrolled && (
@@ -247,6 +240,8 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         {/* Invite Friends & Viral Rewards Banner */}
         <Pressable
           testID="awards-invite-banner"
+          accessibilityRole="button"
+          accessibilityLabel={t("awards.inviteBannerTitle")}
           style={({ pressed }) => [
             styles.inviteBanner,
             { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
@@ -334,7 +329,9 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
                 />
               </View>
 
-              <Text style={styles.modalBadgeName}>{selectedBadge.name}</Text>
+              <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                {selectedBadge.name}
+              </Text>
               <Text style={styles.modalBadgeTagline}>{selectedBadge.tagline}</Text>
               <Text
                 testID="awards-modal-badge-desc"
@@ -347,17 +344,13 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
               </Text>
 
               {selectedBadge.unlockedAt && (
-                <Pressable
+                <PrimaryButton
                   testID="awards-modal-share-btn"
-                  style={({ pressed }) => [
-                    styles.modalShareBtn,
-                    { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
-                  ]}
+                  title={t("awards.shareBadge")}
+                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
                   onPress={() => handleShareBadge(selectedBadge)}
-                >
-                  <Ionicons name="share-social" size={20} color={Colors.white} />
-                  <Text style={styles.modalShareText}>{t("awards.shareBadge")}</Text>
-                </Pressable>
+                  style={styles.modalShareBtnWrap}
+                />
               )}
             </Pressable>
           </Pressable>
@@ -372,36 +365,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.surface.screen,
-  },
   headerShadowGradient: {
     position: "absolute",
     left: 0,
     right: 0,
     height: 12,
     zIndex: 9,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: -10,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    lineHeight: FontSize.lineHeight.lg,
-    fontFamily: "Poppins-Bold",
-    color: Colors.textScale.primary,
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
   },
   scrollContent: {
     padding: Spacing.md,
@@ -656,23 +625,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     marginTop: 2,
   },
-  modalShareBtn: {
+  modalShareBtnWrap: {
     width: "100%",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.min,
-    ...SHADOWS.card,
-  },
-  modalShareText: {
-    fontSize: FontSize.button.title,
-    lineHeight: FontSize.lineHeight.md,
-    fontFamily: "Poppins-Bold",
-    color: Colors.white,
   },
 });

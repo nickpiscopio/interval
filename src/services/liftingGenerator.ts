@@ -13,6 +13,10 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { t } from "../i18n";
+import {
+  generateWhimsicalLiftingName,
+  type GenerateWhimsicalNameOptions,
+} from "./timerNameService";
 
 export type LiftingFocus =
   | "full_body"
@@ -385,10 +389,15 @@ export function generateLiftingWorkout(
     const weightLbs = prescribeWeightLbs(rawEx, experience);
     const { setCount, reps } = prescribeSetScheme(rawEx, experience, idx);
 
+    const bandColor = usesBand
+      ? BAND_COLOR_BY_EXPERIENCE[experience]
+      : undefined;
     const sets: LiftingSet[] = Array.from({ length: setCount }, () => ({
       id: generateLiftingId("set"),
       reps,
-      weightLbs,
+      weightLbs: usesBand ? 0 : weightLbs,
+      resistanceType: usesBand ? "band" : "weight",
+      ...(bandColor ? { bandColor } : {}),
     }));
 
     return {
@@ -396,7 +405,7 @@ export function generateLiftingWorkout(
       exerciseId: rawEx.id,
       name: localized.name,
       usedBand: usesBand,
-      bandColor: usesBand ? BAND_COLOR_BY_EXPERIENCE[experience] : undefined,
+      bandColor,
       sets,
     };
   });
@@ -413,4 +422,17 @@ export function generateLiftingWorkout(
     isAiGenerated: true,
     exercises,
   };
+}
+
+/**
+ * Generates an equipment-aware Weight Lifting Workout paired with a whimsical,
+ * localized 2–4 word title from the shared on-device ExecuTorch LLM session
+ * (falling back cleanly to a curated localized lifting pool within 2000ms).
+ */
+export async function generateLiftingWorkoutWithWhimsicalName(
+  params: LiftingGeneratorParams,
+  options?: GenerateWhimsicalNameOptions
+): Promise<LiftingWorkout> {
+  const whimsicalName = await generateWhimsicalLiftingName(params, options);
+  return generateLiftingWorkout(params, whimsicalName);
 }

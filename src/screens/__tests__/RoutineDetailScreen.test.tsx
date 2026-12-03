@@ -1,7 +1,11 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 
 import RoutineDetailScreen from "../RoutineDetailScreen";
 import CompletionScreen from "../CompletionScreen";
@@ -84,7 +88,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await upsertRoutine(routine);
 
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByTestId, getByText } = renderWithProviders(
+    const { getByTestId, getByText, getByRole } = renderWithProviders(
       <RoutineDetailScreen
         navigation={mockNav}
         route={{ params: { routineId: "r_main" } } as any}
@@ -97,10 +101,19 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
+    // Unified ScreenHeader with arrow-back and left-aligned title
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Hybrid Weekly");
+    expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+
     // Launch Up Next (Lifting slot)
     fireEvent.press(getByTestId("primary-button-surface"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
-      workout: liftingB,
+      workout: expect.objectContaining({
+        id: liftingB.id,
+        name: liftingB.name,
+      }),
       routineId: "r_main",
       routineSlotId: "slot_upper",
     });
@@ -112,6 +125,53 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       routineId: "r_main",
       routineSlotId: "slot_timer",
     });
+  });
+
+  it("emits routine_started analytics event with zero PII when launching a slot from RoutineDetailScreen", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const routine: Routine = {
+        id: "r_track",
+        name: "My Secret Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_timer", workoutType: "timer", workoutId: "t_cardio" },
+          { slotId: "slot_upper", workoutType: "lifting", workoutId: "l_upper" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+      const { getByTestId } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_track" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-start-slot-slot_upper"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_started",
+          {
+            workout_type: "lifting",
+            slot_count: 2,
+            source: "routine_detail",
+          }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 
   it("rotates routine headIndex and saves routineId/routineSlotId when a lifting session completes", async () => {
@@ -192,6 +252,83 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     });
   });
 
+  it("does NOT advance routine headIndex or lastPerformedAt when a Routine-launched Timer fails the 85% Completion Integrity Threshold", async () => {
+    const routine: Routine = {
+      id: "r_timer_nonqual",
+      name: "Strict Timer Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "s_l1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    renderWithProviders(
+      <CompletionScreen
+        navigation={mockNav}
+        route={{
+          params: {
+            timer: timerA,
+            performedSeconds: 20,
+            completedIntervals: 0,
+            qualifiesForCredit: false,
+            routineId: "r_timer_nonqual",
+            routineSlotId: "s_t1",
+          },
+        } as any}
+      />
+    );
+
+    // Wait for CompletionScreen's async processCompletion effect to settle
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const unchanged = await getRoutineById("r_timer_nonqual");
+    expect(unchanged?.headIndex).toBe(0);
+    expect(unchanged?.lastPerformedAt).toBeUndefined();
+  });
+
+  it("does NOT advance any routine headIndex when a Timer completes without routineId/routineSlotId even if that Timer is in a Routine", async () => {
+    const routine: Routine = {
+      id: "r_adhoc_timer",
+      name: "Scheduled Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "s_l1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    renderWithProviders(
+      <CompletionScreen
+        navigation={mockNav}
+        route={{
+          params: {
+            timer: timerA,
+            performedSeconds: 60,
+            completedIntervals: 2,
+            qualifiesForCredit: true,
+          },
+        } as any}
+      />
+    );
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const unchanged = await getRoutineById("r_adhoc_timer");
+    expect(unchanged?.headIndex).toBe(0);
+    expect(unchanged?.lastPerformedAt).toBeUndefined();
+  });
+
   it("shows graceful empty state when all underlying workouts were deleted", async () => {
     const routine: Routine = {
       id: "r_empty",
@@ -215,5 +352,37 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await waitFor(() => {
       expect(getByTestId("routine-empty-detail")).toBeTruthy();
     });
+
+    const icon = getByTestId("icon-layers-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+    const containerStyle = StyleSheet.flatten(
+      getByTestId("routine-empty-detail").props.style
+    );
+    expect(containerStyle.flex).toBe(1);
+    expect(containerStyle.justifyContent).toBe("center");
+  });
+
+  it("renders shared EmptyState when routine is not found", async () => {
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId, getByText } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "nonexistent_routine" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("routine-not-found")).toBeTruthy();
+    });
+
+    const icon = getByTestId("icon-alert-circle-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+    const titleStyle = StyleSheet.flatten(
+      getByText("Routine Not Found").props.style
+    );
+    expect(titleStyle.fontSize).toBe(FontSize.lg);
+    expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
   });
 });

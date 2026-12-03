@@ -6,6 +6,7 @@ import { Interval } from "../model/Interval";
 import Colors from "../constants/Colors";
 import Spacing from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
+import { t } from "../i18n";
 
 export const INTERVAL_TIMELINE_ROW_HEIGHT = Spacing.touchTarget.min;
 export const INTERVAL_TIMELINE_TOP_PADDING = Spacing.sm;
@@ -115,6 +116,7 @@ export default function IntervalTimeline({
             <TouchableOpacity
               testID={`interval-timeline-row-${index}`}
               accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${item.duration} ${t("common.sec")}`}
               accessibilityState={{ selected: isActive }}
               activeOpacity={0.75}
               onPress={() => handleSelectInterval(index)}
@@ -124,10 +126,16 @@ export default function IntervalTimeline({
                 showDivider && styles.rowDivider,
               ]}
             >
-              <Text numberOfLines={1} style={[styles.nameText, textStateStyle]}>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.4}
+                style={[styles.nameText, textStateStyle]}
+              >
                 {item.name}
               </Text>
-              <Text style={textStateStyle}>{`${item.duration}s`}</Text>
+              <Text maxFontSizeMultiplier={1.4} style={textStateStyle}>
+                {`${item.duration}s`}
+              </Text>
             </TouchableOpacity>
           );
         }}

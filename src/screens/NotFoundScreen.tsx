@@ -11,8 +11,12 @@ export default function NotFoundScreen({
 }: RootStackScreenProps<"NotFound">) {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{t("notFound.message")}</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        {t("notFound.message")}
+      </Text>
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={t("notFound.link")}
         onPress={() => navigation.replace("Root")}
         style={styles.link}
       >

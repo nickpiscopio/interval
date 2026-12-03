@@ -19,7 +19,10 @@ import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { getRoutineById, resolveRoutineSlots } from "../services/routineService";
 import { getLiftingWorkouts } from "../services/liftingService";
+import { logEvent } from "../services/analyticsService";
+import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -84,12 +87,22 @@ export default function RoutineDetailScreen({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     if (resolved.workoutType === "timer" && resolved.timer) {
+      void logEvent("routine_started", {
+        workout_type: "timer",
+        slot_count: routine.slots.length,
+        source: "routine_detail",
+      });
       navigation.navigate("Timer", {
         timer: resolved.timer,
         routineId: routine.id,
         routineSlotId: resolved.slot.slotId,
       });
     } else if (resolved.workoutType === "lifting" && resolved.liftingWorkout) {
+      void logEvent("routine_started", {
+        workout_type: "lifting",
+        slot_count: routine.slots.length,
+        source: "routine_detail",
+      });
       navigation.navigate("LiftingWorkout", {
         workout: resolved.liftingWorkout,
         routineId: routine.id,
@@ -102,79 +115,53 @@ export default function RoutineDetailScreen({
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
-        ]}
-      >
-        <TouchableOpacity
-          testID="btn-back-routine-detail"
-          accessibilityLabel={t("common.back")}
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="chevron-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {routine?.name ?? t("selectTimer.routinesTitle")}
-        </Text>
-
-        {routine ? (
-          <TouchableOpacity
-            testID="btn-edit-routine"
-            accessibilityLabel={t("routines.editTitle")}
-            style={styles.editButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              navigation.navigate("CreateRoutine", { routine });
-            }}
-          >
-            <Ionicons
-              name="create-outline"
-              size={24}
-              color={Colors.textScale.primary}
-            />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.headerRightSpacer} />
-        )}
-      </View>
+      <ScreenHeader
+        title={routine?.name ?? t("selectTimer.routinesTitle")}
+        onBack={() => navigation.goBack()}
+        backTestID="btn-back-routine-detail"
+        rightAction={
+          routine ? (
+            <TouchableOpacity
+              testID="btn-edit-routine"
+              accessibilityRole="button"
+              accessibilityLabel={t("routines.editTitle")}
+              style={styles.editButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                navigation.navigate("CreateRoutine", { routine });
+              }}
+            >
+              <Ionicons
+                name="create-outline"
+                size={24}
+                color={Colors.textScale.primary}
+              />
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       {loaded && !routine ? (
-        <View testID="routine-not-found" style={styles.emptyContainer}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={56}
-            color={Colors.textScale.muted}
-          />
-          <Text style={styles.emptyTitle}>{t("routines.notFoundTitle")}</Text>
-        </View>
+        <EmptyState
+          testID="routine-not-found"
+          icon="alert-circle-outline"
+          title={t("routines.notFoundTitle")}
+        />
       ) : loaded && resolvedSlots.length === 0 && routine ? (
-        <View testID="routine-empty-detail" style={styles.emptyContainer}>
-          <Ionicons
-            name="layers-outline"
-            size={56}
-            color={Colors.textScale.muted}
-          />
-          <Text style={styles.emptyTitle}>
-            {t("routines.emptyDetailTitle")}
-          </Text>
-          <Text style={styles.emptySubtitle}>
-            {t("routines.emptyDetailSubtitle")}
-          </Text>
-          <View style={styles.emptyCtaWrap}>
-            <PrimaryButton
-              title={t("routines.editRoutineButton")}
-              onPress={() => navigation.navigate("CreateRoutine", { routine })}
-            />
-          </View>
-        </View>
+        <EmptyState
+          testID="routine-empty-detail"
+          icon="layers-outline"
+          title={t("routines.emptyDetailTitle")}
+          subtitle={t("routines.emptyDetailSubtitle")}
+          action={
+            <View style={styles.emptyCtaWrap}>
+              <PrimaryButton
+                title={t("routines.editRoutineButton")}
+                onPress={() => navigation.navigate("CreateRoutine", { routine })}
+              />
+            </View>
+          }
+        />
       ) : (
         <ScrollView
           testID="routine-detail-list"
@@ -211,6 +198,8 @@ export default function RoutineDetailScreen({
               <TouchableOpacity
                 key={resolved.slot.slotId}
                 testID={`routine-detail-slot-${resolved.slot.slotId}`}
+                accessibilityRole="button"
+                accessibilityLabel={title}
                 style={styles.slotCard}
                 activeOpacity={0.8}
                 onPress={() => handleLaunchSlot(resolved)}
@@ -223,6 +212,7 @@ export default function RoutineDetailScreen({
                     ]}
                   >
                     <Text
+                      maxFontSizeMultiplier={1.3}
                       style={[
                         styles.positionText,
                         isUpNext && styles.upNextPositionText,
@@ -275,6 +265,7 @@ export default function RoutineDetailScreen({
 
                   <TouchableOpacity
                     testID={`btn-start-slot-${resolved.slot.slotId}`}
+                    accessibilityRole="button"
                     accessibilityLabel={t("routines.startSlot")}
                     style={[
                       styles.startIconButton,
@@ -310,36 +301,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    marginLeft: -10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginHorizontal: Spacing.xs,
-  },
   editButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
     marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
-  },
-  headerRightSpacer: {
-    width: TOUCH_TARGET.icon,
   },
   scrollView: {
     flex: 1,
@@ -455,29 +422,7 @@ const styles = StyleSheet.create({
   upNextCtaWrap: {
     marginTop: Spacing.md,
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.heading,
-    marginTop: Spacing.md,
-    textAlign: "center",
-  },
-  emptySubtitle: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-    marginTop: Spacing.xs,
-    textAlign: "center",
-    lineHeight: FontSize.lineHeight.sm,
-  },
   emptyCtaWrap: {
     width: "100%",
-    marginTop: Spacing.lg,
   },
 });

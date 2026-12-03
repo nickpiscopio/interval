@@ -13,6 +13,7 @@ import { ResolvedRoutineSlot, Routine } from "../model/Routine";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { resolveRoutineSlots, sortRoutines } from "../services/routineService";
+import { EmptyState } from "./EmptyState";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -54,25 +55,13 @@ export function RoutinesTabView({
 
   if (sortedRoutines.length === 0) {
     return (
-      <View
+      <EmptyState
         testID="routines-empty-state"
-        style={[
-          styles.emptyContainer,
-          { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
-        ]}
-      >
-        <Ionicons
-          name="time-outline"
-          size={64}
-          color={Colors.textScale.muted}
-        />
-        <Text style={styles.emptyTitle}>
-          {t("selectTimer.routinesEmptyTitle")}
-        </Text>
-        <Text style={styles.emptySubtitle}>
-          {t("selectTimer.routinesEmptySubtitle")}
-        </Text>
-      </View>
+        icon="time-outline"
+        title={t("selectTimer.routinesEmptyTitle")}
+        subtitle={t("selectTimer.routinesEmptySubtitle")}
+        style={{ paddingTop: headerHeight, paddingBottom: bottomDockOffset }}
+      />
     );
   }
 
@@ -110,6 +99,8 @@ export function RoutinesTabView({
           <TouchableOpacity
             key={routine.id}
             testID={`routine-card-${routine.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={routine.name}
             style={styles.card}
             activeOpacity={0.8}
             onPress={() => {
@@ -177,6 +168,7 @@ export function RoutinesTabView({
               {nextSlot && (
                 <TouchableOpacity
                   testID={`btn-play-routine-${routine.id}`}
+                  accessibilityRole="button"
                   accessibilityLabel={t("routines.startNext")}
                   style={[
                     styles.playButton,
@@ -207,27 +199,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 0,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.heading,
-    marginTop: Spacing.md,
-    textAlign: "center",
-  },
-  emptySubtitle: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-    marginTop: Spacing.xs,
-    textAlign: "center",
-    lineHeight: FontSize.lineHeight.sm,
   },
   card: {
     backgroundColor: Colors.surface.card,

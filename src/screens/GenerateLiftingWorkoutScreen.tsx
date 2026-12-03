@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,7 +21,7 @@ import {
   getLocalizedEquipmentName,
 } from "../constants/exerciseCatalog";
 import {
-  generateLiftingWorkout,
+  generateLiftingWorkoutWithWhimsicalName,
   getEligibleLiftingExercises,
   LiftingExperience,
   LiftingFocus,
@@ -31,6 +32,9 @@ import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { formatWeight } from "../utils/weightUnits";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { SelectableChip } from "../components/SelectableChip";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -57,17 +61,18 @@ const LENGTH_OPTIONS: Array<{ id: LiftingWorkoutLength; labelKey: string }> = [
   { id: "extended", labelKey: "generateLifting.lengthExtended" },
 ];
 
+const MIN_LOADING_DURATION_MS = 2000;
+
 export default function GenerateLiftingWorkoutScreen({
   navigation,
 }: RootStackScreenProps<"GenerateLiftingWorkout">) {
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
-  const { weightUnit } = usePreferences();
+  const { weightUnit, selectedEquipment, setSelectedEquipment } =
+    usePreferences();
+  const isMountedRef = useRef(true);
+  const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType[]>([
-    "bodyweight",
-    "dumbbells",
-  ]);
   const [focus, setFocus] = useState<LiftingFocus>("full_body");
   const [experience, setExperience] = useState<LiftingExperience>("beginner");
   const [workoutLength, setWorkoutLength] =
@@ -75,16 +80,33 @@ export default function GenerateLiftingWorkoutScreen({
   const [previewWorkout, setPreviewWorkout] = useState<LiftingWorkout | null>(
     null
   );
+  const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (minDelayTimerRef.current !== null) {
+        clearTimeout(minDelayTimerRef.current);
+        minDelayTimerRef.current = null;
+      }
+    };
+  }, []);
 
   function toggleEquipment(eq: EquipmentType) {
     Haptics.selectionAsync();
-    setSelectedEquipment((prev) =>
-      prev.includes(eq) ? prev.filter((item) => item !== eq) : [...prev, eq]
-    );
+    const next = selectedEquipment.includes(eq)
+      ? selectedEquipment.filter((item) => item !== eq)
+      : [...selectedEquipment, eq];
+    void setSelectedEquipment(next);
   }
 
-  function handleGenerate() {
+  async function handleGenerate() {
+    if (generating) {
+      return;
+    }
+
     const eligible = getEligibleLiftingExercises(selectedEquipment);
     if (eligible.length === 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -98,12 +120,28 @@ export default function GenerateLiftingWorkoutScreen({
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const workout = generateLiftingWorkout({
-      equipment: selectedEquipment,
-      focus,
-      experience,
-      workoutLength,
+    setGenerating(true);
+
+    const minDelayPromise = new Promise<void>((resolve) => {
+      minDelayTimerRef.current = setTimeout(() => {
+        minDelayTimerRef.current = null;
+        resolve();
+      }, MIN_LOADING_DURATION_MS);
     });
+
+    const [workout] = await Promise.all([
+      generateLiftingWorkoutWithWhimsicalName({
+        equipment: selectedEquipment,
+        focus,
+        experience,
+        workoutLength,
+      }),
+      minDelayPromise,
+    ]);
+
+    if (!isMountedRef.current) {
+      return;
+    }
 
     void logEvent("lifting_workout_generated", {
       focus,
@@ -113,6 +151,7 @@ export default function GenerateLiftingWorkoutScreen({
       exercise_count: workout.exercises.length,
     });
 
+    setGenerating(false);
     setPreviewWorkout(workout);
   }
 
@@ -163,6 +202,24 @@ export default function GenerateLiftingWorkoutScreen({
     navigation.goBack();
   }
 
+  if (generating) {
+    return (
+      <View
+        testID="generate-lifting-loading"
+        style={styles.loadingContainer}
+      >
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={Colors.accentDark} />
+        <Text style={styles.loadingTitle}>
+          {t("generateLifting.loadingTitle")}
+        </Text>
+        <Text style={styles.loadingSubtitle}>
+          {t("generateLifting.loadingSubtitle")}
+        </Text>
+      </View>
+    );
+  }
+
   if (previewWorkout) {
     const totalSets = previewWorkout.exercises.reduce(
       (sum, ex) => sum + ex.sets.length,
@@ -173,34 +230,10 @@ export default function GenerateLiftingWorkoutScreen({
       <View style={styles.screen}>
         <StatusBar style="dark" />
 
-        <View
-          style={[
-            styles.header,
-            { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-          ]}
-        >
-          <TouchableOpacity
-            testID="header-back-button"
-            accessibilityLabel={t("common.back")}
-            activeOpacity={0.6}
-            onPress={handleBack}
-            style={styles.backButton}
-          >
-            <Ionicons
-              name="arrow-back"
-              size={24}
-              color={Colors.textScale.primary}
-            />
-          </TouchableOpacity>
-          <Text
-            style={styles.headerTitle}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {t("generateLifting.previewTitle")}
-          </Text>
-          <View style={styles.headerRightPlaceholder} />
-        </View>
+        <ScreenHeader
+          title={t("generateLifting.previewTitle")}
+          onBack={handleBack}
+        />
 
         <ScrollView
           testID="generate-lifting-preview-scroll"
@@ -248,7 +281,9 @@ export default function GenerateLiftingWorkoutScreen({
                 style={styles.exerciseCard}
               >
                 <View style={styles.exerciseIndexBadge}>
-                  <Text style={styles.exerciseIndexText}>{index + 1}</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={styles.exerciseIndexText}>
+                    {index + 1}
+                  </Text>
                 </View>
                 <View style={styles.exerciseBody}>
                   <Text style={styles.exerciseName}>{exercise.name}</Text>
@@ -295,26 +330,24 @@ export default function GenerateLiftingWorkoutScreen({
           })}
 
           <View style={styles.previewActions}>
-            <TouchableOpacity
+            <PrimaryButton
               testID="save-generated-lifting-button"
-              style={styles.saveButton}
-              activeOpacity={0.85}
+              title={t("generateLifting.saveButton")}
+              icon={
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={20}
+                  color={Colors.white}
+                />
+              }
               onPress={handleSaveWorkout}
               disabled={saving}
-            >
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={20}
-                color={Colors.white}
-                style={styles.buttonIcon}
-              />
-              <Text style={styles.saveButtonText}>
-                {t("generateLifting.saveButton")}
-              </Text>
-            </TouchableOpacity>
+            />
 
             <TouchableOpacity
               testID="customize-generated-lifting-button"
+              accessibilityRole="button"
+              accessibilityLabel={t("generateLifting.customizeButton")}
               style={styles.customizeButton}
               activeOpacity={0.85}
               onPress={handleCustomizeWorkout}
@@ -339,30 +372,10 @@ export default function GenerateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-        ]}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back")}
-          activeOpacity={0.6}
-          onPress={handleBack}
-          style={styles.backButton}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-          {t("generateLifting.title")}
-        </Text>
-        <View style={styles.headerRightPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={t("generateLifting.title")}
+        onBack={handleBack}
+      />
 
       <ScrollView
         testID="generate-lifting-scroll"
@@ -387,21 +400,14 @@ export default function GenerateLiftingWorkoutScreen({
           {EQUIPMENT_CATALOG.map((item) => {
             const isSelected = selectedEquipment.includes(item.id);
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={item.id}
                 testID={`equipment-chip-${item.id}`}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: isSelected }}
-                style={[styles.chip, isSelected && styles.chipActive]}
+                label={getLocalizedEquipmentName(item.id)}
+                selected={isSelected}
                 onPress={() => toggleEquipment(item.id)}
-              >
-                <Text
-                  textBreakStrategy="simple"
-                  style={[styles.chipText, isSelected && styles.chipTextActive]}
-                >
-                  {getLocalizedEquipmentName(item.id)}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </View>
@@ -414,23 +420,16 @@ export default function GenerateLiftingWorkoutScreen({
           {FOCUS_OPTIONS.map((option) => {
             const isSelected = focus === option.id;
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={option.id}
                 testID={`focus-chip-${option.id}`}
-                accessibilityState={{ selected: isSelected }}
-                style={[styles.chip, isSelected && styles.chipActive]}
+                label={t(option.labelKey)}
+                selected={isSelected}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setFocus(option.id);
                 }}
-              >
-                <Text
-                  textBreakStrategy="simple"
-                  style={[styles.chipText, isSelected && styles.chipTextActive]}
-                >
-                  {t(option.labelKey)}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </View>
@@ -443,23 +442,16 @@ export default function GenerateLiftingWorkoutScreen({
           {EXPERIENCE_OPTIONS.map((option) => {
             const isSelected = experience === option.id;
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={option.id}
                 testID={`experience-chip-${option.id}`}
-                accessibilityState={{ selected: isSelected }}
-                style={[styles.chip, isSelected && styles.chipActive]}
+                label={t(option.labelKey)}
+                selected={isSelected}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setExperience(option.id);
                 }}
-              >
-                <Text
-                  textBreakStrategy="simple"
-                  style={[styles.chipText, isSelected && styles.chipTextActive]}
-                >
-                  {t(option.labelKey)}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </View>
@@ -472,52 +464,29 @@ export default function GenerateLiftingWorkoutScreen({
           {LENGTH_OPTIONS.map((option) => {
             const isSelected = workoutLength === option.id;
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={option.id}
                 testID={`length-chip-${option.id}`}
-                accessibilityState={{ selected: isSelected }}
-                style={[styles.chip, isSelected && styles.chipActive]}
+                label={t(option.labelKey)}
+                selected={isSelected}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setWorkoutLength(option.id);
                 }}
-              >
-                <Text
-                  textBreakStrategy="simple"
-                  style={[styles.chipText, isSelected && styles.chipTextActive]}
-                >
-                  {t(option.labelKey)}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </View>
 
         {/* Generate CTA */}
-        <TouchableOpacity
+        <PrimaryButton
           testID="generate-lifting-button"
-          style={styles.generateButtonContainer}
-          activeOpacity={0.9}
+          variant="ai"
+          title={t("generateLifting.generateButton")}
+          icon={<Ionicons name="sparkles" size={18} color={Colors.white} />}
           onPress={handleGenerate}
-        >
-          <LinearGradient
-            testID="generate-lifting-gradient"
-            colors={Colors.aiGradient}
-            start={Colors.aiGradientCoordinates.start}
-            end={Colors.aiGradientCoordinates.end}
-            style={styles.generateButton}
-          >
-            <Ionicons
-              name="sparkles"
-              size={18}
-              color={Colors.white}
-              style={styles.buttonIcon}
-            />
-            <Text style={styles.generateButtonText}>
-              {t("generateLifting.generateButton")}
-            </Text>
-          </LinearGradient>
-        </TouchableOpacity>
+          style={styles.generateButtonContainer}
+        />
       </ScrollView>
     </View>
   );
@@ -527,31 +496,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    maxWidth: "70%",
-    textAlign: "center",
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
   },
   container: {
     flex: 1,
@@ -592,60 +536,11 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
   },
-  chip: {
-    minHeight: TOUCH_TARGET.min,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
-    borderColor: Colors.borderInput,
-    backgroundColor: Colors.surface.card,
-    justifyContent: "center",
-    alignItems: "center",
-    flexShrink: 0,
-  },
-  chipActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface.tintActive,
-  },
-  chipText: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-    flexShrink: 0,
-    includeFontPadding: false,
-    paddingHorizontal: 2,
-  },
-  chipTextActive: {
-    color: Colors.primary,
-  },
   generateButtonContainer: {
-    minHeight: TOUCH_TARGET.min,
-    borderRadius: RADIUS.md,
-    overflow: "hidden",
     marginTop: Spacing.md,
-    ...SHADOWS.fab,
-  },
-  generateButton: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.min,
-    borderRadius: RADIUS.md,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
   },
   buttonIcon: {
     marginRight: Spacing.sm,
-  },
-  generateButtonText: {
-    fontSize: FontSize.md,
-    lineHeight: FontSize.lineHeight.md,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
   summaryCard: {
     backgroundColor: Colors.surface.card,
@@ -752,22 +647,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     gap: Spacing.sm,
   },
-  saveButton: {
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  saveButtonText: {
-    fontSize: FontSize.md,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
-  },
   customizeButton: {
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
@@ -784,5 +663,28 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: Colors.surface.screen,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  loadingTitle: {
+    fontSize: FontSize.xl,
+    lineHeight: FontSize.lineHeight.xl,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
+    textAlign: "center",
+  },
+  loadingSubtitle: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
+    textAlign: "center",
   },
 });

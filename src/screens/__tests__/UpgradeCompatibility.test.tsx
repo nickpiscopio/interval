@@ -13,12 +13,21 @@ import {
   getUserStats,
 } from "../../services/badgeService";
 import {
+  LIFTING_SESSIONS_STORAGE_KEY,
+  LIFTING_WORKOUTS_STORAGE_KEY,
+  completeLiftingSession,
   getLiftingSessions,
   getLiftingWorkouts,
+  saveLiftingWorkouts,
 } from "../../services/liftingService";
-import { getRoutines } from "../../services/routineService";
+import { getRoutines, upsertRoutine } from "../../services/routineService";
 import { getBodyWeightLogs } from "../../services/bodyWeightService";
 import { shouldPromptInactivityDeload } from "../../services/deloadService";
+import { recordLiftingWorkoutCompletion } from "../../services/badgeService";
+import {
+  aggregateExerciseProgressionSeries,
+  aggregateTotalVolumeSeries,
+} from "../../utils/analyticsAggregation";
 import { resetActiveRootTab } from "../../navigation/screenTracking";
 import { Timer } from "../../model/Timer";
 
@@ -177,9 +186,13 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
   });
 
   it("defaults preferences to lbs, preserves pre-feature stats & unlocked badges, and returns empty collections for new lifting/routine/body-weight stores", async () => {
-    // 1. Preferences default to lbs when @interval_user_preferences is absent
+    // 1. Preferences default to lbs, ["bodyweight", "dumbbells"], and "compact" when @interval_user_preferences is absent
     const prefs = await getUserPreferences();
-    expect(prefs).toEqual({ weightUnit: "lbs" });
+    expect(prefs).toEqual({
+      weightUnit: "lbs",
+      selectedEquipment: ["bodyweight", "dumbbells"],
+      workoutLayout: "compact",
+    });
 
     // 2. Pre-feature UserStats load with all legacy values preserved and new lifting counters defaulted to 0
     const stats = await getUserStats();
@@ -220,5 +233,226 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
       new Date("2026-12-02T12:00:00.000Z").getTime()
     );
     expect(deloadCheck.shouldPrompt).toBe(false);
+  });
+
+  it("upgrades legacy UserPreferences without selectedEquipment or workoutLayout cleanly while preserving weightUnit", async () => {
+    await AsyncStorage.setItem(
+      "@interval_user_preferences",
+      JSON.stringify({ weightUnit: "kg" })
+    );
+
+    const prefs = await getUserPreferences();
+    expect(prefs).toEqual({
+      weightUnit: "kg",
+      selectedEquipment: ["bodyweight", "dumbbells"],
+      workoutLayout: "compact",
+    });
+  });
+});
+
+describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.clearAllMocks();
+  });
+
+  it("idempotently migrates legacy exercise-level band workouts and session logs on load", async () => {
+    const legacyWorkouts = [
+      {
+        id: "lift_legacy_1",
+        name: "Legacy Band & Barbell",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_band_purple",
+            name: "Band Pull-Apart",
+            usedBand: true,
+            bandColor: "purple",
+            sets: [
+              { id: "s1", reps: 15, weightLbs: 0 },
+              { id: "s2", reps: 10, weightLbs: 45 },
+            ],
+          },
+          {
+            id: "ex_band_no_color",
+            name: "Band Dislocate",
+            usedBand: true,
+            sets: [{ id: "s3", reps: 12, weightLbs: 0 }],
+          },
+        ],
+      },
+    ];
+
+    const legacySessions = [
+      {
+        id: "lsess_legacy_1",
+        workoutId: "lift_legacy_1",
+        workoutName: "Legacy Band & Barbell",
+        completedAt: 1700005000000,
+        durationSeconds: 1200,
+        totalVolumeLbs: 450,
+        exercises: [
+          {
+            id: "ex_band_purple",
+            name: "Band Pull-Apart",
+            usedBand: true,
+            bandColor: "purple",
+            sets: [
+              { id: "s1", reps: 15, weightLbs: 0, completed: true },
+              { id: "s2", reps: 10, weightLbs: 45, completed: true },
+            ],
+          },
+        ],
+      },
+    ];
+
+    await AsyncStorage.setItem(
+      LIFTING_WORKOUTS_STORAGE_KEY,
+      JSON.stringify(legacyWorkouts)
+    );
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(legacySessions)
+    );
+
+    const firstLoadWorkouts = await getLiftingWorkouts();
+    expect(firstLoadWorkouts[0].exercises[0].sets).toEqual([
+      {
+        id: "s1",
+        reps: 15,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+      },
+      {
+        id: "s2",
+        reps: 10,
+        weightLbs: 45,
+        resistanceType: "weight",
+      },
+    ]);
+    expect(firstLoadWorkouts[0].exercises[1].sets).toEqual([
+      {
+        id: "s3",
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "red",
+      },
+    ]);
+
+    // Idempotent across save + reload
+    await saveLiftingWorkouts(firstLoadWorkouts);
+    expect(await getLiftingWorkouts()).toEqual(firstLoadWorkouts);
+
+    const migratedSessions = await getLiftingSessions();
+    expect(migratedSessions[0].startedAt).toBe(1700005000000 - 1200 * 1000);
+    expect(migratedSessions[0].exercises[0].sets).toEqual([
+      {
+        id: "s1",
+        reps: 15,
+        weightLbs: 0,
+        completed: true,
+        resistanceType: "band",
+        bandColor: "purple",
+      },
+      {
+        id: "s2",
+        reps: 10,
+        weightLbs: 45,
+        completed: true,
+        resistanceType: "weight",
+      },
+    ]);
+  });
+
+  it("counts band-only sessions toward workout totals, streaks, and Routine completion while excluding them from weight charts", async () => {
+    const now = new Date("2026-12-03T12:00:00.000Z").getTime();
+    await saveLiftingWorkouts([
+      {
+        id: "lift_band_only",
+        name: "Band Recovery",
+        createdAt: now - 10000,
+        updatedAt: now - 10000,
+        exercises: [
+          {
+            id: "ex_band",
+            name: "Band Pull-Apart",
+            sets: [
+              {
+                id: "s1",
+                reps: 15,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "yellow",
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await upsertRoutine({
+      id: "routine_band",
+      name: "Recovery Split",
+      headIndex: 0,
+      createdAt: now - 10000,
+      slots: [
+        { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_band_only" },
+        { slotId: "slot_2", workoutType: "lifting", workoutId: "lift_band_only" },
+      ],
+    });
+
+    const { session } = await completeLiftingSession({
+      workoutId: "lift_band_only",
+      workoutName: "Band Recovery",
+      routineId: "routine_band",
+      routineSlotId: "slot_1",
+      startedAt: now - 600 * 1000,
+      completedAt: now,
+      durationSeconds: 600,
+      exercises: [
+        {
+          id: "ex_band",
+          name: "Band Pull-Apart",
+          sets: [
+            {
+              id: "s1",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "yellow",
+              completed: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    await recordLiftingWorkoutCompletion(600, false, false, now);
+
+    // Band-only session still counts toward totals, streaks, and Routine advancement
+    const stats = await getUserStats();
+    expect(stats.totalWorkouts).toBe(1);
+    expect(stats.totalLiftingWorkouts).toBe(1);
+    expect(stats.currentStreak).toBe(1);
+
+    const routines = await getRoutines();
+    expect(routines[0].headIndex).toBe(1);
+
+    // Weight-based Analytics charts exclude band-only sets (weightLbs: 0)
+    expect(aggregateTotalVolumeSeries([session], "lbs", "ALL", now)).toEqual(
+      []
+    );
+    expect(
+      aggregateExerciseProgressionSeries(
+        [session],
+        "name:band pull-apart",
+        "lbs",
+        "ALL",
+        now
+      )
+    ).toEqual([]);
   });
 });

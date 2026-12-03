@@ -406,7 +406,7 @@ describe("SelectTimerScreen", () => {
         selected: true,
       });
       const savedPrefs = await AsyncStorage.getItem("@interval_user_preferences");
-      expect(savedPrefs).toBe(JSON.stringify({ weightUnit: "kg" }));
+      expect(JSON.parse(savedPrefs!)).toMatchObject({ weightUnit: "kg" });
     });
 
     // Open Legal & Medical Disclaimer review from Settings
@@ -1035,6 +1035,74 @@ describe("SelectTimerScreen", () => {
         width: 70,
         transform: [{ translateX: 70 }],
       })
+    );
+  });
+
+  it("exposes accessible root tabs, screen header, action button roles, and localized gesture hints", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+    await AsyncStorage.setItem("@hiit_initialized", "true");
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([
+        {
+          id: "t-a11y",
+          name: "Morning HIIT",
+          rounds: 2,
+          intervals: [{ id: "i1", name: "Work", duration: 30, color: "#1ACC6C" }],
+        },
+      ])
+    );
+
+    const { getByRole, getAllByRole, getByTestId, findByTestId } = renderWithAlert(
+      <SelectTimerScreen navigation={{ navigate: jest.fn() } as any} route={{} as any} />
+    );
+
+    const card = await findByTestId("timer-card-t-a11y", {}, { timeout: 3500 });
+    expect(getByRole("header")).toBeTruthy();
+
+    const tabs = getAllByRole("tab");
+    expect(tabs).toHaveLength(4);
+    expect(getByTestId("tab-workouts").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(getByTestId("tab-routines").props.accessibilityState).toEqual({
+      selected: false,
+    });
+
+    fireEvent.press(getByTestId("tab-routines"));
+    expect(getByTestId("tab-routines").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(getByTestId("tab-workouts").props.accessibilityState).toEqual({
+      selected: false,
+    });
+
+    fireEvent.press(getByTestId("tab-workouts"));
+    const remountedCard = getByTestId("timer-card-t-a11y");
+    expect(getByTestId("settings-header-btn").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-achievements").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-add-workout").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-play-timer-t-a11y").props.accessibilityRole).toBe("button");
+
+    expect(remountedCard.props.accessibilityRole).toBe("button");
+    expect(remountedCard.props.accessibilityHint).toBe(
+      "Long press to select multiple workouts"
+    );
+
+    // Enter selection -> reorder mode and verify drag handle hint
+    fireEvent(remountedCard, "longPress");
+    expect(getByTestId("btn-close-selection").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-header-reorder").props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-header-delete").props.accessibilityRole).toBe("button");
+
+    fireEvent.press(getByTestId("btn-header-reorder"));
+    const dragHandle = getByTestId("drag-handle-t-a11y");
+    expect(dragHandle.props.accessibilityRole).toBe("button");
+    expect(dragHandle.props.accessibilityHint).toBe(
+      "Press and drag to change order"
+    );
+    expect(getByTestId("btn-header-done-reorder").props.accessibilityRole).toBe(
+      "button"
     );
   });
 });

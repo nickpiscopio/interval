@@ -26,6 +26,7 @@ import Spacing from "../constants/Spacing";
 import { PAUSE_SOUND_SOURCE, resolveSoundId, resolveSoundSource } from "../constants/Sounds";
 import FontSize from "../constants/FontSize";
 import IntervalTimeline from "../components/IntervalTimeline";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { useTimerVoiceControl } from "../hooks/useTimerVoiceControl";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
@@ -541,53 +542,52 @@ export default function TimerScreen({
         ]}
       >
         {/* Header Panel */}
-        <View style={[styles.header, isLandscape && styles.landscapeInnerPadding]}>
-          <TouchableOpacity
-            testID="timer-back-button"
-            accessibilityRole="button"
-            style={styles.backButton}
-            onPress={askToCloseWorkout}
-          >
-            <Ionicons name="arrow-back" size={24} color={Colors.textScale.inverse} />
-          </TouchableOpacity>
-          <Text style={styles.workoutName} numberOfLines={1}>
-            {timer.name}
-          </Text>
-          <View testID="timer-header-right-slot" style={styles.headerRightSlot}>
-            {voiceControl.isAvailable ? (
-              <TouchableOpacity
-                testID="timer-voice-toggle"
-                accessibilityRole="button"
-                accessibilityLabel={
-                  voiceControl.isEnabled
-                    ? t("timer.voiceControlDisableLabel")
-                    : t("timer.voiceControlEnableLabel")
-                }
-                accessibilityState={{ selected: voiceControl.isEnabled }}
-                style={[
-                  styles.voiceToggleButton,
-                  voiceControl.isListening && styles.voiceToggleButtonActive,
-                ]}
-                onPress={voiceControl.toggleVoiceControl}
-              >
-                <Ionicons
-                  name={voiceControl.isEnabled ? "mic" : "mic-off"}
-                  size={22}
-                  color={
-                    voiceControl.isListening
-                      ? currentInterval.color
-                      : Colors.textScale.inverse
+        <ScreenHeader
+          title={timer.name}
+          onBack={askToCloseWorkout}
+          backTestID="timer-back-button"
+          tintColor={Colors.textScale.inverse}
+          backgroundColor={Colors.transparent}
+          includeTopInset={false}
+          style={[styles.header, isLandscape && styles.landscapeInnerPadding]}
+          rightAction={
+            <View testID="timer-header-right-slot" style={styles.headerRightSlot}>
+              {voiceControl.isAvailable ? (
+                <TouchableOpacity
+                  testID="timer-voice-toggle"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    voiceControl.isEnabled
+                      ? t("timer.voiceControlDisableLabel")
+                      : t("timer.voiceControlEnableLabel")
                   }
-                />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
+                  accessibilityState={{ selected: voiceControl.isEnabled }}
+                  style={[
+                    styles.voiceToggleButton,
+                    voiceControl.isListening && styles.voiceToggleButtonActive,
+                  ]}
+                  onPress={voiceControl.toggleVoiceControl}
+                >
+                  <Ionicons
+                    name={voiceControl.isEnabled ? "mic" : "mic-off"}
+                    size={22}
+                    color={
+                      voiceControl.isListening
+                        ? currentInterval.color
+                        : Colors.textScale.inverse
+                    }
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          }
+        />
 
         {/* Timer Details Panel - Hero Centered */}
         <View style={[styles.detailsContainer, isLandscape && styles.landscapeInnerPadding]}>
           <Text
             testID="hero-interval-name"
+            accessibilityLiveRegion="polite"
             style={styles.intervalName}
             numberOfLines={isLandscape ? 2 : undefined}
             adjustsFontSizeToFit={isLandscape}
@@ -596,6 +596,7 @@ export default function TimerScreen({
           </Text>
           <Text
             testID="hero-countdown"
+            maxFontSizeMultiplier={1.4}
             style={[styles.countdown, isLandscape && styles.countdownLandscape]}
           >
             {`${durationLeft}s`}
@@ -615,6 +616,12 @@ export default function TimerScreen({
 
           <TouchableOpacity
             testID="timer-play-pause-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              isPaused
+                ? t("accessibility.resumeTimer")
+                : t("accessibility.pauseTimer")
+            }
             style={styles.controlBtn}
             onPress={togglePlayPause}
             activeOpacity={0.8}
@@ -674,27 +681,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.25)",
   },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
     paddingHorizontal: Spacing.lg,
+    paddingVertical: 0,
     minHeight: Spacing.touchTarget.min,
     zIndex: 10,
-  },
-  backButton: {
-    width: Spacing.touchTarget.icon,
-    height: Spacing.touchTarget.icon,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: -10,
-  },
-  workoutName: {
-    fontSize: FontSize.md,
-    lineHeight: FontSize.lineHeight.md,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.inverse,
-    opacity: 0.9,
-    flex: 1,
-    marginLeft: Spacing.xs,
   },
   headerRightSlot: {
     width: Spacing.touchTarget.icon,

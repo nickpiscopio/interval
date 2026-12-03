@@ -41,6 +41,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
+import { PrimaryButton } from "../components/PrimaryButton";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -114,10 +115,6 @@ export default function CompletionScreen({
 
     async function processCompletion() {
       try {
-        if (routineId && routineSlotId) {
-          await recordRoutineSlotCompletion(routineId, routineSlotId);
-        }
-
         const deferredBadges = consumeDeferredBadgeUnlocks();
 
         if (!qualifiesForCredit) {
@@ -130,6 +127,10 @@ export default function CompletionScreen({
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
           return;
+        }
+
+        if (routineId && routineSlotId) {
+          await recordRoutineSlotCompletion(routineId, routineSlotId);
         }
 
         const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>
@@ -255,6 +256,7 @@ export default function CompletionScreen({
     return (
       <TouchableOpacity
         testID="btn-completion-achievements"
+        accessibilityRole="button"
         accessibilityLabel={t("awards.title")}
         style={styles.trophyIconWrap}
         activeOpacity={0.8}
@@ -277,6 +279,7 @@ export default function CompletionScreen({
       {/* Upper-Right Close Button */}
       <TouchableOpacity
         testID="btn-close-completion"
+        accessibilityRole="button"
         accessibilityLabel={t("common.close")}
         style={[
           styles.closeHeaderButton,
@@ -300,7 +303,9 @@ export default function CompletionScreen({
           </View>
         </View>
 
-        <Text style={styles.title}>{t("completion.title")}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t("completion.title")}
+        </Text>
         <Text style={styles.subtitle}>{motivationalMessage}</Text>
       </LinearGradient>
 
@@ -361,6 +366,8 @@ export default function CompletionScreen({
             {newlyUnlockedBadges.map((badge) => (
               <TouchableOpacity
                 key={badge.id}
+                accessibilityRole="button"
+                accessibilityLabel={badge.name}
                 style={styles.unlockedBadgeCard}
                 activeOpacity={0.85}
                 onPress={() => {
@@ -398,6 +405,7 @@ export default function CompletionScreen({
         <View testID="completion-action-bar" style={styles.actionPillCard}>
           <TouchableOpacity
             testID="btn-restart-workout"
+            accessibilityRole="button"
             accessibilityLabel={t("completion.restartWorkout")}
             style={styles.actionIconButton}
             activeOpacity={0.8}
@@ -416,6 +424,7 @@ export default function CompletionScreen({
 
           <TouchableOpacity
             testID="btn-share-workout"
+            accessibilityRole="button"
             accessibilityLabel={t("completion.shareWorkout")}
             style={styles.actionIconButton}
             activeOpacity={0.8}
@@ -428,6 +437,7 @@ export default function CompletionScreen({
 
           <TouchableOpacity
             testID="btn-rate-app"
+            accessibilityRole="button"
             accessibilityLabel={t("completion.rateApp")}
             style={styles.actionIconButton}
             activeOpacity={0.8}
@@ -482,26 +492,26 @@ export default function CompletionScreen({
                 />
               </View>
 
-              <Text style={styles.modalBadgeName}>{activeModalBadge.name}</Text>
+              <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                {activeModalBadge.name}
+              </Text>
               <Text style={styles.modalBadgeTagline}>{activeModalBadge.tagline}</Text>
               <Text testID="completion-modal-badge-desc" style={styles.modalBadgeDesc}>
                 {activeModalBadge.description}
               </Text>
 
-              <Pressable
+              <PrimaryButton
                 testID="completion-modal-share-btn"
-                style={({ pressed }) => [
-                  styles.modalShareBtn,
-                  { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
-                ]}
+                title={t("completion.shareBadge")}
+                icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
                 onPress={() => handleShareBadge(activeModalBadge)}
-              >
-                <Ionicons name="share-social" size={20} color={Colors.white} />
-                <Text style={styles.modalShareText}>{t("completion.shareBadge")}</Text>
-              </Pressable>
+                style={styles.modalShareBtnWrap}
+              />
 
               <TouchableOpacity
                 testID="completion-modal-continue-btn"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.ok")}
                 style={styles.modalContinueBtn}
                 activeOpacity={0.8}
                 onPress={() => setActiveModalBadge(null)}
@@ -793,25 +803,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
-  modalShareBtn: {
+  modalShareBtnWrap: {
     width: "100%",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.min,
     marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  modalShareText: {
-    fontSize: FontSize.button.title,
-    lineHeight: FontSize.lineHeight.md,
-    fontFamily: "Poppins-Bold",
-    color: Colors.white,
   },
   modalContinueBtn: {
     width: "100%",

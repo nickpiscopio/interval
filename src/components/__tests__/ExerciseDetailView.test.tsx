@@ -219,8 +219,9 @@ describe("ExerciseDetailView Component", () => {
     expect(actionsRowStyle.gap).toBe(Spacing.sm);
     expect(actionsRowStyle.gap).toBe(8);
 
+    expect(getByTestId("exercise-detail-quick-start-btn")).toBeTruthy();
     const quickStartStyle = StyleSheet.flatten(
-      getByTestId("exercise-detail-quick-start-btn").props.style
+      getByTestId("primary-button-surface").props.style
     );
     expect(quickStartStyle.minHeight).toBe(TOUCH_TARGET.min);
     expect(quickStartStyle.minHeight).toBe(48);
@@ -244,8 +245,9 @@ describe("ExerciseDetailView Component", () => {
       />
     );
 
+    expect(getByTestId("exercise-detail-add-to-timer-btn")).toBeTruthy();
     const selectBtnStyle = StyleSheet.flatten(
-      getByTestId("exercise-detail-add-to-timer-btn").props.style
+      getByTestId("primary-button-surface").props.style
     );
     expect(selectBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
     expect(selectBtnStyle.minHeight).toBe(48);
@@ -253,7 +255,7 @@ describe("ExerciseDetailView Component", () => {
     expect(selectBtnStyle.borderRadius).toBe(16);
   });
 
-  it("matches Start Quick Routine, Create Custom Workout, and Add to Timer CTA typography, 48px height, 16px radius, 8px icon gap, and full-width stretch", () => {
+  it("matches Start Quick Routine, Create Custom Workout, and Add to Timer CTA typography (14px bold), 48px height, 16px radius, and 8px icon gap", () => {
     const { getByTestId, getByText, rerender } = render(
       <ExerciseDetailView
         exercise={mockExercise}
@@ -264,9 +266,11 @@ describe("ExerciseDetailView Component", () => {
       />
     );
 
-    const quickStartBtn = getByTestId("exercise-detail-quick-start-btn");
+    expect(getByTestId("exercise-detail-quick-start-btn")).toBeTruthy();
+    const quickStartStyle = StyleSheet.flatten(
+      getByTestId("primary-button-surface").props.style
+    );
     const createCustomBtn = getByTestId("exercise-detail-create-custom-btn");
-    const quickStartStyle = StyleSheet.flatten(quickStartBtn.props.style);
     const createCustomStyle = StyleSheet.flatten(createCustomBtn.props.style);
 
     for (const btnStyle of [quickStartStyle, createCustomStyle]) {
@@ -274,7 +278,6 @@ describe("ExerciseDetailView Component", () => {
       expect(btnStyle.minHeight).toBe(48);
       expect(btnStyle.borderRadius).toBe(RADIUS.md);
       expect(btnStyle.borderRadius).toBe(16);
-      expect(btnStyle.alignSelf).toBe("stretch");
       expect(btnStyle.gap).toBe(Spacing.sm);
     }
 
@@ -287,7 +290,7 @@ describe("ExerciseDetailView Component", () => {
 
     for (const textStyle of [quickStartTextStyle, createCustomTextStyle]) {
       expect(textStyle.fontSize).toBe(FontSize.button.title);
-      expect(textStyle.fontSize).toBe(16);
+      expect(textStyle.fontSize).toBe(14);
       expect(textStyle.fontFamily).toBe("Poppins-Bold");
     }
 
@@ -300,23 +303,23 @@ describe("ExerciseDetailView Component", () => {
       />
     );
 
+    expect(getByTestId("exercise-detail-add-to-timer-btn")).toBeTruthy();
     const selectBtnStyle = StyleSheet.flatten(
-      getByTestId("exercise-detail-add-to-timer-btn").props.style
+      getByTestId("primary-button-surface").props.style
     );
     expect(selectBtnStyle.minHeight).toBe(TOUCH_TARGET.cta);
     expect(selectBtnStyle.minHeight).toBe(48);
     expect(selectBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(selectBtnStyle.borderRadius).toBe(16);
-    expect(selectBtnStyle.alignSelf).toBe("stretch");
     expect(selectBtnStyle.gap).toBe(Spacing.sm);
 
     const selectTextStyle = StyleSheet.flatten(
       getByText("Add to Timer").props.style
     );
     expect(selectTextStyle.fontSize).toBe(FontSize.button.title);
-    expect(selectTextStyle.fontSize).toBe(16);
+    expect(selectTextStyle.fontSize).toBe(14);
     expect(selectTextStyle.fontFamily).toBe("Poppins-Bold");
-    expect(selectTextStyle.fontWeight).toBeUndefined();
+    expect(selectTextStyle.fontWeight).toBe("700");
   });
 
   it("styles Body Part Focus tags with Colors.textScale.secondary and FontSize.xs (12px) matching Target Muscle Groups font size", () => {

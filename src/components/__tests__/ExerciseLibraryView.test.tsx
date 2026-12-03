@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseLibraryView Component", () => {
@@ -654,5 +655,78 @@ describe("ExerciseLibraryView Component", () => {
       scrollToOffsetSpy.mockRestore();
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("vertically centers the shared EmptyState within the remaining list viewport when no exercises match", () => {
+    const { getByTestId, getByPlaceholderText, getByText } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const list = getByTestId("exercise-list");
+    const listContentStyle = StyleSheet.flatten(list.props.contentContainerStyle);
+    expect(listContentStyle.flexGrow).toBe(1);
+
+    fireEvent.changeText(
+      getByPlaceholderText("Search exercises, body parts, or instructions..."),
+      "xyznonexistentsearchquery999"
+    );
+
+    const emptyState = getByTestId("exercise-library-empty-state");
+    const emptyStyle = StyleSheet.flatten(emptyState.props.style);
+    expect(emptyStyle.flex).toBe(1);
+    expect(emptyStyle.justifyContent).toBe("center");
+    expect(emptyStyle.alignItems).toBe("center");
+
+    const icon = getByTestId("icon-search-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+
+    const titleStyle = StyleSheet.flatten(getByText("No Exercises Found").props.style);
+    expect(titleStyle.fontSize).toBe(FontSize.lg);
+    expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(titleStyle.color).toBe(Colors.textScale.heading);
+  });
+
+  it("exposes accessible filter pills, sheet header, clear search button, and exercise cards", () => {
+    const { getByRole, getByTestId, getByPlaceholderText } = render(
+      <ExerciseLibraryView
+        onBack={jest.fn()}
+        onClose={jest.fn()}
+        onSelect={jest.fn()}
+      />
+    );
+
+    expect(getByRole("header")).toBeTruthy();
+    expect(getByTestId("exercise-picker-back-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+    expect(getByTestId("exercise-picker-close-btn").props.accessibilityRole).toBe(
+      "button"
+    );
+
+    const allCategoryPill = getByTestId("category-filter-pill-all");
+    expect(allCategoryPill.props.accessibilityRole).toBe("button");
+    expect(allCategoryPill.props.accessibilityState).toEqual({ selected: true });
+
+    const allEquipmentPill = getByTestId("equipment-filter-pill-all");
+    expect(allEquipmentPill.props.accessibilityRole).toBe("button");
+    expect(allEquipmentPill.props.accessibilityState).toEqual({ selected: true });
+
+    fireEvent.changeText(
+      getByPlaceholderText("Search exercises..."),
+      "bench"
+    );
+    const clearBtn = getByTestId("clear-search-btn");
+    expect(clearBtn.props.accessibilityRole).toBe("button");
+    expect(clearBtn.props.accessibilityLabel).toBe("Clear search");
+
+    const card = getByTestId("exercise-card-barbell_bench_press");
+    expect(card.props.accessibilityRole).toBe("button");
+    expect(getByTestId("btn-quick-add-barbell_bench_press").props.accessibilityRole).toBe(
+      "button"
+    );
   });
 });

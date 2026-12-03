@@ -32,6 +32,7 @@ import {
   flushDeferredBadgeUnlocks,
 } from "../services/achievementAlertBus";
 import BadgeMedal from "../components/BadgeMedal";
+import { PrimaryButton } from "../components/PrimaryButton";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
@@ -183,25 +184,35 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
                 />
               </View>
 
-              <Text style={styles.modalBadgeName}>{activeBadge.name}</Text>
+              <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                {activeBadge.name}
+              </Text>
               <Text style={styles.modalBadgeTagline}>{activeBadge.tagline}</Text>
               <Text style={styles.modalBadgeDesc}>{activeBadge.description}</Text>
 
               <View style={styles.modalActions}>
-                <Pressable
+                <PrimaryButton
                   testID="instant-achievement-share-btn"
-                  style={({ pressed }) => [
-                    styles.modalShareBtn,
-                    { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
-                  ]}
+                  title={t("awards.shareBadge")}
+                  accessibilityLabel={t("awards.shareBadge")}
+                  icon={
+                    <Ionicons
+                      name="share-social-outline"
+                      size={18}
+                      color={Colors.white}
+                    />
+                  }
                   onPress={() => handleShareBadge(activeBadge)}
-                >
-                  <Ionicons name="share-social-outline" size={18} color={Colors.white} />
-                  <Text style={styles.modalShareBtnText}>{t("awards.shareBadge")}</Text>
-                </Pressable>
+                />
 
                 <Pressable
                   testID="instant-achievement-dismiss-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    remainingCount > 0
+                      ? t("awards.instantUnlockNext", { remaining: remainingCount })
+                      : t("common.done")
+                  }
                   style={({ pressed }) => [
                     styles.modalDismissBtn,
                     {
@@ -316,20 +327,6 @@ const styles = StyleSheet.create({
   modalActions: {
     width: "100%",
     gap: Spacing.sm,
-  },
-  modalShareBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.sm,
-  },
-  modalShareBtnText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
   modalDismissBtn: {
     alignItems: "center",
