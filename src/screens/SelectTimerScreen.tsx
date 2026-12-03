@@ -171,6 +171,11 @@ export default function SelectTimerScreen({
     nextSlot: ResolvedRoutineSlot
   ) {
     if (nextSlot.workoutType === "timer" && nextSlot.timer) {
+      void logEvent("routine_started", {
+        workout_type: "timer",
+        slot_count: routine.slots.length,
+        source: "routines_tab",
+      });
       navigation.navigate("Timer", {
         timer: nextSlot.timer,
         routineId: routine.id,
@@ -180,6 +185,11 @@ export default function SelectTimerScreen({
       nextSlot.workoutType === "lifting" &&
       nextSlot.liftingWorkout
     ) {
+      void logEvent("routine_started", {
+        workout_type: "lifting",
+        slot_count: routine.slots.length,
+        source: "routines_tab",
+      });
       navigation.navigate("LiftingWorkout", {
         workout: nextSlot.liftingWorkout,
         routineId: routine.id,
@@ -465,6 +475,9 @@ export default function SelectTimerScreen({
               }
               if (deletedLiftingIds.length > 0) {
                 await deleteLiftingWorkouts(deletedLiftingIds);
+                void logEvent("lifting_workout_deleted", {
+                  count: deletedLiftingIds.length,
+                });
               }
               if (deletedTimerIds.length > 0 || deletedLiftingIds.length > 0) {
                 const cleanedRoutines = await cleanupDeletedWorkoutsFromRoutines(

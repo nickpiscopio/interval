@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -26,21 +27,37 @@ export default function AddWorkoutChooserScreen({
 
   function handleGenerateLifting() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void logEvent("workout_chooser_selected", {
+      workout_type: "lifting",
+      creation_mode: "ai",
+    });
     navigation.navigate("GenerateLiftingWorkout");
   }
 
   function handleGenerateHiit() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void logEvent("workout_chooser_selected", {
+      workout_type: "timer",
+      creation_mode: "ai",
+    });
     navigation.navigate("GenerateTimer");
   }
 
   function handleCreateLifting() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void logEvent("workout_chooser_selected", {
+      workout_type: "lifting",
+      creation_mode: "manual",
+    });
     navigation.navigate("CreateLiftingWorkout");
   }
 
   function handleCreateTimer() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void logEvent("workout_chooser_selected", {
+      workout_type: "timer",
+      creation_mode: "manual",
+    });
     navigation.navigate("CreateTimer");
   }
 

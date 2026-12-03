@@ -19,6 +19,7 @@ import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { getRoutineById, resolveRoutineSlots } from "../services/routineService";
 import { getLiftingWorkouts } from "../services/liftingService";
+import { logEvent } from "../services/analyticsService";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
@@ -86,12 +87,22 @@ export default function RoutineDetailScreen({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     if (resolved.workoutType === "timer" && resolved.timer) {
+      void logEvent("routine_started", {
+        workout_type: "timer",
+        slot_count: routine.slots.length,
+        source: "routine_detail",
+      });
       navigation.navigate("Timer", {
         timer: resolved.timer,
         routineId: routine.id,
         routineSlotId: resolved.slot.slotId,
       });
     } else if (resolved.workoutType === "lifting" && resolved.liftingWorkout) {
+      void logEvent("routine_started", {
+        workout_type: "lifting",
+        slot_count: routine.slots.length,
+        source: "routine_detail",
+      });
       navigation.navigate("LiftingWorkout", {
         workout: resolved.liftingWorkout,
         routineId: routine.id,

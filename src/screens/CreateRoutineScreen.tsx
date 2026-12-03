@@ -243,6 +243,9 @@ export default function CreateRoutineScreen({
           style: "destructive",
           onPress: async () => {
             await deleteRoutine(existingRoutine.id);
+            void logEvent("routine_deleted", {
+              slot_count: existingRoutine.slots.length,
+            });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             navigation.navigate("Root");
           },

@@ -172,6 +172,61 @@ export interface AnalyticsEventMap {
     timer_count: number;
     lifting_count: number;
   };
+  workout_chooser_selected: {
+    workout_type: "timer" | "lifting";
+    creation_mode: "ai" | "manual";
+  };
+  weight_unit_changed: {
+    unit: "lbs" | "kg";
+  };
+  workout_layout_changed: {
+    layout: "compact" | "expanded";
+  };
+  routine_started: {
+    workout_type: "timer" | "lifting";
+    slot_count: number;
+    source: "routines_tab" | "routine_detail";
+  };
+  routine_slot_completed: {
+    workout_type: "timer" | "lifting";
+    slot_count: number;
+    next_head_index: number;
+  };
+  routine_deleted: {
+    slot_count: number;
+  };
+  lifting_session_started: {
+    is_ai_generated: boolean;
+    exercise_count: number;
+    total_sets: number;
+    from_routine: boolean;
+    layout: "compact" | "expanded";
+  };
+  lifting_workout_deleted: {
+    count: number;
+  };
+  analytics_range_changed: {
+    range: "1M" | "3M" | "6M" | "1Y" | "ALL";
+  };
+  body_weight_deleted: {
+    unit: "lbs" | "kg";
+  };
+  deload_prompt_dismissed: {
+    source: "inactivity_prompt" | "manual";
+  };
+  deload_step_up: {
+    from_percent: number;
+    to_percent: number;
+    unit: "lbs" | "kg";
+  };
+  deload_restored: {
+    from_percent: number;
+    deload_percent: number;
+  };
+  deload_kept_current: {
+    at_percent: number;
+    deload_percent: number;
+  };
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;

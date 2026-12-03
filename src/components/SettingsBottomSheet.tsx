@@ -8,6 +8,7 @@ import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import FontSize, { FONT_FAMILY } from "../constants/FontSize";
 import { WeightUnit } from "../utils/weightUnits";
 import { WorkoutLayout } from "../services/preferencesService";
+import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
 
 export interface SettingsBottomSheetProps {
@@ -34,12 +35,14 @@ export function SettingsBottomSheet({
   function handleSelectUnit(nextUnit: WeightUnit) {
     if (nextUnit === weightUnit) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void logEvent("weight_unit_changed", { unit: nextUnit });
     onChangeWeightUnit(nextUnit);
   }
 
   function handleSelectLayout(nextLayout: WorkoutLayout) {
     if (nextLayout === workoutLayout) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void logEvent("workout_layout_changed", { layout: nextLayout });
     onChangeWorkoutLayout?.(nextLayout);
   }
 

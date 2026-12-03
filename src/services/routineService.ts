@@ -7,6 +7,7 @@ import {
 } from "../model/Routine";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
+import { logEvent } from "./analyticsService";
 import { recordNonFatalError } from "./crashlyticsService";
 
 export const ROUTINES_STORAGE_KEY = "@interval_routines";
@@ -276,6 +277,9 @@ export async function recordRoutineSlotCompletion(
   if (idx < 0) {
     return undefined;
   }
+  const completedSlot = routines[idx].slots.find(
+    (s) => s.slotId === routineSlotId
+  );
   const updatedRoutine = advanceRoutineHead(
     routines[idx],
     routineSlotId,
@@ -283,6 +287,15 @@ export async function recordRoutineSlotCompletion(
   );
   const nextRoutines = routines.map((r, i) => (i === idx ? updatedRoutine : r));
   await saveRoutines(nextRoutines);
+
+  if (completedSlot) {
+    void logEvent("routine_slot_completed", {
+      workout_type: completedSlot.workoutType,
+      slot_count: updatedRoutine.slots.length,
+      next_head_index: updatedRoutine.headIndex,
+    });
+  }
+
   return updatedRoutine;
 }
 

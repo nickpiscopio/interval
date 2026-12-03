@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
@@ -268,5 +269,52 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("btn-open-log-weight").props.accessibilityRole).toBe("button");
     expect(getByTestId("btn-empty-start-lifting").props.accessibilityRole).toBe("button");
     expect(getByTestId("btn-empty-log-body-weight").props.accessibilityRole).toBe("button");
+  });
+
+  it("emits analytics_range_changed and body_weight_deleted GA4 events at the Firebase SDK seam", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const entry = await addBodyWeightLog({
+        date: "2026-06-05",
+        weightLbs: 175,
+      });
+
+      const { findByTestId, getByTestId, getByText } = renderAnalytics();
+      await findByTestId("analytics-time-range-bar");
+
+      // Pressing already-selected 3M range should not emit
+      fireEvent.press(getByTestId("analytics-range-3M"));
+      expect(firebaseLogEvent).not.toHaveBeenCalledWith(
+        expect.anything(),
+        "analytics_range_changed",
+        expect.anything()
+      );
+
+      // Switching range to 6M emits analytics_range_changed
+      fireEvent.press(getByTestId("analytics-range-6M"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "analytics_range_changed",
+          { range: "6M" }
+        );
+      });
+
+      // Deleting a body weight entry emits body_weight_deleted after confirm
+      fireEvent.press(getByTestId(`btn-delete-body-weight-${entry.id}`));
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "body_weight_deleted",
+          { unit: "lbs" }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

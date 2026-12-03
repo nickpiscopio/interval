@@ -18,6 +18,7 @@ import {
   DELOAD_PERCENT_OPTIONS,
   DeloadPercent,
 } from "../services/deloadService";
+import { logEvent } from "../services/analyticsService";
 import { PrimaryButton } from "./PrimaryButton";
 import { t } from "../i18n";
 
@@ -79,6 +80,9 @@ export function DeloadPromptModal({
 
   function handleDismiss() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void logEvent("deload_prompt_dismissed", {
+      source: mode === "manual" ? "manual" : "inactivity_prompt",
+    });
     onDismiss();
   }
 

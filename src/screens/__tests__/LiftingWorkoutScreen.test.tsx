@@ -2,6 +2,7 @@ import React from "react";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import LiftingWorkoutScreen from "../LiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -609,5 +610,83 @@ describe("LiftingWorkoutScreen", () => {
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
     expect(getByTestId("finish-lifting-workout-btn")).toBeTruthy();
     expect(getByTestId("primary-button-surface")).toBeTruthy();
+  });
+
+  it("emits lifting_session_started, deload_step_up, deload_restored, and deload_kept_current GA4 events at the Firebase SDK seam", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      const deloadedWorkout: LiftingWorkout = {
+        ...makeSampleWorkout(),
+        deloadState: {
+          deloadPercent: 15,
+          currentStepPercent: 85,
+          startedAt: 1700000000000,
+          baselineWeightsLbs: {
+            ex_bench: [135, 145],
+          },
+        },
+      };
+      await saveLiftingWorkouts([deloadedWorkout]);
+
+      const { getByTestId } = renderScreen(deloadedWorkout);
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "lifting_session_started",
+          {
+            is_ai_generated: false,
+            exercise_count: 1,
+            total_sets: 2,
+            from_routine: false,
+            layout: "compact",
+          }
+        );
+      });
+
+      // Step up: 85% -> 90%
+      fireEvent.press(getByTestId("deload-step-up-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_step_up",
+          {
+            from_percent: 85,
+            to_percent: 90,
+            unit: "lbs",
+          }
+        );
+      });
+
+      // Restore original weights: from 90%
+      fireEvent.press(getByTestId("deload-restore-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_restored",
+          {
+            from_percent: 90,
+            deload_percent: 15,
+          }
+        );
+      });
+
+      // Keep current weights & clear deload: at 100%
+      fireEvent.press(getByTestId("deload-keep-current-btn"));
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "deload_kept_current",
+          {
+            at_percent: 100,
+            deload_percent: 15,
+          }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });

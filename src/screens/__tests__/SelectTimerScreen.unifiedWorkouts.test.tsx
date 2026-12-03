@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import SelectTimerScreen from "../SelectTimerScreen";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -299,5 +300,70 @@ describe("SelectTimerScreen unified Workouts list", () => {
     // Switching root tabs resets header shadow state so unscrolled Workouts tab shows no stale shadow
     fireEvent.press(getByTestId("tab-workouts"));
     expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
+  });
+
+  it("emits routine_started from Routines tab and lifting_workout_deleted when deleting lifting workouts", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+    try {
+      await upsertRoutine({
+        id: "routine_weekly",
+        name: "Private Weekly Split",
+        createdAt: 1700000000000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_push_1" },
+          { slotId: "slot_2", workoutType: "timer", workoutId: "timer_hiit_1" },
+        ],
+      });
+
+      const { getByTestId, getByText } = renderSelectTimerScreen();
+
+      // Default tab is Routines when routines exist; start next slot
+      await waitFor(
+        () => {
+          expect(getByTestId("btn-play-routine-routine_weekly")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      fireEvent.press(getByTestId("btn-play-routine-routine_weekly"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_started",
+          {
+            workout_type: "lifting",
+            slot_count: 2,
+            source: "routines_tab",
+          }
+        );
+      });
+
+      // Switch to Workouts tab and delete the lifting workout
+      fireEvent.press(getByTestId("tab-workouts"));
+      await waitFor(
+        () => {
+          expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      fireEvent(getByTestId("lifting-card-lift_push_1"), "longPress");
+      fireEvent.press(getByTestId("btn-header-delete"));
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "lifting_workout_deleted",
+          { count: 1 }
+        );
+      });
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 });
