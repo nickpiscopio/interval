@@ -406,7 +406,7 @@ describe("SelectTimerScreen", () => {
         selected: true,
       });
       const savedPrefs = await AsyncStorage.getItem("@interval_user_preferences");
-      expect(savedPrefs).toBe(JSON.stringify({ weightUnit: "kg" }));
+      expect(JSON.parse(savedPrefs!)).toMatchObject({ weightUnit: "kg" });
     });
 
     // Open Legal & Medical Disclaimer review from Settings

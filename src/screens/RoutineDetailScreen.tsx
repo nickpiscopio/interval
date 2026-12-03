@@ -19,6 +19,7 @@ import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { getRoutineById, resolveRoutineSlots } from "../services/routineService";
 import { getLiftingWorkouts } from "../services/liftingService";
+import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -147,34 +148,26 @@ export default function RoutineDetailScreen({
       </View>
 
       {loaded && !routine ? (
-        <View testID="routine-not-found" style={styles.emptyContainer}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={56}
-            color={Colors.textScale.muted}
-          />
-          <Text style={styles.emptyTitle}>{t("routines.notFoundTitle")}</Text>
-        </View>
+        <EmptyState
+          testID="routine-not-found"
+          icon="alert-circle-outline"
+          title={t("routines.notFoundTitle")}
+        />
       ) : loaded && resolvedSlots.length === 0 && routine ? (
-        <View testID="routine-empty-detail" style={styles.emptyContainer}>
-          <Ionicons
-            name="layers-outline"
-            size={56}
-            color={Colors.textScale.muted}
-          />
-          <Text style={styles.emptyTitle}>
-            {t("routines.emptyDetailTitle")}
-          </Text>
-          <Text style={styles.emptySubtitle}>
-            {t("routines.emptyDetailSubtitle")}
-          </Text>
-          <View style={styles.emptyCtaWrap}>
-            <PrimaryButton
-              title={t("routines.editRoutineButton")}
-              onPress={() => navigation.navigate("CreateRoutine", { routine })}
-            />
-          </View>
-        </View>
+        <EmptyState
+          testID="routine-empty-detail"
+          icon="layers-outline"
+          title={t("routines.emptyDetailTitle")}
+          subtitle={t("routines.emptyDetailSubtitle")}
+          action={
+            <View style={styles.emptyCtaWrap}>
+              <PrimaryButton
+                title={t("routines.editRoutineButton")}
+                onPress={() => navigation.navigate("CreateRoutine", { routine })}
+              />
+            </View>
+          }
+        />
       ) : (
         <ScrollView
           testID="routine-detail-list"
@@ -455,29 +448,7 @@ const styles = StyleSheet.create({
   upNextCtaWrap: {
     marginTop: Spacing.md,
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.heading,
-    marginTop: Spacing.md,
-    textAlign: "center",
-  },
-  emptySubtitle: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-    marginTop: Spacing.xs,
-    textAlign: "center",
-    lineHeight: FontSize.lineHeight.sm,
-  },
   emptyCtaWrap: {
     width: "100%",
-    marginTop: Spacing.lg,
   },
 });
