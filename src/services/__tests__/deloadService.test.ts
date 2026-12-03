@@ -524,4 +524,134 @@ describe("deloadService", () => {
       expect(persisted?.exercises[0].sets[1].weightLbs).toBe(190);
     });
   });
+
+  describe("per-set band resistance compatibility", () => {
+    it("scales only weighted sets and leaves band sets untouched across deload, step-up, restore, and baseline recovery", () => {
+      const mixedWorkout: LiftingWorkout = {
+        id: "lift_mixed_deload",
+        name: "Mixed Resistance",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_mixed",
+            name: "Pull-Ups & Rows",
+            sets: [
+              { id: "s1", reps: 8, weightLbs: 200, resistanceType: "weight" },
+              {
+                id: "s2",
+                reps: 12,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "purple",
+              },
+              {
+                id: "s3",
+                reps: 15,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "yellow",
+              },
+            ],
+          },
+        ],
+      };
+
+      const deloaded = applyDeloadToWorkout(mixedWorkout, 10, "lbs", 1700000000000);
+      expect(deloaded.exercises[0].sets[0]).toEqual({
+        id: "s1",
+        reps: 8,
+        weightLbs: 180,
+        resistanceType: "weight",
+      });
+      expect(deloaded.exercises[0].sets[1]).toEqual({
+        id: "s2",
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+      });
+      expect(deloaded.exercises[0].sets[2]).toEqual({
+        id: "s3",
+        reps: 15,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "yellow",
+      });
+      expect(deloaded.deloadState?.baselineWeightsLbs.ex_mixed).toEqual([200, 0, 0]);
+
+      const stepped = computeStepUpWorkout(deloaded, "lbs", 1700050000000);
+      expect(stepped.exercises[0].sets[0].weightLbs).toBe(190);
+      expect(stepped.exercises[0].sets[1]).toEqual({
+        id: "s2",
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+      });
+
+      // Even if a user switches set 1 to band during deload, restoreBaselineWeights leaves band sets untouched
+      const switchedToBand: LiftingWorkout = {
+        ...deloaded,
+        exercises: [
+          {
+            ...deloaded.exercises[0],
+            sets: [
+              {
+                id: "s1",
+                reps: 8,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "red",
+              },
+              ...deloaded.exercises[0].sets.slice(1),
+            ],
+          },
+        ],
+      };
+      const restoredBand = restoreBaselineWeights(switchedToBand, 1700060000000);
+      expect(restoredBand.exercises[0].sets[0]).toEqual({
+        id: "s1",
+        reps: 8,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "red",
+      });
+
+      const restoredWeighted = restoreBaselineWeights(deloaded, 1700060000000);
+      expect(restoredWeighted.exercises[0].sets[0].weightLbs).toBe(200);
+      expect(restoredWeighted.exercises[0].sets[1].weightLbs).toBe(0);
+      expect(restoredWeighted.exercises[0].sets[1].bandColor).toBe("purple");
+
+      // Baseline recovery evaluates only weighted sets
+      expect(
+        hasReachedBaseline(
+          [
+            {
+              id: "ex_mixed",
+              name: "Pull-Ups & Rows",
+              sets: [
+                {
+                  id: "s1",
+                  reps: 8,
+                  weightLbs: 200,
+                  resistanceType: "weight",
+                  completed: true,
+                },
+                {
+                  id: "s2",
+                  reps: 12,
+                  weightLbs: 0,
+                  resistanceType: "band",
+                  bandColor: "purple",
+                  completed: true,
+                },
+              ],
+            },
+          ],
+          deloaded.deloadState!
+        )
+      ).toBe(true);
+    });
+  });
 });

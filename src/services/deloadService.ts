@@ -138,25 +138,33 @@ export function applyDeloadToWorkout(
   const baselineWeightsLbs: Record<string, number[]> = {};
   const exercises = workout.exercises.map((ex) => {
     const prevBaseline = existingBaselines?.[ex.id];
-    const exBaseline = ex.sets.map((set, idx) =>
-      prevBaseline &&
-      typeof prevBaseline[idx] === "number" &&
-      Number.isFinite(prevBaseline[idx])
+    const exBaseline = ex.sets.map((set, idx) => {
+      if (set.resistanceType === "band") {
+        return 0;
+      }
+      return prevBaseline &&
+        typeof prevBaseline[idx] === "number" &&
+        Number.isFinite(prevBaseline[idx])
         ? prevBaseline[idx]
-        : set.weightLbs
-    );
+        : set.weightLbs;
+    });
     baselineWeightsLbs[ex.id] = exBaseline;
 
     return {
       ...ex,
-      sets: ex.sets.map((set) => ({
-        ...set,
-        weightLbs: applyPercentageAndRoundDownLbs(
-          set.weightLbs,
-          multiplier,
-          unit
-        ),
-      })),
+      sets: ex.sets.map((set) => {
+        if (set.resistanceType === "band" || set.weightLbs <= 0) {
+          return set;
+        }
+        return {
+          ...set,
+          weightLbs: applyPercentageAndRoundDownLbs(
+            set.weightLbs,
+            multiplier,
+            unit
+          ),
+        };
+      }),
     };
   });
 
@@ -250,6 +258,9 @@ export function computeStepUpWorkout(
     return {
       ...ex,
       sets: ex.sets.map((set, idx) => {
+        if (set.resistanceType === "band") {
+          return set;
+        }
         const baselineWeight = baselines[idx];
         if (
           typeof baselineWeight !== "number" ||
@@ -302,6 +313,9 @@ export function restoreBaselineWeights(
     return {
       ...ex,
       sets: ex.sets.map((set, idx) => {
+        if (set.resistanceType === "band") {
+          return set;
+        }
         const baselineWeight = baselines[idx];
         if (
           typeof baselineWeight === "number" &&
@@ -364,6 +378,7 @@ export function hasReachedBaseline(
       if (
         !loggedSet ||
         !loggedSet.completed ||
+        loggedSet.resistanceType === "band" ||
         loggedSet.weightLbs < entry.weight - BASELINE_TOLERANCE_LBS
       ) {
         return false;

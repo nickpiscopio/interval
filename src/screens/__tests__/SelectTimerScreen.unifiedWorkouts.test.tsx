@@ -6,6 +6,7 @@ import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
+import { getRoutineById, upsertRoutine } from "../../services/routineService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Timer } from "../../model/Timer";
 
@@ -146,5 +147,66 @@ describe("SelectTimerScreen unified Workouts list", () => {
       expect(getByTestId("timer-card-timer_hiit_1")).toBeTruthy();
       expect(await getLiftingWorkouts()).toHaveLength(0);
     });
+  });
+
+  it("never passes routineId/routineSlotId or modifies any Routine headIndex when launching Timers or Weight Lifting Workouts from the Workouts tab", async () => {
+    await upsertRoutine({
+      id: "routine_weekly",
+      name: "Weekly Split",
+      createdAt: 1700000000000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_t1", workoutType: "timer", workoutId: "timer_hiit_1" },
+        { slotId: "slot_l1", workoutType: "lifting", workoutId: "lift_push_1" },
+      ],
+    });
+
+    const { getByTestId, mockNavigation } = renderSelectTimerScreen();
+
+    // Since a Routine exists, app defaults to Routines tab; switch to Workouts ("Let's workout") tab
+    await waitFor(
+      () => {
+        expect(getByTestId("tab-workouts")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    fireEvent.press(getByTestId("tab-workouts"));
+
+    await waitFor(
+      () => {
+        expect(getByTestId("btn-play-timer-timer_hiit_1")).toBeTruthy();
+        expect(getByTestId("btn-play-lifting-lift_push_1")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    // Launch Timer from Workouts tab
+    fireEvent.press(getByTestId("btn-play-timer-timer_hiit_1"));
+    const timerCall = mockNavigation.navigate.mock.calls.find(
+      ([screen]: [string]) => screen === "Timer"
+    );
+    expect(timerCall).toBeDefined();
+    expect(timerCall[1]).toEqual({
+      timer: expect.objectContaining({ id: "timer_hiit_1" }),
+    });
+    expect(timerCall[1]).not.toHaveProperty("routineId");
+    expect(timerCall[1]).not.toHaveProperty("routineSlotId");
+
+    // Launch Weight Lifting Workout from Workouts tab
+    fireEvent.press(getByTestId("btn-play-lifting-lift_push_1"));
+    const liftingCall = mockNavigation.navigate.mock.calls.find(
+      ([screen]: [string]) => screen === "LiftingWorkout"
+    );
+    expect(liftingCall).toBeDefined();
+    expect(liftingCall[1]).toEqual({
+      workout: expect.objectContaining({ id: "lift_push_1" }),
+    });
+    expect(liftingCall[1]).not.toHaveProperty("routineId");
+    expect(liftingCall[1]).not.toHaveProperty("routineSlotId");
+
+    // Routine headIndex and lastPerformedAt remain completely untouched
+    const routineAfter = await getRoutineById("routine_weekly");
+    expect(routineAfter?.headIndex).toBe(0);
+    expect(routineAfter?.lastPerformedAt).toBeUndefined();
   });
 });

@@ -1,18 +1,45 @@
-import { View, StyleSheet, Pressable, Text, ViewStyle } from "react-native";
+import React from "react";
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  Text,
+  StyleProp,
+  ViewStyle,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
 
+export type PrimaryButtonVariant = "primary" | "ai";
+
+export interface PrimaryButtonProps {
+  title: string;
+  onPress: () => void;
+  variant?: PrimaryButtonVariant;
+  icon?: React.ReactNode;
+  disabled?: boolean;
+  styles?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+}
+
 export function PrimaryButton({
   title,
   onPress,
+  variant = "primary",
+  icon,
+  disabled = false,
   styles,
-}: {
-  title: string;
-  onPress: Function;
-  styles?: ViewStyle;
-}) {
+  style,
+  testID,
+  accessibilityLabel,
+  accessibilityHint,
+}: PrimaryButtonProps) {
   function onPressHandler() {
     onPress();
   }
@@ -22,48 +49,113 @@ export function PrimaryButton({
   }
 
   function getShadowStyles(isPressed: boolean): ViewStyle[] {
+    if (variant === "ai") {
+      return isPressed
+        ? [componentStyles.pressedShadowProp, componentStyles.pressedElevation]
+        : [componentStyles.aiShadowProp];
+    }
     return isPressed
       ? [componentStyles.pressedShadowProp, componentStyles.pressedElevation]
       : [componentStyles.shadowProp, componentStyles.elevation];
   }
 
+  const labelContent = (
+    <>
+      {icon ? <View style={componentStyles.iconContainer}>{icon}</View> : null}
+      <Text style={componentStyles.buttonText}>{title}</Text>
+    </>
+  );
+
   return (
-    <View style={styles}>
-      <Pressable onPress={onPressHandler}>
-        {({ pressed }) => (
-          <View
-            testID="primary-button-surface"
-            style={[
-              componentStyles.button,
-              { backgroundColor: getPrimaryColor(pressed) },
-              getShadowStyles(pressed),
-            ]}
-          >
-            <Text style={componentStyles.buttonText}>{title}</Text>
-          </View>
-        )}
+    <View style={[styles, style]}>
+      <Pressable
+        testID={testID}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled }}
+        onPress={onPressHandler}
+      >
+        {({ pressed }) =>
+          variant === "ai" ? (
+            <View
+              style={[
+                componentStyles.aiWrapper,
+                getShadowStyles(pressed),
+                disabled && componentStyles.disabled,
+              ]}
+            >
+              <LinearGradient
+                testID="primary-button-surface"
+                colors={Colors.aiGradient}
+                start={Colors.aiGradientCoordinates.start}
+                end={Colors.aiGradientCoordinates.end}
+                style={[
+                  componentStyles.button,
+                  pressed && componentStyles.aiPressed,
+                ]}
+              >
+                {labelContent}
+              </LinearGradient>
+            </View>
+          ) : (
+            <View
+              testID="primary-button-surface"
+              style={[
+                componentStyles.button,
+                { backgroundColor: getPrimaryColor(pressed) },
+                getShadowStyles(pressed),
+                disabled && componentStyles.disabled,
+              ]}
+            >
+              {labelContent}
+            </View>
+          )
+        }
       </Pressable>
     </View>
   );
 }
 
 const componentStyles = StyleSheet.create({
+  aiWrapper: {
+    borderRadius: RADIUS.md,
+    overflow: "hidden",
+  },
+  aiPressed: {
+    opacity: 0.9,
+  },
   button: {
+    flexDirection: "row",
     paddingHorizontal: Spacing.button.horizontal,
     paddingVertical: Spacing.button.vertical,
     minHeight: Spacing.touchTarget.cta,
     borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",
+    gap: Spacing.sm,
+  },
+  iconContainer: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   buttonText: {
     color: Colors.white,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
+    fontWeight: "700",
     fontSize: FontSize.button.title,
+    lineHeight: FontSize.lineHeight.sm,
     textAlign: "center",
+  },
+  disabled: {
+    opacity: 0.5,
   },
   shadowProp: {
     ...SHADOWS.card,
+  },
+  aiShadowProp: {
+    ...SHADOWS.fab,
   },
   pressedShadowProp: {
     ...SHADOWS.floating,

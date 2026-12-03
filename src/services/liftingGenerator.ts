@@ -389,10 +389,15 @@ export function generateLiftingWorkout(
     const weightLbs = prescribeWeightLbs(rawEx, experience);
     const { setCount, reps } = prescribeSetScheme(rawEx, experience, idx);
 
+    const bandColor = usesBand
+      ? BAND_COLOR_BY_EXPERIENCE[experience]
+      : undefined;
     const sets: LiftingSet[] = Array.from({ length: setCount }, () => ({
       id: generateLiftingId("set"),
       reps,
-      weightLbs,
+      weightLbs: usesBand ? 0 : weightLbs,
+      resistanceType: usesBand ? "band" : "weight",
+      ...(bandColor ? { bandColor } : {}),
     }));
 
     return {
@@ -400,7 +405,7 @@ export function generateLiftingWorkout(
       exerciseId: rawEx.id,
       name: localized.name,
       usedBand: usesBand,
-      bandColor: usesBand ? BAND_COLOR_BY_EXPERIENCE[experience] : undefined,
+      bandColor,
       sets,
     };
   });

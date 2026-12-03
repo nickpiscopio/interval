@@ -1,5 +1,5 @@
 const WHITE = "#FFFFFF";
-const TRANSPARENT = "#00FFFFFF";
+const TRANSPARENT = "transparent";
 const BLACK = "#000000";
 
 // Primary Brand Colors
