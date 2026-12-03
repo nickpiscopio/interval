@@ -73,8 +73,13 @@ describe("AddWorkoutChooserScreen", () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateTimer");
   });
 
-  it("navigates back when header back button is pressed", () => {
-    const { getByTestId, mockNavigation } = renderScreen();
+  it("navigates back when header back button is pressed and renders left-aligned ScreenHeader", () => {
+    const { getByTestId, getByRole, mockNavigation } = renderScreen();
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Add Workout");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
 
     fireEvent.press(getByTestId("header-back-button"));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);

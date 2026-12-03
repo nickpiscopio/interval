@@ -11,6 +11,7 @@ import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import { Text } from "./Themed";
+import { PrimaryButton } from "./PrimaryButton";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
   getLocalizedCategoryName,
@@ -194,17 +195,12 @@ export function ExerciseDetailView({
         <View testID="exercise-detail-footer-actions" style={styles.footerActions}>
           {mode === "library" ? (
             <View testID="exercise-detail-library-actions" style={styles.libraryActionsRow}>
-              <TouchableOpacity
+              <PrimaryButton
                 testID="exercise-detail-quick-start-btn"
-                style={styles.quickStartButton}
-                activeOpacity={0.85}
+                title={t("exercises.startQuickRoutine")}
+                icon={<Ionicons name="play" size={18} color={Colors.white} />}
                 onPress={handleStartQuickRoutine}
-              >
-                <Ionicons name="play" size={18} color={Colors.white} />
-                <Text style={styles.quickStartButtonText}>
-                  {t("exercises.startQuickRoutine")}
-                </Text>
-              </TouchableOpacity>
+              />
 
               <TouchableOpacity
                 testID="exercise-detail-create-custom-btn"
@@ -219,17 +215,12 @@ export function ExerciseDetailView({
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity
+            <PrimaryButton
               testID="exercise-detail-add-to-timer-btn"
-              style={styles.selectButton}
-              activeOpacity={0.85}
+              title={t("exercises.addToTimer")}
+              icon={<Ionicons name="checkmark-circle" size={20} color={Colors.white} />}
               onPress={handleSelect}
-            >
-              <Ionicons name="checkmark-circle" size={20} color={Colors.white} />
-              <Text style={styles.selectButtonText}>
-                {t("exercises.addToTimer")}
-              </Text>
-            </TouchableOpacity>
+            />
           )}
         </View>
       </BottomSheetScrollView>
@@ -380,22 +371,6 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     gap: Spacing.sm,
   },
-  quickStartButton: {
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    gap: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  quickStartButtonText: {
-    color: Colors.white,
-    fontSize: FontSize.button.title,
-    fontFamily: "Poppins-Bold",
-  },
   createCustomButton: {
     backgroundColor: Colors.surface.screen,
     borderWidth: 1.5,
@@ -410,22 +385,6 @@ const styles = StyleSheet.create({
   },
   createCustomButtonText: {
     color: Colors.primary,
-    fontSize: FontSize.button.title,
-    fontFamily: "Poppins-Bold",
-  },
-  selectButton: {
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    gap: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  selectButtonText: {
-    color: Colors.white,
     fontSize: FontSize.button.title,
     fontFamily: "Poppins-Bold",
   },

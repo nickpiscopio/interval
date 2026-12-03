@@ -232,6 +232,15 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
 
+  it("renders unified left-aligned ScreenHeader and PrimaryButton Save CTA", () => {
+    const { getByRole, getByTestId } = renderScreen();
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Create Lifting Workout");
+    expect(getByTestId("header-back-button")).toBeTruthy();
+    expect(getByTestId("save-lifting-workout-btn")).toBeTruthy();
+    expect(getByTestId("primary-button-surface")).toBeTruthy();
+  });
+
   it("hydrates legacy exercise-level band sets into per-set Band mode when editing", async () => {
     const legacyWorkout: LiftingWorkout = {
       id: "lift_legacy_edit",

@@ -39,6 +39,7 @@ import ReorderableList, {
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -407,31 +408,11 @@ export default function CreateRoutineScreen({
     <View style={styles.container}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
-        ]}
-      >
-        <TouchableOpacity
-          testID="btn-back-create-routine"
-          accessibilityLabel={t("common.back")}
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="chevron-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {isEditing ? t("routines.editTitle") : t("routines.createTitle")}
-        </Text>
-
-        <View style={styles.headerRightSpacer} />
-      </View>
+      <ScreenHeader
+        title={isEditing ? t("routines.editTitle") : t("routines.createTitle")}
+        onBack={() => navigation.goBack()}
+        backTestID="btn-back-create-routine"
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -597,30 +578,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    marginLeft: -10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginLeft: Spacing.xs,
-  },
-  headerRightSpacer: {
-    width: TOUCH_TARGET.icon,
   },
   formHeaderSection: {
     paddingHorizontal: Spacing.md,

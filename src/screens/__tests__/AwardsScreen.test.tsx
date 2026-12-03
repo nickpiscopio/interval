@@ -40,7 +40,7 @@ describe("AwardsScreen", () => {
       goBack: jest.fn(),
     };
 
-    const { getByText, getAllByText, getByTestId, queryByText, toJSON } = render(
+    const { getByText, getAllByText, getByTestId, getByRole, queryByText, toJSON } = render(
       <AwardsScreen navigation={mockNavigation} route={{} as any} />
     );
 
@@ -71,7 +71,11 @@ describe("AwardsScreen", () => {
       treeJson.indexOf("locked-badges-section")
     );
 
-    // Test back button
+    // Test unified left-aligned ScreenHeader and back button
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Achievements");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
+
     const backButton = getByTestId("header-back-button");
     const style = StyleSheet.flatten(backButton.props.style);
     expect(style.marginLeft).toBe(-10);
@@ -249,24 +253,17 @@ describe("AwardsScreen", () => {
     );
 
     const shareBtn = getByTestId("awards-modal-share-btn");
-    const shareBtnStyle = StyleSheet.flatten(
-      typeof shareBtn.props.style === "function"
-        ? shareBtn.props.style({ pressed: false })
-        : shareBtn.props.style
+    expect(shareBtn).toBeTruthy();
+    const shareSurfaceStyle = StyleSheet.flatten(
+      getByTestId("primary-button-surface").props.style
     );
-    expect(shareBtnStyle.backgroundColor).toBe(Colors.primary);
-    expect(shareBtnStyle.borderRadius).toBe(RADIUS.md);
-    expect(shareBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
-    if (typeof shareBtn.props.style === "function") {
-      const pressedShareStyle = StyleSheet.flatten(
-        shareBtn.props.style({ pressed: true })
-      );
-      expect(pressedShareStyle.backgroundColor).toBe(Colors.primaryDark);
-    }
+    expect(shareSurfaceStyle.backgroundColor).toBe(Colors.primary);
+    expect(shareSurfaceStyle.borderRadius).toBe(RADIUS.md);
+    expect(shareSurfaceStyle.minHeight).toBe(TOUCH_TARGET.min);
 
     const shareLabelStyle = StyleSheet.flatten(getByText("Share Achievement").props.style);
     expect(shareLabelStyle.fontSize).toBe(FontSize.button.title);
-    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.md);
+    expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
     expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
   });
 

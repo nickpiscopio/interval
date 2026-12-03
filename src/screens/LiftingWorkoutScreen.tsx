@@ -923,26 +923,15 @@ export default function LiftingWorkoutScreen({
                   {activeModalBadge.description}
                 </Text>
 
-                <Pressable
+                <PrimaryButton
                   testID="lifting-badge-modal-share-btn"
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.modalShareBtn,
-                    {
-                      backgroundColor: pressed
-                        ? Colors.primaryDark
-                        : Colors.primary,
-                    },
-                  ]}
+                  title={t("completion.shareBadge")}
+                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
                   onPress={() => {
                     void handleShareBadge(activeModalBadge);
                   }}
-                >
-                  <Ionicons name="share-social" size={20} color={Colors.white} />
-                  <Text style={styles.modalShareText}>
-                    {t("completion.shareBadge")}
-                  </Text>
-                </Pressable>
+                  style={styles.modalShareBtnWrap}
+                />
 
                 <TouchableOpacity
                   testID="lifting-badge-modal-close-btn"
@@ -1660,24 +1649,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
-  modalShareBtn: {
+  modalShareBtnWrap: {
     width: "100%",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.min,
     marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  modalShareText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
   },
   modalContinueBtn: {
     width: "100%",

@@ -16,6 +16,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import { t } from "../i18n";
 import { BottomSheetFrame } from "./BottomSheetFrame";
+import { PrimaryButton } from "./PrimaryButton";
 import * as Application from 'expo-application';
 import { logEvent } from "../services/analyticsService";
 
@@ -160,17 +161,12 @@ export function LegalDisclaimerModal({
             <Text style={styles.termsNoticeText}>
               {t("legal.termsNotice")}
             </Text>
-            <TouchableOpacity
+            <PrimaryButton
               testID="legal-agree-button"
-              style={styles.primaryButton}
-              activeOpacity={0.85}
+              title={t("legal.agreeButton")}
+              icon={<Ionicons name="checkmark-circle" size={20} color={Colors.white} />}
               onPress={handleAccept}
-            >
-              <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-              <Text style={styles.primaryButtonText}>
-                {t("legal.agreeButton")}
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
         </SafeAreaView>
       </Modal>
@@ -381,20 +377,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.xs,
     lineHeight: 16,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    gap: 8,
-    ...SHADOWS.card,
-  },
-  primaryButtonText: {
-    color: Colors.white,
-    fontSize: FontSize.base,
-    fontWeight: "700",
   },
 });

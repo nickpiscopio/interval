@@ -599,4 +599,15 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
     });
   });
+
+  it("renders unified left-aligned ScreenHeader with subtitle and PrimaryButton Finish CTA", () => {
+    const workout = makeSampleWorkout();
+    const { getByRole, getByTestId } = renderScreen(workout);
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Upper Strength");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+    expect(getByTestId("finish-lifting-workout-btn")).toBeTruthy();
+    expect(getByTestId("primary-button-surface")).toBeTruthy();
+  });
 });

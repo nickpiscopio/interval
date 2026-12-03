@@ -177,6 +177,19 @@ describe("CreateRoutineScreen", () => {
     });
   });
 
+  it("renders unified left-aligned ScreenHeader with arrow-back", () => {
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByRole, getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Create Routine");
+    expect(getByTestId("btn-back-create-routine")).toBeTruthy();
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+  });
+
   it("renders tappable empty card and hides Add Workout button when empty, then reveals compact Add Workout button once a slot is added", async () => {
     const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
     const { getByTestId, queryByTestId, getByText } = renderScreen({

@@ -1156,4 +1156,18 @@ describe("CreateTimerScreen", () => {
     expect(startBtnStyle.borderRadius).toBe(16);
     expect(badgeStyle.borderRadius).toBe(8);
   });
+
+  it("renders unified left-aligned ScreenHeader and shifts the Add Interval + icon upward by 1px", () => {
+    const { getByRole, getByTestId } = renderCreateTimerScreen();
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Create Timer");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+
+    const addIcon = getByTestId("icon-add-circle");
+    expect(StyleSheet.flatten(addIcon.props.style).transform).toEqual([
+      { translateY: -1 },
+    ]);
+  });
 });
