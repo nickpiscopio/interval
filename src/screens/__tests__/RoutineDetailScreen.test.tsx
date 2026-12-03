@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -190,6 +190,83 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(updated?.headIndex).toBe(1);
       expect(updated?.lastPerformedAt).toBeDefined();
     });
+  });
+
+  it("does NOT advance routine headIndex or lastPerformedAt when a Routine-launched Timer fails the 85% Completion Integrity Threshold", async () => {
+    const routine: Routine = {
+      id: "r_timer_nonqual",
+      name: "Strict Timer Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "s_l1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    renderWithProviders(
+      <CompletionScreen
+        navigation={mockNav}
+        route={{
+          params: {
+            timer: timerA,
+            performedSeconds: 20,
+            completedIntervals: 0,
+            qualifiesForCredit: false,
+            routineId: "r_timer_nonqual",
+            routineSlotId: "s_t1",
+          },
+        } as any}
+      />
+    );
+
+    // Wait for CompletionScreen's async processCompletion effect to settle
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const unchanged = await getRoutineById("r_timer_nonqual");
+    expect(unchanged?.headIndex).toBe(0);
+    expect(unchanged?.lastPerformedAt).toBeUndefined();
+  });
+
+  it("does NOT advance any routine headIndex when a Timer completes without routineId/routineSlotId even if that Timer is in a Routine", async () => {
+    const routine: Routine = {
+      id: "r_adhoc_timer",
+      name: "Scheduled Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "s_l1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+    renderWithProviders(
+      <CompletionScreen
+        navigation={mockNav}
+        route={{
+          params: {
+            timer: timerA,
+            performedSeconds: 60,
+            completedIntervals: 2,
+            qualifiesForCredit: true,
+          },
+        } as any}
+      />
+    );
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const unchanged = await getRoutineById("r_adhoc_timer");
+    expect(unchanged?.headIndex).toBe(0);
+    expect(unchanged?.lastPerformedAt).toBeUndefined();
   });
 
   it("shows graceful empty state when all underlying workouts were deleted", async () => {
