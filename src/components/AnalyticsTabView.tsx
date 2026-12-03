@@ -256,6 +256,12 @@ export function AnalyticsTabView({
     }
   };
 
+  const handleSelectRange = (nextRange: AnalyticsTimeRange) => {
+    if (nextRange === selectedRange) return;
+    setSelectedRange(nextRange);
+    void logEvent("analytics_range_changed", { range: nextRange });
+  };
+
   const handleDeleteBodyWeight = (entry: BodyWeightLog) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     showAlert({
@@ -272,6 +278,7 @@ export function AnalyticsTabView({
           style: "destructive",
           onPress: async () => {
             await deleteBodyWeightLog(entry.id);
+            void logEvent("body_weight_deleted", { unit: weightUnit });
             if (editingEntryId === entry.id) {
               closeBodyWeightForm();
             }
@@ -330,7 +337,7 @@ export function AnalyticsTabView({
               ]}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
-                setSelectedRange(range);
+                handleSelectRange(range);
               }}
             >
               <Text
@@ -405,7 +412,7 @@ export function AnalyticsTabView({
             <TouchableOpacity
               testID="btn-volume-show-all"
               style={styles.showAllButton}
-              onPress={() => setSelectedRange("ALL")}
+              onPress={() => handleSelectRange("ALL")}
             >
               <Text style={styles.showAllText}>{t("analytics.showAll")}</Text>
             </TouchableOpacity>
@@ -513,7 +520,7 @@ export function AnalyticsTabView({
                 <TouchableOpacity
                   testID="btn-exercise-show-all"
                   style={styles.showAllButton}
-                  onPress={() => setSelectedRange("ALL")}
+                  onPress={() => handleSelectRange("ALL")}
                 >
                   <Text style={styles.showAllText}>
                     {t("analytics.showAll")}
@@ -701,7 +708,7 @@ export function AnalyticsTabView({
                 <TouchableOpacity
                   testID="btn-body-weight-show-all"
                   style={styles.showAllButton}
-                  onPress={() => setSelectedRange("ALL")}
+                  onPress={() => handleSelectRange("ALL")}
                 >
                   <Text style={styles.showAllText}>
                     {t("analytics.showAll")}

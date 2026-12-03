@@ -311,6 +311,18 @@ export default function LiftingWorkoutScreen({
   const [showManualDeloadModal, setShowManualDeloadModal] = useState(false);
   const hasSteppedUpThisSessionRef = useRef(false);
 
+  useEffect(() => {
+    void logEvent("lifting_session_started", {
+      is_ai_generated: Boolean(workout.isAiGenerated),
+      exercise_count: workout.exercises.length,
+      total_sets: workout.exercises.reduce((sum, ex) => sum + ex.sets.length, 0),
+      from_routine: Boolean(routineId),
+      layout: workoutLayout,
+    });
+    // Emit once per mounted session with initial workout & layout snapshot
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync displayed weights if weightUnit hydrates asynchronously before user edits
   const hydratedUnitRef = useRef<WeightUnit>(weightUnit);
   const hasUserEditedRef = useRef(false);
@@ -545,6 +557,11 @@ export default function LiftingWorkoutScreen({
     const snapshot = buildLiveWorkoutSnapshot();
     const stepped = computeStepUpWorkout(snapshot, weightUnit);
     await upsertLiftingWorkout(stepped);
+    void logEvent("deload_step_up", {
+      from_percent: activeDeloadState.currentStepPercent,
+      to_percent: stepped.deloadState?.currentStepPercent ?? 100,
+      unit: weightUnit,
+    });
     hasSteppedUpThisSessionRef.current = true;
     setActiveDeloadState(stepped.deloadState);
     applyUpdatedWeightsToLiveExercises(stepped);
@@ -556,6 +573,10 @@ export default function LiftingWorkoutScreen({
     const snapshot = buildLiveWorkoutSnapshot();
     const restored = restoreBaselineWeights(snapshot);
     await upsertLiftingWorkout(restored);
+    void logEvent("deload_restored", {
+      from_percent: activeDeloadState.currentStepPercent,
+      deload_percent: activeDeloadState.deloadPercent,
+    });
     setActiveDeloadState(restored.deloadState);
     applyUpdatedWeightsToLiveExercises(restored);
   }
@@ -567,6 +588,10 @@ export default function LiftingWorkoutScreen({
     const kept = keepCurrentWeightsAndClearDeload(snapshot);
     setActiveDeloadState(undefined);
     await upsertLiftingWorkout(kept);
+    void logEvent("deload_kept_current", {
+      at_percent: activeDeloadState.currentStepPercent,
+      deload_percent: activeDeloadState.deloadPercent,
+    });
   }
 
   async function finalizeSession() {
