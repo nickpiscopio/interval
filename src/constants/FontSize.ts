@@ -45,6 +45,6 @@ export default {
     text: FONT_SIZE.md,
   },
   button: {
-    title: FONT_SIZE.md,
+    title: FONT_SIZE.sm,
   },
 };
