@@ -114,10 +114,6 @@ export default function CompletionScreen({
 
     async function processCompletion() {
       try {
-        if (routineId && routineSlotId) {
-          await recordRoutineSlotCompletion(routineId, routineSlotId);
-        }
-
         const deferredBadges = consumeDeferredBadgeUnlocks();
 
         if (!qualifiesForCredit) {
@@ -130,6 +126,10 @@ export default function CompletionScreen({
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
           return;
+        }
+
+        if (routineId && routineSlotId) {
+          await recordRoutineSlotCompletion(routineId, routineSlotId);
         }
 
         const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>

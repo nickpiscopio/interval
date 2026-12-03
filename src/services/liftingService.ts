@@ -353,7 +353,10 @@ export async function completeLiftingSession(
     await saveLiftingWorkouts(nextWorkouts);
   }
 
-  if (input.routineId && input.routineSlotId) {
+  const hasQualifyingSet = input.exercises.some((ex) =>
+    ex.sets.some((set) => set.reps > 0)
+  );
+  if (input.routineId && input.routineSlotId && hasQualifyingSet) {
     await recordRoutineSlotCompletion(
       input.routineId,
       input.routineSlotId,

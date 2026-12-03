@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getRoutineById, upsertRoutine } from "../routineService";
 import {
   BAND_COLORS,
   BAND_COLOR_HEX,
@@ -482,5 +483,109 @@ describe("liftingService persistence", () => {
       "timer:t2",
       "lifting:l1",
     ]);
+  });
+
+  it("does NOT advance routine headIndex when a Routine-launched lifting session has 0 sets with reps > 0", async () => {
+    await upsertRoutine({
+      id: "r_zero_reps",
+      name: "PPL",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_push", workoutType: "lifting", workoutId: "lift_push" },
+        { slotId: "s_pull", workoutType: "lifting", workoutId: "lift_pull" },
+      ],
+    });
+
+    await completeLiftingSession({
+      workoutId: "lift_push",
+      workoutName: "Push",
+      routineId: "r_zero_reps",
+      routineSlotId: "s_push",
+      completedAt: 1700050000000,
+      durationSeconds: 30,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          usedBand: false,
+          sets: [
+            { id: "s1", reps: 0, weightLbs: 135, completed: false },
+            { id: "s2", reps: 0, weightLbs: 135, completed: false },
+          ],
+        },
+      ],
+    });
+
+    const routine = await getRoutineById("r_zero_reps");
+    expect(routine?.headIndex).toBe(0);
+    expect(routine?.lastPerformedAt).toBeUndefined();
+  });
+
+  it("advances routine headIndex when a Routine-launched lifting session has at least 1 set with reps > 0 (even with 0 lbs bodyweight/band)", async () => {
+    await upsertRoutine({
+      id: "r_band_qual",
+      name: "Band Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_push", workoutType: "lifting", workoutId: "lift_push" },
+        { slotId: "s_pull", workoutType: "lifting", workoutId: "lift_pull" },
+      ],
+    });
+
+    await completeLiftingSession({
+      workoutId: "lift_push",
+      workoutName: "Push",
+      routineId: "r_band_qual",
+      routineSlotId: "s_push",
+      completedAt: 1700050000000,
+      durationSeconds: 600,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Band Pull-Apart",
+          usedBand: true,
+          bandColor: "red",
+          sets: [{ id: "s1", reps: 15, weightLbs: 0, completed: true }],
+        },
+      ],
+    });
+
+    const routine = await getRoutineById("r_band_qual");
+    expect(routine?.headIndex).toBe(1);
+    expect(routine?.lastPerformedAt).toBe(1700050000000);
+  });
+
+  it("never advances any routine headIndex when completing an ad-hoc lifting session without routineId/routineSlotId", async () => {
+    await upsertRoutine({
+      id: "r_adhoc_lift",
+      name: "Scheduled PPL",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_push", workoutType: "lifting", workoutId: "lift_push" },
+        { slotId: "s_pull", workoutType: "lifting", workoutId: "lift_pull" },
+      ],
+    });
+
+    await completeLiftingSession({
+      workoutId: "lift_push",
+      workoutName: "Push",
+      completedAt: 1700050000000,
+      durationSeconds: 1800,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          usedBand: false,
+          sets: [{ id: "s1", reps: 8, weightLbs: 135, completed: true }],
+        },
+      ],
+    });
+
+    const routine = await getRoutineById("r_adhoc_lift");
+    expect(routine?.headIndex).toBe(0);
+    expect(routine?.lastPerformedAt).toBeUndefined();
   });
 });
