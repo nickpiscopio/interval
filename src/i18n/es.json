@@ -2293,7 +2293,7 @@
     "pickerEmpty": "Aún no hay Temporizadores ni Entrenamientos de Pesas disponibles. Crea uno primero.",
     "timersSection": "Temporizadores HIIT",
     "liftingSection": "Entrenamientos de Pesas",
-    "emptySlotsHint": "Toca \"Añadir Entrenamiento\" para combinar Temporizadores y Entrenamientos de Pesas.",
+    "emptySlotsHint": "+ Añadir entrenamiento para armar tu rutina con Temporizadores, Entrenamientos de Pesas o ambos.",
     "upNextLabel": "Siguiente",
     "nextUpPrefix": "Siguiente: %{name}",
     "noAvailableWorkouts": "Sin entrenamientos asignados",

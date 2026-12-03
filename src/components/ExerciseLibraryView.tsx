@@ -28,6 +28,7 @@ import {
 } from "../constants/exerciseCatalog";
 import { ExerciseDetailModal } from "./ExerciseDetailModal";
 import { ExerciseDetailView } from "./ExerciseDetailView";
+import { EmptyState } from "./EmptyState";
 import { recordExerciseSearch, recordExerciseInspection } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
@@ -539,17 +540,16 @@ export function ExerciseLibraryView({
           );
         }}
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="search-outline" size={44} color="#D1D5DB" />
-            <Text style={styles.emptyStateTitle}>
-              {onSelect
+          <EmptyState
+            testID="exercise-library-empty-state"
+            icon="search-outline"
+            title={
+              onSelect
                 ? t("exercisePicker.noExercises", { defaultValue: "No exercises found" })
-                : t("exercises.noExercisesFound")}
-            </Text>
-            <Text style={styles.emptyStateSubtitle}>
-              {t("exercises.noExercisesSubtitle")}
-            </Text>
-          </View>
+                : t("exercises.noExercisesFound")
+            }
+            subtitle={t("exercises.noExercisesSubtitle")}
+          />
         }
         />
       </View>
@@ -733,6 +733,7 @@ const styles = StyleSheet.create({
     zIndex: 9,
   },
   listContent: {
+    flexGrow: 1,
     paddingTop: 0,
     gap: 10,
   },
@@ -836,24 +837,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
     color: Colors.textScale.muted,
-  },
-  emptyState: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 60,
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyStateTitle: {
-    fontSize: FontSize.md,
-    fontWeight: "700",
-    color: Colors.textScale.primary,
-    marginTop: Spacing.sm,
-  },
-  emptyStateSubtitle: {
-    fontSize: FontSize.xs,
-    color: Colors.textScale.muted,
-    textAlign: "center",
-    marginTop: 4,
-    lineHeight: 18,
   },
 });

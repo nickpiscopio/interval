@@ -1,8 +1,12 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import SelectTimerScreen from "../SelectTimerScreen";
+import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
+import { TOUCH_TARGET } from "../../constants/Spacing";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
@@ -208,5 +212,92 @@ describe("SelectTimerScreen unified Workouts list", () => {
     const routineAfter = await getRoutineById("routine_weekly");
     expect(routineAfter?.headIndex).toBe(0);
     expect(routineAfter?.lastPerformedAt).toBeUndefined();
+  });
+
+  it("renders shared EmptyState on Workouts and Routines tabs when empty", async () => {
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([]));
+    await saveLiftingWorkouts([]);
+
+    const { getByTestId, getByText } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("empty-timers-state")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    const workoutEmptyIcon = getByTestId("icon-timer-outline");
+    expect(workoutEmptyIcon.props.size).toBe(64);
+    expect(workoutEmptyIcon.props.color).toBe(Colors.textScale.muted);
+    const workoutEmptyTitleStyle = StyleSheet.flatten(
+      getByText("No Timers Yet").props.style
+    );
+    expect(workoutEmptyTitleStyle.fontSize).toBe(FontSize.lg);
+    expect(workoutEmptyTitleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(workoutEmptyTitleStyle.color).toBe(Colors.textScale.heading);
+
+    // Switch to Routines tab and check shared EmptyState
+    fireEvent.press(getByTestId("tab-routines"));
+    expect(getByTestId("routines-empty-state")).toBeTruthy();
+    const routinesEmptyIcon = getByTestId("icon-time-outline");
+    expect(routinesEmptyIcon.props.size).toBe(64);
+    expect(routinesEmptyIcon.props.color).toBe(Colors.textScale.muted);
+  });
+
+  it("renders settings gear button without circular background, border, or corner radius while keeping 44x44 touch target", async () => {
+    const { getByTestId } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("settings-header-btn")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    const settingsStyle = StyleSheet.flatten(
+      getByTestId("settings-header-btn").props.style
+    );
+    expect(settingsStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(settingsStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(settingsStyle.backgroundColor).toBe(Colors.transparent);
+    expect(settingsStyle.borderRadius).toBeUndefined();
+    expect(settingsStyle.borderWidth).toBeUndefined();
+    expect(settingsStyle.borderColor).toBeUndefined();
+  });
+
+  it("shows 12px header scroll shadow when Analytics tab scrolls and resets header shadow state on root tab switch", async () => {
+    const { getByTestId, findByTestId, queryByTestId } =
+      renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("tab-analytics")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    // Switch to Analytics tab
+    fireEvent.press(getByTestId("tab-analytics"));
+    const analyticsScroll = await findByTestId("analytics-tab-view");
+
+    // Unscrolled initially -> no shadow
+    expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
+
+    // Scroll Analytics -> 12px directional drop shadow appears
+    fireEvent.scroll(analyticsScroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 80 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 600 },
+      },
+    });
+    const shadow = getByTestId("root-header-scroll-shadow");
+    expect(shadow).toBeTruthy();
+    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
+
+    // Switching root tabs resets header shadow state so unscrolled Workouts tab shows no stale shadow
+    fireEvent.press(getByTestId("tab-workouts"));
+    expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
   });
 });

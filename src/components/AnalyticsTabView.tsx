@@ -797,7 +797,7 @@ const styles = StyleSheet.create({
   rangePill: {
     flex: 1,
     minHeight: 36,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -805,7 +805,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   rangePillInactive: {
-    backgroundColor: Colors.transparent,
+    backgroundColor: Colors.neutralAction.surface,
   },
   rangePillText: {
     fontFamily: FontSize.fontFamily.bold,

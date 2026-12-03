@@ -206,10 +206,10 @@ const styles = StyleSheet.create({
   segmentOption: {
     flex: 1,
     minHeight: TOUCH_TARGET.min,
-    borderRadius: RADIUS.md - Spacing.xs,
+    borderRadius: RADIUS.md,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.transparent,
+    backgroundColor: Colors.neutralAction.surface,
   },
   segmentOptionActive: {
     backgroundColor: Colors.primary,

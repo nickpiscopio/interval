@@ -53,6 +53,7 @@ import { UserStats } from "../model/Badge";
 import { ExerciseLibraryView } from "../components/ExerciseLibraryView";
 import { AnalyticsTabView } from "../components/AnalyticsTabView";
 import { RoutinesTabView } from "../components/RoutinesTabView";
+import { EmptyState } from "../components/EmptyState";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
@@ -154,6 +155,7 @@ export default function SelectTimerScreen({
         TAB_INDEX[tab],
         TAB_INDICATOR_SPRING_CONFIG
       );
+      setIsScrolled(false);
       setActiveTab(tab);
       trackRootTabScreen(TAB_SCREEN_NAME[tab]);
     }
@@ -760,17 +762,13 @@ export default function SelectTimerScreen({
             <ActivityIndicator size="large" color={Colors.primary} />
           </View>
         ) : unifiedWorkouts.length === 0 ? (
-          <View
+          <EmptyState
             testID="empty-timers-state"
-            style={[
-              styles.emptyContainer,
-              { paddingTop: headerHeight, paddingBottom: bottomDockOffset },
-            ]}
-          >
-            <Ionicons name="timer-outline" size={64} color={Colors.textScale.muted} />
-            <Text style={styles.emptyTitle}>{t("selectTimer.emptyTitle")}</Text>
-            <Text style={styles.emptySubtitle}>{t("selectTimer.emptySubtitle")}</Text>
-          </View>
+            icon="timer-outline"
+            title={t("selectTimer.emptyTitle")}
+            subtitle={t("selectTimer.emptySubtitle")}
+            style={{ paddingTop: headerHeight, paddingBottom: bottomDockOffset }}
+          />
         ) : (
           <ReorderableList
             testID="timer-reorderable-list"
@@ -830,6 +828,12 @@ export default function SelectTimerScreen({
         <AnalyticsTabView
           headerHeight={headerHeight}
           bottomPadding={bottomDockOffset + 20}
+          onScrollOffsetChange={(offsetY) => {
+            const nextScrolled = offsetY > 0;
+            setIsScrolled((prev) =>
+              prev !== nextScrolled ? nextScrolled : prev
+            );
+          }}
           onStartLiftingWorkout={() => {
             if (liftingWorkouts.length > 0) {
               handleSelectTab("workouts");
@@ -854,7 +858,10 @@ export default function SelectTimerScreen({
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
         style={[
           styles.header,
-          isScrolled && (activeTab === "workouts" || activeTab === "routines")
+          isScrolled &&
+          (activeTab === "workouts" ||
+            activeTab === "routines" ||
+            activeTab === "analytics")
             ? styles.headerScrolled
             : styles.headerUnscrolled,
           { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
@@ -998,16 +1005,20 @@ export default function SelectTimerScreen({
         )}
       </View>
 
-      {isScrolled && (activeTab === "workouts" || activeTab === "routines") && (
-        <LinearGradient
-          colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-          style={[
-            styles.headerShadowGradient,
-            { top: headerHeight },
-          ]}
-          pointerEvents="none"
-        />
-      )}
+      {isScrolled &&
+        (activeTab === "workouts" ||
+          activeTab === "routines" ||
+          activeTab === "analytics") && (
+          <LinearGradient
+            testID="root-header-scroll-shadow"
+            colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
+            style={[
+              styles.headerShadowGradient,
+              { top: headerHeight },
+            ]}
+            pointerEvents="none"
+          />
+        )}
 
       {/* Floating Action Button (Workouts & Routines Tabs) */}
       {(activeTab === "workouts" || activeTab === "routines") && (
@@ -1323,12 +1334,9 @@ const styles = StyleSheet.create({
   infoButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.neutralAction.surface,
+    backgroundColor: Colors.transparent,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
   },
   trophyButton: {
     padding: Spacing.xs,
@@ -1529,23 +1537,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: FontSize.xl,
-    fontWeight: "700",
-    color: Colors.textScale.heading,
-    marginTop: Spacing.md,
-    marginBottom: 4,
-  },
-  emptySubtitle: {
-    fontSize: FontSize.sm,
-    color: Colors.textScale.muted,
-    textAlign: "center",
   },
 });

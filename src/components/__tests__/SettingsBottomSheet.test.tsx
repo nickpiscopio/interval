@@ -1,6 +1,9 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { SettingsBottomSheet } from "../SettingsBottomSheet";
+import Colors from "../../constants/Colors";
+import { RADIUS } from "../../constants/Spacing";
 
 describe("SettingsBottomSheet", () => {
   it("renders weight unit toggle with active selection and toggles between lbs and kg", () => {
@@ -78,5 +81,34 @@ describe("SettingsBottomSheet", () => {
     );
 
     expect(getByText("Review terms and medical disclaimer")).toBeTruthy();
+  });
+
+  it("styles weight unit segmented control with neutral gray deselected surface, primary blue selected surface, and RADIUS.md corners on outer and inner elements", () => {
+    const { getByTestId } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    const outerStyle = StyleSheet.flatten(
+      getByTestId("settings-unit-toggle").props.style
+    );
+    const activeStyle = StyleSheet.flatten(
+      getByTestId("settings-unit-lbs").props.style
+    );
+    const inactiveStyle = StyleSheet.flatten(
+      getByTestId("settings-unit-kg").props.style
+    );
+
+    expect(outerStyle.borderRadius).toBe(RADIUS.md);
+    expect(activeStyle.borderRadius).toBe(RADIUS.md);
+    expect(activeStyle.backgroundColor).toBe(Colors.primary);
+    expect(inactiveStyle.borderRadius).toBe(RADIUS.md);
+    expect(inactiveStyle.backgroundColor).toBe(Colors.neutralAction.surface);
   });
 });

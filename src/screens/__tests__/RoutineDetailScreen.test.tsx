@@ -1,7 +1,10 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 
 import RoutineDetailScreen from "../RoutineDetailScreen";
 import CompletionScreen from "../CompletionScreen";
@@ -292,5 +295,37 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await waitFor(() => {
       expect(getByTestId("routine-empty-detail")).toBeTruthy();
     });
+
+    const icon = getByTestId("icon-layers-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+    const containerStyle = StyleSheet.flatten(
+      getByTestId("routine-empty-detail").props.style
+    );
+    expect(containerStyle.flex).toBe(1);
+    expect(containerStyle.justifyContent).toBe("center");
+  });
+
+  it("renders shared EmptyState when routine is not found", async () => {
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId, getByText } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "nonexistent_routine" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("routine-not-found")).toBeTruthy();
+    });
+
+    const icon = getByTestId("icon-alert-circle-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+    const titleStyle = StyleSheet.flatten(
+      getByText("Routine Not Found").props.style
+    );
+    expect(titleStyle.fontSize).toBe(FontSize.lg);
+    expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
   });
 });
