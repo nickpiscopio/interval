@@ -111,4 +111,50 @@ describe("SettingsBottomSheet", () => {
     expect(inactiveStyle.borderRadius).toBe(RADIUS.md);
     expect(inactiveStyle.backgroundColor).toBe(Colors.neutralAction.surface);
   });
+
+  it("renders Workout View segmented control (Compact | Expanded) with standardized styling and toggles selection", () => {
+    const onChangeWorkoutLayout = jest.fn();
+
+    const { getByTestId, getByText } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        workoutLayout="compact"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onChangeWorkoutLayout={onChangeWorkoutLayout}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByText("Workout View")).toBeTruthy();
+    expect(getByText("Compact")).toBeTruthy();
+    expect(getByText("Expanded")).toBeTruthy();
+
+    const toggleOuter = getByTestId("settings-workout-layout-toggle");
+    const compactBtn = getByTestId("settings-layout-compact");
+    const expandedBtn = getByTestId("settings-layout-expanded");
+
+    expect(compactBtn.props.accessibilityState).toEqual({ selected: true });
+    expect(expandedBtn.props.accessibilityState).toEqual({ selected: false });
+
+    const outerStyle = StyleSheet.flatten(toggleOuter.props.style);
+    const activeStyle = StyleSheet.flatten(compactBtn.props.style);
+    const inactiveStyle = StyleSheet.flatten(expandedBtn.props.style);
+
+    expect(outerStyle.borderRadius).toBe(RADIUS.md);
+    expect(activeStyle.borderRadius).toBe(RADIUS.md);
+    expect(activeStyle.backgroundColor).toBe(Colors.primary);
+    expect(inactiveStyle.borderRadius).toBe(RADIUS.md);
+    expect(inactiveStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+
+    // Tapping already-selected option does not trigger redundant callback
+    fireEvent.press(compactBtn);
+    expect(onChangeWorkoutLayout).not.toHaveBeenCalled();
+
+    // Tapping Expanded triggers callback with "expanded"
+    fireEvent.press(expandedBtn);
+    expect(onChangeWorkoutLayout).toHaveBeenCalledWith("expanded");
+  });
 });

@@ -88,6 +88,7 @@ export interface LiftingSessionLog {
   workoutName: string;
   routineId?: string;
   routineSlotId?: string;
+  startedAt?: number;
   completedAt: number;
   durationSeconds: number;
   exercises: LoggedLiftingExercise[];

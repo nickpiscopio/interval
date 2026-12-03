@@ -12,18 +12,22 @@ import { WeightUnit } from "../utils/weightUnits";
 import {
   DEFAULT_USER_PREFERENCES,
   UserPreferences,
+  WorkoutLayout,
   getUserPreferences,
   setSelectedEquipmentPreference,
   setWeightUnitPreference,
+  setWorkoutLayoutPreference,
 } from "../services/preferencesService";
 
 export interface PreferencesContextValue {
   preferences: UserPreferences;
   weightUnit: WeightUnit;
   selectedEquipment: EquipmentType[];
+  workoutLayout: WorkoutLayout;
   isLoaded: boolean;
   setWeightUnit: (unit: WeightUnit) => Promise<void>;
   setSelectedEquipment: (equipment: EquipmentType[]) => Promise<void>;
+  setWorkoutLayout: (layout: WorkoutLayout) => Promise<void>;
   refreshPreferences: () => Promise<void>;
 }
 
@@ -110,13 +114,24 @@ function usePreferencesState(enabled: boolean): PreferencesContextValue {
     [enqueueUpdate]
   );
 
+  const setWorkoutLayout = useCallback(
+    (layout: WorkoutLayout) =>
+      enqueueUpdate(
+        (prev) => ({ ...prev, workoutLayout: layout }),
+        () => setWorkoutLayoutPreference(layout)
+      ),
+    [enqueueUpdate]
+  );
+
   return {
     preferences,
     weightUnit: preferences.weightUnit,
     selectedEquipment: preferences.selectedEquipment,
+    workoutLayout: preferences.workoutLayout,
     isLoaded,
     setWeightUnit,
     setSelectedEquipment,
+    setWorkoutLayout,
     refreshPreferences,
   };
 }

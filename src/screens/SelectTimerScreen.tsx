@@ -195,7 +195,8 @@ export default function SelectTimerScreen({
     }
   }, [isFocused]);
 
-  const { weightUnit, setWeightUnit } = usePreferences();
+  const { weightUnit, setWeightUnit, workoutLayout, setWorkoutLayout } =
+    usePreferences();
 
   async function loadTimers() {
     const isInitial = !hasLoadedRef.current;
@@ -1184,9 +1185,13 @@ export default function SelectTimerScreen({
       <SettingsBottomSheet
         visible={showSettings}
         weightUnit={weightUnit}
+        workoutLayout={workoutLayout}
         acceptedDate={legalAcceptedDate}
         onChangeWeightUnit={(unit) => {
           void setWeightUnit(unit);
+        }}
+        onChangeWorkoutLayout={(layout) => {
+          void setWorkoutLayout(layout);
         }}
         onOpenLegalReview={() => {
           setShowSettings(false);
