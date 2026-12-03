@@ -177,9 +177,12 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
   });
 
   it("defaults preferences to lbs, preserves pre-feature stats & unlocked badges, and returns empty collections for new lifting/routine/body-weight stores", async () => {
-    // 1. Preferences default to lbs when @interval_user_preferences is absent
+    // 1. Preferences default to lbs and ["bodyweight", "dumbbells"] when @interval_user_preferences is absent
     const prefs = await getUserPreferences();
-    expect(prefs).toEqual({ weightUnit: "lbs" });
+    expect(prefs).toEqual({
+      weightUnit: "lbs",
+      selectedEquipment: ["bodyweight", "dumbbells"],
+    });
 
     // 2. Pre-feature UserStats load with all legacy values preserved and new lifting counters defaulted to 0
     const stats = await getUserStats();
@@ -220,5 +223,18 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
       new Date("2026-12-02T12:00:00.000Z").getTime()
     );
     expect(deloadCheck.shouldPrompt).toBe(false);
+  });
+
+  it("upgrades legacy UserPreferences without selectedEquipment cleanly while preserving weightUnit", async () => {
+    await AsyncStorage.setItem(
+      "@interval_user_preferences",
+      JSON.stringify({ weightUnit: "kg" })
+    );
+
+    const prefs = await getUserPreferences();
+    expect(prefs).toEqual({
+      weightUnit: "kg",
+      selectedEquipment: ["bodyweight", "dumbbells"],
+    });
   });
 });

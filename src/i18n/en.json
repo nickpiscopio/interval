@@ -179,6 +179,8 @@
     "lengthStandard": "Standard (6 exercises)",
     "lengthExtended": "Extended (8 exercises)",
     "generateButton": "Generate Workout",
+    "loadingTitle": "Coaching Engine Active...",
+    "loadingSubtitle": "Designing a custom weight lifting workout tailored to your equipment and goals.",
     "noEquipmentTitle": "Select Compatible Equipment",
     "noEquipmentMessage": "No exercises match your current equipment selection. Try adding Bodyweight, Dumbbells, or a Barbell.",
     "previewTitle": "Workout Preview",

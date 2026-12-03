@@ -1,3 +1,4 @@
+import { download, createLLMChatSession } from "react-native-executorch";
 import {
   EXERCISE_CATALOG,
   getExerciseEquipment,
@@ -6,10 +7,12 @@ import {
 import { EquipmentType } from "../../model/Exercise";
 import {
   generateLiftingWorkout,
+  generateLiftingWorkoutWithWhimsicalName,
   getEligibleLiftingExercises,
   LiftingFocus,
   LiftingGeneratorParams,
 } from "../liftingGenerator";
+import { resetTimerNameServiceForTests } from "../timerNameService";
 
 function findCatalogExercise(exerciseId?: string) {
   return EXERCISE_CATALOG.find((ex) => ex.id === exerciseId);
@@ -337,6 +340,61 @@ describe("liftingGenerator", () => {
       });
       expect(pullUpBar.exercises.length).toBeGreaterThan(0);
       expect(pullUpBar.exercises.every((ex) => ex.sets[0].weightLbs === 0)).toBe(true);
+    });
+  });
+
+  describe("generateLiftingWorkoutWithWhimsicalName", () => {
+    beforeEach(() => {
+      resetTimerNameServiceForTests();
+      jest.clearAllMocks();
+    });
+
+    afterEach(() => {
+      resetTimerNameServiceForTests();
+    });
+
+    it("generates a lifting workout with a whimsical on-device LLM title", async () => {
+      (download as jest.Mock).mockResolvedValueOnce({
+        modelPath: "/mock/cache/smollm2_135m.pte",
+        tokenizerPath: "/mock/cache/tokenizer.json",
+        tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+      });
+      (createLLMChatSession as jest.Mock).mockResolvedValueOnce({
+        sendMessage: jest.fn(async () => ({
+          messages: [{ role: "assistant", content: "Dumbbell Dragon Quest" }],
+          stats: [],
+          finishReason: "stop",
+        })),
+        stop: jest.fn(),
+        dispose: jest.fn(),
+      });
+
+      const workout = await generateLiftingWorkoutWithWhimsicalName({
+        equipment: ["dumbbells", "bench"],
+        focus: "upper_body",
+        experience: "intermediate",
+        workoutLength: "short",
+      });
+
+      expect(workout.name).toBe("Dumbbell Dragon Quest");
+      expect(workout.isAiGenerated).toBe(true);
+      expect(workout.exercises).toHaveLength(4);
+    });
+
+    it("falls back to a curated whimsical lifting name when offline", async () => {
+      (download as jest.Mock).mockRejectedValueOnce(new Error("Offline"));
+
+      const workout = await generateLiftingWorkoutWithWhimsicalName({
+        equipment: ["bodyweight", "dumbbells"],
+        focus: "lower_body",
+        experience: "beginner",
+        workoutLength: "short",
+      });
+
+      expect(workout.name.split(" ").length).toBeGreaterThanOrEqual(2);
+      expect(workout.name.split(" ").length).toBeLessThanOrEqual(4);
+      expect(workout.isAiGenerated).toBe(true);
+      expect(workout.exercises).toHaveLength(4);
     });
   });
 });

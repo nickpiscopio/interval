@@ -4,7 +4,7 @@ import {
   generateWorkoutWithWhimsicalName,
 } from "../timerGenerator";
 import { resetTimerNameServiceForTests } from "../timerNameService";
-import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
+import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 
 describe("timerGenerator", () => {
   it("generates a workout for weight_loss goal and total area", () => {
@@ -150,5 +150,82 @@ describe("timerGenerator", () => {
     });
     expect(timer.rounds).toBe(4);
     expect(timer.intervals.length).toBeGreaterThanOrEqual(11);
+  });
+
+  it("reserves INTERVAL_COLORS.blue exclusively for Rest intervals and assigns unique non-blue palette colors to distinct active exercises", () => {
+    const areas = ["total", "abs", "lower", "cardio", "upper", "surprise"] as const;
+    const experiences = ["beginner", "intermediate", "advanced"] as const;
+    const activePalette = [
+      INTERVAL_COLORS.green,
+      INTERVAL_COLORS.emerald,
+      INTERVAL_COLORS.purple,
+      INTERVAL_COLORS.red,
+      INTERVAL_COLORS.orange,
+      INTERVAL_COLORS.yellow,
+    ];
+
+    for (const area of areas) {
+      for (const experience of experiences) {
+        const timer = generateWorkout({
+          goal: "tone",
+          area,
+          experience,
+        });
+
+        const colorByExerciseId = new Map<string, string>();
+        const exerciseIdByColor = new Map<string, string>();
+
+        for (const interval of timer.intervals) {
+          if (!interval.exerciseId) {
+            // Rest interval
+            expect(interval.color).toBe(INTERVAL_COLORS.blue);
+          } else {
+            // Active exercise interval must never use blue
+            expect(interval.color).not.toBe(INTERVAL_COLORS.blue);
+            expect(activePalette).toContain(interval.color);
+
+            if (colorByExerciseId.has(interval.exerciseId)) {
+              // Duplicate exercise gets the exact same color
+              expect(interval.color).toBe(colorByExerciseId.get(interval.exerciseId));
+            } else {
+              colorByExerciseId.set(interval.exerciseId, interval.color);
+              // Distinct exercises (up to 6) must receive distinct colors
+              expect(exerciseIdByColor.has(interval.color)).toBe(false);
+              exerciseIdByColor.set(interval.color, interval.exerciseId);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("assigns the exact same color to duplicate exercises when fallback repeats an exercise", () => {
+    const randomSpy = jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      // With Math.random() = 0, targeted abs advanced (6 slots) hits fallback
+      // and collides with hiitCatalog[0] if already selected, or we can run until a duplicate occurs.
+      // Force fallback collision by checking upper/abs/lower/cardio with Math.random() = 0.
+      const timer = generateWorkout({
+        goal: "tone",
+        area: "abs",
+        experience: "advanced",
+      });
+      const activeIntervals = timer.intervals.filter((i) => Boolean(i.exerciseId));
+      const colorByExercise = new Map<string, string>();
+      for (const interval of activeIntervals) {
+        expect(interval.color).not.toBe(INTERVAL_COLORS.blue);
+        if (colorByExercise.has(interval.exerciseId!)) {
+          expect(interval.color).toBe(colorByExercise.get(interval.exerciseId!));
+        } else {
+          colorByExercise.set(interval.exerciseId!, interval.color);
+        }
+      }
+      // Verify every Rest interval is blue
+      const restIntervals = timer.intervals.filter((i) => !i.exerciseId);
+      expect(restIntervals.length).toBeGreaterThan(0);
+      expect(restIntervals.every((i) => i.color === INTERVAL_COLORS.blue)).toBe(true);
+    } finally {
+      randomSpy.mockRestore();
+    }
   });
 });
