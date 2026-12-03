@@ -186,11 +186,12 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
   });
 
   it("defaults preferences to lbs, preserves pre-feature stats & unlocked badges, and returns empty collections for new lifting/routine/body-weight stores", async () => {
-    // 1. Preferences default to lbs and ["bodyweight", "dumbbells"] when @interval_user_preferences is absent
+    // 1. Preferences default to lbs, ["bodyweight", "dumbbells"], and "compact" when @interval_user_preferences is absent
     const prefs = await getUserPreferences();
     expect(prefs).toEqual({
       weightUnit: "lbs",
       selectedEquipment: ["bodyweight", "dumbbells"],
+      workoutLayout: "compact",
     });
 
     // 2. Pre-feature UserStats load with all legacy values preserved and new lifting counters defaulted to 0
@@ -234,7 +235,7 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
     expect(deloadCheck.shouldPrompt).toBe(false);
   });
 
-  it("upgrades legacy UserPreferences without selectedEquipment cleanly while preserving weightUnit", async () => {
+  it("upgrades legacy UserPreferences without selectedEquipment or workoutLayout cleanly while preserving weightUnit", async () => {
     await AsyncStorage.setItem(
       "@interval_user_preferences",
       JSON.stringify({ weightUnit: "kg" })
@@ -244,6 +245,7 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
     expect(prefs).toEqual({
       weightUnit: "kg",
       selectedEquipment: ["bodyweight", "dumbbells"],
+      workoutLayout: "compact",
     });
   });
 });
@@ -345,6 +347,7 @@ describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
     expect(await getLiftingWorkouts()).toEqual(firstLoadWorkouts);
 
     const migratedSessions = await getLiftingSessions();
+    expect(migratedSessions[0].startedAt).toBe(1700005000000 - 1200 * 1000);
     expect(migratedSessions[0].exercises[0].sets).toEqual([
       {
         id: "s1",
@@ -406,6 +409,7 @@ describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
       workoutName: "Band Recovery",
       routineId: "routine_band",
       routineSlotId: "slot_1",
+      startedAt: now - 600 * 1000,
       completedAt: now,
       durationSeconds: 600,
       exercises: [

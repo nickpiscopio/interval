@@ -47,6 +47,7 @@ export interface CompleteLiftingSessionInput {
   workoutName: string;
   routineId?: string;
   routineSlotId?: string;
+  startedAt?: number;
   completedAt?: number;
   durationSeconds: number;
   exercises: LoggedLiftingExercise[];
@@ -180,8 +181,21 @@ function normalizeWorkout(workout: LiftingWorkout): LiftingWorkout {
 }
 
 function normalizeSessionLog(session: LiftingSessionLog): LiftingSessionLog {
+  const durationSeconds =
+    typeof session.durationSeconds === "number" &&
+    Number.isFinite(session.durationSeconds) &&
+    session.durationSeconds >= 0
+      ? Math.round(session.durationSeconds)
+      : 0;
+  const startedAt =
+    typeof session.startedAt === "number" && Number.isFinite(session.startedAt)
+      ? session.startedAt
+      : session.completedAt - durationSeconds * 1000;
+
   return {
     ...session,
+    startedAt,
+    durationSeconds,
     exercises: Array.isArray(session.exercises)
       ? session.exercises.map(normalizeLoggedExercise)
       : [],
@@ -299,6 +313,11 @@ export async function completeLiftingSession(
   updatedWorkout?: LiftingWorkout;
 }> {
   const completedAt = input.completedAt ?? Date.now();
+  const durationSeconds = Math.max(0, Math.round(input.durationSeconds));
+  const startedAt =
+    typeof input.startedAt === "number" && Number.isFinite(input.startedAt)
+      ? input.startedAt
+      : completedAt - durationSeconds * 1000;
   const normalizedExercises = input.exercises.map(normalizeLoggedExercise);
   const totalVolumeLbs = calculateSessionVolumeLbs(normalizedExercises);
 
@@ -308,8 +327,9 @@ export async function completeLiftingSession(
     workoutName: input.workoutName,
     routineId: input.routineId,
     routineSlotId: input.routineSlotId,
+    startedAt,
     completedAt,
-    durationSeconds: Math.max(0, Math.round(input.durationSeconds)),
+    durationSeconds,
     exercises: normalizedExercises,
     totalVolumeLbs,
   };

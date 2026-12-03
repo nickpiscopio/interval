@@ -18,6 +18,10 @@ const VALID_EQUIPMENT_TYPES: ReadonlySet<string> = new Set<EquipmentType>([
   "resistance_bands",
 ]);
 
+export type WorkoutLayout = "compact" | "expanded";
+
+export const DEFAULT_WORKOUT_LAYOUT: WorkoutLayout = "compact";
+
 export const DEFAULT_SELECTED_EQUIPMENT: EquipmentType[] = [
   "bodyweight",
   "dumbbells",
@@ -26,15 +30,21 @@ export const DEFAULT_SELECTED_EQUIPMENT: EquipmentType[] = [
 export interface UserPreferences {
   weightUnit: WeightUnit;
   selectedEquipment: EquipmentType[];
+  workoutLayout: WorkoutLayout;
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   weightUnit: "lbs",
   selectedEquipment: [...DEFAULT_SELECTED_EQUIPMENT],
+  workoutLayout: DEFAULT_WORKOUT_LAYOUT,
 };
 
 function normalizeWeightUnit(value: unknown): WeightUnit {
   return value === "kg" ? "kg" : "lbs";
+}
+
+function normalizeWorkoutLayout(value: unknown): WorkoutLayout {
+  return value === "expanded" ? "expanded" : "compact";
 }
 
 function normalizeSelectedEquipment(value: unknown): EquipmentType[] {
@@ -64,12 +74,14 @@ function normalizePreferences(raw: unknown): UserPreferences {
     return {
       weightUnit: DEFAULT_USER_PREFERENCES.weightUnit,
       selectedEquipment: [...DEFAULT_SELECTED_EQUIPMENT],
+      workoutLayout: DEFAULT_WORKOUT_LAYOUT,
     };
   }
   const candidate = raw as Partial<UserPreferences>;
   return {
     weightUnit: normalizeWeightUnit(candidate.weightUnit),
     selectedEquipment: normalizeSelectedEquipment(candidate.selectedEquipment),
+    workoutLayout: normalizeWorkoutLayout(candidate.workoutLayout),
   };
 }
 
@@ -80,6 +92,7 @@ export async function getUserPreferences(): Promise<UserPreferences> {
       return {
         weightUnit: DEFAULT_USER_PREFERENCES.weightUnit,
         selectedEquipment: [...DEFAULT_SELECTED_EQUIPMENT],
+        workoutLayout: DEFAULT_WORKOUT_LAYOUT,
       };
     }
     return normalizePreferences(JSON.parse(raw));
@@ -88,6 +101,7 @@ export async function getUserPreferences(): Promise<UserPreferences> {
     return {
       weightUnit: DEFAULT_USER_PREFERENCES.weightUnit,
       selectedEquipment: [...DEFAULT_SELECTED_EQUIPMENT],
+      workoutLayout: DEFAULT_WORKOUT_LAYOUT,
     };
   }
 }
@@ -121,5 +135,15 @@ export async function setSelectedEquipmentPreference(
   return saveUserPreferences({
     ...current,
     selectedEquipment: normalizeSelectedEquipment(selectedEquipment),
+  });
+}
+
+export async function setWorkoutLayoutPreference(
+  workoutLayout: WorkoutLayout
+): Promise<UserPreferences> {
+  const current = await getUserPreferences();
+  return saveUserPreferences({
+    ...current,
+    workoutLayout: normalizeWorkoutLayout(workoutLayout),
   });
 }
