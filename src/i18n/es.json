@@ -179,6 +179,8 @@
     "lengthStandard": "Estándar (6 ejercicios)",
     "lengthExtended": "Largo (8 ejercicios)",
     "generateButton": "Generar Entrenamiento",
+    "loadingTitle": "Motor de Entrenamiento Activo...",
+    "loadingSubtitle": "Diseñando un entrenamiento de fuerza adaptado a tu equipo y objetivos.",
     "noEquipmentTitle": "Selecciona equipo compatible",
     "noEquipmentMessage": "Ningún ejercicio coincide con tu selección actual de equipo. Prueba añadiendo Peso corporal, Mancuernas o Barra.",
     "previewTitle": "Vista previa",
@@ -2187,6 +2189,9 @@
     "notesPlaceholder": "Técnica, agarre, ritmo o ajuste de asiento...",
     "fitnessBandLabel": "Banda de Resistencia",
     "bandColorLabel": "Color de Banda",
+    "switchToBand": "Cambiar serie %{set} a banda de resistencia",
+    "switchToWeight": "Cambiar serie %{set} a peso",
+    "selectBandColor": "Seleccionar color de banda para serie %{set}, actual %{color}",
     "bandColors": {
       "yellow": "Amarilla",
       "red": "Roja",

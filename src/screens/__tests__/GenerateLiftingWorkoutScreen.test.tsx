@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { download, createLLMChatSession } from "react-native-executorch";
 import GenerateLiftingWorkoutScreen from "../GenerateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -10,7 +11,12 @@ import {
   getLiftingWorkouts,
   LIFTING_WORKOUTS_STORAGE_KEY,
 } from "../../services/liftingService";
-import { setWeightUnitPreference } from "../../services/preferencesService";
+import {
+  getUserPreferences,
+  setSelectedEquipmentPreference,
+  setWeightUnitPreference,
+} from "../../services/preferencesService";
+import { resetTimerNameServiceForTests } from "../../services/timerNameService";
 import {
   EQUIPMENT_CATALOG,
   EXERCISE_CATALOG,
@@ -18,6 +24,9 @@ import {
 } from "../../constants/exerciseCatalog";
 import Colors from "../../constants/Colors";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+const mockDownload = download as jest.Mock;
+const mockCreateLLMChatSession = createLLMChatSession as jest.Mock;
 
 async function renderScreen() {
   const mockNavigation: any = {
@@ -46,15 +55,42 @@ async function renderScreen() {
   // Flush initial PreferencesProvider AsyncStorage hydration cleanly inside act
   await act(async () => {
     await Promise.resolve();
+    await Promise.resolve();
   });
 
   return { ...utils, mockNavigation };
 }
 
+async function finishGenerationTimer() {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(2000);
+  });
+}
+
 describe("GenerateLiftingWorkoutScreen", () => {
   beforeEach(async () => {
+    resetTimerNameServiceForTests();
     await AsyncStorage.clear();
     jest.clearAllMocks();
+    mockDownload.mockResolvedValue({
+      modelPath: "/mock/cache/smollm2_135m.pte",
+      tokenizerPath: "/mock/cache/tokenizer.json",
+      tokenizerConfigPath: "/mock/cache/tokenizer_config.json",
+    });
+    mockCreateLLMChatSession.mockResolvedValue({
+      sendMessage: jest.fn(async () => ({
+        messages: [{ role: "assistant", content: "Bicep Bandit Banquet" }],
+        stats: [],
+        finishReason: "stop",
+      })),
+      stop: jest.fn(),
+      dispose: jest.fn(),
+    });
+  });
+
+  afterEach(() => {
+    resetTimerNameServiceForTests();
+    jest.useRealTimers();
   });
 
   it("renders all 10 equipment options, focus areas, experience levels, workout lengths, and AI gradient generate CTA", async () => {
@@ -79,7 +115,53 @@ describe("GenerateLiftingWorkoutScreen", () => {
     expect(gradient.props.colors).toEqual(Colors.aiGradient);
   });
 
-  it("multi-selects equipment, generates a preview respecting strict equipment filtering, and saves directly into @interval_lifting_workouts with isAiGenerated: true", async () => {
+  it("initializes equipment from persisted UserPreferences and saves immediately on every toggle", async () => {
+    await setSelectedEquipmentPreference(["barbell", "bench"]);
+
+    const { getByTestId, unmount } = await renderScreen();
+
+    expect(
+      getByTestId("equipment-chip-barbell").props.accessibilityState.checked
+    ).toBe(true);
+    expect(
+      getByTestId("equipment-chip-bench").props.accessibilityState.checked
+    ).toBe(true);
+    expect(
+      getByTestId("equipment-chip-bodyweight").props.accessibilityState.checked
+    ).toBe(false);
+    expect(
+      getByTestId("equipment-chip-dumbbells").props.accessibilityState.checked
+    ).toBe(false);
+
+    // Toggle on squat_rack and toggle off bench
+    fireEvent.press(getByTestId("equipment-chip-squat_rack"));
+    fireEvent.press(getByTestId("equipment-chip-bench"));
+
+    await waitFor(async () => {
+      const prefs = await getUserPreferences();
+      expect(prefs.selectedEquipment).toEqual(["barbell", "squat_rack"]);
+    });
+
+    unmount();
+
+    // Remounting restores the persisted selection
+    const remounted = await renderScreen();
+    expect(
+      remounted.getByTestId("equipment-chip-barbell").props.accessibilityState
+        .checked
+    ).toBe(true);
+    expect(
+      remounted.getByTestId("equipment-chip-squat_rack").props.accessibilityState
+        .checked
+    ).toBe(true);
+    expect(
+      remounted.getByTestId("equipment-chip-bench").props.accessibilityState
+        .checked
+    ).toBe(false);
+  });
+
+  it("multi-selects equipment, displays async loading state, generates a whimsical preview respecting strict equipment filtering, and saves directly into @interval_lifting_workouts with isAiGenerated: true", async () => {
+    jest.useFakeTimers();
     const { getByTestId, getByText, mockNavigation } = await renderScreen();
 
     // Default selection is ["bodyweight", "dumbbells"]; toggle off bodyweight, keep dumbbells, add bench
@@ -93,9 +175,15 @@ describe("GenerateLiftingWorkoutScreen", () => {
 
     fireEvent.press(getByTestId("generate-lifting-button"));
 
-    // Preview screen renders
+    // Async generating loading state renders
+    expect(getByTestId("generate-lifting-loading")).toBeTruthy();
+    expect(getByText("Coaching Engine Active...")).toBeTruthy();
+
+    await finishGenerationTimer();
+
+    // Preview screen renders with whimsical LLM name
     expect(getByText("Workout Preview")).toBeTruthy();
-    expect(getByText("Intermediate Upper Body Strength")).toBeTruthy();
+    expect(getByText("Bicep Bandit Banquet")).toBeTruthy();
     expect(getByTestId("save-generated-lifting-button")).toBeTruthy();
 
     // Save directly to AsyncStorage
@@ -105,7 +193,7 @@ describe("GenerateLiftingWorkoutScreen", () => {
       const saved = await getLiftingWorkouts();
       expect(saved).toHaveLength(1);
       expect(saved[0].isAiGenerated).toBe(true);
-      expect(saved[0].name).toBe("Intermediate Upper Body Strength");
+      expect(saved[0].name).toBe("Bicep Bandit Banquet");
       expect(saved[0].exercises).toHaveLength(4);
 
       const allowed = new Set(["dumbbells", "bench"]);
@@ -123,20 +211,58 @@ describe("GenerateLiftingWorkoutScreen", () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith("Root");
   });
 
+  it("falls back cleanly at 2000ms when on-device LLM download stalls during generation", async () => {
+    jest.useFakeTimers();
+    mockDownload.mockImplementationOnce(
+      () =>
+        new Promise(() => {
+          // Simulate slow download past 2000ms
+        })
+    );
+
+    const { getByTestId, getByText } = await renderScreen();
+
+    fireEvent.press(getByTestId("generate-lifting-button"));
+    expect(getByText("Coaching Engine Active...")).toBeTruthy();
+
+    await finishGenerationTimer();
+
+    expect(getByText("Workout Preview")).toBeTruthy();
+    expect(getByTestId("save-generated-lifting-button")).toBeTruthy();
+  });
+
+  it("cancels pending generation cleanly if unmounted during the loading floor", async () => {
+    jest.useFakeTimers();
+    const { getByTestId, unmount } = await renderScreen();
+
+    fireEvent.press(getByTestId("generate-lifting-button"));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+
+    unmount();
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+  });
+
   it("displays preview weights in kg when user preference is kg while storing canonical lbs", async () => {
     await setWeightUnitPreference("kg");
+    jest.useFakeTimers();
     const { getByTestId, getAllByText } = await renderScreen();
 
     // Keep default dumbbells, generate preview
     fireEvent.press(getByTestId("length-chip-short"));
     fireEvent.press(getByTestId("generate-lifting-button"));
 
-    await waitFor(() => {
-      expect(getAllByText(/kg/).length).toBeGreaterThan(0);
-    });
+    await finishGenerationTimer();
+
+    expect(getAllByText(/kg/).length).toBeGreaterThan(0);
   });
 
   it("renders band color indicators for resistance band workouts and Bodyweight labels for bodyweight workouts", async () => {
+    jest.useFakeTimers();
     const { getByTestId, getAllByText } = await renderScreen();
 
     // Resistance bands only
@@ -145,6 +271,7 @@ describe("GenerateLiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("equipment-chip-resistance_bands"));
     fireEvent.press(getByTestId("generate-lifting-button"));
 
+    await finishGenerationTimer();
     expect(getAllByText(/Band \(Yellow\)/).length).toBeGreaterThan(0);
 
     // Go back, switch to bodyweight only
@@ -153,19 +280,23 @@ describe("GenerateLiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("equipment-chip-bodyweight"));
     fireEvent.press(getByTestId("generate-lifting-button"));
 
+    await finishGenerationTimer();
     expect(getAllByText("Bodyweight").length).toBeGreaterThan(0);
   });
 
   it("supports customizing the generated workout in CreateLiftingWorkoutScreen", async () => {
+    jest.useFakeTimers();
     const { getByTestId, mockNavigation } = await renderScreen();
 
     fireEvent.press(getByTestId("generate-lifting-button"));
+    await finishGenerationTimer();
     fireEvent.press(getByTestId("customize-generated-lifting-button"));
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       "CreateLiftingWorkout",
       expect.objectContaining({
         workout: expect.objectContaining({
+          name: "Bicep Bandit Banquet",
           isAiGenerated: true,
         }),
       })
@@ -189,9 +320,11 @@ describe("GenerateLiftingWorkoutScreen", () => {
   });
 
   it("navigates back to questionnaire from preview, and calls navigation.goBack from questionnaire", async () => {
+    jest.useFakeTimers();
     const { getByTestId, getByText, mockNavigation } = await renderScreen();
 
     fireEvent.press(getByTestId("generate-lifting-button"));
+    await finishGenerationTimer();
     expect(getByText("Workout Preview")).toBeTruthy();
 
     // Back from preview returns to questionnaire

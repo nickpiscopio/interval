@@ -146,6 +146,7 @@ export function getLoggedExerciseOptions(
       const hasCompletedWeight = exercise.sets?.some(
         (set) =>
           set.completed !== false &&
+          set.resistanceType !== "band" &&
           Number.isFinite(set.weightLbs) &&
           set.weightLbs > 0
       );
@@ -204,7 +205,7 @@ export function aggregateExerciseProgressionSeries(
     for (const exercise of session.exercises ?? []) {
       if (getExerciseAnalyticsKey(exercise) !== exerciseKey) continue;
       for (const set of exercise.sets ?? []) {
-        if (set.completed === false) continue;
+        if (set.completed === false || set.resistanceType === "band") continue;
         if (Number.isFinite(set.weightLbs) && set.weightLbs > sessionMaxLbs) {
           sessionMaxLbs = set.weightLbs;
         }
