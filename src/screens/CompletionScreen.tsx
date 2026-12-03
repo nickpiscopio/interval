@@ -41,6 +41,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
+import { PrimaryButton } from "../components/PrimaryButton";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -488,17 +489,13 @@ export default function CompletionScreen({
                 {activeModalBadge.description}
               </Text>
 
-              <Pressable
+              <PrimaryButton
                 testID="completion-modal-share-btn"
-                style={({ pressed }) => [
-                  styles.modalShareBtn,
-                  { backgroundColor: pressed ? Colors.primaryDark : Colors.primary },
-                ]}
+                title={t("completion.shareBadge")}
+                icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
                 onPress={() => handleShareBadge(activeModalBadge)}
-              >
-                <Ionicons name="share-social" size={20} color={Colors.white} />
-                <Text style={styles.modalShareText}>{t("completion.shareBadge")}</Text>
-              </Pressable>
+                style={styles.modalShareBtnWrap}
+              />
 
               <TouchableOpacity
                 testID="completion-modal-continue-btn"
@@ -793,25 +790,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
-  modalShareBtn: {
+  modalShareBtnWrap: {
     width: "100%",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    minHeight: TOUCH_TARGET.min,
     marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  modalShareText: {
-    fontSize: FontSize.button.title,
-    lineHeight: FontSize.lineHeight.md,
-    fontFamily: "Poppins-Bold",
-    color: Colors.white,
   },
   modalContinueBtn: {
     width: "100%",

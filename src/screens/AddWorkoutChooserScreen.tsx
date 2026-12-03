@@ -13,6 +13,7 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
+import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -47,30 +48,10 @@ export default function AddWorkoutChooserScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 16) + Spacing.xs },
-        ]}
-      >
-        <TouchableOpacity
-          testID="header-back-button"
-          accessibilityLabel={t("common.back")}
-          activeOpacity={0.6}
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={Colors.textScale.primary}
-          />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="tail">
-          {t("addWorkoutChooser.title")}
-        </Text>
-        <View style={styles.headerRightPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={t("addWorkoutChooser.title")}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -199,31 +180,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-  },
-  headerTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    maxWidth: "70%",
-    textAlign: "center",
-  },
-  headerRightPlaceholder: {
-    width: TOUCH_TARGET.icon,
   },
   scroll: {
     flex: 1,

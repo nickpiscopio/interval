@@ -84,7 +84,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await upsertRoutine(routine);
 
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByTestId, getByText } = renderWithProviders(
+    const { getByTestId, getByText, getByRole } = renderWithProviders(
       <RoutineDetailScreen
         navigation={mockNav}
         route={{ params: { routineId: "r_main" } } as any}
@@ -96,6 +96,12 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-detail-slot-slot_upper")).toBeTruthy();
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
+
+    // Unified ScreenHeader with arrow-back and left-aligned title
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Hybrid Weekly");
+    expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
 
     // Launch Up Next (Lifting slot)
     fireEvent.press(getByTestId("primary-button-surface"));

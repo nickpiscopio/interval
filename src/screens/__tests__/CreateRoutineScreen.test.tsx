@@ -175,4 +175,17 @@ describe("CreateRoutineScreen", () => {
       expect(mockNav.navigate).toHaveBeenCalledWith("Root");
     });
   });
+
+  it("renders unified left-aligned ScreenHeader with arrow-back", () => {
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByRole, getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Create Routine");
+    expect(getByTestId("btn-back-create-routine")).toBeTruthy();
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+  });
 });

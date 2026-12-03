@@ -57,26 +57,31 @@ describe("GenerateLiftingWorkoutScreen", () => {
     jest.clearAllMocks();
   });
 
-  it("renders all 10 equipment options, focus areas, experience levels, workout lengths, and AI gradient generate CTA", async () => {
-    const { getByText, getByTestId } = await renderScreen();
+  it("renders unified ScreenHeader, shared SelectableChip options, and PrimaryButton AI gradient generate CTA", async () => {
+    const { getByText, getByTestId, getByRole } = await renderScreen();
 
-    expect(getByText("Weight Lifting Generator")).toBeTruthy();
+    const headerTitle = getByRole("header");
+    expect(headerTitle.props.children).toBe("Weight Lifting Generator");
+    expect(StyleSheet.flatten(headerTitle.props.style).textAlign).toBe("left");
+    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+
     expect(getByText("What equipment do you have?")).toBeTruthy();
     expect(getByText("What is your target focus?")).toBeTruthy();
     expect(getByText("What is your lifting experience?")).toBeTruthy();
     expect(getByText("How long should the workout be?")).toBeTruthy();
 
     for (const eq of EQUIPMENT_CATALOG) {
-      expect(getByTestId(`equipment-chip-${eq.id}`)).toBeTruthy();
+      const chip = getByTestId(`equipment-chip-${eq.id}`);
+      expect(chip).toBeTruthy();
+      expect(StyleSheet.flatten(chip.props.style).borderWidth).toBe(1.5);
     }
 
-    const generateButton = getByTestId("generate-lifting-button");
-    const containerStyle = StyleSheet.flatten(generateButton.props.style);
-    expect(containerStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(containerStyle.borderRadius).toBe(RADIUS.md);
-
-    const gradient = getByTestId("generate-lifting-gradient");
+    expect(getByTestId("generate-lifting-button")).toBeTruthy();
+    const gradient = getByTestId("primary-button-surface");
+    const gradientStyle = StyleSheet.flatten(gradient.props.style);
     expect(gradient.props.colors).toEqual(Colors.aiGradient);
+    expect(gradientStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(gradientStyle.borderRadius).toBe(RADIUS.md);
   });
 
   it("multi-selects equipment, generates a preview respecting strict equipment filtering, and saves directly into @interval_lifting_workouts with isAiGenerated: true", async () => {
@@ -188,11 +193,14 @@ describe("GenerateLiftingWorkoutScreen", () => {
     fireEvent.press(getByText("OK"));
   });
 
-  it("navigates back to questionnaire from preview, and calls navigation.goBack from questionnaire", async () => {
-    const { getByTestId, getByText, mockNavigation } = await renderScreen();
+  it("navigates back to questionnaire from preview, renders unified ScreenHeader & PrimaryButton on preview, and calls navigation.goBack from questionnaire", async () => {
+    const { getByTestId, getByText, getByRole, mockNavigation } = await renderScreen();
 
     fireEvent.press(getByTestId("generate-lifting-button"));
-    expect(getByText("Workout Preview")).toBeTruthy();
+    const previewHeader = getByRole("header");
+    expect(previewHeader.props.children).toBe("Workout Preview");
+    expect(StyleSheet.flatten(previewHeader.props.style).textAlign).toBe("left");
+    expect(getByTestId("primary-button-surface")).toBeTruthy();
 
     // Back from preview returns to questionnaire
     fireEvent.press(getByTestId("header-back-button"));
