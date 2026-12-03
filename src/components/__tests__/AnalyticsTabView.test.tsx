@@ -1,10 +1,13 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
+import Colors from "../../constants/Colors";
+import { RADIUS } from "../../constants/Spacing";
 import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
@@ -232,5 +235,24 @@ describe("AnalyticsTabView", () => {
     );
     expect(added).toBeDefined();
     expect(added.weightLbs).toBeCloseTo(176.37, 1);
+  });
+
+  it("styles time range segmented control with neutral gray deselected pills, primary blue selected pill, and RADIUS.md outer and inner corners", async () => {
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const rangeBar = await findByTestId("analytics-time-range-bar");
+    const outerStyle = StyleSheet.flatten(rangeBar.props.style);
+    const activePillStyle = StyleSheet.flatten(
+      getByTestId("analytics-range-3M").props.style
+    );
+    const inactivePillStyle = StyleSheet.flatten(
+      getByTestId("analytics-range-1M").props.style
+    );
+
+    expect(outerStyle.borderRadius).toBe(RADIUS.md);
+    expect(activePillStyle.borderRadius).toBe(RADIUS.md);
+    expect(activePillStyle.backgroundColor).toBe(Colors.primary);
+    expect(inactivePillStyle.borderRadius).toBe(RADIUS.md);
+    expect(inactivePillStyle.backgroundColor).toBe(Colors.neutralAction.surface);
   });
 });

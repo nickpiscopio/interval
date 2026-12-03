@@ -204,4 +204,94 @@ describe("analyticsAggregation", () => {
     expect(oneMonthKg).toHaveLength(1);
     expect(oneMonthKg[0].value).toBeCloseTo(81.6, 1);
   });
+
+  it("evaluates only weighted sets in volume and exercise progression charts while ignoring band sets", () => {
+    const bandOnlySession: LiftingSessionLog = {
+      id: "sess_band_only",
+      workoutId: "w_band",
+      workoutName: "Band Mobility",
+      completedAt: NOW - 4 * DAY_MS,
+      durationSeconds: 900,
+      totalVolumeLbs: 0,
+      exercises: [
+        {
+          id: "ex_pull_apart",
+          exerciseId: "band_pull_apart",
+          name: "Band Pull-Apart",
+          sets: [
+            {
+              id: "b1",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "red",
+              completed: true,
+            },
+            {
+              id: "b2",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "blue",
+              completed: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const mixedSession: LiftingSessionLog = {
+      id: "sess_mixed",
+      workoutId: "w_mixed",
+      workoutName: "Mixed Pull",
+      completedAt: NOW - 2 * DAY_MS,
+      durationSeconds: 1800,
+      totalVolumeLbs: 0, // force recomputation from sets
+      exercises: [
+        {
+          id: "ex_lat",
+          exerciseId: "lat_pulldown",
+          name: "Lat Pulldown",
+          sets: [
+            {
+              id: "m1",
+              reps: 10,
+              weightLbs: 120,
+              resistanceType: "weight",
+              completed: true,
+            },
+            {
+              id: "m2",
+              reps: 12,
+              weightLbs: 50, // stale non-zero value on band set must still be excluded
+              resistanceType: "band",
+              bandColor: "green",
+              completed: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const volumeSeries = aggregateTotalVolumeSeries(
+      [bandOnlySession, mixedSession],
+      "lbs",
+      "ALL",
+      NOW
+    );
+    expect(volumeSeries).toHaveLength(1);
+    expect(volumeSeries[0].value).toBe(1200);
+
+    const options = getLoggedExerciseOptions([bandOnlySession, mixedSession]);
+    expect(options.map((o) => o.key)).toEqual(["id:lat_pulldown"]);
+
+    const progression = aggregateExerciseProgressionSeries(
+      [bandOnlySession, mixedSession],
+      "id:lat_pulldown",
+      "lbs",
+      "ALL",
+      NOW
+    );
+    expect(progression.map((p) => p.value)).toEqual([120]);
+  });
 });

@@ -57,15 +57,18 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
   });
 
-  it("creates a manual lifting workout with custom exercise, per-set weight/reps, notes, and fitness band color", async () => {
+  it("creates a manual lifting workout with mixed per-set weight and band colors, removes exercise-level band toggle, and inherits previous set settings on + Add Set", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
-    const { getByTestId, mockNavigation } = renderScreen();
+    const { getByTestId, queryByTestId, mockNavigation } = renderScreen();
 
     fireEvent.changeText(
       getByTestId("lifting-workout-name-input"),
       "Upper Push A"
     );
     fireEvent.press(getByTestId("btn-add-custom-exercise"));
+
+    // Exercise-level "Used Fitness Band" toggle is removed
+    expect(queryByTestId("band-toggle-0")).toBeNull();
 
     fireEvent.changeText(
       getByTestId("exercise-name-input-0"),
@@ -74,20 +77,34 @@ describe("CreateLiftingWorkoutScreen", () => {
     fireEvent.changeText(getByTestId("set-weight-input-0-0"), "60");
     fireEvent.changeText(getByTestId("set-reps-input-0-0"), "10");
 
-    // Add a second set
+    // Add a second set — inherits weight mode, 60 lbs, and 10 reps
     fireEvent.press(getByTestId("btn-add-set-0"));
-    fireEvent.changeText(getByTestId("set-weight-input-0-1"), "65");
-    fireEvent.changeText(getByTestId("set-reps-input-0-1"), "8");
+    expect(getByTestId("set-weight-input-0-1").props.value).toBe("60");
+    expect(getByTestId("set-reps-input-0-1").props.value).toBe("10");
+
+    // Switch Set 2 to Band mode and pick purple via the inline 6-color dot picker
+    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
+    expect(queryByTestId("set-weight-input-0-1")).toBeNull();
+    fireEvent.press(getByTestId("set-band-pill-0-1"));
+    fireEvent.press(getByTestId("set-band-color-0-1-purple"));
+    fireEvent.changeText(getByTestId("set-reps-input-0-1"), "12");
+
+    // Add a third set — inherits Band mode, purple color, and 12 reps
+    fireEvent.press(getByTestId("btn-add-set-0"));
+    expect(queryByTestId("set-weight-input-0-2")).toBeNull();
+    expect(getByTestId("set-reps-input-0-2").props.value).toBe("12");
+    fireEvent.press(getByTestId("set-band-pill-0-2"));
+    expect(
+      getByTestId("set-band-color-0-2-purple").props.accessibilityState.selected
+    ).toBe(true);
+    // Switch Set 3 to yellow band
+    fireEvent.press(getByTestId("set-band-color-0-2-yellow"));
 
     // Add exercise notes
     fireEvent.changeText(
       getByTestId("exercise-notes-input-0"),
       "30-degree bench incline"
     );
-
-    // Enable fitness band and pick purple
-    fireEvent.press(getByTestId("band-toggle-0"));
-    fireEvent.press(getByTestId("band-color-0-purple"));
 
     fireEvent.press(getByTestId("save-lifting-workout-btn"));
 
@@ -98,16 +115,23 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].exercises).toHaveLength(1);
       expect(saved[0].exercises[0].name).toBe("Incline Dumbbell Press");
       expect(saved[0].exercises[0].notes).toBe("30-degree bench incline");
-      expect(saved[0].exercises[0].usedBand).toBe(true);
-      expect(saved[0].exercises[0].bandColor).toBe("purple");
-      expect(saved[0].exercises[0].sets).toHaveLength(2);
+      expect(saved[0].exercises[0].sets).toHaveLength(3);
       expect(saved[0].exercises[0].sets[0]).toMatchObject({
         weightLbs: 60,
         reps: 10,
+        resistanceType: "weight",
       });
       expect(saved[0].exercises[0].sets[1]).toMatchObject({
-        weightLbs: 65,
-        reps: 8,
+        weightLbs: 0,
+        reps: 12,
+        resistanceType: "band",
+        bandColor: "purple",
+      });
+      expect(saved[0].exercises[0].sets[2]).toMatchObject({
+        weightLbs: 0,
+        reps: 12,
+        resistanceType: "band",
+        bandColor: "yellow",
       });
     });
 
@@ -115,7 +139,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       mode: "create",
       is_ai_generated: false,
       exercise_count: 1,
-      total_sets: 2,
+      total_sets: 3,
     });
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
   });
@@ -215,5 +239,29 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(getByTestId("header-back-button")).toBeTruthy();
     expect(getByTestId("save-lifting-workout-btn")).toBeTruthy();
     expect(getByTestId("primary-button-surface")).toBeTruthy();
+  });
+
+  it("hydrates legacy exercise-level band sets into per-set Band mode when editing", async () => {
+    const legacyWorkout: LiftingWorkout = {
+      id: "lift_legacy_edit",
+      name: "Band Mobility",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_band",
+          name: "Band Pull-Apart",
+          usedBand: true,
+          bandColor: "blue",
+          sets: [{ id: "s1", reps: 15, weightLbs: 0 }],
+        },
+      ],
+    };
+
+    const { getByTestId, queryByTestId, getByText } = renderScreen(legacyWorkout);
+
+    expect(queryByTestId("set-weight-input-0-0")).toBeNull();
+    expect(getByTestId("set-band-pill-0-0")).toBeTruthy();
+    expect(getByText("Blue")).toBeTruthy();
   });
 });

@@ -20,6 +20,7 @@ export interface SelectableChipProps {
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  accessibilityRole?: "button" | "checkbox";
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }
@@ -32,6 +33,7 @@ export function SelectableChip({
   icon,
   style,
   testID,
+  accessibilityRole = "button",
   accessibilityLabel,
   accessibilityHint,
 }: SelectableChipProps) {
@@ -40,10 +42,14 @@ export function SelectableChip({
       testID={testID}
       disabled={disabled}
       activeOpacity={0.75}
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={
+        accessibilityRole === "checkbox"
+          ? { checked: selected, selected, disabled }
+          : { selected, disabled }
+      }
       onPress={onPress}
       style={[
         styles.chip,

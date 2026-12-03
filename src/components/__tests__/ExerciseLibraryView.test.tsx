@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseLibraryView Component", () => {
@@ -654,5 +655,38 @@ describe("ExerciseLibraryView Component", () => {
       scrollToOffsetSpy.mockRestore();
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("vertically centers the shared EmptyState within the remaining list viewport when no exercises match", () => {
+    const { getByTestId, getByPlaceholderText, getByText } = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+
+    const list = getByTestId("exercise-list");
+    const listContentStyle = StyleSheet.flatten(list.props.contentContainerStyle);
+    expect(listContentStyle.flexGrow).toBe(1);
+
+    fireEvent.changeText(
+      getByPlaceholderText("Search exercises, body parts, or instructions..."),
+      "xyznonexistentsearchquery999"
+    );
+
+    const emptyState = getByTestId("exercise-library-empty-state");
+    const emptyStyle = StyleSheet.flatten(emptyState.props.style);
+    expect(emptyStyle.flex).toBe(1);
+    expect(emptyStyle.justifyContent).toBe("center");
+    expect(emptyStyle.alignItems).toBe("center");
+
+    const icon = getByTestId("icon-search-outline");
+    expect(icon.props.size).toBe(64);
+    expect(icon.props.color).toBe(Colors.textScale.muted);
+
+    const titleStyle = StyleSheet.flatten(getByText("No Exercises Found").props.style);
+    expect(titleStyle.fontSize).toBe(FontSize.lg);
+    expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(titleStyle.color).toBe(Colors.textScale.heading);
   });
 });

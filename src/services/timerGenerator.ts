@@ -8,6 +8,15 @@ import {
   type GenerateWhimsicalNameOptions,
 } from "./timerNameService";
 
+export const ACTIVE_EXERCISE_COLORS: readonly string[] = [
+  INTERVAL_COLORS.green,
+  INTERVAL_COLORS.emerald,
+  INTERVAL_COLORS.purple,
+  INTERVAL_COLORS.red,
+  INTERVAL_COLORS.orange,
+  INTERVAL_COLORS.yellow,
+];
+
 export interface GeneratorParams {
   goal: "weight_loss" | "tone" | "bulk";
   area: "total" | "abs" | "lower" | "cardio" | "upper" | "surprise";
@@ -84,23 +93,28 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
   }
 
   // 3. Construct intervals list
+  // Reserve INTERVAL_COLORS.blue exclusively for Rest intervals and assign
+  // unique remaining palette colors per distinct exercise (duplicates reuse the same color).
   const intervals: Interval[] = [];
-  const colorMap: Record<string, string> = {
-    cardio: INTERVAL_COLORS.green,
-    total: INTERVAL_COLORS.red,
-    upper: INTERVAL_COLORS.blue,
-    lower: INTERVAL_COLORS.yellow,
-    abs: INTERVAL_COLORS.purple,
-  };
+  const exerciseColorMap = new Map<string, string>();
+  let nextColorIndex = 0;
 
   selectedExercises.forEach((rawEx, idx) => {
     const ex = getLocalizedExercise(rawEx);
+    let exerciseColor = exerciseColorMap.get(rawEx.id);
+    if (!exerciseColor) {
+      exerciseColor =
+        ACTIVE_EXERCISE_COLORS[nextColorIndex % ACTIVE_EXERCISE_COLORS.length];
+      exerciseColorMap.set(rawEx.id, exerciseColor);
+      nextColorIndex += 1;
+    }
+
     intervals.push({
       id: generateIntervalId(),
       name: ex.name,
       duration: activeDuration,
-      color: colorMap[rawEx.category] || INTERVAL_COLORS.green,
-      exerciseId: rawEx.id
+      color: exerciseColor,
+      exerciseId: rawEx.id,
     });
 
     // Add rest interval between exercises
@@ -109,7 +123,7 @@ export function generateWorkout(params: GeneratorParams, overrideName?: string):
         id: generateIntervalId(),
         name: t("timerGenerator.rest", { defaultValue: "Rest" }),
         duration: restDuration,
-        color: INTERVAL_COLORS.blue
+        color: INTERVAL_COLORS.blue,
       });
     }
   });
