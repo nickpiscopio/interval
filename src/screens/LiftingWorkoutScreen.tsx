@@ -104,7 +104,7 @@ function buildInitialActiveExercises(
     exerciseId: ex.exerciseId,
     name: ex.name,
     notes: ex.notes ?? "",
-    usedBand: ex.usedBand,
+    usedBand: Boolean(ex.usedBand),
     bandColor: ex.bandColor ?? "red",
     sets:
       ex.sets.length > 0
