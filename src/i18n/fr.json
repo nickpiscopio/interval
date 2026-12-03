@@ -179,6 +179,8 @@
     "lengthStandard": "Standard (6 exercices)",
     "lengthExtended": "Long (8 exercices)",
     "generateButton": "Générer l'Entraînement",
+    "loadingTitle": "Moteur de Coaching Actif...",
+    "loadingSubtitle": "Conception d'une séance de musculation adaptée à votre équipement et vos objectifs.",
     "noEquipmentTitle": "Sélectionnez un équipement compatible",
     "noEquipmentMessage": "Aucun exercice ne correspond à votre sélection actuelle. Essayez d'ajouter Poids du corps, Haltères ou Barre.",
     "previewTitle": "Aperçu de l'entraînement",

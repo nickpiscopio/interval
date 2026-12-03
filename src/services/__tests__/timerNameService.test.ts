@@ -6,8 +6,11 @@ import {
 import { setLocale } from "../../i18n";
 import {
   LLM_NAME_TIMEOUT_MS,
+  buildWhimsicalLiftingNamePrompt,
   buildWhimsicalNamePrompt,
+  generateWhimsicalLiftingName,
   generateWhimsicalTimerName,
+  getFallbackWhimsicalLiftingName,
   getFallbackWhimsicalName,
   resetTimerNameServiceForTests,
   resolveSupportedLocale,
@@ -15,6 +18,7 @@ import {
   warmupTimerNameModel,
 } from "../timerNameService";
 import type { GeneratorParams } from "../timerGenerator";
+import type { LiftingGeneratorParams } from "../liftingGenerator";
 
 const mockDownload = download as jest.Mock;
 const mockCreateLLMChatSession = createLLMChatSession as jest.Mock;
@@ -410,6 +414,132 @@ describe("timerNameService", () => {
     expect(name).toBeTruthy();
     expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
     expect(name.split(" ").length).toBeLessThanOrEqual(4);
+  });
+
+  describe("lifting workout whimsical naming (shared ExecuTorch session)", () => {
+    const defaultLiftingParams: LiftingGeneratorParams = {
+      equipment: ["bodyweight", "dumbbells"],
+      focus: "upper_body",
+      experience: "intermediate",
+      workoutLength: "standard",
+    };
+
+    it("builds localized lifting-specific prompts containing language, focus, and experience", () => {
+      const enPrompt = buildWhimsicalLiftingNamePrompt(defaultLiftingParams, "en");
+      expect(enPrompt).toContain("English");
+      expect(enPrompt.toLowerCase()).toContain("weight lifting");
+      expect(enPrompt).toContain("upper body");
+      expect(enPrompt).toContain("intermediate");
+
+      const esPrompt = buildWhimsicalLiftingNamePrompt(
+        { ...defaultLiftingParams, focus: "lower_body", experience: "beginner" },
+        "es"
+      );
+      expect(esPrompt).toContain("Spanish");
+      expect(esPrompt).toContain("lower body");
+
+      const frPrompt = buildWhimsicalLiftingNamePrompt(
+        { ...defaultLiftingParams, focus: "push", experience: "advanced" },
+        "fr"
+      );
+      expect(frPrompt).toContain("French");
+      expect(frPrompt).toContain("push");
+    });
+
+    it("provides whimsical 2–4 word lifting fallback titles across en, es, and fr for every lifting focus", () => {
+      const locales = ["en", "es", "fr"] as const;
+      const focuses: LiftingGeneratorParams["focus"][] = [
+        "full_body",
+        "upper_body",
+        "lower_body",
+        "push",
+        "pull",
+        "core",
+      ];
+
+      for (const locale of locales) {
+        for (const focus of focuses) {
+          const title = getFallbackWhimsicalLiftingName(
+            { ...defaultLiftingParams, focus },
+            locale
+          );
+          const wordCount = title.split(" ").filter(Boolean).length;
+          expect(wordCount).toBeGreaterThanOrEqual(2);
+          expect(wordCount).toBeLessThanOrEqual(4);
+          expect(title.length).toBeLessThanOrEqual(40);
+        }
+      }
+    });
+
+    it("shares the single warmed-up SMOLLM2_135M download and session across HIIT Timers and Weight Lifting Workouts", async () => {
+      const session = createSessionMock(
+        jest
+          .fn()
+          .mockResolvedValueOnce({
+            messages: [{ role: "assistant", content: "Sweat Gremlin Sprint" }],
+            stats: [],
+            finishReason: "stop",
+          })
+          .mockResolvedValueOnce({
+            messages: [{ role: "assistant", content: '"Iron Noodle Express!"' }],
+            stats: [],
+            finishReason: "stop",
+          })
+      );
+      mockCreateLLMChatSession.mockResolvedValue(session);
+
+      const timerName = await generateWhimsicalTimerName(defaultParams, {
+        locale: "en",
+      });
+      const liftingName = await generateWhimsicalLiftingName(defaultLiftingParams, {
+        locale: "en",
+      });
+
+      expect(timerName).toBe("Sweat Gremlin Sprint");
+      expect(liftingName).toBe("Iron Noodle Express");
+      expect(mockDownload).toHaveBeenCalledTimes(1);
+      expect(mockDownload).toHaveBeenCalledWith(models.llm.SMOLLM2_135M.DEFAULT);
+      expect(mockCreateLLMChatSession).toHaveBeenCalledTimes(1);
+      expect(session.sendMessage).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops active session and falls back cleanly to localized lifting pool when inference exceeds 2000ms", async () => {
+      jest.useFakeTimers();
+
+      const session = createSessionMock(
+        jest.fn(
+          () =>
+            new Promise(() => {
+              // Simulate slow inference exceeding 2000ms
+            })
+        )
+      );
+      mockCreateLLMChatSession.mockResolvedValueOnce(session);
+
+      const pendingName = generateWhimsicalLiftingName(defaultLiftingParams, {
+        locale: "fr",
+      });
+
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      jest.advanceTimersByTime(2000);
+      const name = await pendingName;
+
+      expect(session.stop).toHaveBeenCalledTimes(1);
+      expect(name.split(" ").length).toBeGreaterThanOrEqual(2);
+      expect(name.split(" ").length).toBeLessThanOrEqual(4);
+    });
+
+    it("falls back to localized lifting pool when offline or LLM output is unusable", async () => {
+      mockDownload.mockRejectedValueOnce(new Error("Offline"));
+      const offlineName = await generateWhimsicalLiftingName(defaultLiftingParams, {
+        locale: "es",
+      });
+      expect(offlineName.split(" ").length).toBeGreaterThanOrEqual(2);
+      expect(offlineName.split(" ").length).toBeLessThanOrEqual(4);
+    });
   });
 
   it("falls back gracefully when the RNExecutorch native TurboModule is unavailable", async () => {

@@ -3,22 +3,27 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   ReactNode,
 } from "react";
+import { EquipmentType } from "../model/Exercise";
 import { WeightUnit } from "../utils/weightUnits";
 import {
   DEFAULT_USER_PREFERENCES,
   UserPreferences,
   getUserPreferences,
+  setSelectedEquipmentPreference,
   setWeightUnitPreference,
 } from "../services/preferencesService";
 
 export interface PreferencesContextValue {
   preferences: UserPreferences;
   weightUnit: WeightUnit;
+  selectedEquipment: EquipmentType[];
   isLoaded: boolean;
   setWeightUnit: (unit: WeightUnit) => Promise<void>;
+  setSelectedEquipment: (equipment: EquipmentType[]) => Promise<void>;
   refreshPreferences: () => Promise<void>;
 }
 
@@ -31,38 +36,87 @@ function usePreferencesState(enabled: boolean): PreferencesContextValue {
     DEFAULT_USER_PREFERENCES
   );
   const [isLoaded, setIsLoaded] = useState(false);
+  const isMountedRef = useRef(true);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const writeSeqRef = useRef(0);
 
   const refreshPreferences = useCallback(async () => {
     const loaded = await getUserPreferences();
-    setPreferences(loaded);
-    setIsLoaded(true);
+    if (isMountedRef.current) {
+      setPreferences(loaded);
+      setIsLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
-    if (!enabled) return;
+    isMountedRef.current = true;
+    if (!enabled) {
+      return () => {
+        isMountedRef.current = false;
+      };
+    }
     let active = true;
     void getUserPreferences().then((loaded) => {
-      if (active) {
+      if (active && isMountedRef.current && writeSeqRef.current === 0) {
         setPreferences(loaded);
         setIsLoaded(true);
       }
     });
     return () => {
       active = false;
+      isMountedRef.current = false;
     };
   }, [enabled]);
 
-  const setWeightUnit = useCallback(async (unit: WeightUnit) => {
-    setPreferences((prev) => ({ ...prev, weightUnit: unit }));
-    const saved = await setWeightUnitPreference(unit);
-    setPreferences(saved);
-  }, []);
+  const enqueueUpdate = useCallback(
+    (
+      optimisticUpdater: (prev: UserPreferences) => UserPreferences,
+      persistFn: () => Promise<UserPreferences>
+    ): Promise<void> => {
+      const seq = ++writeSeqRef.current;
+      setPreferences(optimisticUpdater);
+
+      const task = writeQueueRef.current.then(async () => {
+        const saved = await persistFn();
+        if (isMountedRef.current && seq === writeSeqRef.current) {
+          setPreferences(saved);
+        }
+      });
+
+      writeQueueRef.current = task.then(
+        () => undefined,
+        () => undefined
+      );
+      return task;
+    },
+    []
+  );
+
+  const setWeightUnit = useCallback(
+    (unit: WeightUnit) =>
+      enqueueUpdate(
+        (prev) => ({ ...prev, weightUnit: unit }),
+        () => setWeightUnitPreference(unit)
+      ),
+    [enqueueUpdate]
+  );
+
+  const setSelectedEquipment = useCallback(
+    (equipment: EquipmentType[]) =>
+      enqueueUpdate(
+        (prev) => ({ ...prev, selectedEquipment: [...equipment] }),
+        () => setSelectedEquipmentPreference(equipment)
+      ),
+    [enqueueUpdate]
+  );
 
   return {
     preferences,
     weightUnit: preferences.weightUnit,
+    selectedEquipment: preferences.selectedEquipment,
     isLoaded,
     setWeightUnit,
+    setSelectedEquipment,
     refreshPreferences,
   };
 }

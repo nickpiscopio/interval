@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,7 +21,7 @@ import {
   getLocalizedEquipmentName,
 } from "../constants/exerciseCatalog";
 import {
-  generateLiftingWorkout,
+  generateLiftingWorkoutWithWhimsicalName,
   getEligibleLiftingExercises,
   LiftingExperience,
   LiftingFocus,
@@ -57,17 +58,18 @@ const LENGTH_OPTIONS: Array<{ id: LiftingWorkoutLength; labelKey: string }> = [
   { id: "extended", labelKey: "generateLifting.lengthExtended" },
 ];
 
+const MIN_LOADING_DURATION_MS = 2000;
+
 export default function GenerateLiftingWorkoutScreen({
   navigation,
 }: RootStackScreenProps<"GenerateLiftingWorkout">) {
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
-  const { weightUnit } = usePreferences();
+  const { weightUnit, selectedEquipment, setSelectedEquipment } =
+    usePreferences();
+  const isMountedRef = useRef(true);
+  const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType[]>([
-    "bodyweight",
-    "dumbbells",
-  ]);
   const [focus, setFocus] = useState<LiftingFocus>("full_body");
   const [experience, setExperience] = useState<LiftingExperience>("beginner");
   const [workoutLength, setWorkoutLength] =
@@ -75,16 +77,33 @@ export default function GenerateLiftingWorkoutScreen({
   const [previewWorkout, setPreviewWorkout] = useState<LiftingWorkout | null>(
     null
   );
+  const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (minDelayTimerRef.current !== null) {
+        clearTimeout(minDelayTimerRef.current);
+        minDelayTimerRef.current = null;
+      }
+    };
+  }, []);
 
   function toggleEquipment(eq: EquipmentType) {
     Haptics.selectionAsync();
-    setSelectedEquipment((prev) =>
-      prev.includes(eq) ? prev.filter((item) => item !== eq) : [...prev, eq]
-    );
+    const next = selectedEquipment.includes(eq)
+      ? selectedEquipment.filter((item) => item !== eq)
+      : [...selectedEquipment, eq];
+    void setSelectedEquipment(next);
   }
 
-  function handleGenerate() {
+  async function handleGenerate() {
+    if (generating) {
+      return;
+    }
+
     const eligible = getEligibleLiftingExercises(selectedEquipment);
     if (eligible.length === 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -98,12 +117,28 @@ export default function GenerateLiftingWorkoutScreen({
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const workout = generateLiftingWorkout({
-      equipment: selectedEquipment,
-      focus,
-      experience,
-      workoutLength,
+    setGenerating(true);
+
+    const minDelayPromise = new Promise<void>((resolve) => {
+      minDelayTimerRef.current = setTimeout(() => {
+        minDelayTimerRef.current = null;
+        resolve();
+      }, MIN_LOADING_DURATION_MS);
     });
+
+    const [workout] = await Promise.all([
+      generateLiftingWorkoutWithWhimsicalName({
+        equipment: selectedEquipment,
+        focus,
+        experience,
+        workoutLength,
+      }),
+      minDelayPromise,
+    ]);
+
+    if (!isMountedRef.current) {
+      return;
+    }
 
     void logEvent("lifting_workout_generated", {
       focus,
@@ -113,6 +148,7 @@ export default function GenerateLiftingWorkoutScreen({
       exercise_count: workout.exercises.length,
     });
 
+    setGenerating(false);
     setPreviewWorkout(workout);
   }
 
@@ -161,6 +197,24 @@ export default function GenerateLiftingWorkoutScreen({
       return;
     }
     navigation.goBack();
+  }
+
+  if (generating) {
+    return (
+      <View
+        testID="generate-lifting-loading"
+        style={styles.loadingContainer}
+      >
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={Colors.accentDark} />
+        <Text style={styles.loadingTitle}>
+          {t("generateLifting.loadingTitle")}
+        </Text>
+        <Text style={styles.loadingSubtitle}>
+          {t("generateLifting.loadingSubtitle")}
+        </Text>
+      </View>
+    );
   }
 
   if (previewWorkout) {
@@ -784,5 +838,28 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: Colors.surface.screen,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  loadingTitle: {
+    fontSize: FontSize.xl,
+    lineHeight: FontSize.lineHeight.xl,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
+    textAlign: "center",
+  },
+  loadingSubtitle: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
+    textAlign: "center",
   },
 });
