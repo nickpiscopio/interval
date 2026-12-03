@@ -248,13 +248,216 @@ describe("liftingService persistence", () => {
     expect(updatedWorkout?.exercises[0].usedBand).toBe(true);
     expect(updatedWorkout?.exercises[0].bandColor).toBe("purple");
     expect(updatedWorkout?.exercises[0].sets).toEqual([
-      { id: "s1", reps: 10, weightLbs: 145 },
-      { id: "s2", reps: 9, weightLbs: 145 },
-      { id: "s3", reps: 8, weightLbs: 145 },
+      { id: "s1", reps: 10, weightLbs: 145, resistanceType: "weight" },
+      { id: "s2", reps: 9, weightLbs: 145, resistanceType: "weight" },
+      { id: "s3", reps: 8, weightLbs: 145, resistanceType: "weight" },
     ]);
 
     const reloaded = await getLiftingWorkoutById("lift_push");
     expect(reloaded?.lastPerformedAt).toBe(completedAt);
+  });
+
+  it("idempotently migrates legacy exercise-level band workouts and session logs on load", async () => {
+    const legacyWorkouts = [
+      {
+        id: "legacy_band_workout",
+        name: "Band & Weights",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_band_blue",
+            name: "Band Pull-Apart",
+            usedBand: true,
+            bandColor: "blue",
+            sets: [
+              { id: "s1", reps: 15, weightLbs: 0 },
+              { id: "s2", reps: 12, weightLbs: 25 },
+            ],
+          },
+          {
+            id: "ex_band_default_color",
+            name: "Band Face Pull",
+            usedBand: true,
+            sets: [{ id: "s3", reps: 20, weightLbs: 0 }],
+          },
+        ],
+      },
+    ];
+
+    const legacySessions = [
+      {
+        id: "legacy_sess_1",
+        workoutId: "legacy_band_workout",
+        workoutName: "Band & Weights",
+        completedAt: 1700005000000,
+        durationSeconds: 900,
+        totalVolumeLbs: 300,
+        exercises: [
+          {
+            id: "ex_band_blue",
+            name: "Band Pull-Apart",
+            usedBand: true,
+            bandColor: "green",
+            sets: [
+              { id: "s1", reps: 15, weightLbs: 0, completed: true },
+              { id: "s2", reps: 12, weightLbs: 25, completed: true },
+            ],
+          },
+        ],
+      },
+    ];
+
+    await AsyncStorage.setItem(
+      LIFTING_WORKOUTS_STORAGE_KEY,
+      JSON.stringify(legacyWorkouts)
+    );
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(legacySessions)
+    );
+
+    const migratedWorkouts = await getLiftingWorkouts();
+    expect(migratedWorkouts[0].exercises[0].sets).toEqual([
+      {
+        id: "s1",
+        reps: 15,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "blue",
+      },
+      {
+        id: "s2",
+        reps: 12,
+        weightLbs: 25,
+        resistanceType: "weight",
+      },
+    ]);
+    expect(migratedWorkouts[0].exercises[1].sets).toEqual([
+      {
+        id: "s3",
+        reps: 20,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "red",
+      },
+    ]);
+
+    // Saving and loading again is idempotent
+    await saveLiftingWorkouts(migratedWorkouts);
+    const reloadedWorkouts = await getLiftingWorkouts();
+    expect(reloadedWorkouts).toEqual(migratedWorkouts);
+
+    const migratedSessions = await getLiftingSessions();
+    expect(migratedSessions[0].exercises[0].sets).toEqual([
+      {
+        id: "s1",
+        reps: 15,
+        weightLbs: 0,
+        completed: true,
+        resistanceType: "band",
+        bandColor: "green",
+      },
+      {
+        id: "s2",
+        reps: 12,
+        weightLbs: 25,
+        completed: true,
+        resistanceType: "weight",
+      },
+    ]);
+  });
+
+  it("persists mixed per-set weight and band colors across upsert and completeLiftingSession", async () => {
+    const workout = makeWorkout({
+      id: "lift_mixed",
+      name: "Mixed Resistance",
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Lat Pulldown",
+          sets: [
+            { id: "s1", reps: 10, weightLbs: 100, resistanceType: "weight" },
+            {
+              id: "s2",
+              reps: 12,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "yellow",
+            },
+            {
+              id: "s3",
+              reps: 12,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "purple",
+            },
+          ],
+        },
+      ],
+    });
+
+    await upsertLiftingWorkout(workout);
+    const loaded = await getLiftingWorkoutById("lift_mixed");
+    expect(loaded?.exercises[0].sets).toEqual([
+      { id: "s1", reps: 10, weightLbs: 100, resistanceType: "weight" },
+      {
+        id: "s2",
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "yellow",
+      },
+      {
+        id: "s3",
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "purple",
+      },
+    ]);
+
+    const { session, updatedWorkout } = await completeLiftingSession({
+      workoutId: "lift_mixed",
+      workoutName: "Mixed Resistance",
+      completedAt: 1700060000000,
+      durationSeconds: 1200,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Lat Pulldown",
+          sets: [
+            {
+              id: "s1",
+              reps: 10,
+              weightLbs: 110,
+              resistanceType: "weight",
+              completed: true,
+            },
+            {
+              id: "s2",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "black",
+              completed: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(session.totalVolumeLbs).toBe(1100);
+    expect(updatedWorkout?.exercises[0].sets).toEqual([
+      { id: "s1", reps: 10, weightLbs: 110, resistanceType: "weight" },
+      {
+        id: "s2",
+        reps: 15,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "black",
+      },
+    ]);
   });
 
   it("merges timers and lifting workouts respecting saved unified order and appending new items", async () => {

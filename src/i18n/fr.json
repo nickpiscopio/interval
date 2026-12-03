@@ -2187,6 +2187,9 @@
     "notesPlaceholder": "Consigne, prise, tempo ou réglage du siège...",
     "fitnessBandLabel": "Bande Élastique",
     "bandColorLabel": "Couleur de la Bande",
+    "switchToBand": "Passer la série %{set} en bande élastique",
+    "switchToWeight": "Passer la série %{set} en poids",
+    "selectBandColor": "Choisir la couleur de bande pour la série %{set}, actuelle %{color}",
     "bandColors": {
       "yellow": "Jaune",
       "red": "Rouge",

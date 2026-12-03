@@ -2187,6 +2187,9 @@
     "notesPlaceholder": "Cue, grip width, tempo, or seat height...",
     "fitnessBandLabel": "Fitness Band",
     "bandColorLabel": "Band Color",
+    "switchToBand": "Switch set %{set} to resistance band",
+    "switchToWeight": "Switch set %{set} to weight",
+    "selectBandColor": "Select band color for set %{set}, current %{color}",
     "bandColors": {
       "yellow": "Yellow",
       "red": "Red",
