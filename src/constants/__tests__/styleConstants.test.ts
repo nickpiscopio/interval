@@ -4,10 +4,12 @@ import FontSize from "../FontSize";
 import Layout from "../Layout";
 
 describe("Style Constants", () => {
-  it("exports valid theme colors", () => {
+  it("exports valid theme colors and resolves transparent token cleanly", () => {
     expect(Colors.light.text).toBeTruthy();
     expect(Colors.dark.text).toBeTruthy();
     expect(Colors.primary).toBeTruthy();
+    expect(Colors.transparent).toBe("transparent");
+    expect(Colors.background.button.image.transparent).toBe("transparent");
   });
 
   it("exports valid spacing tokens", () => {
@@ -32,12 +34,13 @@ describe("Style Constants", () => {
     expect(Spacing.reorderSpring.overshootClamping).toBe(true);
   });
 
-  it("exports valid font sizes and line heights", () => {
+  it("exports valid font sizes and line heights including 14px primary button title", () => {
     expect(FontSize.xs).toBeGreaterThan(0);
-    expect(FontSize.sm).toBeGreaterThan(0);
+    expect(FontSize.sm).toBe(14);
     expect(FontSize.md).toBeGreaterThan(0);
     expect(FontSize.lg).toBeGreaterThan(0);
     expect(FontSize.lineHeight.md).toBeGreaterThan(FontSize.md);
+    expect(FontSize.button.title).toBe(FontSize.sm);
   });
 
   it("exports valid layout dimensions", () => {
