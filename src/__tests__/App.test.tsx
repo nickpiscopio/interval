@@ -80,7 +80,7 @@ describe("App startup", () => {
     });
   });
 
-  it("hides the splash screen on root container onLayout once resources finish loading", async () => {
+  it("hides the splash screen directly via effect once resources finish loading without waiting for onLayout", async () => {
     mockUseCachedResources.mockReturnValue(false);
     const { queryByTestId, getByTestId, rerender } = render(<App />);
 
@@ -90,6 +90,8 @@ describe("App startup", () => {
     mockUseCachedResources.mockReturnValue(true);
     rerender(<App />);
 
+    expect(mockHideAsync).toHaveBeenCalledTimes(1);
+
     const rootView = getByTestId("app-root-view");
     await act(async () => {
       fireEvent(rootView, "layout", {
@@ -97,7 +99,7 @@ describe("App startup", () => {
       });
     });
 
-    expect(mockHideAsync).toHaveBeenCalledTimes(1);
+    expect(mockHideAsync).toHaveBeenCalledTimes(2);
   });
 
   it("retries SplashScreen.hideAsync when returning to active AppState after backgrounding during load", async () => {
@@ -121,23 +123,68 @@ describe("App startup", () => {
       });
       expect(mockHideAsync).not.toHaveBeenCalled();
 
-      // Resources finish loading while app is still in background (no onLayout fires)
-      mockUseCachedResources.mockReturnValue(true);
-      rerender(<App />);
+      // Returning active while still loading should not hide prematurely
+      act(() => {
+        appStateListener?.("active");
+      });
       expect(mockHideAsync).not.toHaveBeenCalled();
 
-      // User returns to foreground -> AppState becomes "active"
+      // Resources finish loading while app is backgrounded -> effect attempts hide immediately
+      act(() => {
+        appStateListener?.("background");
+      });
+      mockUseCachedResources.mockReturnValue(true);
+      rerender(<App />);
+      expect(mockHideAsync).toHaveBeenCalledTimes(1);
+
+      // User returns to foreground -> AppState becomes "active" and retries safely
+      // even though the earlier hideAsync call resolved (e.g., silent native no-op).
       await act(async () => {
         appStateListener?.("active");
       });
 
-      expect(mockHideAsync).toHaveBeenCalledTimes(1);
+      expect(mockHideAsync).toHaveBeenCalledTimes(2);
     } finally {
       addEventListenerSpy.mockRestore();
     }
   });
 
-  it("retries SplashScreen.hideAsync on active AppState if an earlier onLayout hide failed", async () => {
+  it("does not latch a hidden flag on silent native no-ops and retries on subsequent active transitions", async () => {
+    let appStateListener: ((state: AppStateStatus) => void) | null = null;
+    const addEventListenerSpy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockImplementation((type, listener) => {
+        if (type === "change") {
+          appStateListener = listener as (state: AppStateStatus) => void;
+        }
+        return { remove: jest.fn() };
+      });
+
+    try {
+      // Simulate iOS early-hide silent no-op: hideAsync resolves without error
+      mockHideAsync.mockResolvedValue(undefined);
+      const { getByTestId } = render(<App />);
+      expect(mockHideAsync).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        fireEvent(getByTestId("app-root-view"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 812 } },
+        });
+      });
+      expect(mockHideAsync).toHaveBeenCalledTimes(2);
+
+      // Returning to active state (e.g. after backgrounding or Android activity recreation)
+      // still calls hideAsync instead of being blocked by a latched ref.
+      await act(async () => {
+        appStateListener?.("active");
+      });
+      expect(mockHideAsync).toHaveBeenCalledTimes(3);
+    } finally {
+      addEventListenerSpy.mockRestore();
+    }
+  });
+
+  it("recovers from both rejected and synchronous native hideAsync errors on subsequent lifecycle events", async () => {
     let appStateListener: ((state: AppStateStatus) => void) | null = null;
     const addEventListenerSpy = jest
       .spyOn(AppState, "addEventListener")
@@ -151,30 +198,35 @@ describe("App startup", () => {
     try {
       mockHideAsync
         .mockRejectedValueOnce(new Error("native view not ready"))
+        .mockImplementationOnce(() => {
+          throw new Error("synchronous native module error");
+        })
         .mockResolvedValueOnce(true);
 
       const { getByTestId } = render(<App />);
+      expect(mockHideAsync).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         fireEvent(getByTestId("app-root-view"), "layout", {
           nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 812 } },
         });
       });
-      expect(mockHideAsync).toHaveBeenCalledTimes(1);
+      expect(mockHideAsync).toHaveBeenCalledTimes(2);
 
       await act(async () => {
         appStateListener?.("active");
       });
-      expect(mockHideAsync).toHaveBeenCalledTimes(2);
+      expect(mockHideAsync).toHaveBeenCalledTimes(3);
     } finally {
       addEventListenerSpy.mockRestore();
     }
   });
 
-  it("hides the splash screen via safety timeout fallback if onLayout never fires", async () => {
+  it("hides the splash screen via safety timeout fallback if resource loading stalls", async () => {
     jest.useFakeTimers();
+    mockUseCachedResources.mockReturnValue(false);
 
-    render(<App />);
+    const { unmount } = render(<App />);
     expect(mockHideAsync).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -182,5 +234,20 @@ describe("App startup", () => {
     });
 
     expect(mockHideAsync).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("cleans up the safety timeout on unmount without triggering hideAsync", async () => {
+    jest.useFakeTimers();
+    mockUseCachedResources.mockReturnValue(false);
+
+    const { unmount } = render(<App />);
+    unmount();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_SAFETY_TIMEOUT_MS);
+    });
+
+    expect(mockHideAsync).not.toHaveBeenCalled();
   });
 });

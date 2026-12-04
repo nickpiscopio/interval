@@ -10,7 +10,7 @@ import {
 
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
-import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
 
 export interface SelectableChipProps {
   label: string;
@@ -42,6 +42,7 @@ export function SelectableChip({
       testID={testID}
       disabled={disabled}
       activeOpacity={0.75}
+      hitSlop={COMPACT_CONTROL.chip.hitSlop}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -72,9 +73,9 @@ export function SelectableChip({
 const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
-    minHeight: TOUCH_TARGET.min,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
     borderRadius: RADIUS.full,
     borderWidth: 1.5,
     borderColor: Colors.borderInput,
