@@ -1,7 +1,10 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { GestureHandlerRootView, State } from "react-native-gesture-handler";
+import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import Spacing from "../../constants/Spacing";
 import CreateLiftingWorkoutScreen from "../CreateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -493,5 +496,76 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(saved[1].name).toBe("Upper B");
     expect(saved[1].lastPerformedAt).toBeUndefined();
     expect(saved[1].deloadState).toBeUndefined();
+  });
+
+  describe("ergonomics and long-press reorder", () => {
+    const twoExerciseWorkout: LiftingWorkout = {
+      id: "lift_reorder",
+      name: "Reorder Me",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_a",
+          name: "Squat",
+          sets: [{ id: "a1", reps: 5, weightLbs: 100, resistanceType: "weight" }],
+        },
+        {
+          id: "ex_b",
+          name: "Deadlift",
+          sets: [{ id: "b1", reps: 5, weightLbs: 200, resistanceType: "weight" }],
+        },
+      ],
+    };
+
+    it("trims bottom whitespace below the add buttons to Spacing.md above the docked footer", () => {
+      const { getByTestId } = renderScreen();
+      const content = StyleSheet.flatten(
+        getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
+      );
+      expect(content.paddingBottom).toBe(Spacing.md);
+    });
+
+    it("disables inner scrolling on multiline notes inputs so vertical drags scroll the screen", () => {
+      const { getByTestId } = renderScreen(twoExerciseWorkout);
+      expect(getByTestId("exercise-notes-input-0").props.scrollEnabled).toBe(false);
+    });
+
+    it("reorders exercise cards by long-pressing a card and persists the new order", async () => {
+      await saveLiftingWorkouts([twoExerciseWorkout]);
+      const { getByTestId, getByText, mockNavigation } = renderScreen(twoExerciseWorkout);
+
+      for (let i = 0; i < 2; i++) {
+        fireEvent(getByTestId(`reorderable-item-${i}`), "layout", {
+          nativeEvent: { layout: { x: 0, y: i * 300, width: 343, height: 290 } },
+        });
+      }
+
+      fireEvent(getByTestId("exercise-card-0"), "longPress");
+      act(() => {
+        fireGestureHandler(
+          getByGestureTestId("lifting-exercises-reorderable-list-pan"),
+          [
+            { state: State.BEGAN, translationY: 0 },
+            { state: State.ACTIVE, translationY: 0 },
+            { translationY: 320 },
+            { state: State.END, translationY: 320 },
+          ]
+        );
+      });
+
+      await waitFor(() =>
+        expect(getByTestId("exercise-name-input-0").props.value).toBe("Deadlift")
+      );
+      expect(getByTestId("exercise-name-input-1").props.value).toBe("Squat");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+      await waitFor(() => expect(getByText("Overwrite")).toBeTruthy());
+      fireEvent.press(getByText("Overwrite"));
+      await waitFor(() => expect(mockNavigation.popToTop).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
   });
 });

@@ -2229,6 +2229,7 @@
     "exercisesHeading": "Ejercicios",
     "addFromLibrary": "Añadir de la Biblioteca",
     "addCustomExercise": "Añadir Ejercicio Personalizado",
+    "reorderHint": "Mantén pulsado y arrastra para reordenar el ejercicio",
     "exerciseNameLabel": "Nombre del Ejercicio",
     "exerciseNamePlaceholder": "ej., Press de Banca con Barra",
     "removeExercise": "Eliminar Ejercicio",

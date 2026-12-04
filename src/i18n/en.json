@@ -2229,6 +2229,7 @@
     "exercisesHeading": "Exercises",
     "addFromLibrary": "Add from Exercise Library",
     "addCustomExercise": "Add Custom Exercise",
+    "reorderHint": "Long-press and drag to reorder exercise",
     "exerciseNameLabel": "Exercise Name",
     "exerciseNamePlaceholder": "e.g., Barbell Bench Press",
     "removeExercise": "Remove Exercise",

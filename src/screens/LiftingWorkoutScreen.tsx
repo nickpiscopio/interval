@@ -1205,6 +1205,7 @@ export default function LiftingWorkoutScreen({
                         placeholder={t("lifting.notesPlaceholder")}
                         placeholderTextColor={Colors.textScale.muted}
                         multiline
+                        scrollEnabled={false}
                         value={exercise.notes}
                         onChangeText={(text) =>
                           updateExercise(exIndex, (ex) => ({

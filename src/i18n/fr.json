@@ -2229,6 +2229,7 @@
     "exercisesHeading": "Exercices",
     "addFromLibrary": "Ajouter depuis la Bibliothèque",
     "addCustomExercise": "Ajouter un Exercice Personnalisé",
+    "reorderHint": "Appuyez longuement et faites glisser pour réorganiser l'exercice",
     "exerciseNameLabel": "Nom de l'Exercice",
     "exerciseNamePlaceholder": "ex., Développé Couché Barre",
     "removeExercise": "Supprimer l'Exercice",

@@ -191,6 +191,16 @@ describe("LiftingWorkoutScreen", () => {
     expect(queryByTestId("session-weight-input-0-0")).toBeNull();
   });
 
+  it("keeps the active session non-reorderable and lets vertical drags scroll over notes inputs", async () => {
+    await setWorkoutLayoutPreference("expanded");
+    const { getByTestId, queryByTestId } = renderScreen(makeSampleWorkout());
+
+    await waitFor(() => {
+      expect(getByTestId("session-notes-input-0").props.scrollEnabled).toBe(false);
+    });
+    expect(queryByTestId("reorderable-item-0")).toBeNull();
+  });
+
   it("opens all exercises expanded by default when workoutLayout preference is 'expanded'", async () => {
     await setWorkoutLayoutPreference("expanded");
     const workout = makeSampleWorkout();

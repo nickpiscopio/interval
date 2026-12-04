@@ -3,7 +3,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -48,6 +47,9 @@ import {
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
+import ReorderableList, {
+  ReorderableListRenderItemParams,
+} from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -61,7 +63,12 @@ import {
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
-import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, {
+  RADIUS,
+  REORDER_SPRING_CONFIG,
+  SHADOWS,
+  TOUCH_TARGET,
+} from "../constants/Spacing";
 
 interface DraftExercise {
   id: string;
@@ -339,65 +346,21 @@ export default function CreateLiftingWorkoutScreen({
     await persistWorkout(workoutToSave, "create");
   }
 
-  return (
-    <View style={styles.screen}>
-      <StatusBar style="dark" />
-
-      <ScreenHeader
-        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
-        onBack={() => navigation.goBack()}
-      />
-
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Workout Name Card */}
-          <View style={styles.card}>
-            <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
-            <TextInput
-              testID="lifting-workout-name-input"
-              accessibilityLabel={t("lifting.workoutNameLabel")}
-              style={styles.textInput}
-              placeholder={t("lifting.workoutNamePlaceholder")}
-              placeholderTextColor={Colors.textScale.muted}
-              value={workoutName}
-              onChangeText={setWorkoutName}
-              returnKeyType="done"
-            />
-          </View>
-
-          {/* Exercises Section Header */}
-          <Text style={styles.sectionHeading}>
-            {t("lifting.exercisesHeading")}
-          </Text>
-
-          {exercises.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons
-                name="barbell-outline"
-                size={36}
-                color={Colors.textScale.muted}
-              />
-              <Text style={styles.emptyHint}>
-                {t("lifting.emptyExercisesHint")}
-              </Text>
-            </View>
-          ) : (
-            exercises.map((exercise, exIndex) => (
-              <View
-                key={exercise.id}
-                testID={`exercise-card-${exIndex}`}
-                style={styles.card}
-              >
+  const renderExerciseCard = ({
+    item: exercise,
+    index: exIndex,
+    drag,
+  }: ReorderableListRenderItemParams<DraftExercise>) => (
+    <Pressable
+      testID={`exercise-card-${exIndex}`}
+      style={styles.card}
+      delayLongPress={250}
+      onLongPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        drag();
+      }}
+      accessibilityHint={t("lifting.reorderHint")}
+    >
                 <View style={styles.exerciseCardHeader}>
                   <View style={styles.flex}>
                     <Text style={styles.inputLabel}>
@@ -515,16 +478,54 @@ export default function CreateLiftingWorkoutScreen({
                     placeholder={t("lifting.notesPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
                     multiline
+                    scrollEnabled={false}
                     value={exercise.notes}
                     onChangeText={(text) =>
                       updateExercise(exIndex, (ex) => ({ ...ex, notes: text }))
                     }
                   />
                 </View>
-              </View>
-            ))
-          )}
+    </Pressable>
+  );
 
+  const listHeader = (
+    <>
+          {/* Workout Name Card */}
+          <View style={styles.card}>
+            <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
+            <TextInput
+              testID="lifting-workout-name-input"
+              accessibilityLabel={t("lifting.workoutNameLabel")}
+              style={styles.textInput}
+              placeholder={t("lifting.workoutNamePlaceholder")}
+              placeholderTextColor={Colors.textScale.muted}
+              value={workoutName}
+              onChangeText={setWorkoutName}
+              returnKeyType="done"
+            />
+          </View>
+
+          {/* Exercises Section Header */}
+          <Text style={styles.sectionHeading}>
+            {t("lifting.exercisesHeading")}
+          </Text>
+    </>
+  );
+
+  const listFooter = (
+    <>
+      {exercises.length === 0 && (
+            <View style={styles.emptyCard}>
+              <Ionicons
+                name="barbell-outline"
+                size={36}
+                color={Colors.textScale.muted}
+              />
+              <Text style={styles.emptyHint}>
+                {t("lifting.emptyExercisesHint")}
+              </Text>
+            </View>
+      )}
           {/* Add Exercise Action Buttons */}
           <View style={styles.addActionsContainer}>
             <TouchableOpacity
@@ -566,7 +567,35 @@ export default function CreateLiftingWorkoutScreen({
               </Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
+    </>
+  );
+
+  return (
+    <View style={styles.screen}>
+      <StatusBar style="dark" />
+
+      <ScreenHeader
+        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
+        onBack={() => navigation.goBack()}
+      />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ReorderableList
+          testID="lifting-exercises-reorderable-list"
+          data={exercises}
+          keyExtractor={(item) => item.id}
+          animationConfig={REORDER_SPRING_CONFIG}
+          activeScale={1.03}
+          onDragEnd={({ data }) => setExercises(data)}
+          renderItem={renderExerciseCard}
+          ListHeaderComponent={listHeader}
+          ListFooterComponent={listFooter}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
+        />
 
         {/* Bottom Save CTA */}
         <View
