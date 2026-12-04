@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { AppState } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -16,18 +16,24 @@ import { getLocale } from "./src/i18n";
 import { initAnalytics } from "./src/services/analyticsService";
 import {
   initCrashlytics,
+  logBreadcrumb,
   setTelemetryAttribute,
 } from "./src/services/crashlyticsService";
 import { warmupTimerNameModel } from "./src/services/timerNameService";
 
-export const SPLASH_SAFETY_TIMEOUT_MS = 5000;
+export const LLM_WARMUP_DELAY_MS = 1500;
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+type IdleCallbackHandle = number;
+type GlobalWithIdleCallback = typeof globalThis & {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number }
+  ) => IdleCallbackHandle;
+  cancelIdleCallback?: (handle: IdleCallbackHandle) => void;
+};
 
 export default function App() {
-  const isLoadingComplete = useCachedResources();
-  const isLoadingCompleteRef = useRef(isLoadingComplete);
-  isLoadingCompleteRef.current = isLoadingComplete;
+  useCachedResources();
 
   const hideSplash = useCallback(() => {
     try {
@@ -43,27 +49,62 @@ export default function App() {
   }, []);
 
   const handleRootLayout = useCallback(() => {
-    if (isLoadingCompleteRef.current) {
-      hideSplash();
-    }
+    logBreadcrumb("startup.root_layout");
+    hideSplash();
   }, [hideSplash]);
 
   useEffect(() => {
     void initAnalytics();
     void initCrashlytics();
     void setTelemetryAttribute("locale", getLocale());
-    void warmupTimerNameModel();
+    logBreadcrumb("startup.app_mounted");
   }, []);
 
   useEffect(() => {
-    if (isLoadingComplete) {
-      hideSplash();
+    let cancelled = false;
+    let idleHandle: IdleCallbackHandle | null = null;
+    let warmupTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleDelayedWarmup = () => {
+      if (cancelled) {
+        return;
+      }
+      warmupTimer = setTimeout(() => {
+        if (!cancelled) {
+          logBreadcrumb("startup.warmup_timer_name_model");
+          void warmupTimerNameModel();
+        }
+      }, LLM_WARMUP_DELAY_MS);
+    };
+
+    const globalWithIdle = globalThis as GlobalWithIdleCallback;
+    if (typeof globalWithIdle.requestIdleCallback === "function") {
+      idleHandle = globalWithIdle.requestIdleCallback(scheduleDelayedWarmup);
+    } else {
+      scheduleDelayedWarmup();
     }
-  }, [isLoadingComplete, hideSplash]);
+
+    return () => {
+      cancelled = true;
+      if (
+        idleHandle !== null &&
+        typeof globalWithIdle.cancelIdleCallback === "function"
+      ) {
+        globalWithIdle.cancelIdleCallback(idleHandle);
+      }
+      if (warmupTimer !== null) {
+        clearTimeout(warmupTimer);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    hideSplash();
+  }, [hideSplash]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active" && isLoadingCompleteRef.current) {
+      if (nextState === "active") {
         hideSplash();
       }
     });
@@ -73,40 +114,26 @@ export default function App() {
     };
   }, [hideSplash]);
 
-  useEffect(() => {
-    const safetyTimer = setTimeout(() => {
-      hideSplash();
-    }, SPLASH_SAFETY_TIMEOUT_MS);
-
-    return () => {
-      clearTimeout(safetyTimer);
-    };
-  }, [hideSplash]);
-
-  if (!isLoadingComplete) {
-    return null;
-  } else {
-    return (
-      <ErrorBoundary>
-        <GestureHandlerRootView
-          testID="app-root-view"
-          style={{ flex: 1 }}
-          onLayout={handleRootLayout}
-        >
-          <SafeAreaProvider>
-            <BottomSheetModalProvider>
-              <PreferencesProvider>
-                <AlertProvider>
-                  <AchievementAlertProvider>
-                    <Navigation />
-                    <StatusBar style="dark" />
-                  </AchievementAlertProvider>
-                </AlertProvider>
-              </PreferencesProvider>
-            </BottomSheetModalProvider>
-          </SafeAreaProvider>
-        </GestureHandlerRootView>
-      </ErrorBoundary>
-    );
-  }
+  return (
+    <ErrorBoundary>
+      <GestureHandlerRootView
+        testID="app-root-view"
+        style={{ flex: 1 }}
+        onLayout={handleRootLayout}
+      >
+        <SafeAreaProvider>
+          <BottomSheetModalProvider>
+            <PreferencesProvider>
+              <AlertProvider>
+                <AchievementAlertProvider>
+                  <Navigation />
+                  <StatusBar style="dark" />
+                </AchievementAlertProvider>
+              </AlertProvider>
+            </PreferencesProvider>
+          </BottomSheetModalProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
+  );
 }
