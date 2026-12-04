@@ -1,0 +1,132 @@
+import { LiftingExercise } from "../../model/LiftingWorkout";
+import {
+  appendEditableSet,
+  createDefaultEditableSet,
+  exerciseSetsToEditableSets,
+  toggleEditableSetBandColor,
+  toggleEditableSetResistanceType,
+  updateEditableSetField,
+} from "../liftingSetHelpers";
+
+describe("liftingSetHelpers", () => {
+  it("hydrates legacy single bandColor and multi-band bandColors consistently", () => {
+    const exercise: LiftingExercise = {
+      id: "ex_1",
+      name: "Band Pull-Apart",
+      usedBand: true,
+      bandColor: "orange",
+      sets: [
+        { id: "s1", reps: 15, weightLbs: 0 },
+        {
+          id: "s2",
+          reps: 12,
+          weightLbs: 0,
+          resistanceType: "band",
+          bandColor: "blue",
+        },
+        {
+          id: "s3",
+          reps: 10,
+          weightLbs: 0,
+          resistanceType: "band",
+          bandColors: ["purple", "yellow", "orange"],
+        },
+      ],
+    };
+
+    const editable = exerciseSetsToEditableSets(exercise, "lbs");
+    expect(editable[0]).toMatchObject({
+      id: "s1",
+      resistanceType: "band",
+      bandColors: ["orange"],
+      repsText: "15",
+      weightText: "",
+    });
+    expect(editable[1]).toMatchObject({
+      id: "s2",
+      resistanceType: "band",
+      bandColors: ["blue"],
+      repsText: "12",
+    });
+    expect(editable[2]).toMatchObject({
+      id: "s3",
+      resistanceType: "band",
+      bandColors: ["yellow", "orange", "purple"],
+      repsText: "10",
+    });
+  });
+
+  it("toggles distinct band colors on and off in light-to-heavy order while enforcing at least 1 selected color", () => {
+    const initial = [
+      {
+        ...createDefaultEditableSet(["red"]),
+        resistanceType: "band" as const,
+      },
+    ];
+
+    // Add orange -> ordered ["orange", "red"]
+    const withOrange = toggleEditableSetBandColor(initial, 0, "orange");
+    expect(withOrange[0].bandColors).toEqual(["orange", "red"]);
+
+    // Add black -> ordered ["orange", "red", "black"]
+    const withBlack = toggleEditableSetBandColor(withOrange, 0, "black");
+    expect(withBlack[0].bandColors).toEqual(["orange", "red", "black"]);
+
+    // Toggle red off -> ["orange", "black"]
+    const withoutRed = toggleEditableSetBandColor(withBlack, 0, "red");
+    expect(withoutRed[0].bandColors).toEqual(["orange", "black"]);
+
+    // Toggle black off -> ["orange"]
+    const onlyOrange = toggleEditableSetBandColor(withoutRed, 0, "black");
+    expect(onlyOrange[0].bandColors).toEqual(["orange"]);
+
+    // Attempt to toggle last remaining color off -> stays ["orange"]
+    const stillOrange = toggleEditableSetBandColor(onlyOrange, 0, "orange");
+    expect(stillOrange[0].bandColors).toEqual(["orange"]);
+  });
+
+  it("preserves both typed weight and selected bandColors independently when toggling modes back and forth", () => {
+    let sets = [createDefaultEditableSet(["red"])];
+    sets = updateEditableSetField(sets, 0, "weightText", "135");
+
+    // Weight -> Band: preserves weightText
+    sets = toggleEditableSetResistanceType(sets, 0);
+    expect(sets[0].resistanceType).toBe("band");
+    expect(sets[0].weightText).toBe("135");
+    expect(sets[0].bandColors).toEqual(["red"]);
+
+    // Select additional band colors in band mode
+    sets = toggleEditableSetBandColor(sets, 0, "yellow");
+    expect(sets[0].bandColors).toEqual(["yellow", "red"]);
+
+    // Band -> Weight: restores typed weight and keeps selected bandColors
+    sets = toggleEditableSetResistanceType(sets, 0);
+    expect(sets[0].resistanceType).toBe("weight");
+    expect(sets[0].weightText).toBe("135");
+    expect(sets[0].bandColors).toEqual(["yellow", "red"]);
+
+    // Weight -> Band again: previously selected bandColors are still intact
+    sets = toggleEditableSetResistanceType(sets, 0);
+    expect(sets[0].resistanceType).toBe("band");
+    expect(sets[0].bandColors).toEqual(["yellow", "red"]);
+    expect(sets[0].weightText).toBe("135");
+  });
+
+  it("inherits previous set resistance mode and bandColors when appending a new set", () => {
+    const sets = [
+      {
+        ...createDefaultEditableSet(["yellow", "orange"]),
+        resistanceType: "band" as const,
+        repsText: "15",
+      },
+    ];
+
+    const next = appendEditableSet(sets);
+    expect(next).toHaveLength(2);
+    expect(next[1].resistanceType).toBe("band");
+    expect(next[1].bandColors).toEqual(["yellow", "orange"]);
+    expect(next[1].repsText).toBe("15");
+    // Ensure array is cloned, not shared by reference
+    expect(next[1].bandColors).not.toBe(next[0].bandColors);
+  });
+});

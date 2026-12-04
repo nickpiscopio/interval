@@ -4,10 +4,10 @@ import { render, fireEvent } from "@testing-library/react-native";
 import { SelectableChip } from "../SelectableChip";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("SelectableChip Component", () => {
-  it("renders unselected pill chip with standard tokens, Poppins-Bold text, and accessibility state", () => {
+  it("renders unselected pill chip with compact tokens, >= 44px effective touch target via hitSlop, Poppins-Bold text, and accessibility state", () => {
     const onPress = jest.fn();
     const { getByRole, getByText } = render(
       <SelectableChip label="Weight Loss" selected={false} onPress={onPress} />
@@ -21,10 +21,17 @@ describe("SelectableChip Component", () => {
 
     const chipStyle = StyleSheet.flatten(chip.props.style);
     expect(chipStyle.borderRadius).toBe(RADIUS.full);
-    expect(chipStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(chipStyle.minHeight).toBe(36);
+    expect(chipStyle.paddingVertical).toBe(6);
+    expect(chipStyle.paddingHorizontal).toBe(14);
     expect(chipStyle.borderWidth).toBe(1.5);
     expect(chipStyle.backgroundColor).toBe(Colors.surface.card);
     expect(chipStyle.borderColor).toBe(Colors.borderInput);
+
+    expect(chip.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    const effectiveHeight =
+      chipStyle.minHeight + chip.props.hitSlop.top + chip.props.hitSlop.bottom;
+    expect(effectiveHeight).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     const label = getByText("Weight Loss");
     const labelStyle = StyleSheet.flatten(label.props.style);

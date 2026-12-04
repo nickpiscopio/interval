@@ -21,10 +21,18 @@ import {
   LiftingExercise,
   LiftingWorkout,
   generateLiftingId,
+  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
-import { upsertLiftingWorkout } from "../services/liftingService";
+import {
+  getLiftingWorkouts,
+  upsertLiftingWorkout,
+} from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import {
+  cloneLiftingWorkoutAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { toCanonicalLbs, WeightUnit } from "../utils/weightUnits";
@@ -36,7 +44,7 @@ import {
   parseRepsInput,
   parseWeightInput,
   removeEditableSet,
-  selectEditableSetBandColor,
+  toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
@@ -183,15 +191,34 @@ export default function CreateLiftingWorkoutScreen({
     }));
   }
 
-  function handleSelectSetBandColor(
+  function handleToggleSetBandColor(
     exIndex: number,
     setIndex: number,
     color: BandColor
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
+      sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
     }));
+  }
+
+  async function persistWorkout(
+    workoutToSave: LiftingWorkout,
+    mode: "create" | "edit"
+  ) {
+    await upsertLiftingWorkout(workoutToSave);
+    const totalSets = workoutToSave.exercises.reduce(
+      (sum, ex) => sum + ex.sets.length,
+      0
+    );
+    void logEvent("lifting_workout_created", {
+      mode,
+      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
+      exercise_count: workoutToSave.exercises.length,
+      total_sets: totalSets,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    navigation.popToTop();
   }
 
   async function handleSave() {
@@ -209,25 +236,28 @@ export default function CreateLiftingWorkoutScreen({
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
       .map((ex) => {
-        const sets = ex.sets.map((s) =>
-          s.resistanceType === "band"
-            ? {
-                id: s.id,
-                weightLbs: 0,
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "band" as const,
-                bandColor: s.bandColor,
-              }
-            : {
-                id: s.id,
-                weightLbs: toCanonicalLbs(
-                  parseWeightInput(s.weightText),
-                  weightUnit
-                ),
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "weight" as const,
-              }
-        );
+        const sets = ex.sets.map((s) => {
+          if (s.resistanceType === "band") {
+            const normalizedBands = normalizeBandColors(s.bandColors);
+            return {
+              id: s.id,
+              weightLbs: 0,
+              reps: parseRepsInput(s.repsText),
+              resistanceType: "band" as const,
+              bandColor: normalizedBands[0],
+              bandColors: normalizedBands,
+            };
+          }
+          return {
+            id: s.id,
+            weightLbs: toCanonicalLbs(
+              parseWeightInput(s.weightText),
+              weightUnit
+            ),
+            reps: parseRepsInput(s.repsText),
+            resistanceType: "weight" as const,
+          };
+        });
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -262,19 +292,51 @@ export default function CreateLiftingWorkoutScreen({
       exercises: validExercises,
     };
 
-    await upsertLiftingWorkout(workoutToSave);
-    const totalSets = validExercises.reduce(
-      (sum, ex) => sum + ex.sets.length,
-      0
+    const existingWorkouts = await getLiftingWorkouts();
+    const isExistingSaved = Boolean(
+      editWorkout && existingWorkouts.some((w) => w.id === editWorkout.id)
     );
-    void logEvent("lifting_workout_created", {
-      mode: isEditMode ? "edit" : "create",
-      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
-      exercise_count: validExercises.length,
-      total_sets: totalSets,
-    });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    navigation.goBack();
+
+    if (isExistingSaved && editWorkout) {
+      const originalName = editWorkout.name ?? "";
+      showAlert({
+        title: t("common.saveChangesTitle"),
+        message: t("lifting.saveOverwriteMessage", {
+          name: originalName || trimmedName,
+        }),
+        icon: "help",
+        showCloseButton: true,
+        cancelable: true,
+        buttons: [
+          {
+            text: t("common.overwrite"),
+            style: "default",
+            onPress: () => {
+              void persistWorkout(workoutToSave, "edit");
+            },
+          },
+          {
+            text: t("common.saveAsNew"),
+            style: "default",
+            onPress: () => {
+              const resolvedName = resolveSaveAsNewName(
+                trimmedName,
+                originalName,
+                existingWorkouts.map((w) => w.name),
+                t("createTimer.copySuffix")
+              );
+              const clonedWorkout = cloneLiftingWorkoutAsNew(workoutToSave, {
+                name: resolvedName,
+              });
+              void persistWorkout(clonedWorkout, "create");
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    await persistWorkout(workoutToSave, "create");
   }
 
   return (
@@ -373,12 +435,12 @@ export default function CreateLiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColIndex]}>
                     {t("lifting.setHeader")}
                   </Text>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
+                    {t("lifting.repsHeader")}
+                  </Text>
                   <View style={styles.setColMode} />
                   <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
-                  </Text>
-                  <Text style={[styles.setHeaderText, styles.setColReps]}>
-                    {t("lifting.repsHeader")}
                   </Text>
                   <View style={styles.setColAction} />
                 </View>
@@ -389,7 +451,7 @@ export default function CreateLiftingWorkoutScreen({
                     setNumber={setIndex + 1}
                     resistanceType={set.resistanceType}
                     weightText={set.weightText}
-                    bandColor={set.bandColor}
+                    bandColors={set.bandColors}
                     repsText={set.repsText}
                     weightUnit={weightUnit}
                     canRemove={exercise.sets.length > 1}
@@ -404,8 +466,8 @@ export default function CreateLiftingWorkoutScreen({
                         text
                       )
                     }
-                    onSelectBandColor={(color) =>
-                      handleSelectSetBandColor(exIndex, setIndex, color)
+                    onToggleBandColor={(color) =>
+                      handleToggleSetBandColor(exIndex, setIndex, color)
                     }
                     onChangeReps={(text) =>
                       handleUpdateSetField(

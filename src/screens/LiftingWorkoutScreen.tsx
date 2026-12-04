@@ -24,6 +24,7 @@ import {
   LiftingSessionLog,
   LiftingWorkout,
   LoggedLiftingExercise,
+  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { Badge } from "../model/Badge";
 import { getLocalizedBadge } from "../constants/badges";
@@ -65,7 +66,7 @@ import {
   parseRepsInput,
   parseWeightInput,
   removeEditableSet,
-  selectEditableSetBandColor,
+  toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
@@ -77,7 +78,6 @@ import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
   SET_ROW_COL_MODE_WIDTH,
-  SET_ROW_WEIGHT_OFFSET,
   SetResistanceRow,
 } from "../components/SetResistanceRow";
 import { t } from "../i18n";
@@ -120,13 +120,36 @@ function buildInitialExpandedMap(
   return map;
 }
 
+function formatBandColorsSummary(colors: BandColor[]): string {
+  const normalized = normalizeBandColors(colors);
+  if (normalized.length === 1) {
+    return t("lifting.bandSummary", {
+      color: t(`lifting.bandColors.${normalized[0]}`),
+    });
+  }
+  if (normalized.length === 2) {
+    return `${t(`lifting.bandColors.${normalized[0]}`)} + ${t(
+      `lifting.bandColors.${normalized[1]}`
+    )}`;
+  }
+  return t("lifting.bandsCountSummary", { count: normalized.length });
+}
+
+function areBandColorArraysEqual(a: BandColor[], b: BandColor[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 function formatCompactExerciseSummary(
   sets: EditableLiftingSet[],
   weightUnit: WeightUnit
 ): string {
   const parsed = sets.map((s) => ({
     resistanceType: s.resistanceType,
-    bandColor: s.bandColor,
+    bandColors: normalizeBandColors(s.bandColors),
     reps: parseRepsInput(s.repsText),
     weightLbs:
       s.resistanceType === "band"
@@ -162,12 +185,13 @@ function formatCompactExerciseSummary(
   }
 
   if (allBand && sameReps) {
-    const sameColor = parsed.every((s) => s.bandColor === parsed[0].bandColor);
-    if (sameColor) {
-      const colorName = t(`lifting.bandColors.${parsed[0].bandColor}`);
-      return `${count} × ${parsed[0].reps} • ${t("lifting.bandSummary", {
-        color: colorName,
-      })}`;
+    const sameBands = parsed.every((s) =>
+      areBandColorArraysEqual(s.bandColors, parsed[0].bandColors)
+    );
+    if (sameBands) {
+      return `${count} × ${parsed[0].reps} • ${formatBandColorsSummary(
+        parsed[0].bandColors
+      )}`;
     }
   }
 
@@ -195,18 +219,9 @@ function formatCompactExerciseSummary(
   const bandSets = parsed.filter((s) => s.resistanceType === "band");
   let bandPart: string | null = null;
   if (bandSets.length > 0) {
-    const uniqueColors: BandColor[] = [];
-    for (const s of bandSets) {
-      if (!uniqueColors.includes(s.bandColor)) {
-        uniqueColors.push(s.bandColor);
-      }
-    }
-    if (uniqueColors.length === 1) {
-      const colorName = t(`lifting.bandColors.${uniqueColors[0]}`);
-      bandPart = t("lifting.bandSummary", { color: colorName });
-    } else {
-      bandPart = t("lifting.bandsSummary");
-    }
+    const allColors = bandSets.flatMap((s) => s.bandColors);
+    const uniqueColors = normalizeBandColors(allColors);
+    bandPart = formatBandColorsSummary(uniqueColors);
   }
 
   if (weightPart && bandPart) {
@@ -362,14 +377,14 @@ export default function LiftingWorkoutScreen({
     }));
   }
 
-  function handleSelectSetBandColor(
+  function handleToggleSetBandColor(
     exIndex: number,
     setIndex: number,
     color: BandColor
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
+      sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
     }));
   }
 
@@ -415,25 +430,28 @@ export default function LiftingWorkoutScreen({
       ...workout,
       deloadState: activeDeloadState,
       exercises: exercises.map((ex) => {
-        const sets = ex.sets.map((s) =>
-          s.resistanceType === "band"
-            ? {
-                id: s.id,
-                reps: parseRepsInput(s.repsText),
-                weightLbs: 0,
-                resistanceType: "band" as const,
-                bandColor: s.bandColor,
-              }
-            : {
-                id: s.id,
-                reps: parseRepsInput(s.repsText),
-                weightLbs: toCanonicalLbs(
-                  parseWeightInput(s.weightText),
-                  weightUnit
-                ),
-                resistanceType: "weight" as const,
-              }
-        );
+        const sets = ex.sets.map((s) => {
+          if (s.resistanceType === "band") {
+            const normalizedBands = normalizeBandColors(s.bandColors);
+            return {
+              id: s.id,
+              reps: parseRepsInput(s.repsText),
+              weightLbs: 0,
+              resistanceType: "band" as const,
+              bandColor: normalizedBands[0],
+              bandColors: normalizedBands,
+            };
+          }
+          return {
+            id: s.id,
+            reps: parseRepsInput(s.repsText),
+            weightLbs: toCanonicalLbs(
+              parseWeightInput(s.weightText),
+              weightUnit
+            ),
+            resistanceType: "weight" as const,
+          };
+        });
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -549,12 +567,14 @@ export default function LiftingWorkoutScreen({
             loggedSetCount += 1;
           }
           if (s.resistanceType === "band") {
+            const normalizedBands = normalizeBandColors(s.bandColors);
             return {
               id: s.id,
               weightLbs: 0,
               reps,
               resistanceType: "band" as const,
-              bandColor: s.bandColor,
+              bandColor: normalizedBands[0],
+              bandColors: normalizedBands,
               completed,
             };
           }
@@ -599,6 +619,8 @@ export default function LiftingWorkoutScreen({
         const completionResult = await recordLiftingWorkoutCompletion({
           durationSeconds,
           completedAt,
+          routineId,
+          routineSlotId,
         });
         newlyUnlocked = completionResult.newlyUnlocked;
         setCurrentStreak(completionResult.stats.currentStreak);
@@ -1075,12 +1097,12 @@ export default function LiftingWorkoutScreen({
                       <Text style={[styles.setHeaderText, styles.setColIndex]}>
                         {t("lifting.setHeader")}
                       </Text>
+                      <Text style={[styles.setHeaderText, styles.setColReps]}>
+                        {t("lifting.repsHeader")}
+                      </Text>
                       <View style={styles.setColModeSpacer} />
                       <Text style={[styles.setHeaderText, styles.setColWeight]}>
                         {t("lifting.weightHeader", { unit: weightUnit })}
-                      </Text>
-                      <Text style={[styles.setHeaderText, styles.setColReps]}>
-                        {t("lifting.repsHeader")}
                       </Text>
                       <View style={styles.setColActionSpacer} />
                     </View>
@@ -1101,7 +1123,7 @@ export default function LiftingWorkoutScreen({
                             setNumber={setIndex + 1}
                             resistanceType={set.resistanceType}
                             weightText={set.weightText}
-                            bandColor={set.bandColor}
+                            bandColors={set.bandColors}
                             repsText={set.repsText}
                             weightUnit={weightUnit}
                             canRemove={exercise.sets.length > 1}
@@ -1116,8 +1138,8 @@ export default function LiftingWorkoutScreen({
                                 text
                               )
                             }
-                            onSelectBandColor={(color) =>
-                              handleSelectSetBandColor(exIndex, setIndex, color)
+                            onToggleBandColor={(color) =>
+                              handleToggleSetBandColor(exIndex, setIndex, color)
                             }
                             onChangeReps={(text) =>
                               handleUpdateSetField(
@@ -1394,7 +1416,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
-    marginLeft: SET_ROW_WEIGHT_OFFSET,
+    textAlign: "right",
+    marginRight: SET_ROW_COL_ACTION_WIDTH + Spacing.xs,
     marginTop: -Spacing.xs,
     marginBottom: Spacing.xs,
   },

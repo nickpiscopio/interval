@@ -12,7 +12,11 @@ import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
 import { saveLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
+import { getUserStats } from "../../services/badgeService";
+import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
+import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
+import { SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
   id: "timer_1",
@@ -342,5 +346,102 @@ describe("CreateRoutineScreen", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("does not toggle inner card floating shadow during drag so it never fights outer animated shadow interpolation", async () => {
+    const existing: Routine = {
+      id: "r_drag",
+      name: "Drag Test Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+    await upsertRoutine(existing);
+
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: { routine: existing } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-slot_a")).toBeTruthy();
+    });
+
+    // Activate drag on first slot
+    fireEvent(getByTestId("drag-handle-slot-slot_a"), "pressIn");
+
+    // Outer ReorderableRow owns the animated floating shadow
+    const outerRowStyle = StyleSheet.flatten(
+      getByTestId("reorderable-item-0").props.style
+    );
+    expect(outerRowStyle.elevation).toBe(SHADOWS.floating.elevation);
+    expect(outerRowStyle.shadowOpacity).toBe(SHADOWS.floating.shadowOpacity);
+
+    // Inner slot card must keep resting SHADOWS.card (not SHADOWS.floating)
+    const innerCardStyle = StyleSheet.flatten(
+      getByTestId("routine-slot-row-slot_a").props.style
+    );
+    expect(innerCardStyle.elevation).toBe(SHADOWS.card.elevation);
+    expect(innerCardStyle.shadowOpacity).toBe(SHADOWS.card.shadowOpacity);
+  });
+
+  it("unlocks Routine Architect via Instant Achievement Alert when creating a new Routine, and does not re-increment when editing", async () => {
+    resetAchievementAlertState();
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, findByTestId, findByText } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <AchievementAlertProvider>
+            <CreateRoutineScreen
+              navigation={mockNav}
+              route={{ key: "CreateRoutine", name: "CreateRoutine", params: undefined } as any}
+            />
+          </AchievementAlertProvider>
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    fireEvent.changeText(getByTestId("input-routine-name"), "First Routine");
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(await findByTestId("pick-lifting-lift_1"));
+    fireEvent.press(getByTestId("primary-button-surface"));
+
+    await waitFor(() => {
+      expect(mockNav.goBack).toHaveBeenCalled();
+    });
+
+    // Instant Achievement Alert surfaces Routine Architect
+    expect(await findByTestId("instant-achievement-overlay")).toBeTruthy();
+    expect(await findByText("Routine Architect")).toBeTruthy();
+
+    const statsAfterCreate = await getUserStats();
+    expect(statsAfterCreate.totalRoutinesCreated).toBe(1);
+    expect(statsAfterCreate.unlockedBadgeIds).toContain("routine_architect");
+
+    // Editing the saved Routine must NOT increment totalRoutinesCreated
+    const [savedRoutine] = await getRoutines();
+    const editNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId: getEditByTestId } = renderScreen({
+      navigation: editNav,
+      route: { params: { routine: savedRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getEditByTestId("btn-delete-routine")).toBeTruthy();
+    });
+    fireEvent.changeText(getEditByTestId("input-routine-name"), "Renamed Routine");
+    fireEvent.press(getEditByTestId("primary-button-surface"));
+
+    await waitFor(() => {
+      expect(editNav.goBack).toHaveBeenCalled();
+    });
+
+    const statsAfterEdit = await getUserStats();
+    expect(statsAfterEdit.totalRoutinesCreated).toBe(1);
+    resetAchievementAlertState();
   });
 });

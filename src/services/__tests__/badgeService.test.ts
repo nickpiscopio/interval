@@ -6,12 +6,16 @@ import {
   recordWorkoutCompletion,
   recordLiftingWorkoutCompletion,
   recordDeloadRecovery,
+  recordRoutineCreated,
   recordShare,
   recordExerciseSearch,
   recordExerciseInspection,
   DEFAULT_USER_STATS,
 } from "../badgeService";
+import { saveRoutines } from "../routineService";
+import { subscribeBadgeUnlocks, setWorkoutSessionActive } from "../achievementAlertBus";
 import { BADGE_CATALOG } from "../../constants/badges";
+import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 
 describe("badgeService", () => {
@@ -762,6 +766,307 @@ describe("badgeService", () => {
       const r11 = await recordDeloadRecovery();
       expect(r11.stats.totalDeloadRecoveries).toBe(11);
       expect(r11.newlyUnlocked).toEqual([]);
+    });
+  });
+
+  describe("Routine Achievements", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+      setWorkoutSessionActive(false);
+    });
+
+    it("unlocks Routine Architect on first Routine creation, persists totalRoutinesCreated, and emits via Instant Achievement Alert", async () => {
+      const received: string[] = [];
+      const unsub = subscribeBadgeUnlocks((badges) => {
+        received.push(...badges.map((b) => b.id));
+      });
+
+      const first = await recordRoutineCreated();
+      expect(first.stats.totalRoutinesCreated).toBe(1);
+      expect(first.newlyUnlocked.map((b) => b.id)).toEqual(["routine_architect"]);
+      expect(received).toEqual(["routine_architect"]);
+
+      const second = await recordRoutineCreated();
+      expect(second.stats.totalRoutinesCreated).toBe(2);
+      expect(second.newlyUnlocked).toEqual([]);
+      expect(received).toEqual(["routine_architect"]);
+
+      unsub();
+    });
+
+    it("tracks unique routineSlotIds for duplicate workouts in a Routine and unlocks Full Circle when every slot is completed across HIIT and Lifting", async () => {
+      const hybridRoutine: Routine = {
+        id: "rt_hybrid",
+        name: "Hybrid Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "timer", workoutId: mockTimer.id },
+          { slotId: "slot_2", workoutType: "lifting", workoutId: "lift_1" },
+          // Duplicate workoutId with a distinct slotId
+          { slotId: "slot_3", workoutType: "timer", workoutId: mockTimer.id },
+        ],
+      };
+      await saveRoutines([hybridRoutine]);
+
+      // Complete slot_1 (HIIT)
+      const c1 = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_hybrid", routineSlotId: "slot_1" },
+      });
+      expect(c1.stats.routineCycleProgress?.rt_hybrid).toEqual(["slot_1"]);
+      expect(c1.stats.totalRoutineCyclesCompleted).toBe(0);
+      expect(c1.newlyUnlocked.some((b) => b.id === "routine_full_circle")).toBe(false);
+
+      // Repeating slot_1 must NOT count as completing slot_3 even though workoutId is identical
+      const c1Repeat = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_hybrid", routineSlotId: "slot_1" },
+      });
+      expect(c1Repeat.stats.routineCycleProgress?.rt_hybrid).toEqual(["slot_1"]);
+      expect(c1Repeat.stats.totalRoutineCyclesCompleted).toBe(0);
+
+      // Complete slot_2 (Weight Lifting)
+      const c2 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 1800,
+        routineId: "rt_hybrid",
+        routineSlotId: "slot_2",
+      });
+      expect(c2.stats.routineCycleProgress?.rt_hybrid).toEqual(["slot_1", "slot_2"]);
+      expect(c2.stats.totalRoutineCyclesCompleted).toBe(0);
+      expect(c2.newlyUnlocked.some((b) => b.id === "routine_full_circle")).toBe(false);
+
+      // Complete slot_3 (duplicate HIIT workout, distinct slotId) -> completes 1 full cycle!
+      const c3 = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_hybrid", routineSlotId: "slot_3" },
+      });
+      expect(c3.stats.routineCycleProgress?.rt_hybrid).toEqual([]);
+      expect(c3.stats.routineCyclesCompletedById?.rt_hybrid).toBe(1);
+      expect(c3.stats.totalRoutineCyclesCompleted).toBe(1);
+      expect(c3.newlyUnlocked.some((b) => b.id === "routine_full_circle")).toBe(true);
+    });
+
+    it("prunes deleted slots from in-progress Routine cycle tracking when slots are removed", async () => {
+      const initialRoutine: Routine = {
+        id: "rt_prune",
+        name: "Prunable Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "s_keep_1", workoutType: "timer", workoutId: mockTimer.id },
+          { slotId: "s_deleted", workoutType: "lifting", workoutId: "lift_1" },
+          { slotId: "s_keep_2", workoutType: "lifting", workoutId: "lift_2" },
+        ],
+      };
+      await saveRoutines([initialRoutine]);
+
+      // Complete s_keep_1 and s_deleted
+      await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_prune", routineSlotId: "s_keep_1" },
+      });
+      const afterTwo = await recordLiftingWorkoutCompletion({
+        durationSeconds: 900,
+        routineId: "rt_prune",
+        routineSlotId: "s_deleted",
+      });
+      expect(afterTwo.stats.routineCycleProgress?.rt_prune).toEqual(["s_keep_1", "s_deleted"]);
+
+      // User edits the Routine: deletes s_deleted and adds s_new
+      const editedRoutine: Routine = {
+        ...initialRoutine,
+        slots: [
+          { slotId: "s_keep_1", workoutType: "timer", workoutId: mockTimer.id },
+          { slotId: "s_keep_2", workoutType: "lifting", workoutId: "lift_2" },
+          { slotId: "s_new", workoutType: "timer", workoutId: mockTimer.id },
+        ],
+      };
+      await saveRoutines([editedRoutine]);
+
+      // Completing s_keep_2 must prune s_deleted and NOT complete the cycle yet (s_new still remaining)
+      const afterEdit = await recordLiftingWorkoutCompletion({
+        durationSeconds: 900,
+        routineId: "rt_prune",
+        routineSlotId: "s_keep_2",
+      });
+      expect(afterEdit.stats.routineCycleProgress?.rt_prune).toEqual(["s_keep_1", "s_keep_2"]);
+      expect(afterEdit.stats.totalRoutineCyclesCompleted).toBe(0);
+
+      // Completing s_new now finishes the cycle cleanly
+      const finished = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_prune", routineSlotId: "s_new" },
+      });
+      expect(finished.stats.routineCycleProgress?.rt_prune).toEqual([]);
+      expect(finished.stats.routineCyclesCompletedById?.rt_prune).toBe(1);
+      expect(finished.stats.totalRoutineCyclesCompleted).toBe(1);
+      expect(finished.newlyUnlocked.some((b) => b.id === "routine_full_circle")).toBe(true);
+    });
+
+    it("unlocks Same-Routine Mastery at 5, 10, 25, and 50 full cycles of the same Routine (not summed across different Routines)", async () => {
+      const routineA: Routine = {
+        id: "rt_A",
+        name: "Routine A",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [{ slotId: "a_1", workoutType: "lifting", workoutId: "lift_1" }],
+      };
+      const routineB: Routine = {
+        id: "rt_B",
+        name: "Routine B",
+        createdAt: 2000,
+        headIndex: 0,
+        slots: [{ slotId: "b_1", workoutType: "timer", workoutId: mockTimer.id }],
+      };
+      await saveRoutines([routineA, routineB]);
+
+      // Seed 3 cycles on A and 3 cycles on B (total 6 cycles, max same-routine = 3)
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        routineCyclesCompletedById: { rt_A: 3, rt_B: 3 },
+        totalRoutineCyclesCompleted: 6,
+        unlockedBadgeIds: ["routine_full_circle"],
+      });
+
+      // 4th cycle on A -> still below 5 on the same Routine
+      const fourthA = await recordLiftingWorkoutCompletion({
+        durationSeconds: 900,
+        routineId: "rt_A",
+        routineSlotId: "a_1",
+      });
+      expect(fourthA.stats.routineCyclesCompletedById?.rt_A).toBe(4);
+      expect(fourthA.stats.totalRoutineCyclesCompleted).toBe(7);
+      expect(fourthA.newlyUnlocked.some((b) => b.id === "routine_mastery_5")).toBe(false);
+
+      // 5th cycle on A -> unlocks routine_mastery_5
+      const fifthA = await recordLiftingWorkoutCompletion({
+        durationSeconds: 900,
+        routineId: "rt_A",
+        routineSlotId: "a_1",
+      });
+      expect(fifthA.stats.routineCyclesCompletedById?.rt_A).toBe(5);
+      expect(fifthA.newlyUnlocked.some((b) => b.id === "routine_mastery_5")).toBe(true);
+
+      // Test remaining tiers: 10, 25, 50
+      const tiers: { count: number; badgeId: string }[] = [
+        { count: 10, badgeId: "routine_mastery_10" },
+        { count: 25, badgeId: "routine_mastery_25" },
+        { count: 50, badgeId: "routine_mastery_50" },
+      ];
+
+      for (const { count, badgeId } of tiers) {
+        const current = await getUserStats();
+        await saveUserStats({
+          ...current,
+          routineCyclesCompletedById: {
+            ...current.routineCyclesCompletedById,
+            rt_A: count - 1,
+          },
+          totalRoutineCyclesCompleted: count - 1,
+        });
+
+        const unlocked = await recordLiftingWorkoutCompletion({
+          durationSeconds: 900,
+          routineId: "rt_A",
+          routineSlotId: "a_1",
+        });
+        expect(unlocked.stats.routineCyclesCompletedById?.rt_A).toBe(count);
+        expect(unlocked.newlyUnlocked.some((b) => b.id === badgeId)).toBe(true);
+
+        // Next cycle does not re-unlock
+        const repeat = await recordLiftingWorkoutCompletion({
+          durationSeconds: 900,
+          routineId: "rt_A",
+          routineSlotId: "a_1",
+        });
+        expect(repeat.newlyUnlocked.some((b) => b.id === badgeId)).toBe(false);
+      }
+    });
+
+    it("tracks consecutive Sun-Sat calendar weeks for Routine Consistency (2, 4, 8 weeks) including Sat->Sun rollover, same-week dedupe, year boundary, and gap reset", async () => {
+      jest.useFakeTimers();
+
+      const routine: Routine = {
+        id: "rt_weekly",
+        name: "Weekly Plan",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "w_1", workoutType: "timer", workoutId: mockTimer.id },
+          { slotId: "w_2", workoutType: "lifting", workoutId: "lift_1" },
+        ],
+      };
+      await saveRoutines([routine]);
+
+      // Week 1: Saturday Dec 27, 2025 (Sun-Sat week starting 2025-12-21)
+      jest.setSystemTime(new Date(2025, 11, 27, 10, 0, 0));
+      const w1 = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_weekly", routineSlotId: "w_1" },
+      });
+      expect(w1.stats.lastRoutineWorkoutWeekStart).toBe("2025-12-21");
+      expect(w1.stats.consecutiveRoutineWeeks).toBe(1);
+
+      // Week 2: Sunday Dec 28, 2025 (adjacent day, crosses Sat->Sun boundary into week 2025-12-28!)
+      jest.setSystemTime(new Date(2025, 11, 28, 10, 0, 0));
+      const w2 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 1200,
+        routineId: "rt_weekly",
+        routineSlotId: "w_2",
+      });
+      expect(w2.stats.lastRoutineWorkoutWeekStart).toBe("2025-12-28");
+      expect(w2.stats.consecutiveRoutineWeeks).toBe(2);
+      expect(w2.newlyUnlocked.some((b) => b.id === "routine_consistency_2")).toBe(true);
+
+      // Same week (Wednesday Dec 31, 2025): still week 2025-12-28 -> does NOT increment
+      jest.setSystemTime(new Date(2025, 11, 31, 10, 0, 0));
+      const w2Same = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_weekly", routineSlotId: "w_1" },
+      });
+      expect(w2Same.stats.consecutiveRoutineWeeks).toBe(2);
+
+      // Week 3: Monday Jan 5, 2026 (crosses year boundary into week 2026-01-04)
+      jest.setSystemTime(new Date(2026, 0, 5, 10, 0, 0));
+      const w3 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 1200,
+        routineId: "rt_weekly",
+        routineSlotId: "w_2",
+      });
+      expect(w3.stats.lastRoutineWorkoutWeekStart).toBe("2026-01-04");
+      expect(w3.stats.consecutiveRoutineWeeks).toBe(3);
+
+      // Week 4: Friday Jan 16, 2026 (week 2026-01-11) -> unlocks routine_consistency_4
+      jest.setSystemTime(new Date(2026, 0, 16, 10, 0, 0));
+      const w4 = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_weekly", routineSlotId: "w_1" },
+      });
+      expect(w4.stats.lastRoutineWorkoutWeekStart).toBe("2026-01-11");
+      expect(w4.stats.consecutiveRoutineWeeks).toBe(4);
+      expect(w4.stats.longestRoutineWeeks).toBe(4);
+      expect(w4.newlyUnlocked.some((b) => b.id === "routine_consistency_4")).toBe(true);
+
+      // Weeks 5, 6, 7, 8 -> unlocks routine_consistency_8
+      const nextWeeks = [
+        new Date(2026, 0, 19, 10, 0, 0), // 2026-01-18 (5)
+        new Date(2026, 0, 26, 10, 0, 0), // 2026-01-25 (6)
+        new Date(2026, 1, 2, 10, 0, 0),  // 2026-02-01 (7)
+        new Date(2026, 1, 9, 10, 0, 0),  // 2026-02-08 (8)
+      ];
+      let lastRes = w4;
+      for (const date of nextWeeks) {
+        jest.setSystemTime(date);
+        lastRes = await recordLiftingWorkoutCompletion({
+          durationSeconds: 1200,
+          routineId: "rt_weekly",
+          routineSlotId: "w_2",
+        });
+      }
+      expect(lastRes.stats.consecutiveRoutineWeeks).toBe(8);
+      expect(lastRes.stats.longestRoutineWeeks).toBe(8);
+      expect(lastRes.newlyUnlocked.some((b) => b.id === "routine_consistency_8")).toBe(true);
+
+      // Skip a week (skip 2026-02-15, train on 2026-02-23 -> week 2026-02-22): resets to 1, preserves longestRoutineWeeks = 8
+      jest.setSystemTime(new Date(2026, 1, 23, 10, 0, 0));
+      const afterGap = await recordWorkoutCompletion(mockTimer, 300, {
+        routineContext: { routineId: "rt_weekly", routineSlotId: "w_1" },
+      });
+      expect(afterGap.stats.consecutiveRoutineWeeks).toBe(1);
+      expect(afterGap.stats.longestRoutineWeeks).toBe(8);
     });
   });
 });

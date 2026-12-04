@@ -8,7 +8,7 @@ import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
 import Colors from "../../constants/Colors";
-import { RADIUS } from "../../constants/Spacing";
+import { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
@@ -53,14 +53,38 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-empty")).toBeTruthy();
     expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
 
-    // Primary CTAs are rendered with the shared PrimaryButton component
+    // Primary CTAs are rendered with compact non-full-width PrimaryButton sizing + hitSlop
     const startLiftingBtn = getByTestId("btn-empty-start-lifting");
-    expect(within(startLiftingBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    const startLiftingSurface = within(startLiftingBtn).getByTestId("primary-button-surface");
+    const startLiftingStyle = StyleSheet.flatten(startLiftingSurface.props.style);
+    expect(startLiftingStyle.minHeight).toBe(COMPACT_CONTROL.button.minHeight);
+    expect(startLiftingBtn.props.hitSlop).toEqual(COMPACT_CONTROL.button.hitSlop);
+    expect(
+      startLiftingStyle.minHeight +
+        startLiftingBtn.props.hitSlop.top +
+        startLiftingBtn.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
     fireEvent.press(startLiftingBtn);
     expect(onStartLiftingWorkout).toHaveBeenCalledTimes(1);
 
     const logWeightBtn = getByTestId("btn-empty-log-body-weight");
-    expect(within(logWeightBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    const logWeightSurface = within(logWeightBtn).getByTestId("primary-button-surface");
+    const logWeightStyle = StyleSheet.flatten(logWeightSurface.props.style);
+    expect(logWeightStyle.minHeight).toBe(COMPACT_CONTROL.button.minHeight);
+    expect(logWeightBtn.props.hitSlop).toEqual(COMPACT_CONTROL.button.hitSlop);
+
+    const inlineLogBtn = getByTestId("btn-open-log-weight");
+    const inlineLogStyle = StyleSheet.flatten(inlineLogBtn.props.style);
+    expect(inlineLogStyle.minHeight).toBe(COMPACT_CONTROL.chip.minHeight);
+    expect(inlineLogStyle.paddingVertical).toBe(COMPACT_CONTROL.chip.paddingVertical);
+    expect(inlineLogStyle.paddingHorizontal).toBe(COMPACT_CONTROL.chip.paddingHorizontal);
+    expect(inlineLogBtn.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    expect(
+      inlineLogStyle.minHeight +
+        inlineLogBtn.props.hitSlop.top +
+        inlineLogBtn.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
     fireEvent.press(logWeightBtn);
     expect(getByTestId("body-weight-modal")).toBeTruthy();
     expect(

@@ -24,7 +24,10 @@
     "play": "Reproducir",
     "add": "Añadir",
     "roundSingular": "%{count} ronda",
-    "roundPlural": "%{count} rondas"
+    "roundPlural": "%{count} rondas",
+    "saveChangesTitle": "¿Guardar Cambios?",
+    "overwrite": "Sobrescribir",
+    "saveAsNew": "Guardar como Nuevo"
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
@@ -106,7 +109,8 @@
     "validationIntervalRequired": "Por favor añade al menos un intervalo.",
     "validationDurationRequired": "Todos los intervalos deben tener una duración mayor a 0.",
     "timerNameLabel": "Nombre",
-    "saveError": "Error al guardar el temporizador. Inténtalo de nuevo."
+    "saveError": "Error al guardar el temporizador. Inténtalo de nuevo.",
+    "saveOverwriteMessage": "¿Deseas sobrescribir \"%{name}\" o guardar tus cambios como un nuevo Temporizador?"
   },
   "generateTimer": {
     "title": "Generador de Rutinas",
@@ -2124,6 +2128,51 @@
       "name": "Fénix del Hierro",
       "tagline": "¡Renace más fuerte cada vez!",
       "description": "Completaste 10 recuperaciones de descarga. ¡Verdadero dominio del levantamiento sostenible!"
+    },
+    "routine_architect": {
+      "name": "Arquitecto de Rutinas",
+      "tagline": "¡La estructura forja la fuerza!",
+      "description": "Creaste tu primera Rutina de entrenamiento."
+    },
+    "routine_full_circle": {
+      "name": "Círculo Completo",
+      "tagline": "¡Cada espacio conquistado!",
+      "description": "Completaste cada entrenamiento de una Rutina para terminar un ciclo completo."
+    },
+    "routine_mastery_5": {
+      "name": "Habitual de Rutina",
+      "tagline": "¡Encontrando tu ritmo!",
+      "description": "Completaste 5 ciclos completos de la misma Rutina."
+    },
+    "routine_mastery_10": {
+      "name": "Devoto de Rutina",
+      "tagline": "¡Comprometido con el plan!",
+      "description": "Completaste 10 ciclos completos de la misma Rutina."
+    },
+    "routine_mastery_25": {
+      "name": "Especialista en Rutina",
+      "tagline": "¡Dedicación incansable!",
+      "description": "Completaste 25 ciclos completos de la misma Rutina."
+    },
+    "routine_mastery_50": {
+      "name": "Gran Maestro de Rutina",
+      "tagline": "¡Cincuenta ciclos de pura maestría!",
+      "description": "Completaste 50 ciclos completos de la misma Rutina."
+    },
+    "routine_consistency_2": {
+      "name": "Ritmo de Dos Semanas",
+      "tagline": "¡Semanas consecutivas!",
+      "description": "Completaste al menos un entrenamiento de Rutina durante 2 semanas calendario consecutivas (dom–sáb)."
+    },
+    "routine_consistency_4": {
+      "name": "Cadencia Mensual",
+      "tagline": "¡Un mes completo de disciplina!",
+      "description": "Completaste al menos un entrenamiento de Rutina durante 4 semanas calendario consecutivas (dom–sáb)."
+    },
+    "routine_consistency_8": {
+      "name": "Horario Inquebrantable",
+      "tagline": "¡Ocho semanas de constancia imparable!",
+      "description": "Completaste al menos un entrenamiento de Rutina durante 8 semanas calendario consecutivas (dom–sáb)."
     }
   },
   "legal": {
@@ -2197,13 +2246,15 @@
     "selectBandColor": "Seleccionar color de banda para serie %{set}, actual %{color}",
     "bandColors": {
       "yellow": "Amarilla",
+      "orange": "Naranja",
       "red": "Roja",
       "green": "Verde",
       "blue": "Azul",
-      "black": "Negra",
-      "purple": "Morada"
+      "purple": "Morada",
+      "black": "Negra"
     },
     "saveWorkout": "Guardar Entrenamiento",
+    "saveOverwriteMessage": "¿Deseas sobrescribir \"%{name}\" o guardar tus cambios como un nuevo Entrenamiento de Pesas?",
     "validationTitle": "Falta Información",
     "validationNameRequired": "Por favor ingresa un nombre para tu entrenamiento de pesas.",
     "validationExercisesRequired": "Por favor añade al menos un ejercicio con nombre.",
@@ -2212,6 +2263,7 @@
     "compactSetsCount": "%{count} series",
     "bandSummary": "Banda %{color}",
     "bandsSummary": "Bandas",
+    "bandsCountSummary": "%{count} Bandas",
     "bodyweightLabel": "Peso corporal",
     "expandExerciseHint": "Toca para expandir y editar las series",
     "collapseExerciseHint": "Toca para contraer el ejercicio",

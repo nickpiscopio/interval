@@ -3,6 +3,9 @@ import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -12,6 +15,12 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
+  private val splashWatchdogHandler = Handler(Looper.getMainLooper())
+  private val splashWatchdogRunnable = Runnable {
+    SplashScreenManager.hide()
+    invalidateContentView()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Set the theme to AppTheme BEFORE onCreate to support
     // coloring the background, status bar, and navigation bar.
@@ -21,6 +30,41 @@ class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+
+    if (savedInstanceState != null) {
+      // On activity recreation, JS may already be mounted and past initial load;
+      // release the splash screen immediately so the recreated activity cannot stall.
+      SplashScreenManager.hide()
+      invalidateContentView()
+    } else {
+      // Native last-resort watchdog in case Android pre-draw stalls or JS fails to dismiss.
+      splashWatchdogHandler.postDelayed(splashWatchdogRunnable, NATIVE_SPLASH_WATCHDOG_MS)
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    invalidateContentView()
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) {
+      invalidateContentView()
+    }
+  }
+
+  override fun onDestroy() {
+    splashWatchdogHandler.removeCallbacks(splashWatchdogRunnable)
+    super.onDestroy()
+  }
+
+  private fun invalidateContentView() {
+    findViewById<View>(android.R.id.content)?.postInvalidate()
+  }
+
+  companion object {
+    private const val NATIVE_SPLASH_WATCHDOG_MS = 6000L
   }
 
   /**

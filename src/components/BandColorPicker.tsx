@@ -11,7 +11,7 @@ import {
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
-import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
 export interface BandColorPickerProps {
   usedBand: boolean;
@@ -71,7 +71,7 @@ export function BandColorPicker({
                   accessibilityRole="button"
                   accessibilityLabel={t(`lifting.bandColors.${color}`)}
                   accessibilityState={{ selected }}
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  hitSlop={COMPACT_CONTROL.chip.hitSlop}
                   style={[
                     styles.bandColorChip,
                     selected && styles.bandColorChipSelected,
@@ -138,8 +138,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     borderColor: Colors.borderDefault,

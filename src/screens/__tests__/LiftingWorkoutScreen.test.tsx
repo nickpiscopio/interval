@@ -286,27 +286,48 @@ describe("LiftingWorkoutScreen", () => {
     }
   });
 
-  it("supports inline per-set weight/band mode toggle, per-set band color switching, + Add Set inheritance, and saves updates to template", async () => {
+  it("supports inline multi-band stacking, flipped set headers, mode-toggle state preservation, compact multi-band summaries, and saves updates to template", async () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, getByText } = renderScreen(workout);
+    const { getByTestId, getByText, toJSON } = renderScreen(workout);
 
     // Expand exercise inline
     fireEvent.press(getByTestId("session-exercise-row-0"));
+
+    // Verify flipped set header order: Set | Reps | Weight (lbs)
+    const serialized = JSON.stringify(toJSON());
+    const idxSetHeader = serialized.indexOf('"Set"');
+    const idxRepsHeader = serialized.indexOf('"Reps"');
+    const idxWeightHeader = serialized.indexOf('"Weight (lbs)"');
+    expect(idxSetHeader).toBeGreaterThan(-1);
+    expect(idxRepsHeader).toBeGreaterThan(idxSetHeader);
+    expect(idxWeightHeader).toBeGreaterThan(idxRepsHeader);
 
     // Edit set 1 weight & reps
     fireEvent.changeText(getByTestId("session-weight-input-0-0"), "140");
     fireEvent.changeText(getByTestId("session-reps-input-0-0"), "10");
 
-    // Switch set 2 to resistance band and pick purple
+    // Switch set 2 to resistance band and stack orange + purple (deselecting default red)
     fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
     fireEvent.press(getByTestId("session-band-pill-0-1"));
+    fireEvent.press(getByTestId("session-band-color-0-1-orange"));
     fireEvent.press(getByTestId("session-band-color-0-1-purple"));
+    fireEvent.press(getByTestId("session-band-color-0-1-red"));
 
-    // Add a 3rd set -> inherits band mode, purple color, and 8 reps from set 2
+    // Toggling back to weight restores previously entered "145", and back to band restores ["orange", "purple"]
+    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
+    expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
+    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
+
+    // Add a 3rd set -> inherits band mode, ["orange", "purple"], and 8 reps from set 2
     fireEvent.press(getByTestId("session-add-set-0"));
     expect(getByTestId("session-band-pill-0-2")).toBeTruthy();
+
+    // Compact summary reflects weighted + multi-band summary ("Orange + Purple")
+    expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+      "3 sets • 140 lbs + Orange + Purple"
+    );
 
     // Update note
     fireEvent.changeText(getByTestId("session-notes-input-0"), "New PR!");
@@ -317,7 +338,7 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByText("Workout Logged!")).toBeTruthy();
     });
 
-    // Total volume = only weighted set 1: 140 * 10 = 1400 lbs
+    // Total volume = only weighted set 1: 140 * 10 = 1400 lbs (band sets store weightLbs: 0)
     const sessions = await getLiftingSessions();
     expect(sessions).toHaveLength(1);
     expect(sessions[0].totalVolumeLbs).toBe(1400);
@@ -332,14 +353,16 @@ describe("LiftingWorkoutScreen", () => {
         reps: 8,
         weightLbs: 0,
         resistanceType: "band",
-        bandColor: "purple",
+        bandColor: "orange",
+        bandColors: ["orange", "purple"],
         completed: true,
       }),
       expect.objectContaining({
         reps: 8,
         weightLbs: 0,
         resistanceType: "band",
-        bandColor: "purple",
+        bandColor: "orange",
+        bandColors: ["orange", "purple"],
         completed: true,
       }),
     ]);
@@ -350,9 +373,69 @@ describe("LiftingWorkoutScreen", () => {
     expect(updatedTemplate?.exercises[0].sets).toHaveLength(3);
     expect(updatedTemplate?.exercises[0].sets[1]).toMatchObject({
       resistanceType: "band",
-      bandColor: "purple",
+      bandColor: "orange",
+      bandColors: ["orange", "purple"],
       weightLbs: 0,
     });
+  });
+
+  it("displays concise multi-band summaries in Compact Workout View for 2 bands and 3+ bands", () => {
+    const workout: LiftingWorkout = {
+      id: "lift_multi_band",
+      name: "Multi-Band Mobility",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_2bands",
+          name: "Band Row",
+          sets: [
+            {
+              id: "s1",
+              reps: 12,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColors: ["yellow", "red"],
+            },
+            {
+              id: "s2",
+              reps: 12,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColors: ["yellow", "red"],
+            },
+          ],
+        },
+        {
+          id: "ex_3bands",
+          name: "Heavy Band Squat",
+          sets: [
+            {
+              id: "s3",
+              reps: 10,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColors: ["orange", "blue", "black"],
+            },
+            {
+              id: "s4",
+              reps: 10,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColors: ["orange", "blue", "black"],
+            },
+          ],
+        },
+      ],
+    };
+
+    const { getByTestId } = renderScreen(workout);
+    expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+      "2 × 12 • Yellow + Red"
+    );
+    expect(getByTestId("session-exercise-summary-1").props.children).toBe(
+      "2 × 10 • 3 Bands"
+    );
   });
 
   it("prompts for confirmation when pressing back after editing a set, and exits immediately if untouched", async () => {
@@ -688,5 +771,39 @@ describe("LiftingWorkoutScreen", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("evaluates Routine achievements and unlocks Full Circle when completing a Weight Lifting session belonging to a Routine", async () => {
+    const { saveRoutines } = require("../../services/routineService");
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+    await saveRoutines([
+      {
+        id: "rt_lift_1",
+        name: "Strength Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_lift_1", workoutType: "lifting", workoutId: workout.id },
+        ],
+      },
+    ]);
+
+    const { getByTestId, getAllByText } = renderScreen(workout, {
+      routineId: "rt_lift_1",
+      routineSlotId: "slot_lift_1",
+    });
+
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByTestId("badge-medal-routine_full_circle")).toBeTruthy();
+      expect(getAllByText("Full Circle").length).toBeGreaterThan(0);
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalRoutineCyclesCompleted).toBe(1);
+    expect(stats.routineCyclesCompletedById?.rt_lift_1).toBe(1);
+    expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
   });
 });

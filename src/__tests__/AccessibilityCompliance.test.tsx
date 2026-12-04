@@ -1,5 +1,6 @@
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AddWorkoutChooserScreen from "../screens/AddWorkoutChooserScreen";
@@ -11,6 +12,10 @@ import { BandColorPicker } from "../components/BandColorPicker";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { ImageButton } from "../components/ImageButton";
 import { Input } from "../components/Input";
+import { PrimaryButton } from "../components/PrimaryButton";
+import { ScreenHeader } from "../components/ScreenHeader";
+import { SelectableChip } from "../components/SelectableChip";
+import { COMPACT_CONTROL, TOUCH_TARGET } from "../constants/Spacing";
 import { AchievementAlertProvider, useAchievementAlert } from "../context/AchievementAlertContext";
 import { BADGE_CATALOG } from "../constants/badges";
 import { IntervalImage } from "../enum/IntervalImage";
@@ -152,6 +157,80 @@ describe("App-Wide Accessibility Baseline Compliance", () => {
     expect(redChip.props.accessibilityRole).toBe("button");
     expect(redChip.props.accessibilityLabel).toBe("Red");
     expect(redChip.props.accessibilityState).toEqual({ selected: true });
+    const redChipStyle = StyleSheet.flatten(redChip.props.style);
+    expect(redChipStyle.minHeight).toBe(COMPACT_CONTROL.chip.minHeight);
+    expect(redChipStyle.paddingVertical).toBe(COMPACT_CONTROL.chip.paddingVertical);
+    expect(redChipStyle.paddingHorizontal).toBe(
+      COMPACT_CONTROL.chip.paddingHorizontal
+    );
+    expect(redChip.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    expect(
+      redChipStyle.minHeight +
+        redChip.props.hitSlop.top +
+        redChip.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+  });
+
+  it("Compact chips, compact primary buttons, full-width CTAs, and icon buttons satisfy visual and >= 44px touch target rules", () => {
+    const { getByTestId } = renderWithSafeArea(
+      <>
+        <ScreenHeader
+          title="Workouts"
+          onBack={jest.fn()}
+          backTestID="a11y-header-icon-button"
+        />
+        <SelectableChip
+          testID="a11y-compact-chip"
+          label="Tone"
+          selected={false}
+          onPress={jest.fn()}
+        />
+        <PrimaryButton
+          testID="a11y-compact-primary"
+          title="Log Weight"
+          size="compact"
+          onPress={jest.fn()}
+        />
+        <PrimaryButton
+          testID="a11y-fullwidth-primary"
+          title="Save Workout"
+          onPress={jest.fn()}
+        />
+      </>
+    );
+
+    const chip = getByTestId("a11y-compact-chip");
+    const chipStyle = StyleSheet.flatten(chip.props.style);
+    expect(chipStyle.minHeight).toBe(36);
+    expect(chipStyle.paddingVertical).toBe(6);
+    expect(chipStyle.paddingHorizontal).toBe(14);
+    expect(
+      chipStyle.minHeight + chip.props.hitSlop.top + chip.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    const compactBtn = getByTestId("a11y-compact-primary");
+    const compactSurfaceStyle = StyleSheet.flatten(
+      within(compactBtn).getByTestId("primary-button-surface").props.style
+    );
+    expect(compactSurfaceStyle.minHeight).toBe(40);
+    expect(compactSurfaceStyle.paddingVertical).toBe(8);
+    expect(compactSurfaceStyle.paddingHorizontal).toBe(16);
+    expect(
+      compactSurfaceStyle.minHeight +
+        compactBtn.props.hitSlop.top +
+        compactBtn.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    const fullWidthBtn = getByTestId("a11y-fullwidth-primary");
+    const fullWidthSurfaceStyle = StyleSheet.flatten(
+      within(fullWidthBtn).getByTestId("primary-button-surface").props.style
+    );
+    expect(fullWidthSurfaceStyle.minHeight).toBe(TOUCH_TARGET.cta);
+
+    const iconBtn = getByTestId("a11y-header-icon-button");
+    const iconStyle = StyleSheet.flatten(iconBtn.props.style);
+    expect(iconStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(iconStyle.height).toBe(TOUCH_TARGET.icon);
   });
 
   it("ErrorBoundary fallback exposes header role and retry button", () => {

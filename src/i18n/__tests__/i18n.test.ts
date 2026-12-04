@@ -202,4 +202,21 @@ describe("i18n Localization Test Suite", () => {
     expect(es.deload.recommendedBadge).toBe("Recomendado");
     expect(fr.deload.recommendedBadge).toBe("Recommandé");
   });
+
+  it("provides localized Overwrite vs. Save as New alert keys across EN, ES, and FR", () => {
+    for (const dict of [en, es, fr]) {
+      expect(dict.common.saveChangesTitle).toBeTruthy();
+      expect(dict.common.overwrite).toBeTruthy();
+      expect(dict.common.saveAsNew).toBeTruthy();
+      expect(dict.createTimer.saveOverwriteMessage).toContain("%{name}");
+      expect(dict.lifting.saveOverwriteMessage).toContain("%{name}");
+    }
+
+    expect(en.common.overwrite).toBe("Overwrite");
+    expect(en.common.saveAsNew).toBe("Save as New");
+    expect(es.common.overwrite).toBe("Sobrescribir");
+    expect(es.common.saveAsNew).toBe("Guardar como Nuevo");
+    expect(fr.common.overwrite).toBe("Remplacer");
+    expect(fr.common.saveAsNew).toBe("Enregistrer comme Nouveau");
+  });
 });
