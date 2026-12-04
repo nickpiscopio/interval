@@ -24,7 +24,10 @@
     "play": "Reproducir",
     "add": "Añadir",
     "roundSingular": "%{count} ronda",
-    "roundPlural": "%{count} rondas"
+    "roundPlural": "%{count} rondas",
+    "saveChangesTitle": "¿Guardar Cambios?",
+    "overwrite": "Sobrescribir",
+    "saveAsNew": "Guardar como Nuevo"
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
@@ -106,7 +109,8 @@
     "validationIntervalRequired": "Por favor añade al menos un intervalo.",
     "validationDurationRequired": "Todos los intervalos deben tener una duración mayor a 0.",
     "timerNameLabel": "Nombre",
-    "saveError": "Error al guardar el temporizador. Inténtalo de nuevo."
+    "saveError": "Error al guardar el temporizador. Inténtalo de nuevo.",
+    "saveOverwriteMessage": "¿Deseas sobrescribir \"%{name}\" o guardar tus cambios como un nuevo Temporizador?"
   },
   "generateTimer": {
     "title": "Generador de Rutinas",
@@ -2204,6 +2208,7 @@
       "purple": "Morada"
     },
     "saveWorkout": "Guardar Entrenamiento",
+    "saveOverwriteMessage": "¿Deseas sobrescribir \"%{name}\" o guardar tus cambios como un nuevo Entrenamiento de Pesas?",
     "validationTitle": "Falta Información",
     "validationNameRequired": "Por favor ingresa un nombre para tu entrenamiento de pesas.",
     "validationExercisesRequired": "Por favor añade al menos un ejercicio con nombre.",

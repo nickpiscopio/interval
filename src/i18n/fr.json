@@ -24,7 +24,10 @@
     "play": "Lire",
     "add": "Ajouter",
     "roundSingular": "%{count} tour",
-    "roundPlural": "%{count} tours"
+    "roundPlural": "%{count} tours",
+    "saveChangesTitle": "Enregistrer les Modifications ?",
+    "overwrite": "Remplacer",
+    "saveAsNew": "Enregistrer comme Nouveau"
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",
@@ -106,7 +109,8 @@
     "validationIntervalRequired": "Veuillez ajouter au moins un intervalle.",
     "validationDurationRequired": "Tous les intervalles doivent avoir une durée supérieure à 0.",
     "timerNameLabel": "Nom",
-    "saveError": "Échec de l'enregistrement du minuteur. Veuillez réessayer."
+    "saveError": "Échec de l'enregistrement du minuteur. Veuillez réessayer.",
+    "saveOverwriteMessage": "Voulez-vous remplacer \"%{name}\" ou enregistrer vos modifications comme nouveau Minuteur ?"
   },
   "generateTimer": {
     "title": "Générateur d'Entraînement",
@@ -2204,6 +2208,7 @@
       "purple": "Violette"
     },
     "saveWorkout": "Enregistrer l'Entraînement",
+    "saveOverwriteMessage": "Voulez-vous remplacer \"%{name}\" ou enregistrer vos modifications comme nouvel Entraînement de Musculation ?",
     "validationTitle": "Informations Manquantes",
     "validationNameRequired": "Veuillez saisir un nom pour votre entraînement de musculation.",
     "validationExercisesRequired": "Veuillez ajouter au moins un exercice avec un nom.",

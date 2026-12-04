@@ -14,6 +14,7 @@ function renderScreen(workout?: LiftingWorkout) {
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
+    popToTop: jest.fn(),
   };
 
   const utils = render(
@@ -141,7 +142,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       exercise_count: 1,
       total_sets: 3,
     });
-    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.goBack).not.toHaveBeenCalled();
   });
 
   it("converts kg inputs to canonical lbs when user preference is kg", async () => {
@@ -211,7 +213,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([existing]);
 
-    const { getByTestId, mockNavigation } = renderScreen(existing);
+    const { getByTestId, getByText, mockNavigation } = renderScreen(existing);
 
     expect(getByTestId("lifting-workout-name-input").props.value).toBe("Pull Day");
     fireEvent.changeText(
@@ -222,6 +224,12 @@ describe("CreateLiftingWorkoutScreen", () => {
 
     fireEvent.press(getByTestId("save-lifting-workout-btn"));
 
+    await waitFor(() => {
+      expect(getByText("Save Changes?")).toBeTruthy();
+      expect(getByText("Overwrite")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Overwrite"));
+
     await waitFor(async () => {
       const saved = await getLiftingWorkouts();
       expect(saved).toHaveLength(1);
@@ -229,7 +237,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].name).toBe("Pull Day Heavy");
       expect(saved[0].exercises[0].sets[0].weightLbs).toBe(155);
     });
-    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.goBack).not.toHaveBeenCalled();
   });
 
   it("renders unified left-aligned ScreenHeader and PrimaryButton Save CTA", () => {
@@ -263,5 +272,204 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(queryByTestId("set-weight-input-0-0")).toBeNull();
     expect(getByTestId("set-band-pill-0-0")).toBeTruthy();
     expect(getByText("Blue")).toBeTruthy();
+  });
+
+  it("saves an unsaved AI-generated preview workout immediately without showing an Overwrite prompt and navigates via popToTop", async () => {
+    const generatedPreview: LiftingWorkout = {
+      id: "lift_generated_unsaved",
+      name: "Iron Goblin Gala",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      isAiGenerated: true,
+      exercises: [
+        {
+          id: "ex_gen_1",
+          name: "Goblet Squat",
+          sets: [{ id: "set_gen_1", reps: 10, weightLbs: 45, resistanceType: "weight" }],
+        },
+      ],
+    };
+
+    const { getByTestId, queryByText, mockNavigation } = renderScreen(generatedPreview);
+
+    fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+    expect(queryByText("Save Changes?")).toBeNull();
+
+    const saved = await getLiftingWorkouts();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].id).toBe("lift_generated_unsaved");
+  });
+
+  it("dismisses Overwrite vs. Save as New alert via upper-right X without saving or navigating", async () => {
+    const existing: LiftingWorkout = {
+      id: "lift_dismiss_1",
+      name: "Leg Day",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Back Squat",
+          sets: [{ id: "s1", reps: 8, weightLbs: 185, resistanceType: "weight" }],
+        },
+      ],
+    };
+    await saveLiftingWorkouts([existing]);
+
+    const { getByTestId, getByText, queryByText, mockNavigation } =
+      renderScreen(existing);
+
+    fireEvent.changeText(getByTestId("set-weight-input-0-0"), "205");
+    fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Save Changes?")).toBeTruthy();
+      expect(getByText("Overwrite")).toBeTruthy();
+      expect(getByText("Save as New")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId("custom-alert-close-button"));
+
+    await waitFor(() => {
+      expect(queryByText("Save Changes?")).toBeNull();
+    });
+    expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+
+    const saved = await getLiftingWorkouts();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].exercises[0].sets[0].weightLbs).toBe(185);
+  });
+
+  it("clones an existing lifting workout with fresh IDs, incrementing (Copy) suffix, preserved resistance fields, and cleared lastPerformedAt and deloadState when choosing Save as New", async () => {
+    const existing: LiftingWorkout = {
+      id: "lift_clone_src",
+      name: "Push Day",
+      createdAt: 1700000000000,
+      updatedAt: 1700000100000,
+      lastPerformedAt: 1700000200000,
+      deloadState: {
+        deloadPercent: 10,
+        currentStepPercent: 90,
+        startedAt: 1700000150000,
+        baselineWeightsLbs: { ex_1: [135] },
+      },
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          notes: "Controlled tempo",
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" },
+            {
+              id: "s2",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "purple",
+            },
+          ],
+        },
+      ],
+    };
+    const existingCopy: LiftingWorkout = {
+      ...existing,
+      id: "lift_clone_existing_copy",
+      name: "Push Day (Copy)",
+    };
+    await saveLiftingWorkouts([existing, existingCopy]);
+
+    const { getByTestId, getByText, mockNavigation } = renderScreen(existing);
+
+    fireEvent.changeText(getByTestId("set-weight-input-0-0"), "145");
+    fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Save as New")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Save as New"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    const saved = await getLiftingWorkouts();
+    expect(saved).toHaveLength(3);
+
+    // Original preserved untouched
+    expect(saved[0].id).toBe("lift_clone_src");
+    expect(saved[0].exercises[0].sets[0].weightLbs).toBe(135);
+    expect(saved[0].lastPerformedAt).toBe(1700000200000);
+    expect(saved[0].deloadState).toBeDefined();
+
+    // New copy has fresh IDs, incremented copy suffix, preserved resistance, cleared history & deload
+    const created = saved[2];
+    expect(created.id).not.toBe("lift_clone_src");
+    expect(created.name).toBe("Push Day (Copy 2)");
+    expect(created.lastPerformedAt).toBeUndefined();
+    expect(created.deloadState).toBeUndefined();
+    expect(created.exercises).toHaveLength(1);
+    expect(created.exercises[0].id).not.toBe("ex_1");
+    expect(created.exercises[0].sets).toHaveLength(2);
+    expect(created.exercises[0].sets[0].id).not.toBe("s1");
+    expect(created.exercises[0].sets[1].id).not.toBe("s2");
+    expect(created.exercises[0].sets[0]).toMatchObject({
+      reps: 8,
+      weightLbs: 145,
+      resistanceType: "weight",
+    });
+    expect(created.exercises[0].sets[1]).toMatchObject({
+      reps: 15,
+      weightLbs: 0,
+      resistanceType: "band",
+      bandColor: "purple",
+    });
+  });
+
+  it("uses the edited name without (Copy) suffix when renaming before choosing Save as New on a lifting workout", async () => {
+    const existing: LiftingWorkout = {
+      id: "lift_rename_src",
+      name: "Upper A",
+      createdAt: 1700000000000,
+      updatedAt: 1700000100000,
+      lastPerformedAt: 1700000200000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Overhead Press",
+          sets: [{ id: "s1", reps: 10, weightLbs: 95, resistanceType: "weight" }],
+        },
+      ],
+    };
+    await saveLiftingWorkouts([existing]);
+
+    const { getByTestId, getByText, mockNavigation } = renderScreen(existing);
+
+    fireEvent.changeText(
+      getByTestId("lifting-workout-name-input"),
+      "Upper B"
+    );
+    fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByText("Save as New")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Save as New"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    const saved = await getLiftingWorkouts();
+    expect(saved).toHaveLength(2);
+    expect(saved[0].name).toBe("Upper A");
+    expect(saved[1].id).not.toBe("lift_rename_src");
+    expect(saved[1].name).toBe("Upper B");
+    expect(saved[1].lastPerformedAt).toBeUndefined();
+    expect(saved[1].deloadState).toBeUndefined();
   });
 });
