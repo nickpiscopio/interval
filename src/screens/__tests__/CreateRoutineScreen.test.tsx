@@ -13,6 +13,7 @@ import { Routine } from "../../model/Routine";
 import { saveLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
 import * as analyticsService from "../../services/analyticsService";
+import { SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
   id: "timer_1",
@@ -342,5 +343,46 @@ describe("CreateRoutineScreen", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("does not toggle inner card floating shadow during drag so it never fights outer animated shadow interpolation", async () => {
+    const existing: Routine = {
+      id: "r_drag",
+      name: "Drag Test Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+    await upsertRoutine(existing);
+
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: { routine: existing } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-slot_a")).toBeTruthy();
+    });
+
+    // Activate drag on first slot
+    fireEvent(getByTestId("drag-handle-slot-slot_a"), "pressIn");
+
+    // Outer ReorderableRow owns the animated floating shadow
+    const outerRowStyle = StyleSheet.flatten(
+      getByTestId("reorderable-item-0").props.style
+    );
+    expect(outerRowStyle.elevation).toBe(SHADOWS.floating.elevation);
+    expect(outerRowStyle.shadowOpacity).toBe(SHADOWS.floating.shadowOpacity);
+
+    // Inner slot card must keep resting SHADOWS.card (not SHADOWS.floating)
+    const innerCardStyle = StyleSheet.flatten(
+      getByTestId("routine-slot-row-slot_a").props.style
+    );
+    expect(innerCardStyle.elevation).toBe(SHADOWS.card.elevation);
+    expect(innerCardStyle.shadowOpacity).toBe(SHADOWS.card.shadowOpacity);
   });
 });

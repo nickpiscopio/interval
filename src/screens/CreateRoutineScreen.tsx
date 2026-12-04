@@ -265,7 +265,7 @@ export default function CreateRoutineScreen({
       return (
         <View
           testID={`routine-slot-row-${item.slotId}`}
-          style={[styles.slotCard, isActive && styles.slotCardActive]}
+          style={styles.slotCard}
         >
           <TouchableOpacity
             testID={`drag-handle-slot-${item.slotId}`}
@@ -662,9 +662,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     gap: Spacing.sm,
     ...SHADOWS.card,
-  },
-  slotCardActive: {
-    ...SHADOWS.floating,
   },
   dragHandle: {
     width: 32,
