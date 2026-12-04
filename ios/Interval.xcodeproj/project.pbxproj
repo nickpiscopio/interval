@@ -13,6 +13,9 @@
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
 		D89E5EEE2162407498C1E87A /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 62EA5321FB814DB18AC9A09A /* GoogleService-Info.plist */; };
+		B1B000012F00000100A1B2C3 /* Poppins-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1A000012F00000100A1B2C3 /* Poppins-Regular.ttf */; };
+		B1B000022F00000100A1B2C3 /* Poppins-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1A000022F00000100A1B2C3 /* Poppins-Medium.ttf */; };
+		B1B000032F00000100A1B2C3 /* Poppins-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B1A000032F00000100A1B2C3 /* Poppins-Bold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +29,9 @@
 		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = Interval/SceneDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* Interval-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "Interval-Bridging-Header.h"; path = "Interval/Interval-Bridging-Header.h"; sourceTree = "<group>"; };
 		62EA5321FB814DB18AC9A09A /* GoogleService-Info.plist */ = {isa = PBXFileReference; name = "GoogleService-Info.plist"; path = "Interval/GoogleService-Info.plist"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = text.plist.xml; explicitFileType = undefined; includeInIndex = 0; };
+		B1A000012F00000100A1B2C3 /* Poppins-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Poppins-Regular.ttf"; path = "../assets/fonts/Poppins-Regular.ttf"; sourceTree = "<group>"; };
+		B1A000022F00000100A1B2C3 /* Poppins-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Poppins-Medium.ttf"; path = "../assets/fonts/Poppins-Medium.ttf"; sourceTree = "<group>"; };
+		B1A000032F00000100A1B2C3 /* Poppins-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Poppins-Bold.ttf"; path = "../assets/fonts/Poppins-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,6 +82,7 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
+				B1C000012F00000100A1B2C3 /* Resources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -97,6 +104,16 @@
 			);
 			name = Supporting;
 			path = Interval/Supporting;
+			sourceTree = "<group>";
+		};
+		B1C000012F00000100A1B2C3 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B1A000012F00000100A1B2C3 /* Poppins-Regular.ttf */,
+				B1A000022F00000100A1B2C3 /* Poppins-Medium.ttf */,
+				B1A000032F00000100A1B2C3 /* Poppins-Bold.ttf */,
+			);
+			name = Resources;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -162,6 +179,9 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
 				D89E5EEE2162407498C1E87A /* GoogleService-Info.plist in Resources */,
+				B1B000012F00000100A1B2C3 /* Poppins-Regular.ttf in Resources */,
+				B1B000022F00000100A1B2C3 /* Poppins-Medium.ttf in Resources */,
+				B1B000032F00000100A1B2C3 /* Poppins-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
