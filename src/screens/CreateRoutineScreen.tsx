@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Dimensions,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -37,8 +38,9 @@ import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import ReorderableList, {
   ReorderableListRenderItemParams,
+  ReorderableListScrollState,
 } from "../components/ReorderableList";
-import { BottomSheetFrame } from "../components/BottomSheetFrame";
+import { BottomSheetFrame, SHEET_MAX_HEIGHT_RATIO } from "../components/BottomSheetFrame";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -52,6 +54,14 @@ import Spacing, {
 } from "../constants/Spacing";
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
+const SCROLL_SHADOW_COLORS = [
+  "rgba(0, 0, 0, 0.15)",
+  "rgba(0, 0, 0, 0.05)",
+  "transparent",
+] as const;
+const SCROLL_SHADOW_HEIGHT = 12;
+// Space the sheet spends outside the scroll area: top padding + title row + breathing room.
+const SHEET_CHROME_HEIGHT = Spacing.md + TOUCH_TARGET.icon + Spacing.sm;
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
@@ -64,6 +74,7 @@ export default function CreateRoutineScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const existingRoutine = route.params?.routine;
+  const returnTo = route.params?.returnTo;
   const isEditing = Boolean(existingRoutine);
 
   const [name, setName] = useState<string>(existingRoutine?.name ?? "");
@@ -73,6 +84,20 @@ export default function CreateRoutineScreen({
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
   const [isPickerScrolled, setIsPickerScrolled] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isListScrolled, setIsListScrolled] = useState<boolean>(false);
+  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(false);
+
+  const handleListScrollState = useCallback(
+    (state: ReorderableListScrollState) => {
+      setIsListScrolled((prev) =>
+        prev !== state.isScrolled ? state.isScrolled : prev
+      );
+      setHasMoreBelow((prev) =>
+        prev !== state.hasMoreBelow ? state.hasMoreBelow : prev
+      );
+    },
+    []
+  );
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -226,7 +251,11 @@ export default function CreateRoutineScreen({
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      navigation.goBack();
+      if (isEditing && returnTo === "RoutineDetail") {
+        navigation.goBack();
+      } else {
+        navigation.navigate("Root");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -401,25 +430,9 @@ export default function CreateRoutineScreen({
             </Text>
           </TouchableOpacity>
         )}
-
-        {isEditing && (
-          <TouchableOpacity
-            testID="btn-delete-routine"
-            accessibilityRole="button"
-            accessibilityLabel={t("routines.deleteRoutine")}
-            style={styles.deleteButton}
-            activeOpacity={0.8}
-            onPress={handleDelete}
-          >
-            <Ionicons name="trash-outline" size={18} color={Colors.destructive} />
-            <Text style={styles.deleteButtonText}>
-              {t("routines.deleteRoutine")}
-            </Text>
-          </TouchableOpacity>
-        )}
       </View>
     ),
-    [isEditing, existingRoutine, slots.length, handleOpenPicker]
+    [slots.length, handleOpenPicker]
   );
 
   return (
@@ -430,6 +443,26 @@ export default function CreateRoutineScreen({
         title={isEditing ? t("routines.editTitle") : t("routines.createTitle")}
         onBack={() => navigation.goBack()}
         backTestID="btn-back-create-routine"
+        testID="routine-editor-header"
+        rightAction={
+          isEditing ? (
+            <TouchableOpacity
+              testID="btn-delete-routine"
+              accessibilityRole="button"
+              accessibilityLabel={t("routines.deleteRoutine")}
+              style={styles.headerDeleteButton}
+              activeOpacity={0.6}
+              onPress={handleDelete}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons
+                name="trash-outline"
+                size={24}
+                color={Colors.destructive}
+              />
+            </TouchableOpacity>
+          ) : undefined
+        }
       />
 
       <KeyboardAvoidingView
@@ -443,6 +476,7 @@ export default function CreateRoutineScreen({
           animationConfig={REORDER_SPRING_CONFIG}
           activeScale={1.03}
           onDragEnd={({ data }) => setSlots(data)}
+          onScrollStateChange={handleListScrollState}
           renderItem={renderSlotItem}
           ListHeaderComponent={listHeader}
           ListFooterComponent={listFooter}
@@ -450,13 +484,30 @@ export default function CreateRoutineScreen({
             paddingBottom: Spacing.xl,
           }}
         />
+        {isListScrolled && (
+          <LinearGradient
+            testID="routine-editor-header-shadow"
+            colors={SCROLL_SHADOW_COLORS}
+            style={styles.headerShadow}
+            pointerEvents="none"
+          />
+        )}
 
         <View
+          testID="routine-editor-footer"
           style={[
             styles.bottomBar,
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
+          {hasMoreBelow && (
+            <LinearGradient
+              testID="routine-editor-footer-shadow"
+              colors={["transparent", "rgba(0, 0, 0, 0.05)", "rgba(0, 0, 0, 0.15)"]}
+              style={styles.footerShadow}
+              pointerEvents="none"
+            />
+          )}
           <View testID="btn-save-routine">
             <PrimaryButton
               title={t("routines.saveRoutine")}
@@ -494,7 +545,20 @@ export default function CreateRoutineScreen({
             </Text>
           </View>
         ) : (
-          <View style={styles.pickerScrollWrapper}>
+          <View
+            testID="routine-picker-scroll-wrapper"
+            style={[
+              styles.pickerScrollWrapper,
+              {
+                maxHeight: Math.max(
+                  0,
+                  Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO -
+                    SHEET_CHROME_HEIGHT -
+                    Math.max(insets.bottom, Spacing.md)
+                ),
+              },
+            ]}
+          >
             {isPickerScrolled && (
               <LinearGradient
                 testID="routine-picker-scroll-shadow"
@@ -663,7 +727,8 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.md,
     marginBottom: Spacing.cardGap,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.sm,
     gap: Spacing.sm,
     ...SHADOWS.card,
   },
@@ -711,6 +776,7 @@ const styles = StyleSheet.create({
   removeSlotButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
+    marginRight: -6,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -738,19 +804,28 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
   },
-  deleteButton: {
-    flexDirection: "row",
+  headerDeleteButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.destructiveSurface,
   },
-  deleteButtonText: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.destructive,
+  headerShadow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    // Pinned to the top of the content area, i.e. directly beneath the header.
+    top: 0,
+    height: SCROLL_SHADOW_HEIGHT,
+    zIndex: 9,
+  },
+  footerShadow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: -SCROLL_SHADOW_HEIGHT,
+    height: SCROLL_SHADOW_HEIGHT,
   },
   bottomBar: {
     paddingHorizontal: Spacing.md,

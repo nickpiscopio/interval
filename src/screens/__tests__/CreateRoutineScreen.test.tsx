@@ -1,6 +1,6 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { Dimensions, StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -109,7 +109,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(getByTestId("primary-button-surface"));
 
     await waitFor(() => {
-      expect(mockNav.goBack).toHaveBeenCalled();
+      expect(mockNav.navigate).toHaveBeenCalledWith("Root");
     });
 
     const saved = await getRoutines();
@@ -163,7 +163,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.changeText(getByTestId("input-routine-name"), "Updated Split");
     fireEvent.press(getByTestId("primary-button-surface"));
 
-    await waitFor(() => expect(mockNav.goBack).toHaveBeenCalled());
+    await waitFor(() => expect(mockNav.navigate).toHaveBeenCalledWith("Root"));
 
     const afterSave = await getRoutines();
     expect(afterSave).toHaveLength(1);
@@ -411,7 +411,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(getByTestId("primary-button-surface"));
 
     await waitFor(() => {
-      expect(mockNav.goBack).toHaveBeenCalled();
+      expect(mockNav.navigate).toHaveBeenCalledWith("Root");
     });
 
     // Instant Achievement Alert surfaces Routine Architect
@@ -437,11 +437,178 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(getEditByTestId("primary-button-surface"));
 
     await waitFor(() => {
-      expect(editNav.goBack).toHaveBeenCalled();
+      expect(editNav.navigate).toHaveBeenCalledWith("Root");
     });
 
     const statsAfterEdit = await getUserStats();
     expect(statsAfterEdit.totalRoutinesCreated).toBe(1);
     resetAchievementAlertState();
+  });
+  it("renders Delete Routine as a header trash icon in edit mode only, not in the footer, and hides it when creating", async () => {
+    const existing: Routine = {
+      id: "r_hdr",
+      name: "Header Delete",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    const editScreen = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existing } },
+    });
+    const header = editScreen.getByTestId("routine-editor-header");
+    expect(within(header).getByTestId("btn-delete-routine")).toBeTruthy();
+    expect(
+      within(editScreen.getByTestId("routine-editor-footer")).queryByTestId(
+        "btn-delete-routine"
+      )
+    ).toBeNull();
+    editScreen.unmount();
+
+    const createScreen = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+    expect(createScreen.queryByTestId("btn-delete-routine")).toBeNull();
+  });
+
+  it("shows a 12px shadow below the header only after the list is scrolled", async () => {
+    const { getByTestId, queryByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+    expect(queryByTestId("routine-editor-header-shadow")).toBeNull();
+    const list = getByTestId("routine-slots-reorderable-list");
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const shadow = getByTestId("routine-editor-header-shadow");
+    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("routine-editor-header-shadow")).toBeNull();
+  });
+
+  it("shows a 12px shadow above the Save footer only while content extends below the viewport", async () => {
+    const { getByTestId, queryByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+    const list = getByTestId("routine-slots-reorderable-list");
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const shadow = getByTestId("routine-editor-footer-shadow");
+    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 700 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
+  });
+
+  it("keeps slot grab bar and remove button touch targets at least 44px with tightened spacing", async () => {
+    const existing: Routine = {
+      id: "r_layout",
+      name: "Layout",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    const { findByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existing } },
+    });
+    const row = StyleSheet.flatten((await findByTestId("routine-slot-row-slot_a")).props.style);
+    const handle = StyleSheet.flatten((await findByTestId("drag-handle-slot-slot_a")).props.style);
+    const remove = StyleSheet.flatten((await findByTestId("btn-remove-slot-slot_a")).props.style);
+    expect(row.paddingLeft).toBeLessThan(16);
+    expect(row.paddingRight).toBeLessThan(16);
+    expect(handle.height).toBeGreaterThanOrEqual(44);
+    expect(remove.width).toBeGreaterThanOrEqual(44);
+    expect(remove.height).toBeGreaterThanOrEqual(44);
+  });
+
+  it("navigates Home after saving a new routine", async () => {
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId } = renderScreen({
+      navigation: mockNav,
+      route: { params: undefined },
+    });
+    fireEvent.changeText(getByTestId("input-routine-name"), "New One");
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(await waitFor(() => getByTestId("pick-lifting-lift_1")));
+    fireEvent.press(getByTestId("primary-button-surface"));
+    await waitFor(() => expect(mockNav.navigate).toHaveBeenCalledWith("Root"));
+    expect(mockNav.goBack).not.toHaveBeenCalled();
+  });
+
+  it("returns to Routine Detail after saving an edit opened from Routine Detail, and Home when opened from the Routines tab", async () => {
+    const existing: Routine = {
+      id: "r_nav",
+      name: "Nav",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    await upsertRoutine(existing);
+
+    const detailNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const detail = renderScreen({
+      navigation: detailNav,
+      route: { params: { routine: existing, returnTo: "RoutineDetail" } },
+    });
+    await waitFor(() => detail.getByTestId("routine-slot-row-slot_a"));
+    fireEvent.press(detail.getByTestId("primary-button-surface"));
+    await waitFor(() => expect(detailNav.goBack).toHaveBeenCalled());
+    expect(detailNav.navigate).not.toHaveBeenCalled();
+    detail.unmount();
+
+    const tabNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const tab = renderScreen({
+      navigation: tabNav,
+      route: { params: { routine: existing } },
+    });
+    await waitFor(() => tab.getByTestId("routine-slot-row-slot_a"));
+    fireEvent.press(tab.getByTestId("primary-button-surface"));
+    await waitFor(() => expect(tabNav.navigate).toHaveBeenCalledWith("Root"));
+    expect(tabNav.goBack).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Add Workout sheet scroll area bounded to the viewport and reachable for long lists", async () => {
+    const manyTimers: Timer[] = Array.from({ length: 30 }, (_, i) => ({
+      ...sampleTimer,
+      id: `timer_${i}`,
+      name: `Timer ${i}`,
+    }));
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify(manyTimers));
+    const { getByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    await waitFor(() => expect(getByTestId("pick-timer-timer_29")).toBeTruthy());
+    const wrapper = StyleSheet.flatten(
+      getByTestId("routine-picker-scroll-wrapper").props.style
+    );
+    expect(wrapper.maxHeight).toBeGreaterThan(0);
+    expect(wrapper.maxHeight).toBeLessThan(Dimensions.get("window").height * 0.9);
+    expect(getByTestId("routine-picker-scroll-view").props.scrollEnabled).not.toBe(false);
   });
 });
