@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Dimensions,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -40,7 +39,7 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
   ReorderableListScrollState,
 } from "../components/ReorderableList";
-import { BottomSheetFrame, SHEET_MAX_HEIGHT_RATIO } from "../components/BottomSheetFrame";
+import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -60,8 +59,7 @@ const SCROLL_SHADOW_COLORS = [
   "transparent",
 ] as const;
 const SCROLL_SHADOW_HEIGHT = 12;
-// Space the sheet spends outside the scroll area: top padding + title row + breathing room.
-const SHEET_CHROME_HEIGHT = Spacing.md + TOUCH_TARGET.icon + Spacing.sm;
+const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
@@ -530,6 +528,7 @@ export default function CreateRoutineScreen({
       <BottomSheetFrame
         visible={isPickerVisible}
         onClose={handleClosePicker}
+        snapPoints={hasAvailableWorkouts ? PICKER_SHEET_SNAP_POINTS : undefined}
       >
         {isPickerVisible && (
         <>
@@ -557,17 +556,7 @@ export default function CreateRoutineScreen({
         ) : (
           <View
             testID="routine-picker-scroll-wrapper"
-            style={[
-              styles.pickerScrollWrapper,
-              {
-                maxHeight: Math.max(
-                  0,
-                  Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO -
-                    SHEET_CHROME_HEIGHT -
-                    Math.max(insets.bottom, Spacing.md)
-                ),
-              },
-            ]}
+            style={styles.pickerScrollWrapper}
           >
             {isPickerScrolled && (
               <LinearGradient
@@ -871,7 +860,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   pickerScrollWrapper: {
-    flexShrink: 1,
+    flex: 1,
     position: "relative",
   },
   pickerScrollShadow: {
@@ -883,7 +872,7 @@ const styles = StyleSheet.create({
     zIndex: 9,
   },
   pickerScroll: {
-    flexShrink: 1,
+    flex: 1,
   },
   pickerScrollContent: {
     paddingTop: Spacing.xs,

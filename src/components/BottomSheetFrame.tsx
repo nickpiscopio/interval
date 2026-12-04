@@ -18,7 +18,12 @@ export interface BottomSheetFrameProps {
   visible: boolean;
   /** Called when the sheet is dismissed via backdrop tap or Android back. */
   onClose: () => void;
-  /** Optional snap points (e.g. ["90%"]). Disables dynamic sizing when provided. */
+  /**
+   * Optional snap points (e.g. ["90%"]). Disables dynamic sizing when provided
+   * and mounts children inside a `flex: 1` container instead of `BottomSheetView`.
+   * Required when rendering `BottomSheetScrollView` or `BottomSheetFlatList`
+   * so scrollable content is not nested inside dynamic-sizing `BottomSheetView`.
+   */
   snapPoints?: (string | number)[];
   /** Whether to omit default container padding (useful when child manages its own margins). */
   noPadding?: boolean;
@@ -29,6 +34,12 @@ export interface BottomSheetFrameProps {
  * The app's bottom sheet standard (ADR 0016 §6): no drag handle, no swipe
  * gestures, automatic sizing capped at 90% of screen height (or explicit snap points),
  * 16px padding (or 0 when noPadding=true), and Android back dismissal. Sheets render their own headers as children.
+ *
+ * Scrollable content contract: callers rendering `BottomSheetScrollView` or
+ * `BottomSheetFlatList` must provide explicit `snapPoints` (e.g. `["90%"]`) so
+ * the scrollable content mounts inside the full-height `flex: 1` container
+ * instead of dynamic-sizing `BottomSheetView` (nesting gorhom scrollables inside
+ * `BottomSheetView` breaks scrolling on device).
  */
 export function BottomSheetFrame({
   visible,

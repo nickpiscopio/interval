@@ -1,5 +1,5 @@
 import React from "react";
-import { Dimensions, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -221,7 +221,7 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("btn-add-routine-slot")).toBeTruthy();
   });
 
-  it("uses dynamic sizing without a 420px cap in the Add Workout to Routine sheet and renders a 12px scroll shadow when scrolled", async () => {
+  it("renders a 12px scroll shadow when scrolled in the Add Workout to Routine sheet and resets it on reopen", async () => {
     const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
     const { getByTestId, queryByTestId } = renderScreen({
       navigation: mockNav,
@@ -234,8 +234,6 @@ describe("CreateRoutineScreen", () => {
     );
 
     const pickerScroll = getByTestId("routine-picker-scroll-view");
-    const scrollStyle = StyleSheet.flatten(pickerScroll.props.style);
-    expect(scrollStyle?.maxHeight).toBeUndefined();
 
     // Unscrolled initially -> no shadow
     expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
@@ -260,6 +258,25 @@ describe("CreateRoutineScreen", () => {
         layoutMeasurement: { width: 375, height: 500 },
       },
     });
+    expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
+
+    // Scroll down, close, and reopen -> shadow state resets cleanly
+    fireEvent.scroll(pickerScroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 60 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(getByTestId("routine-picker-scroll-shadow")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-close-workout-picker"));
+    expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
+
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    await waitFor(() =>
+      expect(getByTestId("routine-picker-scroll-view")).toBeTruthy()
+    );
     expect(queryByTestId("routine-picker-scroll-shadow")).toBeNull();
   });
 
@@ -591,24 +608,79 @@ describe("CreateRoutineScreen", () => {
     expect(tabNav.goBack).not.toHaveBeenCalled();
   });
 
-  it("keeps the Add Workout sheet scroll area bounded to the viewport and reachable for long lists", async () => {
+  it("presents the populated Add Workout sheet with a 90% snap point, flex-based scrolling for 30+ items, and appends a RoutineSlot when tapping an item near the bottom", async () => {
     const manyTimers: Timer[] = Array.from({ length: 30 }, (_, i) => ({
       ...sampleTimer,
       id: `timer_${i}`,
       name: `Timer ${i}`,
     }));
     await AsyncStorage.setItem("@hiit_timers", JSON.stringify(manyTimers));
-    const { getByTestId } = renderScreen({
+    const { getByTestId, queryByTestId, getByText } = renderScreen({
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: undefined },
     });
+
     fireEvent.press(getByTestId("empty-routine-slots"));
     await waitFor(() => expect(getByTestId("pick-timer-timer_29")).toBeTruthy());
+
+    // Sheet mounts in explicit-snap-point full-height mode rather than dynamic-sizing BottomSheetView
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.snapPoints).toEqual(["90%"]);
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(false);
+    expect(modal.props.sheetProps.maxDynamicContentSize).toBeUndefined();
+
+    const sheetContent = StyleSheet.flatten(
+      getByTestId("bottom-sheet-content").props.style
+    );
+    expect(sheetContent.flex).toBe(1);
+
+    // Scroll wrapper and BottomSheetScrollView flex to fill remaining sheet height without manual maxHeight
     const wrapper = StyleSheet.flatten(
       getByTestId("routine-picker-scroll-wrapper").props.style
     );
-    expect(wrapper.maxHeight).toBeGreaterThan(0);
-    expect(wrapper.maxHeight).toBeLessThan(Dimensions.get("window").height * 0.9);
-    expect(getByTestId("routine-picker-scroll-view").props.scrollEnabled).not.toBe(false);
+    expect(wrapper.flex).toBe(1);
+    expect(wrapper.maxHeight).toBeUndefined();
+
+    const scrollView = getByTestId("routine-picker-scroll-view");
+    const scrollViewStyle = StyleSheet.flatten(scrollView.props.style);
+    expect(scrollViewStyle.flex).toBe(1);
+    expect(scrollViewStyle.maxHeight).toBeUndefined();
+    expect(scrollView.props.scrollEnabled).not.toBe(false);
+
+    // Tapping an item near the bottom appends a RoutineSlot and closes the sheet
+    fireEvent.press(getByTestId("pick-timer-timer_29"));
+    expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
+    expect(getByText("Timer 29")).toBeTruthy();
+  });
+
+  it("keeps the Add Workout sheet in compact dynamic-sizing mode when no Timers or Weight Lifting Workouts exist", async () => {
+    await AsyncStorage.removeItem("@hiit_timers");
+    await saveLiftingWorkouts([]);
+
+    const { getByTestId, queryByTestId, getByText } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    await waitFor(() =>
+      expect(
+        getByText(
+          "No Timers or Weight Lifting Workouts available yet. Create a workout first."
+        )
+      ).toBeTruthy()
+    );
+
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    const sheetContent = StyleSheet.flatten(
+      getByTestId("bottom-sheet-content").props.style
+    );
+    expect(sheetContent.flex).toBeUndefined();
+
+    expect(queryByTestId("routine-picker-scroll-wrapper")).toBeNull();
+    expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
   });
 });
