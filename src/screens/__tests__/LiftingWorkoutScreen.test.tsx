@@ -193,12 +193,17 @@ describe("LiftingWorkoutScreen", () => {
 
   it("keeps the active session non-reorderable and lets vertical drags scroll over notes inputs", async () => {
     await setWorkoutLayoutPreference("expanded");
-    const { getByTestId, queryByTestId } = renderScreen(makeSampleWorkout());
+    const { getByTestId, queryByTestId, UNSAFE_getByType } = renderScreen(
+      makeSampleWorkout()
+    );
 
     await waitFor(() => {
       expect(getByTestId("session-notes-input-0").props.scrollEnabled).toBe(false);
     });
     expect(queryByTestId("reorderable-item-0")).toBeNull();
+    const scrollView = UNSAFE_getByType(require("react-native").ScrollView);
+    expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
+    expect(scrollView.props.keyboardDismissMode).toBe("on-drag");
   });
 
   it("opens all exercises expanded by default when workoutLayout preference is 'expanded'", async () => {

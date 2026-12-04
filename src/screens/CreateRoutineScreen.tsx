@@ -309,7 +309,12 @@ export default function CreateRoutineScreen({
             accessibilityHint={t("accessibility.dragToReorderHint")}
             onPressIn={drag}
             style={styles.dragHandle}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{
+              top: Spacing.sm,
+              bottom: Spacing.sm,
+              left: Spacing.sm,
+              right: Spacing.sm,
+            }}
           >
             <MaterialIcons
               name="drag-indicator"
@@ -453,7 +458,12 @@ export default function CreateRoutineScreen({
               style={styles.headerDeleteButton}
               activeOpacity={0.6}
               onPress={handleDelete}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{
+                top: Spacing.sm,
+                bottom: Spacing.sm,
+                left: Spacing.sm,
+                right: Spacing.sm,
+              }}
             >
               <Ionicons
                 name="trash-outline"
@@ -776,7 +786,7 @@ const styles = StyleSheet.create({
   removeSlotButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    marginRight: -6,
+    marginRight: -Spacing.xs,
     alignItems: "center",
     justifyContent: "center",
   },

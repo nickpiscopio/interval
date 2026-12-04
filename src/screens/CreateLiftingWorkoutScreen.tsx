@@ -20,7 +20,6 @@ import {
   LiftingExercise,
   LiftingWorkout,
   generateLiftingId,
-  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
 import {
@@ -34,15 +33,14 @@ import {
 } from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
-import { toCanonicalLbs, WeightUnit } from "../utils/weightUnits";
+import { WeightUnit } from "../utils/weightUnits";
 import {
   EditableLiftingSet,
   appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
-  parseRepsInput,
-  parseWeightInput,
   removeEditableSet,
+  serializeEditableSets,
   toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
@@ -243,28 +241,7 @@ export default function CreateLiftingWorkoutScreen({
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
       .map((ex) => {
-        const sets = ex.sets.map((s) => {
-          if (s.resistanceType === "band") {
-            const normalizedBands = normalizeBandColors(s.bandColors);
-            return {
-              id: s.id,
-              weightLbs: 0,
-              reps: parseRepsInput(s.repsText),
-              resistanceType: "band" as const,
-              bandColor: normalizedBands[0],
-              bandColors: normalizedBands,
-            };
-          }
-          return {
-            id: s.id,
-            weightLbs: toCanonicalLbs(
-              parseWeightInput(s.weightText),
-              weightUnit
-            ),
-            reps: parseRepsInput(s.repsText),
-            resistanceType: "weight" as const,
-          };
-        });
+        const sets = serializeEditableSets(ex.sets, weightUnit);
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -355,10 +332,7 @@ export default function CreateLiftingWorkoutScreen({
       testID={`exercise-card-${exIndex}`}
       style={styles.card}
       delayLongPress={250}
-      onLongPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        drag();
-      }}
+      onLongPress={drag}
       accessibilityHint={t("lifting.reorderHint")}
     >
                 <View style={styles.exerciseCardHeader}>
@@ -594,6 +568,7 @@ export default function CreateLiftingWorkoutScreen({
           ListHeaderComponent={listHeader}
           ListFooterComponent={listFooter}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
         />
 

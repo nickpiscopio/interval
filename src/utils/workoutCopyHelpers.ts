@@ -83,18 +83,11 @@ export function cloneTimerAsNew(
 }
 
 function cloneLiftingSetAsNew(set: LiftingSet): LiftingSet {
-  const cloned: Record<string, unknown> = {
+  return {
     ...set,
     id: generateLiftingId("set"),
+    bandColors: set.bandColors ? [...set.bandColors] : undefined,
   };
-
-  for (const [key, value] of Object.entries(set)) {
-    if (Array.isArray(value)) {
-      cloned[key] = [...value];
-    }
-  }
-
-  return cloned as unknown as LiftingSet;
 }
 
 function cloneLiftingExerciseAsNew(exercise: LiftingExercise): LiftingExercise {

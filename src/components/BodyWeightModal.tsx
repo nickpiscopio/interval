@@ -131,7 +131,12 @@ export function BodyWeightModal({
                   testID="btn-body-weight-today"
                   accessibilityRole="button"
                   accessibilityLabel={t("analytics.today")}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  hitSlop={{
+                    top: Spacing.md,
+                    bottom: Spacing.md,
+                    left: Spacing.md,
+                    right: Spacing.md,
+                  }}
                   onPress={onPressToday}
                 >
                   <Text style={styles.todayLink}>{t("analytics.today")}</Text>
@@ -203,8 +208,8 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
+    width: Spacing["4xl"],
+    height: Spacing["4xl"],
     borderRadius: RADIUS.full,
     backgroundColor: Colors.surface.tintActive,
     alignItems: "center",
@@ -246,7 +251,7 @@ const styles = StyleSheet.create({
   textInput: {
     minHeight: TOUCH_TARGET.min,
     backgroundColor: Colors.surface.screen,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: Colors.borderInput,
     paddingHorizontal: Spacing.sm,

@@ -529,6 +529,9 @@ describe("CreateLiftingWorkoutScreen", () => {
     it("disables inner scrolling on multiline notes inputs so vertical drags scroll the screen", () => {
       const { getByTestId } = renderScreen(twoExerciseWorkout);
       expect(getByTestId("exercise-notes-input-0").props.scrollEnabled).toBe(false);
+      const list = getByTestId("lifting-exercises-reorderable-list");
+      expect(list.props.keyboardShouldPersistTaps).toBe("handled");
+      expect(list.props.keyboardDismissMode).toBe("on-drag");
     });
 
     it("reorders exercise cards by long-pressing a card and persists the new order", async () => {

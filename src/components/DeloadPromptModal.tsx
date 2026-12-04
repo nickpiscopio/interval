@@ -89,6 +89,7 @@ export function DeloadPromptModal({
       transparent
       animationType="fade"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={handleDismiss}
     >
       <View style={styles.overlay} testID="deload-prompt-modal">

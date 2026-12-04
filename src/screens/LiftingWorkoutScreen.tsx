@@ -66,6 +66,8 @@ import {
   parseRepsInput,
   parseWeightInput,
   removeEditableSet,
+  serializeEditableSet,
+  serializeEditableSets,
   toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
@@ -430,28 +432,7 @@ export default function LiftingWorkoutScreen({
       ...workout,
       deloadState: activeDeloadState,
       exercises: exercises.map((ex) => {
-        const sets = ex.sets.map((s) => {
-          if (s.resistanceType === "band") {
-            const normalizedBands = normalizeBandColors(s.bandColors);
-            return {
-              id: s.id,
-              reps: parseRepsInput(s.repsText),
-              weightLbs: 0,
-              resistanceType: "band" as const,
-              bandColor: normalizedBands[0],
-              bandColors: normalizedBands,
-            };
-          }
-          return {
-            id: s.id,
-            reps: parseRepsInput(s.repsText),
-            weightLbs: toCanonicalLbs(
-              parseWeightInput(s.weightText),
-              weightUnit
-            ),
-            resistanceType: "weight" as const,
-          };
-        });
+        const sets = serializeEditableSets(ex.sets, weightUnit);
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -561,31 +542,13 @@ export default function LiftingWorkoutScreen({
       let loggedSetCount = 0;
       const loggedExercises: LoggedLiftingExercise[] = exercises.map((ex) => {
         const sets = ex.sets.map((s) => {
-          const reps = parseRepsInput(s.repsText);
-          const completed = reps > 0;
+          const serialized = serializeEditableSet(s, weightUnit);
+          const completed = serialized.reps > 0;
           if (completed) {
             loggedSetCount += 1;
           }
-          if (s.resistanceType === "band") {
-            const normalizedBands = normalizeBandColors(s.bandColors);
-            return {
-              id: s.id,
-              weightLbs: 0,
-              reps,
-              resistanceType: "band" as const,
-              bandColor: normalizedBands[0],
-              bandColors: normalizedBands,
-              completed,
-            };
-          }
           return {
-            id: s.id,
-            weightLbs: toCanonicalLbs(
-              parseWeightInput(s.weightText),
-              weightUnit
-            ),
-            reps,
-            resistanceType: "weight" as const,
+            ...serialized,
             completed,
           };
         });
@@ -973,6 +936,7 @@ export default function LiftingWorkoutScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
           ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           {activeDeloadState && (
             <View testID="deload-comeback-banner" style={styles.deloadBanner}>

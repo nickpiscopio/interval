@@ -74,6 +74,7 @@ export interface ReorderableListProps<T> {
   onContentSizeChange?: (width: number, height: number) => void;
   scrollEventThrottle?: number;
   keyboardShouldPersistTaps?: ScrollViewProps["keyboardShouldPersistTaps"];
+  keyboardDismissMode?: ScrollViewProps["keyboardDismissMode"];
   showsVerticalScrollIndicator?: boolean;
   scrollEnabled?: boolean;
   testID?: string;
@@ -349,6 +350,7 @@ function ReorderableListInner<T>(
     onContentSizeChange,
     scrollEventThrottle = 16,
     keyboardShouldPersistTaps,
+    keyboardDismissMode,
     showsVerticalScrollIndicator,
     scrollEnabled = true,
     testID,
@@ -797,6 +799,7 @@ function ReorderableListInner<T>(
           onContentSizeChange={handleContentSizeChange}
           scrollEventThrottle={scrollEventThrottle}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+          keyboardDismissMode={keyboardDismissMode}
           showsVerticalScrollIndicator={showsVerticalScrollIndicator}
           scrollEnabled={scrollEnabled && !isDragging}
         >

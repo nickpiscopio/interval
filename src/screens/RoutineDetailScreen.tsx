@@ -159,6 +159,7 @@ export default function RoutineDetailScreen({
           action={
             <View style={styles.emptyCtaWrap}>
               <PrimaryButton
+                size="compact"
                 title={t("routines.editRoutineButton")}
                 onPress={() => navigation.navigate("CreateRoutine", {
                   routine,

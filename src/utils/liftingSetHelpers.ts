@@ -2,12 +2,13 @@ import {
   BandColor,
   DEFAULT_BAND_COLOR,
   LiftingExercise,
+  LiftingSet,
   SetResistanceType,
   generateLiftingId,
   isValidBandColor,
   normalizeBandColors,
 } from "../model/LiftingWorkout";
-import { formatWeightValue, WeightUnit } from "./weightUnits";
+import { formatWeightValue, toCanonicalLbs, WeightUnit } from "./weightUnits";
 
 export interface EditableLiftingSet {
   id: string;
@@ -151,4 +152,35 @@ export function toggleEditableSetBandColor(
       bandColors: normalizeBandColors([...current, color]),
     };
   });
+}
+
+export function serializeEditableSet(
+  set: EditableLiftingSet,
+  unit: WeightUnit
+): LiftingSet {
+  const reps = parseRepsInput(set.repsText);
+  if (set.resistanceType === "band") {
+    const normalizedBands = normalizeBandColors(set.bandColors);
+    return {
+      id: set.id,
+      weightLbs: 0,
+      reps,
+      resistanceType: "band",
+      bandColor: normalizedBands[0],
+      bandColors: normalizedBands,
+    };
+  }
+  return {
+    id: set.id,
+    weightLbs: toCanonicalLbs(parseWeightInput(set.weightText), unit),
+    reps,
+    resistanceType: "weight",
+  };
+}
+
+export function serializeEditableSets(
+  sets: EditableLiftingSet[],
+  unit: WeightUnit
+): LiftingSet[] {
+  return sets.map((set) => serializeEditableSet(set, unit));
 }

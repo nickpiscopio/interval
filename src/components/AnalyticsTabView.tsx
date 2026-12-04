@@ -339,6 +339,7 @@ export function AnalyticsTabView({
               accessibilityRole="button"
               accessibilityLabel={t(RANGE_LABEL_KEY[range])}
               accessibilityState={{ selected: isActive }}
+              hitSlop={COMPACT_CONTROL.chip.hitSlop}
               activeOpacity={0.75}
               style={[
                 styles.rangePill,
@@ -759,7 +760,9 @@ const styles = StyleSheet.create({
   },
   rangePill: {
     flex: 1,
-    minHeight: TOUCH_TARGET.icon,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
     borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",

@@ -3,6 +3,8 @@ import {
   appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
+  serializeEditableSet,
+  serializeEditableSets,
   toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
@@ -128,5 +130,47 @@ describe("liftingSetHelpers", () => {
     expect(next[1].repsText).toBe("15");
     // Ensure array is cloned, not shared by reference
     expect(next[1].bandColors).not.toBe(next[0].bandColors);
+  });
+
+  it("serializes editable weight and band sets into canonical LiftingSet values", () => {
+    const sets = [
+      {
+        id: "s_weight",
+        resistanceType: "weight" as const,
+        weightText: "100",
+        bandColors: ["red" as const],
+        repsText: "8",
+      },
+      {
+        id: "s_band",
+        resistanceType: "band" as const,
+        weightText: "999",
+        bandColors: ["blue" as const, "yellow" as const],
+        repsText: "12",
+      },
+    ];
+
+    const lbsResult = serializeEditableSets(sets, "lbs");
+    expect(lbsResult).toEqual([
+      {
+        id: "s_weight",
+        weightLbs: 100,
+        reps: 8,
+        resistanceType: "weight",
+      },
+      {
+        id: "s_band",
+        weightLbs: 0,
+        reps: 12,
+        resistanceType: "band",
+        bandColor: "yellow",
+        bandColors: ["yellow", "blue"],
+      },
+    ]);
+
+    const kgWeight = serializeEditableSet(sets[0], "kg");
+    expect(kgWeight.resistanceType).toBe("weight");
+    expect(kgWeight.reps).toBe(8);
+    expect(kgWeight.weightLbs).toBeCloseTo(220.46, 1);
   });
 });

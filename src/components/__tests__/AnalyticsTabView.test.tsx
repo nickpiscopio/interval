@@ -316,7 +316,14 @@ describe("AnalyticsTabView", () => {
     expect(activeRange.props.accessibilityRole).toBe("button");
     expect(activeRange.props.accessibilityLabel).toBe("3M");
     expect(activeRange.props.accessibilityState).toEqual({ selected: true });
-    expect(StyleSheet.flatten(activeRange.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    const activeRangeStyle = StyleSheet.flatten(activeRange.props.style);
+    expect(activeRangeStyle.minHeight).toBe(COMPACT_CONTROL.chip.minHeight);
+    expect(activeRange.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    expect(
+      (activeRangeStyle.minHeight ?? 0) +
+        activeRange.props.hitSlop.top +
+        activeRange.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     expect(getByTestId("btn-open-log-weight").props.accessibilityRole).toBe("button");
     expect(getByTestId("btn-empty-start-lifting").props.accessibilityRole).toBe("button");
