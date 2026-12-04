@@ -88,24 +88,26 @@ describe("App-Wide Accessibility Baseline Compliance", () => {
     expect(getByLabelText("Delete").props.accessibilityRole).toBe("button");
   });
 
-  it("DeloadPromptModal exposes header role, labeled radio options, and labeled dismiss button", () => {
-    const { getByRole, getByLabelText, getByTestId } = renderWithSafeArea(
-      <DeloadPromptModal
-        visible={true}
-        mode="manual"
-        weightUnit="lbs"
-        onApply={jest.fn()}
-        onDismiss={jest.fn()}
-      />
-    );
+  it("DeloadPromptModal exposes header role, labeled radio options, and labeled close button", () => {
+    const { getByRole, getByLabelText, getByTestId, queryByTestId } =
+      renderWithSafeArea(
+        <DeloadPromptModal
+          visible={true}
+          mode="manual"
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
 
     expect(getByRole("header")).toBeTruthy();
     const tenPct = getByLabelText("-10%");
     expect(tenPct.props.accessibilityRole).toBe("radio");
     expect(tenPct.props.accessibilityState).toEqual({ selected: true });
-    expect(getByTestId("deload-dismiss-btn").props.accessibilityLabel).toBe(
-      "Cancel"
-    );
+    const closeBtn = getByTestId("deload-close-btn");
+    expect(closeBtn.props.accessibilityRole).toBe("button");
+    expect(closeBtn.props.accessibilityLabel).toBe("Close");
+    expect(queryByTestId("deload-dismiss-btn")).toBeNull();
   });
 
   it("LegalDisclaimerModal exposes header role and close button semantics when visible and hides header when closed", () => {

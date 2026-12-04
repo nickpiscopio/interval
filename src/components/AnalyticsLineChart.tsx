@@ -21,6 +21,7 @@ export interface AnalyticsLineChartProps {
   height?: number;
   testID?: string;
   formatValue?: (value: number) => string;
+  formatDate?: (dateKey: string) => string;
 }
 
 const DEFAULT_WIDTH = 300;
@@ -68,6 +69,7 @@ export function AnalyticsLineChart({
   height = DEFAULT_HEIGHT,
   testID = "analytics-line-chart",
   formatValue = defaultFormatValue,
+  formatDate = (dateKey) => dateKey,
 }: AnalyticsLineChartProps) {
   const [containerWidth, setContainerWidth] = useState<number>(DEFAULT_WIDTH);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -165,7 +167,7 @@ export function AnalyticsLineChart({
               testID={`${testID}-selected-badge`}
               style={styles.selectedBadgeText}
             >
-              {activePoint.dateKey} · {formatValue(activePoint.value)} {unitLabel}
+              {formatDate(activePoint.dateKey)} · {formatValue(activePoint.value)} {unitLabel}
             </Text>
           </View>
         </View>
