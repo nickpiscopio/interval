@@ -2128,6 +2128,51 @@
       "name": "Phoenix of Iron",
       "tagline": "Rises stronger every time!",
       "description": "Completed 10 Comeback Deload Recoveries. True mastery of sustainable lifelong lifting!"
+    },
+    "routine_architect": {
+      "name": "Routine Architect",
+      "tagline": "Structure builds strength!",
+      "description": "Created your very first workout Routine."
+    },
+    "routine_full_circle": {
+      "name": "Full Circle",
+      "tagline": "Every slot conquered!",
+      "description": "Completed every workout slot in a Routine to finish one full cycle."
+    },
+    "routine_mastery_5": {
+      "name": "Routine Regular",
+      "tagline": "Finding your rhythm!",
+      "description": "Completed 5 full cycles of the same Routine."
+    },
+    "routine_mastery_10": {
+      "name": "Routine Devotee",
+      "tagline": "Locked into the program!",
+      "description": "Completed 10 full cycles of the same Routine."
+    },
+    "routine_mastery_25": {
+      "name": "Routine Specialist",
+      "tagline": "Relentless dedication!",
+      "description": "Completed 25 full cycles of the same Routine."
+    },
+    "routine_mastery_50": {
+      "name": "Routine Grandmaster",
+      "tagline": "Fifty cycles of pure mastery!",
+      "description": "Completed 50 full cycles of the same Routine."
+    },
+    "routine_consistency_2": {
+      "name": "Two-Week Rhythm",
+      "tagline": "Back-to-back weeks!",
+      "description": "Completed at least one Routine workout for 2 consecutive calendar weeks (Sun–Sat)."
+    },
+    "routine_consistency_4": {
+      "name": "Monthly Cadence",
+      "tagline": "A full month of Routine discipline!",
+      "description": "Completed at least one Routine workout for 4 consecutive calendar weeks (Sun–Sat)."
+    },
+    "routine_consistency_8": {
+      "name": "Unbroken Schedule",
+      "tagline": "Eight weeks of unstoppable consistency!",
+      "description": "Completed at least one Routine workout for 8 consecutive calendar weeks (Sun–Sat)."
     }
   },
   "legal": {

@@ -801,4 +801,45 @@ describe("CompletionScreen", () => {
     expect(queryByTestId("instant-achievement-overlay")).toBeNull();
     resetAchievementAlertState();
   });
+
+  it("evaluates Routine achievements and unlocks Full Circle when completing a HIIT Timer belonging to a Routine", async () => {
+    const { saveRoutines } = require("../../services/routineService");
+    await saveRoutines([
+      {
+        id: "rt_hiit_1",
+        name: "HIIT Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_hiit_1", workoutType: "timer", workoutId: mockTimer.id },
+        ],
+      },
+    ]);
+
+    const { getByTestId, getAllByText } = render(
+      <CompletionScreen
+        navigation={{} as any}
+        route={{
+          params: {
+            timer: mockTimer,
+            performedSeconds: 90,
+            completedIntervals: 4,
+            qualifiesForCredit: true,
+            routineId: "rt_hiit_1",
+            routineSlotId: "slot_hiit_1",
+          },
+        } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("badge-medal-routine_full_circle")).toBeTruthy();
+      expect(getAllByText("Full Circle").length).toBeGreaterThan(0);
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalRoutineCyclesCompleted).toBe(1);
+    expect(stats.routineCyclesCompletedById?.rt_hiit_1).toBe(1);
+    expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
+  });
 });

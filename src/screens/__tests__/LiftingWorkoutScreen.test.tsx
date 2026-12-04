@@ -772,4 +772,38 @@ describe("LiftingWorkoutScreen", () => {
       (global as any).__DEV__ = originalDev;
     }
   });
+
+  it("evaluates Routine achievements and unlocks Full Circle when completing a Weight Lifting session belonging to a Routine", async () => {
+    const { saveRoutines } = require("../../services/routineService");
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+    await saveRoutines([
+      {
+        id: "rt_lift_1",
+        name: "Strength Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_lift_1", workoutType: "lifting", workoutId: workout.id },
+        ],
+      },
+    ]);
+
+    const { getByTestId, getAllByText } = renderScreen(workout, {
+      routineId: "rt_lift_1",
+      routineSlotId: "slot_lift_1",
+    });
+
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(getByTestId("badge-medal-routine_full_circle")).toBeTruthy();
+      expect(getAllByText("Full Circle").length).toBeGreaterThan(0);
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalRoutineCyclesCompleted).toBe(1);
+    expect(stats.routineCyclesCompletedById?.rt_lift_1).toBe(1);
+    expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
+  });
 });

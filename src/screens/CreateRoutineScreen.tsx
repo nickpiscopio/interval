@@ -32,6 +32,7 @@ import {
   upsertRoutine,
 } from "../services/routineService";
 import { getLiftingWorkouts } from "../services/liftingService";
+import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import ReorderableList, {
@@ -208,6 +209,9 @@ export default function CreateRoutineScreen({
       };
 
       await upsertRoutine(routineToSave);
+      if (!isEditing) {
+        await recordRoutineCreated();
+      }
 
       const timerCount = persistedSlots.filter(
         (s) => s.workoutType === "timer"

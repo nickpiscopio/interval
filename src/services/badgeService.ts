@@ -1,13 +1,26 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Badge, UserStats } from "../model/Badge";
+import { Routine } from "../model/Routine";
 import { Timer } from "../model/Timer";
 import { BADGE_CATALOG } from "../constants/badges";
 import { EXERCISE_CATALOG } from "../constants/exerciseCatalog";
 import { logEvent } from "./analyticsService";
 import { recordNonFatalError } from "./crashlyticsService";
 import { emitBadgeUnlocks, EmitBadgeUnlocksOptions } from "./achievementAlertBus";
+import { getRoutineById } from "./routineService";
 
 export type BadgeRecordOptions = EmitBadgeUnlocksOptions;
+
+export interface RoutineCompletionContext {
+  routineId: string;
+  routineSlotId: string;
+  routine?: Routine;
+}
+
+export interface WorkoutCompletionOptions extends BadgeRecordOptions {
+  routineContext?: RoutineCompletionContext;
+  completedAt?: number;
+}
 
 function logUnlockedBadges(newlyUnlocked: Badge[]): void {
   newlyUnlocked.forEach((badge) => {
@@ -44,6 +57,13 @@ export const DEFAULT_USER_STATS: UserStats = {
   unlockedBadgeIds: [],
   totalLiftingWorkouts: 0,
   totalDeloadRecoveries: 0,
+  totalRoutinesCreated: 0,
+  routineCycleProgress: {},
+  routineCyclesCompletedById: {},
+  totalRoutineCyclesCompleted: 0,
+  lastRoutineWorkoutWeekStart: "",
+  consecutiveRoutineWeeks: 0,
+  longestRoutineWeeks: 0,
 };
 
 function getFormattedDate(d = new Date()): string {
@@ -57,6 +77,107 @@ function getYesterdayFormattedDate(refDate = new Date()): string {
   const d = new Date(refDate);
   d.setDate(d.getDate() - 1);
   return getFormattedDate(d);
+}
+
+function getWeekStartDateString(d: Date): string {
+  const sunday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+  return getFormattedDate(sunday);
+}
+
+function getPreviousWeekStartDateString(d: Date): string {
+  const prevSunday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay() - 7);
+  return getFormattedDate(prevSunday);
+}
+
+interface RoutineProgressUpdate {
+  routineCycleProgress: Record<string, string[]>;
+  routineCyclesCompletedById: Record<string, number>;
+  totalRoutineCyclesCompleted: number;
+  lastRoutineWorkoutWeekStart: string;
+  consecutiveRoutineWeeks: number;
+  longestRoutineWeeks: number;
+}
+
+async function computeRoutineProgressUpdate(
+  stats: UserStats,
+  context: RoutineCompletionContext,
+  now: Date
+): Promise<RoutineProgressUpdate> {
+  const routineCycleProgress: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(stats.routineCycleProgress || {})) {
+    routineCycleProgress[k] = Array.isArray(v) ? [...v] : [];
+  }
+  const routineCyclesCompletedById: Record<string, number> = {
+    ...(stats.routineCyclesCompletedById || {}),
+  };
+  let totalRoutineCyclesCompleted = stats.totalRoutineCyclesCompleted || 0;
+
+  // Weekly consistency streak (Sun–Sat calendar weeks)
+  const currentWeekStart = getWeekStartDateString(now);
+  const prevWeekStart = getPreviousWeekStartDateString(now);
+  const prevRecordedWeek = stats.lastRoutineWorkoutWeekStart || "";
+  let consecutiveRoutineWeeks = stats.consecutiveRoutineWeeks || 0;
+
+  if (prevRecordedWeek === currentWeekStart) {
+    // Already completed a Routine workout this Sun–Sat week
+    consecutiveRoutineWeeks = Math.max(1, consecutiveRoutineWeeks);
+  } else if (prevRecordedWeek === prevWeekStart) {
+    consecutiveRoutineWeeks += 1;
+  } else {
+    consecutiveRoutineWeeks = 1;
+  }
+  const longestRoutineWeeks = Math.max(
+    stats.longestRoutineWeeks || 0,
+    consecutiveRoutineWeeks
+  );
+
+  // Per-Routine full-cycle tracking by unique routineSlotId
+  const routine = context.routine ?? (await getRoutineById(context.routineId));
+  if (routine && routine.slots.length > 0) {
+    const validSlotIds = new Set(routine.slots.map((s) => s.slotId));
+    const prevSlots = routineCycleProgress[context.routineId] || [];
+    const progressSet = new Set(prevSlots.filter((slotId) => validSlotIds.has(slotId)));
+
+    if (validSlotIds.has(context.routineSlotId)) {
+      progressSet.add(context.routineSlotId);
+    }
+
+    if (progressSet.size >= validSlotIds.size) {
+      routineCycleProgress[context.routineId] = [];
+      routineCyclesCompletedById[context.routineId] =
+        (routineCyclesCompletedById[context.routineId] || 0) + 1;
+      totalRoutineCyclesCompleted += 1;
+    } else {
+      routineCycleProgress[context.routineId] = Array.from(progressSet);
+    }
+  }
+
+  return {
+    routineCycleProgress,
+    routineCyclesCompletedById,
+    totalRoutineCyclesCompleted,
+    lastRoutineWorkoutWeekStart: currentWeekStart,
+    consecutiveRoutineWeeks,
+    longestRoutineWeeks,
+  };
+}
+
+function evaluateRoutineCompletionBadges(
+  checkAndUnlock: (badgeId: string, condition: boolean) => void,
+  update: RoutineProgressUpdate
+): void {
+  const maxSameRoutineCycles = Math.max(
+    0,
+    ...Object.values(update.routineCyclesCompletedById)
+  );
+  checkAndUnlock("routine_full_circle", update.totalRoutineCyclesCompleted >= 1);
+  checkAndUnlock("routine_mastery_5", maxSameRoutineCycles >= 5);
+  checkAndUnlock("routine_mastery_10", maxSameRoutineCycles >= 10);
+  checkAndUnlock("routine_mastery_25", maxSameRoutineCycles >= 25);
+  checkAndUnlock("routine_mastery_50", maxSameRoutineCycles >= 50);
+  checkAndUnlock("routine_consistency_2", update.consecutiveRoutineWeeks >= 2);
+  checkAndUnlock("routine_consistency_4", update.consecutiveRoutineWeeks >= 4);
+  checkAndUnlock("routine_consistency_8", update.consecutiveRoutineWeeks >= 8);
 }
 
 export async function getUserStats(): Promise<UserStats> {
@@ -254,12 +375,16 @@ function evaluateSharedStreakAndTimingBadges(
 export async function recordWorkoutCompletion(
   timer: Timer,
   workoutSeconds: number,
-  options?: BadgeRecordOptions
+  options?: WorkoutCompletionOptions
 ): Promise<{ newlyUnlocked: Badge[]; stats: UserStats }> {
   const stats = await getUserStats();
   const timestamps = await getBadgeTimestamps();
-  const now = new Date();
+  const now = options?.completedAt !== undefined ? new Date(options.completedAt) : new Date();
   const streakUpdate = computeStreakAndTimingUpdate(stats, now, workoutSeconds);
+  const routineUpdate =
+    options?.routineContext?.routineId && options?.routineContext?.routineSlotId
+      ? await computeRoutineProgressUpdate(stats, options.routineContext, now)
+      : null;
 
   const totalWorkouts = stats.totalWorkouts + 1;
   const totalSeconds = stats.totalSeconds + workoutSeconds;
@@ -336,8 +461,14 @@ export async function recordWorkoutCompletion(
   checkAndUnlock("variety_25", completedTimerIds.length >= 25);
   checkAndUnlock("variety_50", completedTimerIds.length >= 50);
 
+  // Routine Achievements (when launched from a Routine slot)
+  if (routineUpdate) {
+    evaluateRoutineCompletionBadges(checkAndUnlock, routineUpdate);
+  }
+
   const updatedStats: UserStats = {
     ...stats,
+    ...(routineUpdate ?? {}),
     currentStreak: streakUpdate.currentStreak,
     longestStreak: streakUpdate.longestStreak,
     lastWorkoutDate: streakUpdate.today,
@@ -378,6 +509,9 @@ export async function recordWorkoutCompletion(
 export interface LiftingWorkoutCompletionInput {
   durationSeconds?: number;
   completedAt?: number;
+  routineId?: string;
+  routineSlotId?: string;
+  routine?: Routine;
 }
 
 export async function recordLiftingWorkoutCompletion(
@@ -389,6 +523,18 @@ export async function recordLiftingWorkoutCompletion(
   const workoutSeconds = Math.max(0, input.durationSeconds ?? 0);
   const now = input.completedAt !== undefined ? new Date(input.completedAt) : new Date();
   const streakUpdate = computeStreakAndTimingUpdate(stats, now, workoutSeconds);
+  const routineUpdate =
+    input.routineId && input.routineSlotId
+      ? await computeRoutineProgressUpdate(
+          stats,
+          {
+            routineId: input.routineId,
+            routineSlotId: input.routineSlotId,
+            routine: input.routine,
+          },
+          now
+        )
+      : null;
 
   const totalWorkouts = stats.totalWorkouts + 1;
   const totalLiftingWorkouts = (stats.totalLiftingWorkouts || 0) + 1;
@@ -417,8 +563,14 @@ export async function recordLiftingWorkoutCompletion(
   checkAndUnlock("lifting_50", totalLiftingWorkouts >= 50);
   checkAndUnlock("lifting_100", totalLiftingWorkouts >= 100);
 
+  // Routine Achievements (when launched from a Routine slot)
+  if (routineUpdate) {
+    evaluateRoutineCompletionBadges(checkAndUnlock, routineUpdate);
+  }
+
   const updatedStats: UserStats = {
     ...stats,
+    ...(routineUpdate ?? {}),
     currentStreak: streakUpdate.currentStreak,
     longestStreak: streakUpdate.longestStreak,
     lastWorkoutDate: streakUpdate.today,
@@ -437,6 +589,49 @@ export async function recordLiftingWorkoutCompletion(
     consecutiveTwoADayDays: streakUpdate.consecutiveTwoADayDays,
     lastThreeADayDate: streakUpdate.lastThreeADayDate,
     consecutiveThreeADayDays: streakUpdate.consecutiveThreeADayDays,
+  };
+
+  await saveUserStats(updatedStats);
+  if (newlyUnlocked.length > 0) {
+    await saveBadgeTimestamps(timestamps);
+    logUnlockedBadges(newlyUnlocked);
+    emitBadgeUnlocks(newlyUnlocked, options);
+  }
+
+  return { newlyUnlocked, stats: updatedStats };
+}
+
+export async function recordRoutineCreated(
+  options?: BadgeRecordOptions
+): Promise<{
+  newlyUnlocked: Badge[];
+  stats: UserStats;
+}> {
+  const stats = await getUserStats();
+  const timestamps = await getBadgeTimestamps();
+
+  const totalRoutinesCreated = (stats.totalRoutinesCreated || 0) + 1;
+
+  const currentUnlocked = new Set(stats.unlockedBadgeIds || []);
+  const newlyUnlocked: Badge[] = [];
+
+  function checkAndUnlock(badgeId: string, condition: boolean) {
+    if (condition && !currentUnlocked.has(badgeId)) {
+      currentUnlocked.add(badgeId);
+      const badgeDef = BADGE_CATALOG.find((b) => b.id === badgeId);
+      if (badgeDef) {
+        newlyUnlocked.push(badgeDef);
+        timestamps[badgeId] = Date.now();
+      }
+    }
+  }
+
+  checkAndUnlock("routine_architect", totalRoutinesCreated >= 1);
+
+  const updatedStats: UserStats = {
+    ...stats,
+    totalRoutinesCreated,
+    unlockedBadgeIds: Array.from(currentUnlocked),
   };
 
   await saveUserStats(updatedStats);

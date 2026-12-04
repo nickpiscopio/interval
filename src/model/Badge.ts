@@ -26,7 +26,8 @@ export interface Badge {
     | "corrective"
     | "variety"
     | "lifting"
-    | "comeback";
+    | "comeback"
+    | "routine";
   gradientColors: [string, string];
   medalShape: BadgeShape;
   medalTier: BadgeTier;
@@ -66,4 +67,11 @@ export interface UserStats {
   consecutiveThreeADayDays?: number;
   totalLiftingWorkouts?: number;
   totalDeloadRecoveries?: number;
+  totalRoutinesCreated?: number;
+  routineCycleProgress?: Record<string, string[]>;
+  routineCyclesCompletedById?: Record<string, number>;
+  totalRoutineCyclesCompleted?: number;
+  lastRoutineWorkoutWeekStart?: string;
+  consecutiveRoutineWeeks?: number;
+  longestRoutineWeeks?: number;
 }

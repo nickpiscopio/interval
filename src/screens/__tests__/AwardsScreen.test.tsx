@@ -456,4 +456,52 @@ describe("AwardsScreen", () => {
       }
     }
   );
+
+  it("renders all 9 Routine badges with custom SVG medals in Unlocked and Locked sections and displays localized detail modal", async () => {
+    await saveUserStats({
+      ...DEFAULT_USER_STATS,
+      totalRoutinesCreated: 1,
+      totalRoutineCyclesCompleted: 1,
+      routineCyclesCompletedById: { rt_1: 1 },
+      unlockedBadgeIds: ["routine_architect", "routine_full_circle"],
+    });
+    await saveBadgeTimestamps({
+      routine_architect: new Date(2026, 10, 1, 12, 0, 0).getTime(),
+      routine_full_circle: new Date(2026, 10, 2, 12, 0, 0).getTime(),
+    });
+
+    const { getByText, getByTestId } = render(
+      <AwardsScreen navigation={{ goBack: jest.fn() } as any} route={{} as any} />
+    );
+
+    const routineBadgeIds = [
+      "routine_architect",
+      "routine_full_circle",
+      "routine_mastery_5",
+      "routine_mastery_10",
+      "routine_mastery_25",
+      "routine_mastery_50",
+      "routine_consistency_2",
+      "routine_consistency_4",
+      "routine_consistency_8",
+    ];
+
+    await waitFor(() => {
+      expect(getByText("Routine Architect")).toBeTruthy();
+      expect(getByText("Full Circle")).toBeTruthy();
+      expect(getByText("Routine Grandmaster")).toBeTruthy();
+      expect(getByText("Unbroken Schedule")).toBeTruthy();
+    });
+
+    for (const id of routineBadgeIds) {
+      expect(getByTestId(`badge-medal-${id}`)).toBeTruthy();
+    }
+
+    fireEvent.press(getByText("Routine Architect"));
+    await waitFor(() => {
+      expect(getByTestId("modal-badge-medal-routine_architect")).toBeTruthy();
+      expect(getByText("Structure builds strength!")).toBeTruthy();
+      expect(getByText("Created your very first workout Routine.")).toBeTruthy();
+    });
+  });
 });
