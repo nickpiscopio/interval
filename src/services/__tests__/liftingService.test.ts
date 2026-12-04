@@ -8,6 +8,7 @@ import {
   calculateExerciseVolumeLbs,
   calculateSessionVolumeLbs,
   isValidBandColor,
+  normalizeBandColors,
 } from "../../model/LiftingWorkout";
 import {
   LIFTING_WORKOUTS_STORAGE_KEY,
@@ -62,21 +63,32 @@ function makeTimer(id: string, name: string): Timer {
 }
 
 describe("LiftingWorkout model helpers", () => {
-  it("defines the 6 standard resistance band colors with hex swatches", () => {
+  it("defines the 7 resistance band colors ordered light-to-heavy including orange (#F97316)", () => {
     expect(BAND_COLORS).toEqual([
       "yellow",
+      "orange",
       "red",
       "green",
       "blue",
-      "black",
       "purple",
+      "black",
     ]);
+    expect(BAND_COLOR_HEX.orange).toBe("#F97316");
     for (const color of BAND_COLORS) {
       expect(BAND_COLOR_HEX[color]).toMatch(/^#[0-9A-Fa-f]{6}$/);
       expect(isValidBandColor(color)).toBe(true);
     }
-    expect(isValidBandColor("orange")).toBe(false);
+    expect(isValidBandColor("pink")).toBe(false);
     expect(isValidBandColor(undefined)).toBe(false);
+  });
+
+  it("normalizes bandColors by deduplicating, filtering invalid entries, and sorting light-to-heavy", () => {
+    expect(
+      normalizeBandColors(["black", "yellow", "orange", "yellow", "invalid"])
+    ).toEqual(["yellow", "orange", "black"]);
+    expect(normalizeBandColors([], "purple")).toEqual(["purple"]);
+    expect(normalizeBandColors(undefined, "orange")).toEqual(["orange"]);
+    expect(normalizeBandColors(undefined, undefined)).toEqual(["red"]);
   });
 
   it("calculates exercise and session volume in lbs across completed sets only", () => {
@@ -326,6 +338,7 @@ describe("liftingService persistence", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "blue",
+        bandColors: ["blue"],
       },
       {
         id: "s2",
@@ -341,6 +354,7 @@ describe("liftingService persistence", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "red",
+        bandColors: ["red"],
       },
     ]);
 
@@ -358,6 +372,7 @@ describe("liftingService persistence", () => {
         completed: true,
         resistanceType: "band",
         bandColor: "green",
+        bandColors: ["green"],
       },
       {
         id: "s2",
@@ -491,6 +506,7 @@ describe("liftingService persistence", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "yellow",
+        bandColors: ["yellow"],
       },
       {
         id: "s3",
@@ -498,6 +514,7 @@ describe("liftingService persistence", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "purple",
+        bandColors: ["purple"],
       },
     ]);
 
@@ -523,7 +540,7 @@ describe("liftingService persistence", () => {
               reps: 15,
               weightLbs: 0,
               resistanceType: "band",
-              bandColor: "black",
+              bandColors: ["black", "orange", "orange"],
               completed: true,
             },
           ],
@@ -539,7 +556,8 @@ describe("liftingService persistence", () => {
         reps: 15,
         weightLbs: 0,
         resistanceType: "band",
-        bandColor: "black",
+        bandColor: "orange",
+        bandColors: ["orange", "black"],
       },
     ]);
   });

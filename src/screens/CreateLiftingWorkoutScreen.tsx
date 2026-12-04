@@ -21,6 +21,7 @@ import {
   LiftingExercise,
   LiftingWorkout,
   generateLiftingId,
+  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
 import {
@@ -43,7 +44,7 @@ import {
   parseRepsInput,
   parseWeightInput,
   removeEditableSet,
-  selectEditableSetBandColor,
+  toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
@@ -190,14 +191,14 @@ export default function CreateLiftingWorkoutScreen({
     }));
   }
 
-  function handleSelectSetBandColor(
+  function handleToggleSetBandColor(
     exIndex: number,
     setIndex: number,
     color: BandColor
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
+      sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
     }));
   }
 
@@ -235,25 +236,28 @@ export default function CreateLiftingWorkoutScreen({
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
       .map((ex) => {
-        const sets = ex.sets.map((s) =>
-          s.resistanceType === "band"
-            ? {
-                id: s.id,
-                weightLbs: 0,
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "band" as const,
-                bandColor: s.bandColor,
-              }
-            : {
-                id: s.id,
-                weightLbs: toCanonicalLbs(
-                  parseWeightInput(s.weightText),
-                  weightUnit
-                ),
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "weight" as const,
-              }
-        );
+        const sets = ex.sets.map((s) => {
+          if (s.resistanceType === "band") {
+            const normalizedBands = normalizeBandColors(s.bandColors);
+            return {
+              id: s.id,
+              weightLbs: 0,
+              reps: parseRepsInput(s.repsText),
+              resistanceType: "band" as const,
+              bandColor: normalizedBands[0],
+              bandColors: normalizedBands,
+            };
+          }
+          return {
+            id: s.id,
+            weightLbs: toCanonicalLbs(
+              parseWeightInput(s.weightText),
+              weightUnit
+            ),
+            reps: parseRepsInput(s.repsText),
+            resistanceType: "weight" as const,
+          };
+        });
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -431,12 +435,12 @@ export default function CreateLiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColIndex]}>
                     {t("lifting.setHeader")}
                   </Text>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
+                    {t("lifting.repsHeader")}
+                  </Text>
                   <View style={styles.setColMode} />
                   <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
-                  </Text>
-                  <Text style={[styles.setHeaderText, styles.setColReps]}>
-                    {t("lifting.repsHeader")}
                   </Text>
                   <View style={styles.setColAction} />
                 </View>
@@ -447,7 +451,7 @@ export default function CreateLiftingWorkoutScreen({
                     setNumber={setIndex + 1}
                     resistanceType={set.resistanceType}
                     weightText={set.weightText}
-                    bandColor={set.bandColor}
+                    bandColors={set.bandColors}
                     repsText={set.repsText}
                     weightUnit={weightUnit}
                     canRemove={exercise.sets.length > 1}
@@ -462,8 +466,8 @@ export default function CreateLiftingWorkoutScreen({
                         text
                       )
                     }
-                    onSelectBandColor={(color) =>
-                      handleSelectSetBandColor(exIndex, setIndex, color)
+                    onToggleBandColor={(color) =>
+                      handleToggleSetBandColor(exIndex, setIndex, color)
                     }
                     onChangeReps={(text) =>
                       handleUpdateSetField(

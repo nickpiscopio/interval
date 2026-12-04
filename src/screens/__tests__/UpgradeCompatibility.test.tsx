@@ -324,6 +324,7 @@ describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "purple",
+        bandColors: ["purple"],
       },
       {
         id: "s2",
@@ -339,6 +340,7 @@ describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
         weightLbs: 0,
         resistanceType: "band",
         bandColor: "red",
+        bandColors: ["red"],
       },
     ]);
 
@@ -356,6 +358,7 @@ describe("Per-Set Resistance Backward-Compatible AsyncStorage Upgrade", () => {
         completed: true,
         resistanceType: "band",
         bandColor: "purple",
+        bandColors: ["purple"],
       },
       {
         id: "s2",

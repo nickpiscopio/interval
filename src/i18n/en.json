@@ -2201,11 +2201,12 @@
     "selectBandColor": "Select band color for set %{set}, current %{color}",
     "bandColors": {
       "yellow": "Yellow",
+      "orange": "Orange",
       "red": "Red",
       "green": "Green",
       "blue": "Blue",
-      "black": "Black",
-      "purple": "Purple"
+      "purple": "Purple",
+      "black": "Black"
     },
     "saveWorkout": "Save Workout",
     "saveOverwriteMessage": "Do you want to overwrite \"%{name}\" or save your changes as a new Weight Lifting Workout?",
@@ -2217,6 +2218,7 @@
     "compactSetsCount": "%{count} sets",
     "bandSummary": "%{color} Band",
     "bandsSummary": "Bands",
+    "bandsCountSummary": "%{count} Bands",
     "bodyweightLabel": "Bodyweight",
     "expandExerciseHint": "Tap to expand and edit sets",
     "collapseExerciseHint": "Tap to collapse exercise",
