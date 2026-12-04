@@ -3,10 +3,13 @@ import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
   addBodyWeightLog,
   deleteBodyWeightLog,
+  formatDisplayDate,
   formatLocalDateKey,
+  formatLocalDisplayDate,
   getBodyWeightLogs,
   isValidDateKey,
   parseDateKeyToTimestamp,
+  parseDisplayDateToDateKey,
   updateBodyWeightLog,
 } from "../bodyWeightService";
 
@@ -97,5 +100,49 @@ describe("bodyWeightService", () => {
 
     const missing = await updateBodyWeightLog("nonexistent", { weightLbs: 170 });
     expect(missing).toBeUndefined();
+  });
+
+  it("formats canonical YYYY-MM-DD dates to MM-DD-YYYY and parses MM-DD-YYYY back to canonical YYYY-MM-DD", () => {
+    expect(formatDisplayDate("2026-03-05")).toBe("03-05-2026");
+    expect(formatDisplayDate("2025-12-31")).toBe("12-31-2025");
+    expect(formatDisplayDate("03-05-2026")).toBe("03-05-2026");
+
+    const localDate = new Date(2026, 2, 5, 14, 30, 0);
+    expect(formatLocalDisplayDate(localDate)).toBe("03-05-2026");
+
+    expect(parseDisplayDateToDateKey("03-05-2026")).toBe("2026-03-05");
+    expect(parseDisplayDateToDateKey(" 12-31-2025 ")).toBe("2025-12-31");
+    expect(parseDisplayDateToDateKey("02-29-2024")).toBe("2024-02-29");
+    expect(parseDisplayDateToDateKey("02-29-2026")).toBeNull();
+    expect(parseDisplayDateToDateKey("02-30-2026")).toBeNull();
+    expect(parseDisplayDateToDateKey("13-01-2026")).toBeNull();
+    expect(parseDisplayDateToDateKey("2026-03-05")).toBeNull();
+    expect(parseDisplayDateToDateKey("invalid")).toBeNull();
+  });
+
+  it("normalizes MM-DD-YYYY inputs to canonical YYYY-MM-DD and sorts chronologically across year boundaries", async () => {
+    await addBodyWeightLog({ date: "01-15-2026", weightLbs: 178 });
+    await addBodyWeightLog({ date: "12-31-2025", weightLbs: 181 });
+    await addBodyWeightLog({ date: "2025-06-01", weightLbs: 185 });
+
+    const loaded = await getBodyWeightLogs();
+    expect(loaded.map((e) => e.date)).toEqual([
+      "2025-06-01",
+      "2025-12-31",
+      "2026-01-15",
+    ]);
+
+    const updated = await updateBodyWeightLog(loaded[0].id, {
+      date: "02-01-2026",
+      weightLbs: 176,
+    });
+    expect(updated?.date).toBe("2026-02-01");
+
+    const afterUpdate = await getBodyWeightLogs();
+    expect(afterUpdate.map((e) => e.date)).toEqual([
+      "2025-12-31",
+      "2026-01-15",
+      "2026-02-01",
+    ]);
   });
 });
