@@ -397,7 +397,7 @@ export function generateLiftingWorkout(
       reps,
       weightLbs: usesBand ? 0 : weightLbs,
       resistanceType: usesBand ? "band" : "weight",
-      ...(bandColor ? { bandColor } : {}),
+      ...(bandColor ? { bandColor, bandColors: [bandColor] } : {}),
     }));
 
     return {

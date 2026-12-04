@@ -57,9 +57,9 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
   });
 
-  it("creates a manual lifting workout with mixed per-set weight and band colors, removes exercise-level band toggle, and inherits previous set settings on + Add Set", async () => {
+  it("creates a manual lifting workout with multi-band stacking, flipped set headers, mode-toggle state preservation, and + Add Set inheritance", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
-    const { getByTestId, queryByTestId, mockNavigation } = renderScreen();
+    const { getByTestId, queryByTestId, toJSON, mockNavigation } = renderScreen();
 
     fireEvent.changeText(
       getByTestId("lifting-workout-name-input"),
@@ -69,6 +69,15 @@ describe("CreateLiftingWorkoutScreen", () => {
 
     // Exercise-level "Used Fitness Band" toggle is removed
     expect(queryByTestId("band-toggle-0")).toBeNull();
+
+    // Verify flipped set header order: Set | Reps | Weight (lbs)
+    const serialized = JSON.stringify(toJSON());
+    const idxSetHeader = serialized.indexOf('"Set"');
+    const idxRepsHeader = serialized.indexOf('"Reps"');
+    const idxWeightHeader = serialized.indexOf('"Weight (lbs)"');
+    expect(idxSetHeader).toBeGreaterThan(-1);
+    expect(idxRepsHeader).toBeGreaterThan(idxSetHeader);
+    expect(idxWeightHeader).toBeGreaterThan(idxRepsHeader);
 
     fireEvent.changeText(
       getByTestId("exercise-name-input-0"),
@@ -82,22 +91,33 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(getByTestId("set-weight-input-0-1").props.value).toBe("60");
     expect(getByTestId("set-reps-input-0-1").props.value).toBe("10");
 
-    // Switch Set 2 to Band mode and pick purple via the inline 6-color dot picker
+    // Switch Set 2 to Band mode and stack orange + purple (then deselect default red)
     fireEvent.press(getByTestId("set-mode-toggle-0-1"));
     expect(queryByTestId("set-weight-input-0-1")).toBeNull();
     fireEvent.press(getByTestId("set-band-pill-0-1"));
+    fireEvent.press(getByTestId("set-band-color-0-1-orange"));
     fireEvent.press(getByTestId("set-band-color-0-1-purple"));
+    fireEvent.press(getByTestId("set-band-color-0-1-red"));
     fireEvent.changeText(getByTestId("set-reps-input-0-1"), "12");
 
-    // Add a third set — inherits Band mode, purple color, and 12 reps
+    // Toggling Set 2 back to Weight restores previously typed "60", and back to Band restores ["orange", "purple"]
+    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
+    expect(getByTestId("set-weight-input-0-1").props.value).toBe("60");
+    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
+    expect(queryByTestId("set-weight-input-0-1")).toBeNull();
+
+    // Add a third set — inherits Band mode, ["orange", "purple"], and 12 reps
     fireEvent.press(getByTestId("btn-add-set-0"));
     expect(queryByTestId("set-weight-input-0-2")).toBeNull();
     expect(getByTestId("set-reps-input-0-2").props.value).toBe("12");
     fireEvent.press(getByTestId("set-band-pill-0-2"));
     expect(
+      getByTestId("set-band-color-0-2-orange").props.accessibilityState.selected
+    ).toBe(true);
+    expect(
       getByTestId("set-band-color-0-2-purple").props.accessibilityState.selected
     ).toBe(true);
-    // Switch Set 3 to yellow band
+    // Add yellow to Set 3 -> ["yellow", "orange", "purple"]
     fireEvent.press(getByTestId("set-band-color-0-2-yellow"));
 
     // Add exercise notes
@@ -125,13 +145,15 @@ describe("CreateLiftingWorkoutScreen", () => {
         weightLbs: 0,
         reps: 12,
         resistanceType: "band",
-        bandColor: "purple",
+        bandColor: "orange",
+        bandColors: ["orange", "purple"],
       });
       expect(saved[0].exercises[0].sets[2]).toMatchObject({
         weightLbs: 0,
         reps: 12,
         resistanceType: "band",
         bandColor: "yellow",
+        bandColors: ["yellow", "orange", "purple"],
       });
     });
 

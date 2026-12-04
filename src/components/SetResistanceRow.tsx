@@ -14,8 +14,10 @@ import {
   BAND_COLOR_HEX,
   BandColor,
   SetResistanceType,
+  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { WeightUnit } from "../utils/weightUnits";
+import { ResistanceBandIcon } from "./ResistanceBandIcon";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -34,13 +36,13 @@ export interface SetResistanceRowProps {
   setNumber: number;
   resistanceType: SetResistanceType;
   weightText: string;
-  bandColor: BandColor;
+  bandColors: BandColor[];
   repsText: string;
   weightUnit: WeightUnit;
   canRemove: boolean;
   onToggleResistanceType: () => void;
   onChangeWeight: (text: string) => void;
-  onSelectBandColor: (color: BandColor) => void;
+  onToggleBandColor: (color: BandColor) => void;
   onChangeReps: (text: string) => void;
   onRemove: () => void;
   weightInputTestID: string;
@@ -52,17 +54,30 @@ export interface SetResistanceRowProps {
   removeButtonTestID: string;
 }
 
+export function formatBandPillLabel(bandColors: BandColor[]): string {
+  const normalized = normalizeBandColors(bandColors);
+  if (normalized.length === 1) {
+    return t(`lifting.bandColors.${normalized[0]}`);
+  }
+  if (normalized.length === 2) {
+    return `${t(`lifting.bandColors.${normalized[0]}`)} + ${t(
+      `lifting.bandColors.${normalized[1]}`
+    )}`;
+  }
+  return t("lifting.bandsCountSummary", { count: normalized.length });
+}
+
 export function SetResistanceRow({
   setNumber,
   resistanceType,
   weightText,
-  bandColor,
+  bandColors,
   repsText,
   weightUnit,
   canRemove,
   onToggleResistanceType,
   onChangeWeight,
-  onSelectBandColor,
+  onToggleBandColor,
   onChangeReps,
   onRemove,
   weightInputTestID,
@@ -82,7 +97,11 @@ export function SetResistanceRow({
   }, [resistanceType, isColorPickerOpen]);
 
   const isBand = resistanceType === "band";
-  const bandColorName = t(`lifting.bandColors.${bandColor}`);
+  const normalizedBandColors = normalizeBandColors(bandColors);
+  const localizedColorNames = normalizedBandColors
+    .map((color) => t(`lifting.bandColors.${color}`))
+    .join(", ");
+  const bandPillLabel = formatBandPillLabel(normalizedBandColors);
 
   return (
     <View style={styles.container}>
@@ -90,6 +109,17 @@ export function SetResistanceRow({
         <View style={styles.setColIndex}>
           <Text style={styles.setNumber}>{setNumber}</Text>
         </View>
+
+        <TextInput
+          testID={repsInputTestID}
+          accessibilityLabel={t("lifting.repsHeader")}
+          style={[styles.setInput, styles.setColReps]}
+          keyboardType="number-pad"
+          placeholder="10"
+          placeholderTextColor={Colors.textScale.muted}
+          value={repsText}
+          onChangeText={onChangeReps}
+        />
 
         <TouchableOpacity
           testID={modeToggleTestID}
@@ -111,11 +141,15 @@ export function SetResistanceRow({
             onToggleResistanceType();
           }}
         >
-          <Ionicons
-            name={isBand ? "fitness-outline" : "barbell-outline"}
-            size={18}
-            color={isBand ? Colors.primary : Colors.textScale.secondary}
-          />
+          {isBand ? (
+            <ResistanceBandIcon size={18} color={Colors.primary} />
+          ) : (
+            <Ionicons
+              name="barbell-outline"
+              size={18}
+              color={Colors.textScale.secondary}
+            />
+          )}
         </TouchableOpacity>
 
         {isBand ? (
@@ -124,7 +158,7 @@ export function SetResistanceRow({
             accessibilityRole="button"
             accessibilityLabel={t("lifting.selectBandColor", {
               set: setNumber,
-              color: bandColorName,
+              color: localizedColorNames,
             })}
             accessibilityState={{ expanded: isColorPickerOpen }}
             activeOpacity={0.7}
@@ -138,14 +172,21 @@ export function SetResistanceRow({
               setIsColorPickerOpen((prev) => !prev);
             }}
           >
-            <View
-              style={[
-                styles.bandPillDot,
-                { backgroundColor: BAND_COLOR_HEX[bandColor] },
-              ]}
-            />
+            <View style={styles.bandDotsGroup}>
+              {normalizedBandColors.map((color, dotIdx) => (
+                <View
+                  key={color}
+                  testID={`${bandPillTestID}-dot-${color}`}
+                  style={[
+                    styles.bandPillDot,
+                    dotIdx > 0 && styles.bandPillDotOverlap,
+                    { backgroundColor: BAND_COLOR_HEX[color] },
+                  ]}
+                />
+              ))}
+            </View>
             <Text style={styles.bandPillText} numberOfLines={1}>
-              {bandColorName}
+              {bandPillLabel}
             </Text>
             <Ionicons
               name={isColorPickerOpen ? "chevron-up" : "chevron-down"}
@@ -165,17 +206,6 @@ export function SetResistanceRow({
             onChangeText={onChangeWeight}
           />
         )}
-
-        <TextInput
-          testID={repsInputTestID}
-          accessibilityLabel={t("lifting.repsHeader")}
-          style={[styles.setInput, styles.setColReps]}
-          keyboardType="number-pad"
-          placeholder="10"
-          placeholderTextColor={Colors.textScale.muted}
-          value={repsText}
-          onChangeText={onChangeReps}
-        />
 
         <View style={styles.setColAction}>
           {canRemove && (
@@ -200,7 +230,7 @@ export function SetResistanceRow({
       {isBand && isColorPickerOpen && (
         <View testID={bandPickerTestID} style={styles.dotPickerRow}>
           {BAND_COLORS.map((color) => {
-            const selected = bandColor === color;
+            const selected = normalizedBandColors.includes(color);
             return (
               <TouchableOpacity
                 key={color}
@@ -216,8 +246,7 @@ export function SetResistanceRow({
                 ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  onSelectBandColor(color);
-                  setIsColorPickerOpen(false);
+                  onToggleBandColor(color);
                 }}
               >
                 <View
@@ -308,10 +337,19 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.surface.tintActive,
   },
+  bandDotsGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   bandPillDot: {
     width: 12,
     height: 12,
     borderRadius: RADIUS.full,
+    borderWidth: 1.5,
+    borderColor: Colors.surface.card,
+  },
+  bandPillDotOverlap: {
+    marginLeft: -4,
   },
   bandPillText: {
     fontSize: FontSize.sm,
@@ -329,10 +367,10 @@ const styles = StyleSheet.create({
   dotPickerRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
     marginTop: Spacing.xs,
     paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     borderRadius: RADIUS.sm,
     backgroundColor: Colors.neutralAction.surface,
   },
@@ -350,8 +388,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.tintActive,
   },
   colorDot: {
-    width: 22,
-    height: 22,
+    width: 20,
+    height: 20,
     borderRadius: RADIUS.full,
   },
 });

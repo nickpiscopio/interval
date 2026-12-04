@@ -2197,11 +2197,12 @@
     "selectBandColor": "Seleccionar color de banda para serie %{set}, actual %{color}",
     "bandColors": {
       "yellow": "Amarilla",
+      "orange": "Naranja",
       "red": "Roja",
       "green": "Verde",
       "blue": "Azul",
-      "black": "Negra",
-      "purple": "Morada"
+      "purple": "Morada",
+      "black": "Negra"
     },
     "saveWorkout": "Guardar Entrenamiento",
     "validationTitle": "Falta Información",
@@ -2212,6 +2213,7 @@
     "compactSetsCount": "%{count} series",
     "bandSummary": "Banda %{color}",
     "bandsSummary": "Bandas",
+    "bandsCountSummary": "%{count} Bandas",
     "bodyweightLabel": "Peso corporal",
     "expandExerciseHint": "Toca para expandir y editar las series",
     "collapseExerciseHint": "Toca para contraer el ejercicio",
