@@ -3,11 +3,15 @@ import { AppState, AppStateStatus } from "react-native";
 import { render, waitFor, act, fireEvent } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SplashScreen from "expo-splash-screen";
-import App, { SPLASH_SAFETY_TIMEOUT_MS } from "../../App";
+import App from "../../App";
 import useCachedResources from "../hooks/useCachedResources";
 import { warmupTimerNameModel } from "../services/timerNameService";
 import { recordExerciseSearch } from "../services/badgeService";
 import { resetAchievementAlertState } from "../services/achievementAlertBus";
+import {
+  logBreadcrumb,
+  recordNonFatalError,
+} from "../services/crashlyticsService";
 
 jest.mock("../hooks/useCachedResources", () => jest.fn(() => true));
 
@@ -27,6 +31,8 @@ jest.mock("../services/analyticsService", () => ({
 jest.mock("../services/crashlyticsService", () => ({
   initCrashlytics: jest.fn(async () => {}),
   setTelemetryAttribute: jest.fn(async () => {}),
+  logBreadcrumb: jest.fn(),
+  recordNonFatalError: jest.fn(),
 }));
 
 jest.mock("../services/timerNameService", () => ({
@@ -35,6 +41,8 @@ jest.mock("../services/timerNameService", () => ({
 
 const mockUseCachedResources = useCachedResources as jest.Mock;
 const mockWarmupTimerNameModel = warmupTimerNameModel as jest.Mock;
+const mockLogBreadcrumb = logBreadcrumb as jest.Mock;
+const mockRecordNonFatalError = recordNonFatalError as jest.Mock;
 const mockPreventAutoHideAsync = SplashScreen.preventAutoHideAsync as jest.Mock;
 const mockHideAsync = SplashScreen.hideAsync as jest.Mock;
 const preventAutoHideCallsAtImport = mockPreventAutoHideAsync.mock.calls.length;
@@ -53,18 +61,170 @@ describe("App startup", () => {
     resetAchievementAlertState();
   });
 
-  it("invokes SplashScreen.preventAutoHideAsync at module top level", () => {
-    expect(preventAutoHideCallsAtImport).toBeGreaterThanOrEqual(1);
+  it("never invokes SplashScreen.preventAutoHideAsync during startup", () => {
+    expect(preventAutoHideCallsAtImport).toBe(0);
+
+    render(<App />);
+
+    expect(mockPreventAutoHideAsync).not.toHaveBeenCalled();
   });
 
-  it("triggers singleton background timer name model warmup once on mount without blocking UI rendering", () => {
-    const { getByText, rerender } = render(<App />);
+  it("defers timer name model warmup until after idle callback plus a 1500ms delay", () => {
+    jest.useFakeTimers();
+    const globalWithIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRequestIdle = globalWithIdle.requestIdleCallback;
+    const originalCancelIdle = globalWithIdle.cancelIdleCallback;
 
-    expect(getByText("AppNavigationReady")).toBeTruthy();
-    expect(mockWarmupTimerNameModel).toHaveBeenCalledTimes(1);
+    let idleCallback: (() => void) | null = null;
+    const mockCancelIdle = jest.fn();
+    globalWithIdle.requestIdleCallback = jest.fn((cb: () => void) => {
+      idleCallback = cb;
+      return 42;
+    });
+    globalWithIdle.cancelIdleCallback = mockCancelIdle;
 
-    rerender(<App />);
-    expect(mockWarmupTimerNameModel).toHaveBeenCalledTimes(1);
+    try {
+      const { getByText, rerender, unmount } = render(<App />);
+
+      expect(getByText("AppNavigationReady")).toBeTruthy();
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        idleCallback?.();
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(1499);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(mockWarmupTimerNameModel).toHaveBeenCalledTimes(1);
+
+      rerender(<App />);
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(mockWarmupTimerNameModel).toHaveBeenCalledTimes(1);
+
+      unmount();
+    } finally {
+      globalWithIdle.requestIdleCallback = originalRequestIdle;
+      globalWithIdle.cancelIdleCallback = originalCancelIdle;
+    }
+  });
+
+  it("cancels pending idle warmup if unmounted before the idle callback fires", () => {
+    jest.useFakeTimers();
+    const globalWithIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRequestIdle = globalWithIdle.requestIdleCallback;
+    const originalCancelIdle = globalWithIdle.cancelIdleCallback;
+
+    let idleCallback: (() => void) | null = null;
+    const mockCancelIdle = jest.fn();
+    globalWithIdle.requestIdleCallback = jest.fn((cb: () => void) => {
+      idleCallback = cb;
+      return 77;
+    });
+    globalWithIdle.cancelIdleCallback = mockCancelIdle;
+
+    try {
+      const { unmount } = render(<App />);
+      unmount();
+
+      expect(mockCancelIdle).toHaveBeenCalledWith(77);
+
+      act(() => {
+        idleCallback?.();
+        jest.advanceTimersByTime(2000);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+    } finally {
+      globalWithIdle.requestIdleCallback = originalRequestIdle;
+      globalWithIdle.cancelIdleCallback = originalCancelIdle;
+    }
+  });
+
+  it("cancels the deferred warmup delay timer if unmounted after the idle callback fires", () => {
+    jest.useFakeTimers();
+    const globalWithIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRequestIdle = globalWithIdle.requestIdleCallback;
+    const originalCancelIdle = globalWithIdle.cancelIdleCallback;
+
+    let idleCallback: (() => void) | null = null;
+    globalWithIdle.requestIdleCallback = jest.fn((cb: () => void) => {
+      idleCallback = cb;
+      return 99;
+    });
+    globalWithIdle.cancelIdleCallback = jest.fn();
+
+    try {
+      const { unmount } = render(<App />);
+
+      act(() => {
+        idleCallback?.();
+        jest.advanceTimersByTime(1000);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      unmount();
+
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+    } finally {
+      globalWithIdle.requestIdleCallback = originalRequestIdle;
+      globalWithIdle.cancelIdleCallback = originalCancelIdle;
+    }
+  });
+
+  it("falls back to a 1500ms delay when requestIdleCallback is unavailable", () => {
+    jest.useFakeTimers();
+    const globalWithIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRequestIdle = globalWithIdle.requestIdleCallback;
+    const originalCancelIdle = globalWithIdle.cancelIdleCallback;
+    globalWithIdle.requestIdleCallback = undefined;
+    globalWithIdle.cancelIdleCallback = undefined;
+
+    try {
+      const { unmount } = render(<App />);
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(1499);
+      });
+      expect(mockWarmupTimerNameModel).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(mockWarmupTimerNameModel).toHaveBeenCalledTimes(1);
+      unmount();
+    } finally {
+      globalWithIdle.requestIdleCallback = originalRequestIdle;
+      globalWithIdle.cancelIdleCallback = originalCancelIdle;
+    }
   });
 
   it("hosts the root Instant Achievement Alert overlay for out-of-session badge unlocks", async () => {
@@ -80,16 +240,12 @@ describe("App startup", () => {
     });
   });
 
-  it("hides the splash screen directly via effect once resources finish loading without waiting for onLayout", async () => {
+  it("renders the root navigation tree immediately and hides the splash screen even before cached resources resolve", async () => {
     mockUseCachedResources.mockReturnValue(false);
-    const { queryByTestId, getByTestId, rerender } = render(<App />);
+    const { getByTestId, getByText } = render(<App />);
 
-    expect(queryByTestId("app-root-view")).toBeNull();
-    expect(mockHideAsync).not.toHaveBeenCalled();
-
-    mockUseCachedResources.mockReturnValue(true);
-    rerender(<App />);
-
+    expect(getByTestId("app-root-view")).toBeTruthy();
+    expect(getByText("AppNavigationReady")).toBeTruthy();
     expect(mockHideAsync).toHaveBeenCalledTimes(1);
 
     const rootView = getByTestId("app-root-view");
@@ -102,7 +258,7 @@ describe("App startup", () => {
     expect(mockHideAsync).toHaveBeenCalledTimes(2);
   });
 
-  it("retries SplashScreen.hideAsync when returning to active AppState after backgrounding during load", async () => {
+  it("retries SplashScreen.hideAsync when returning to active AppState even while cached resources are still loading", async () => {
     let appStateListener: ((state: AppStateStatus) => void) | null = null;
     const addEventListenerSpy = jest
       .spyOn(AppState, "addEventListener")
@@ -115,34 +271,19 @@ describe("App startup", () => {
 
     try {
       mockUseCachedResources.mockReturnValue(false);
-      const { rerender } = render(<App />);
-
-      // User backgrounds app while resources are still loading
-      act(() => {
-        appStateListener?.("background");
-      });
-      expect(mockHideAsync).not.toHaveBeenCalled();
-
-      // Returning active while still loading should not hide prematurely
-      act(() => {
-        appStateListener?.("active");
-      });
-      expect(mockHideAsync).not.toHaveBeenCalled();
-
-      // Resources finish loading while app is backgrounded -> effect attempts hide immediately
-      act(() => {
-        appStateListener?.("background");
-      });
-      mockUseCachedResources.mockReturnValue(true);
-      rerender(<App />);
+      render(<App />);
       expect(mockHideAsync).toHaveBeenCalledTimes(1);
 
-      // User returns to foreground -> AppState becomes "active" and retries safely
-      // even though the earlier hideAsync call resolved (e.g., silent native no-op).
+      // Backgrounding should not trigger hideAsync
+      act(() => {
+        appStateListener?.("background");
+      });
+      expect(mockHideAsync).toHaveBeenCalledTimes(1);
+
+      // Returning active retries hideAsync immediately without gating on cached resources
       await act(async () => {
         appStateListener?.("active");
       });
-
       expect(mockHideAsync).toHaveBeenCalledTimes(2);
     } finally {
       addEventListenerSpy.mockRestore();
@@ -222,32 +363,46 @@ describe("App startup", () => {
     }
   });
 
-  it("hides the splash screen via safety timeout fallback if resource loading stalls", async () => {
+  it("logs lightweight Crashlytics breadcrumbs at startup milestones without emitting non-fatal errors on a healthy launch", async () => {
     jest.useFakeTimers();
-    mockUseCachedResources.mockReturnValue(false);
+    const globalWithIdle = globalThis as typeof globalThis & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const originalRequestIdle = globalWithIdle.requestIdleCallback;
+    const originalCancelIdle = globalWithIdle.cancelIdleCallback;
 
-    const { unmount } = render(<App />);
-    expect(mockHideAsync).not.toHaveBeenCalled();
-
-    await act(async () => {
-      jest.advanceTimersByTime(SPLASH_SAFETY_TIMEOUT_MS);
+    let idleCallback: (() => void) | null = null;
+    globalWithIdle.requestIdleCallback = jest.fn((cb: () => void) => {
+      idleCallback = cb;
+      return 12;
     });
+    globalWithIdle.cancelIdleCallback = jest.fn();
 
-    expect(mockHideAsync).toHaveBeenCalledTimes(1);
-    unmount();
-  });
+    try {
+      const { getByTestId, unmount } = render(<App />);
+      expect(mockLogBreadcrumb).toHaveBeenCalledWith("startup.app_mounted");
 
-  it("cleans up the safety timeout on unmount without triggering hideAsync", async () => {
-    jest.useFakeTimers();
-    mockUseCachedResources.mockReturnValue(false);
+      await act(async () => {
+        fireEvent(getByTestId("app-root-view"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 812 } },
+        });
+      });
+      expect(mockLogBreadcrumb).toHaveBeenCalledWith("startup.root_layout");
 
-    const { unmount } = render(<App />);
-    unmount();
+      act(() => {
+        idleCallback?.();
+        jest.advanceTimersByTime(1500);
+      });
+      expect(mockLogBreadcrumb).toHaveBeenCalledWith(
+        "startup.warmup_timer_name_model"
+      );
+      expect(mockRecordNonFatalError).not.toHaveBeenCalled();
 
-    await act(async () => {
-      jest.advanceTimersByTime(SPLASH_SAFETY_TIMEOUT_MS);
-    });
-
-    expect(mockHideAsync).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      globalWithIdle.requestIdleCallback = originalRequestIdle;
+      globalWithIdle.cancelIdleCallback = originalCancelIdle;
+    }
   });
 });
