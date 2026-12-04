@@ -64,7 +64,7 @@ class MainActivity : ReactActivity() {
   }
 
   companion object {
-    private const val NATIVE_SPLASH_WATCHDOG_MS = 6000L
+    private const val NATIVE_SPLASH_WATCHDOG_MS = 4000L
   }
 
   /**
