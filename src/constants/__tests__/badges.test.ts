@@ -23,6 +23,38 @@ describe("badges Constants", () => {
     expect(categories.has("variety")).toBe(true);
     expect(categories.has("lifting")).toBe(true);
     expect(categories.has("comeback")).toBe(true);
+    expect(categories.has("routine")).toBe(true);
+  });
+
+  it("contains all 9 Routine badges (Routine Architect, Full Circle, Same-Routine Mastery 5/10/25/50, Routine Consistency 2/4/8)", () => {
+    const expectedRoutine = [
+      { id: "routine_architect", tier: "bronze", shape: "octagon" },
+      { id: "routine_full_circle", tier: "bronze", shape: "octagon" },
+      { id: "routine_mastery_5", tier: "bronze", shape: "octagon", tierLabel: "5" },
+      { id: "routine_mastery_10", tier: "silver", shape: "octagon", tierLabel: "10" },
+      { id: "routine_mastery_25", tier: "gold", shape: "octagon", tierLabel: "25" },
+      { id: "routine_mastery_50", tier: "mythic", shape: "octagon", tierLabel: "50" },
+      { id: "routine_consistency_2", tier: "bronze", shape: "octagon", tierLabel: "2W" },
+      { id: "routine_consistency_4", tier: "silver", shape: "octagon", tierLabel: "4W" },
+      { id: "routine_consistency_8", tier: "gold", shape: "octagon", tierLabel: "8W" },
+    ];
+
+    const routineBadges = BADGE_CATALOG.filter((b) => b.category === "routine");
+    expect(routineBadges).toHaveLength(9);
+
+    for (const expected of expectedRoutine) {
+      const badge = BADGE_CATALOG.find((b) => b.id === expected.id);
+      expect(badge).toBeDefined();
+      expect(badge?.category).toBe("routine");
+      expect(badge?.medalTier).toBe(expected.tier);
+      expect(badge?.medalShape).toBe(expected.shape);
+      expect(badge?.emblem).toBeTruthy();
+      expect(badge?.tagline).toBeTruthy();
+      expect(badge?.description).toBeTruthy();
+      if (expected.tierLabel) {
+        expect(badge?.tierLabel).toBe(expected.tierLabel);
+      }
+    }
   });
 
   it("contains Lifting Sessions Completed (1, 10, 50, 100) and Comeback Deload Recovery (1, 3, 5, 10) Bronze/Silver/Gold/Mythic ladders", () => {
@@ -124,8 +156,8 @@ describe("badges Constants", () => {
     expect(allLocalized.length).toBe(BADGE_CATALOG.length);
   });
 
-  it("maps all 57 badges to valid category silhouettes, metallic tiers, and unique custom emblems", () => {
-    expect(BADGE_CATALOG).toHaveLength(57);
+  it("maps all 66 badges to valid category silhouettes, metallic tiers, and unique custom emblems", () => {
+    expect(BADGE_CATALOG).toHaveLength(66);
 
     const expectedShapeByCategory: Record<string, string> = {
       streak: "shield",
@@ -138,6 +170,7 @@ describe("badges Constants", () => {
       corrective: "crest",
       lifting: "hexagon",
       comeback: "crest",
+      routine: "octagon",
     };
 
     const validTiers = new Set(["bronze", "silver", "gold", "mythic"]);
@@ -158,7 +191,7 @@ describe("badges Constants", () => {
     // All 7 shapes and all 4 tiers are represented across the catalog
     expect(seenShapes.size).toBe(7);
     expect(seenTiers.size).toBe(4);
-    expect(seenEmblems.size).toBe(57);
+    expect(seenEmblems.size).toBe(66);
   });
 
   it("uses lightened, on-brand gradient palettes anchored to Interval primary blue and accent green with no overly dark end-stops", () => {

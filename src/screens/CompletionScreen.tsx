@@ -34,6 +34,7 @@ import { getMotivationalCompletionMessage } from "../services/motivationalMessag
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
 import { Badge, UserStats } from "../model/Badge";
+import { Routine } from "../model/Routine";
 import { getLocalizedBadge } from "../constants/badges";
 import { resolveSoundSource } from "../constants/Sounds";
 import { t } from "../i18n";
@@ -129,12 +130,19 @@ export default function CompletionScreen({
           return;
         }
 
+        let updatedRoutine: Routine | undefined;
         if (routineId && routineSlotId) {
-          await recordRoutineSlotCompletion(routineId, routineSlotId);
+          updatedRoutine = await recordRoutineSlotCompletion(routineId, routineSlotId);
         }
 
+        const completionOptions =
+          routineId && routineSlotId
+            ? { routineContext: { routineId, routineSlotId, routine: updatedRoutine } }
+            : undefined;
         const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>
-          recordWorkoutCompletion(timer, displaySeconds)
+          completionOptions
+            ? recordWorkoutCompletion(timer, displaySeconds, completionOptions)
+            : recordWorkoutCompletion(timer, displaySeconds)
         );
         setUserStats(stats);
 

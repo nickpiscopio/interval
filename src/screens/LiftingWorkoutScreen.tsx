@@ -599,6 +599,8 @@ export default function LiftingWorkoutScreen({
         const completionResult = await recordLiftingWorkoutCompletion({
           durationSeconds,
           completedAt,
+          routineId,
+          routineSlotId,
         });
         newlyUnlocked = completionResult.newlyUnlocked;
         setCurrentStreak(completionResult.stats.currentStreak);

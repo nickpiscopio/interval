@@ -12,6 +12,9 @@ import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
 import { saveLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
+import { getUserStats } from "../../services/badgeService";
+import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
+import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
 
 const sampleTimer: Timer = {
@@ -342,5 +345,61 @@ describe("CreateRoutineScreen", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("unlocks Routine Architect via Instant Achievement Alert when creating a new Routine, and does not re-increment when editing", async () => {
+    resetAchievementAlertState();
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId, findByTestId, findByText } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <AchievementAlertProvider>
+            <CreateRoutineScreen
+              navigation={mockNav}
+              route={{ key: "CreateRoutine", name: "CreateRoutine", params: undefined } as any}
+            />
+          </AchievementAlertProvider>
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    fireEvent.changeText(getByTestId("input-routine-name"), "First Routine");
+    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(await findByTestId("pick-lifting-lift_1"));
+    fireEvent.press(getByTestId("primary-button-surface"));
+
+    await waitFor(() => {
+      expect(mockNav.goBack).toHaveBeenCalled();
+    });
+
+    // Instant Achievement Alert surfaces Routine Architect
+    expect(await findByTestId("instant-achievement-overlay")).toBeTruthy();
+    expect(await findByText("Routine Architect")).toBeTruthy();
+
+    const statsAfterCreate = await getUserStats();
+    expect(statsAfterCreate.totalRoutinesCreated).toBe(1);
+    expect(statsAfterCreate.unlockedBadgeIds).toContain("routine_architect");
+
+    // Editing the saved Routine must NOT increment totalRoutinesCreated
+    const [savedRoutine] = await getRoutines();
+    const editNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const { getByTestId: getEditByTestId } = renderScreen({
+      navigation: editNav,
+      route: { params: { routine: savedRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getEditByTestId("btn-delete-routine")).toBeTruthy();
+    });
+    fireEvent.changeText(getEditByTestId("input-routine-name"), "Renamed Routine");
+    fireEvent.press(getEditByTestId("primary-button-surface"));
+
+    await waitFor(() => {
+      expect(editNav.goBack).toHaveBeenCalled();
+    });
+
+    const statsAfterEdit = await getUserStats();
+    expect(statsAfterEdit.totalRoutinesCreated).toBe(1);
+    resetAchievementAlertState();
   });
 });

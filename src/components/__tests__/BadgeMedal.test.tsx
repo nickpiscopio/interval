@@ -14,8 +14,8 @@ function hexLuminance(hex: string): number {
 }
 
 describe("BadgeMedal", () => {
-  it("renders all 57 badges in unlocked state with custom vector emblems, shapes, and no raw emojis", () => {
-    expect(BADGE_CATALOG).toHaveLength(57);
+  it("renders all 66 badges in unlocked state with custom vector emblems, shapes, and no raw emojis", () => {
+    expect(BADGE_CATALOG).toHaveLength(66);
 
     for (const badge of BADGE_CATALOG) {
       expect(hasCustomEmblem(badge.emblem)).toBe(true);
