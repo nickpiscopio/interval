@@ -1,5 +1,5 @@
 import Colors from "../Colors";
-import Spacing from "../Spacing";
+import Spacing, { COMPACT_CONTROL, TOUCH_TARGET } from "../Spacing";
 import FontSize from "../FontSize";
 import Layout from "../Layout";
 
@@ -28,10 +28,33 @@ describe("Style Constants", () => {
 
   it("enforces standardized 48px CTA button height, 16px button radius, and stabilized reorder spring", () => {
     expect(Spacing.touchTarget.cta).toBe(48);
+    expect(Spacing.touchTarget.icon).toBe(44);
     expect(Spacing.button.minHeight).toBe(48);
     expect(Spacing.button.borderRadius).toBe(16);
     expect(Spacing.reorderSpring.mass).toBeGreaterThanOrEqual(0.5);
     expect(Spacing.reorderSpring.overshootClamping).toBe(true);
+  });
+
+  it("defines compact sizing tokens for non-full-width chips/pills and primary buttons with >= 44px effective touch targets", () => {
+    expect(COMPACT_CONTROL.chip.minHeight).toBe(36);
+    expect(COMPACT_CONTROL.chip.paddingVertical).toBe(6);
+    expect(COMPACT_CONTROL.chip.paddingHorizontal).toBe(14);
+    expect(
+      COMPACT_CONTROL.chip.minHeight +
+        COMPACT_CONTROL.chip.hitSlop.top +
+        COMPACT_CONTROL.chip.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    expect(COMPACT_CONTROL.button.minHeight).toBe(40);
+    expect(COMPACT_CONTROL.button.paddingVertical).toBe(8);
+    expect(COMPACT_CONTROL.button.paddingHorizontal).toBe(16);
+    expect(
+      COMPACT_CONTROL.button.minHeight +
+        COMPACT_CONTROL.button.hitSlop.top +
+        COMPACT_CONTROL.button.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    expect(Spacing.compact).toBe(COMPACT_CONTROL);
   });
 
   it("exports valid font sizes and line heights including 14px primary button title", () => {
