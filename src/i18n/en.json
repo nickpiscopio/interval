@@ -24,7 +24,10 @@
     "play": "Play",
     "add": "Add",
     "roundSingular": "%{count} round",
-    "roundPlural": "%{count} rounds"
+    "roundPlural": "%{count} rounds",
+    "saveChangesTitle": "Save Changes?",
+    "overwrite": "Overwrite",
+    "saveAsNew": "Save as New"
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",
@@ -106,7 +109,8 @@
     "validationIntervalRequired": "Please add at least one interval.",
     "validationDurationRequired": "All intervals must have a duration greater than 0.",
     "timerNameLabel": "Name",
-    "saveError": "Failed to save timer. Please try again."
+    "saveError": "Failed to save timer. Please try again.",
+    "saveOverwriteMessage": "Do you want to overwrite \"%{name}\" or save your changes as a new Timer?"
   },
   "generateTimer": {
     "title": "Workout Generator",
@@ -2204,6 +2208,7 @@
       "purple": "Purple"
     },
     "saveWorkout": "Save Workout",
+    "saveOverwriteMessage": "Do you want to overwrite \"%{name}\" or save your changes as a new Weight Lifting Workout?",
     "validationTitle": "Missing Information",
     "validationNameRequired": "Please enter a name for your lifting workout.",
     "validationExercisesRequired": "Please add at least one exercise with a name.",

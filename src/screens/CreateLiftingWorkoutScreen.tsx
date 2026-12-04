@@ -23,8 +23,15 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
-import { upsertLiftingWorkout } from "../services/liftingService";
+import {
+  getLiftingWorkouts,
+  upsertLiftingWorkout,
+} from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import {
+  cloneLiftingWorkoutAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { toCanonicalLbs, WeightUnit } from "../utils/weightUnits";
@@ -194,6 +201,25 @@ export default function CreateLiftingWorkoutScreen({
     }));
   }
 
+  async function persistWorkout(
+    workoutToSave: LiftingWorkout,
+    mode: "create" | "edit"
+  ) {
+    await upsertLiftingWorkout(workoutToSave);
+    const totalSets = workoutToSave.exercises.reduce(
+      (sum, ex) => sum + ex.sets.length,
+      0
+    );
+    void logEvent("lifting_workout_created", {
+      mode,
+      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
+      exercise_count: workoutToSave.exercises.length,
+      total_sets: totalSets,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    navigation.popToTop();
+  }
+
   async function handleSave() {
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
@@ -262,19 +288,51 @@ export default function CreateLiftingWorkoutScreen({
       exercises: validExercises,
     };
 
-    await upsertLiftingWorkout(workoutToSave);
-    const totalSets = validExercises.reduce(
-      (sum, ex) => sum + ex.sets.length,
-      0
+    const existingWorkouts = await getLiftingWorkouts();
+    const isExistingSaved = Boolean(
+      editWorkout && existingWorkouts.some((w) => w.id === editWorkout.id)
     );
-    void logEvent("lifting_workout_created", {
-      mode: isEditMode ? "edit" : "create",
-      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
-      exercise_count: validExercises.length,
-      total_sets: totalSets,
-    });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    navigation.goBack();
+
+    if (isExistingSaved && editWorkout) {
+      const originalName = editWorkout.name ?? "";
+      showAlert({
+        title: t("common.saveChangesTitle"),
+        message: t("lifting.saveOverwriteMessage", {
+          name: originalName || trimmedName,
+        }),
+        icon: "help",
+        showCloseButton: true,
+        cancelable: true,
+        buttons: [
+          {
+            text: t("common.overwrite"),
+            style: "default",
+            onPress: () => {
+              void persistWorkout(workoutToSave, "edit");
+            },
+          },
+          {
+            text: t("common.saveAsNew"),
+            style: "default",
+            onPress: () => {
+              const resolvedName = resolveSaveAsNewName(
+                trimmedName,
+                originalName,
+                existingWorkouts.map((w) => w.name),
+                t("createTimer.copySuffix")
+              );
+              const clonedWorkout = cloneLiftingWorkoutAsNew(workoutToSave, {
+                name: resolvedName,
+              });
+              void persistWorkout(clonedWorkout, "create");
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    await persistWorkout(workoutToSave, "create");
   }
 
   return (
