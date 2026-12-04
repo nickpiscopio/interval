@@ -1,5 +1,8 @@
 internal import Expo
 import FirebaseCore
+#if canImport(FirebaseCrashlytics)
+import FirebaseCrashlytics
+#endif
 import React
 import ReactAppDependencyProvider
 
@@ -31,7 +34,58 @@ FirebaseApp.configure()
 }
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  private static let nativeSplashWatchdogSeconds: TimeInterval = 4.0
+  private var splashWatchdogWorkItem: DispatchWorkItem?
+
+  deinit {
+    splashWatchdogWorkItem?.cancel()
+  }
+
   // Extension point for config-plugins
+
+  override func customize(_ rootView: UIView) {
+    super.customize(rootView)
+    scheduleSplashWatchdog(for: rootView)
+  }
+
+  private func scheduleSplashWatchdog(for rootView: UIView) {
+    splashWatchdogWorkItem?.cancel()
+
+    let workItem = DispatchWorkItem { [weak self, weak rootView] in
+      self?.splashWatchdogWorkItem = nil
+      guard let hostView = rootView as? RCTSurfaceHostingProxyRootView else {
+        return
+      }
+      // `loadingView` is declared nonnull in ObjC headers but can return nil at runtime.
+      let loadingView: UIView? = hostView.loadingView
+      guard let loadingView else {
+        return
+      }
+      if !loadingView.isHidden && loadingView.superview != nil {
+        loadingView.isHidden = true
+        loadingView.removeFromSuperview()
+#if canImport(FirebaseCrashlytics)
+        Crashlytics.crashlytics().log("startup.ios_native_watchdog_triggered")
+        Crashlytics.crashlytics().record(
+          error: NSError(
+            domain: "com.plyonest.interval.splash",
+            code: 1001,
+            userInfo: [
+              NSLocalizedDescriptionKey:
+                "iOS native splash watchdog dismissed stuck loadingView after 4s"
+            ]
+          )
+        )
+#endif
+      }
+    }
+
+    splashWatchdogWorkItem = workItem
+    DispatchQueue.main.asyncAfter(
+      deadline: .now() + Self.nativeSplashWatchdogSeconds,
+      execute: workItem
+    )
+  }
 
   override func sourceURL(for bridge: RCTBridge) -> URL? {
     // needed to return the correct URL for expo-dev-client.

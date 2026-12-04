@@ -19,7 +19,7 @@
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
-    <string>2026.12.04</string>
+    <string>2026.12.05</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>CFBundleURLTypes</key>
@@ -51,6 +51,12 @@
     <string>Allow $(PRODUCT_NAME) to recognize Play and Pause voice commands during workouts.</string>
     <key>RCTMetroPort</key>
     <string>$(RCT_METRO_PORT)</string>
+    <key>UIAppFonts</key>
+    <array>
+      <string>Poppins-Regular.ttf</string>
+      <string>Poppins-Medium.ttf</string>
+      <string>Poppins-Bold.ttf</string>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
       <key>UIApplicationSupportsMultipleScenes</key>
