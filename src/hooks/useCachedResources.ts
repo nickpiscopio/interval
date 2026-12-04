@@ -26,7 +26,7 @@ export default function useCachedResources(): boolean {
         return;
       }
       settled = true;
-      logBreadcrumb("startup:font_load_timeout");
+      logBreadcrumb("startup.font_load_timeout");
       recordNonFatalError(
         new Error(`Font loading timed out after ${FONT_LOAD_TIMEOUT_MS}ms`),
         "resources.loadCachedResources.timeout"

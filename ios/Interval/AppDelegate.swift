@@ -1,5 +1,8 @@
 internal import Expo
 import FirebaseCore
+#if canImport(FirebaseCrashlytics)
+import FirebaseCrashlytics
+#endif
 import React
 import ReactAppDependencyProvider
 
@@ -55,11 +58,26 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
       }
       // `loadingView` is declared nonnull in ObjC headers but can return nil at runtime.
       let loadingView: UIView? = hostView.loadingView
-      guard let loadingView, !loadingView.isHidden || loadingView.superview != nil else {
+      guard let loadingView else {
         return
       }
-      loadingView.isHidden = true
-      loadingView.removeFromSuperview()
+      if !loadingView.isHidden && loadingView.superview != nil {
+        loadingView.isHidden = true
+        loadingView.removeFromSuperview()
+#if canImport(FirebaseCrashlytics)
+        Crashlytics.crashlytics().log("startup.ios_native_watchdog_triggered")
+        Crashlytics.crashlytics().record(
+          error: NSError(
+            domain: "com.plyonest.interval.splash",
+            code: 1001,
+            userInfo: [
+              NSLocalizedDescriptionKey:
+                "iOS native splash watchdog dismissed stuck loadingView after 4s"
+            ]
+          )
+        )
+#endif
+      }
     }
 
     splashWatchdogWorkItem = workItem

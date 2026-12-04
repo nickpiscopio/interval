@@ -55,7 +55,7 @@ describe("useCachedResources", () => {
     expect(result.current).toBe(true);
     expect(firebaseLog).toHaveBeenCalledWith(
       expect.anything(),
-      "startup:font_load_timeout"
+      "startup.font_load_timeout"
     );
     expect(firebaseRecordError).toHaveBeenCalledTimes(1);
     expect(firebaseRecordError).toHaveBeenCalledWith(
@@ -91,7 +91,7 @@ describe("useCachedResources", () => {
     expect(firebaseRecordError).toHaveBeenCalledTimes(1);
     expect(firebaseLog).not.toHaveBeenCalledWith(
       expect.anything(),
-      "startup:font_load_timeout"
+      "startup.font_load_timeout"
     );
     warnSpy.mockRestore();
   });

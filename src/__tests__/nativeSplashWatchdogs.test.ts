@@ -60,5 +60,14 @@ describe("Native 4-second splash watchdogs", () => {
       expect(appDelegateSource).toMatch(/deinit\s*\{[\s\S]*?\.cancel\(\)/);
       expect(appDelegateSource).toMatch(/!loadingView\.isHidden/);
     });
+
+    it("records Crashlytics telemetry strictly when the stuck loadingView is dismissed", () => {
+      expect(appDelegateSource).toMatch(
+        /#if\s+canImport\(FirebaseCrashlytics\)[\s\S]*?import\s+FirebaseCrashlytics[\s\S]*?#endif/
+      );
+      expect(appDelegateSource).toMatch(
+        /if\s+!loadingView\.isHidden\s*&&\s*loadingView\.superview\s*!=\s*nil\s*\{[\s\S]*?#if\s+canImport\(FirebaseCrashlytics\)[\s\S]*?Crashlytics\.crashlytics\(\)\.log\("startup\.ios_native_watchdog_triggered"\)[\s\S]*?Crashlytics\.crashlytics\(\)\.record\([\s\S]*?domain:\s*"com\.plyonest\.interval\.splash"[\s\S]*?code:\s*1001[\s\S]*?#endif[\s\S]*?\}/
+      );
+    });
   });
 });
