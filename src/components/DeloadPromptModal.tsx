@@ -64,9 +64,6 @@ export function DeloadPromptModal({
     weightUnit === "kg"
       ? t("deload.roundingHintKg")
       : t("deload.roundingHintLbs");
-  const dismissLabel = isInactivity
-    ? t("deload.noThanksButton")
-    : t("common.cancel");
 
   function handleSelectPercent(percent: DeloadPercent) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -98,6 +95,21 @@ export function DeloadPromptModal({
         <Pressable style={StyleSheet.absoluteFill} onPress={handleDismiss} />
 
         <View style={styles.card}>
+          <TouchableOpacity
+            testID="deload-close-btn"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            style={styles.closeButton}
+            activeOpacity={0.7}
+            onPress={handleDismiss}
+          >
+            <Ionicons
+              name="close"
+              size={24}
+              color={Colors.textScale.secondary}
+            />
+          </TouchableOpacity>
+
           <View style={styles.iconCircle}>
             <Ionicons name="barbell" size={28} color={Colors.primary} />
           </View>
@@ -108,7 +120,7 @@ export function DeloadPromptModal({
           <Text style={styles.message}>{message}</Text>
 
           <View
-            style={styles.optionsRow}
+            style={styles.optionsList}
             accessibilityRole="radiogroup"
             accessibilityLabel={title}
             testID="deload-percent-options"
@@ -125,14 +137,23 @@ export function DeloadPromptModal({
                   accessibilityLabel={`-${percent}%`}
                   accessibilityState={{ selected: isSelected }}
                   style={[
-                    styles.optionPill,
-                    isSelected && styles.optionPillSelected,
+                    styles.optionRow,
+                    isSelected && styles.optionRowSelected,
                   ]}
                   activeOpacity={0.8}
                   onPress={() => handleSelectPercent(percent)}
                 >
+                  <Text
+                    style={[
+                      styles.optionPercentText,
+                      isSelected && styles.optionPercentTextSelected,
+                    ]}
+                  >
+                    -{percent}%
+                  </Text>
                   {isDefault && (
                     <View
+                      testID="deload-recommended-pill"
                       style={[
                         styles.recommendedTag,
                         isSelected && styles.recommendedTagSelected,
@@ -143,20 +164,11 @@ export function DeloadPromptModal({
                           styles.recommendedText,
                           isSelected && styles.recommendedTextSelected,
                         ]}
-                        numberOfLines={1}
                       >
                         {t("deload.recommendedBadge")}
                       </Text>
                     </View>
                   )}
-                  <Text
-                    style={[
-                      styles.optionPercentText,
-                      isSelected && styles.optionPercentTextSelected,
-                    ]}
-                  >
-                    -{percent}%
-                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -170,17 +182,6 @@ export function DeloadPromptModal({
             onPress={handleApply}
             style={styles.primaryButtonWrap}
           />
-
-          <TouchableOpacity
-            testID="deload-dismiss-btn"
-            accessibilityRole="button"
-            accessibilityLabel={dismissLabel}
-            style={styles.secondaryButton}
-            activeOpacity={0.7}
-            onPress={handleDismiss}
-          >
-            <Text style={styles.secondaryButtonText}>{dismissLabel}</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </Modal>
@@ -196,13 +197,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   card: {
+    position: "relative",
     width: "100%",
     maxWidth: 360,
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    padding: Spacing.lg,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
     alignItems: "center",
     ...SHADOWS.modal,
+  },
+  closeButton: {
+    position: "absolute",
+    top: Spacing.sm,
+    right: Spacing.sm,
+    width: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 1,
   },
   iconCircle: {
     width: 56,
@@ -228,34 +242,34 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.sm,
     marginBottom: Spacing.md,
   },
-  optionsRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
+  optionsList: {
     width: "100%",
+    gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
-  optionPill: {
-    flex: 1,
-    minHeight: 68,
+  optionRow: {
+    width: "100%",
+    minHeight: TOUCH_TARGET.cta,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.screen,
-    alignItems: "center",
-    justifyContent: "center",
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: Spacing.md,
     borderWidth: 1.5,
     borderColor: Colors.borderDefault,
   },
-  optionPillSelected: {
+  optionRowSelected: {
     backgroundColor: Colors.surface.tintActive,
     borderColor: Colors.primary,
   },
   recommendedTag: {
+    flexShrink: 0,
     backgroundColor: Colors.borderDefault,
     borderRadius: RADIUS.full,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
-    marginBottom: Spacing.xs,
   },
   recommendedTagSelected: {
     backgroundColor: Colors.primary,
@@ -285,20 +299,5 @@ const styles = StyleSheet.create({
   },
   primaryButtonWrap: {
     width: "100%",
-    marginBottom: Spacing.sm,
-  },
-  secondaryButton: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.neutralAction.surface,
-    paddingHorizontal: Spacing.md,
-  },
-  secondaryButtonText: {
-    fontSize: FontSize.base,
-    fontFamily: FONT_FAMILY.bold,
-    color: Colors.neutralAction.text,
   },
 });

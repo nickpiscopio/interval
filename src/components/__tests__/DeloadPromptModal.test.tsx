@@ -1,9 +1,15 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { setLocale } from "../../i18n";
 import { DeloadPromptModal } from "../DeloadPromptModal";
 
 describe("DeloadPromptModal", () => {
+  afterEach(() => {
+    setLocale("en");
+  });
+
   it("renders nothing when visible is false", () => {
     const { queryByTestId } = render(
       <DeloadPromptModal
@@ -19,11 +25,11 @@ describe("DeloadPromptModal", () => {
     expect(queryByTestId("deload-prompt-modal")).toBeNull();
   });
 
-  it("highlights 10% by default in inactivity mode, shows days inactive & lbs rounding hint, and applies selected percent", () => {
+  it("highlights 10% by default in inactivity mode, stacks 3 full-width option rows, has upper-right close icon with no bottom No thanks button, and applies selected percent", () => {
     const onApply = jest.fn();
     const onDismiss = jest.fn();
 
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getByText, queryByTestId, queryByText } = render(
       <DeloadPromptModal
         visible={true}
         mode="inactivity"
@@ -37,35 +43,56 @@ describe("DeloadPromptModal", () => {
     expect(getByText("Welcome Back! Time to Deload?")).toBeTruthy();
     expect(getByText(/9 days/)).toBeTruthy();
     expect(getByText(/5 lbs/)).toBeTruthy();
-    expect(
-      getByTestId("deload-option-10").props.accessibilityState.selected
-    ).toBe(true);
-    expect(
-      getByTestId("deload-option-5").props.accessibilityState.selected
-    ).toBe(false);
+
+    // Upper-right X close button and no bottom No thanks / Cancel button
+    const closeBtn = getByTestId("deload-close-btn");
+    expect(closeBtn.props.accessibilityRole).toBe("button");
+    expect(closeBtn.props.accessibilityLabel).toBe("Close");
+    expect(queryByTestId("deload-dismiss-btn")).toBeNull();
+    expect(queryByText("No thanks")).toBeNull();
+    expect(queryByText("Cancel")).toBeNull();
+
+    // Stacked full-width option rows with inline Recommended pill on -10%
+    const optionsContainer = getByTestId("deload-percent-options");
+    expect(StyleSheet.flatten(optionsContainer.props.style).flexDirection).not.toBe(
+      "row"
+    );
+
+    const opt5 = getByTestId("deload-option-5");
+    const opt10 = getByTestId("deload-option-10");
+    const opt15 = getByTestId("deload-option-15");
+
+    for (const opt of [opt5, opt10, opt15]) {
+      const flat = StyleSheet.flatten(opt.props.style);
+      expect(flat.width).toBe("100%");
+      expect(flat.flexDirection).toBe("row");
+    }
+
+    expect(opt10.props.accessibilityState.selected).toBe(true);
+    expect(opt5.props.accessibilityState.selected).toBe(false);
+    expect(within(opt10).getByTestId("deload-recommended-pill")).toBeTruthy();
+    expect(within(opt10).getByText("Recommended")).toBeTruthy();
 
     // Apply default 10%
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).toHaveBeenCalledWith(10);
 
     // Switch to 15% and apply
-    fireEvent.press(getByTestId("deload-option-15"));
-    expect(
-      getByTestId("deload-option-15").props.accessibilityState.selected
-    ).toBe(true);
+    fireEvent.press(opt15);
+    expect(opt15.props.accessibilityState.selected).toBe(true);
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).toHaveBeenCalledWith(15);
 
-    // Dismiss via No thanks
-    fireEvent.press(getByTestId("deload-dismiss-btn"));
+    // Dismiss via upper-right X
+    fireEvent.press(closeBtn);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("shows manual mode copy and 2.5 kg rounding hint when kg is active", () => {
+  it("shows manual mode copy, 2.5 kg rounding hint, upper-right close icon, and no Cancel button when kg is active", () => {
     const onApply = jest.fn();
     const onDismiss = jest.fn();
 
-    const { getByTestId, getByText } = render(
+    const { getByTestId, getByText, queryByText, queryByTestId } = render(
       <DeloadPromptModal
         visible={true}
         mode="manual"
@@ -77,14 +104,43 @@ describe("DeloadPromptModal", () => {
 
     expect(getByText("Deload Workout")).toBeTruthy();
     expect(getByText(/2\.5 kg/)).toBeTruthy();
-    expect(getByText("Cancel")).toBeTruthy();
+    expect(queryByText("Cancel")).toBeNull();
+    expect(queryByTestId("deload-dismiss-btn")).toBeNull();
 
     fireEvent.press(getByTestId("deload-option-5"));
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).toHaveBeenCalledWith(5);
 
-    fireEvent.press(getByTestId("deload-dismiss-btn"));
+    fireEvent.press(getByTestId("deload-close-btn"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders untruncated Recommended pill across en, es, and fr locales", () => {
+    const expectedByLocale = [
+      { locale: "en", badge: "Recommended" },
+      { locale: "es", badge: "Recomendado" },
+      { locale: "fr", badge: "Recommandé" },
+    ] as const;
+
+    for (const { locale, badge } of expectedByLocale) {
+      setLocale(locale);
+      const { getByTestId, unmount } = render(
+        <DeloadPromptModal
+          visible={true}
+          mode="inactivity"
+          daysInactive={7}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      const pill = getByTestId("deload-recommended-pill");
+      const pillText = within(pill).getByText(badge);
+      expect(pillText).toBeTruthy();
+      expect(StyleSheet.flatten(pill.props.style).flexShrink).toBe(0);
+      unmount();
+    }
   });
 
   it("emits deload_prompt_dismissed with matching source for inactivity and manual modes", async () => {
@@ -103,7 +159,7 @@ describe("DeloadPromptModal", () => {
         />
       );
 
-      fireEvent.press(getByTestId("deload-dismiss-btn"));
+      fireEvent.press(getByTestId("deload-close-btn"));
 
       await waitFor(() => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(
@@ -123,7 +179,7 @@ describe("DeloadPromptModal", () => {
         />
       );
 
-      fireEvent.press(getByTestId("deload-dismiss-btn"));
+      fireEvent.press(getByTestId("deload-close-btn"));
 
       await waitFor(() => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(

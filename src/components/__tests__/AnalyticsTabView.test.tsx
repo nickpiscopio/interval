@@ -62,38 +62,42 @@ describe("AnalyticsTabView", () => {
     const logWeightBtn = getByTestId("btn-empty-log-body-weight");
     expect(within(logWeightBtn).getByTestId("primary-button-surface")).toBeTruthy();
     fireEvent.press(logWeightBtn);
-    expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
+    expect(
+      within(getByTestId("analytics-body-weight-card")).queryByTestId("body-weight-form")
+    ).toBeNull();
     expect(
       within(getByTestId("btn-save-body-weight")).getByTestId("primary-button-surface")
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries with analytics logging", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal with MM-DD-YYYY dates and filled pencil icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const { getByTestId, findByTestId, queryByTestId, getByText } =
       renderAnalytics();
 
     await findByTestId("analytics-body-weight-empty");
     fireEvent.press(getByTestId("btn-open-log-weight"));
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
 
     // Validation error on invalid weight
     fireEvent.changeText(getByTestId("input-body-weight"), "0");
     fireEvent.press(getByTestId("btn-save-body-weight"));
     expect(getByTestId("body-weight-form-error")).toBeTruthy();
 
-    // Validation error on invalid date
+    // Validation error on invalid date (must be MM-DD-YYYY)
     fireEvent.changeText(getByTestId("input-body-weight"), "182.5");
     fireEvent.changeText(getByTestId("input-body-weight-date"), "bad-date");
     fireEvent.press(getByTestId("btn-save-body-weight"));
     expect(getByTestId("body-weight-form-error")).toBeTruthy();
 
-    // Save valid entry
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-10");
+    // Save valid entry in MM-DD-YYYY format
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-10-2026");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
       expect(getByTestId("analytics-body-weight-chart")).toBeTruthy();
-      expect(queryByTestId("body-weight-form") === null).toBe(true);
+      expect(queryByTestId("body-weight-modal") === null).toBe(true);
     });
 
     expect(logEventSpy).toHaveBeenCalledWith("body_weight_logged", {
@@ -106,10 +110,23 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe("2026-06-10");
 
-    // Edit entry
+    // Recent entry displays MM-DD-YYYY and uses thicker filled pencil icon
     const entryId = savedLogs[0].id;
+    const entryRow = getByTestId(`body-weight-entry-${entryId}`);
+    expect(within(entryRow).getByText("06-10-2026")).toBeTruthy();
+    const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
+    expect(editIcon.props.children).toBe("pencil");
+
+    // Chart selected-point badge displays MM-DD-YYYY
+    fireEvent.press(getByTestId("analytics-body-weight-chart-point-0"));
+    const selectedBadge = getByTestId("analytics-body-weight-chart-selected-badge");
+    expect(selectedBadge.props.children.join("")).toContain("06-10-2026");
+
+    // Edit entry opens modal pre-filled with weight and MM-DD-YYYY date
     fireEvent.press(getByTestId(`btn-edit-body-weight-${entryId}`));
-    expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
+    expect(getByTestId("input-body-weight-date").props.value).toBe("06-10-2026");
+    expect(getByText("Update Weight")).toBeTruthy();
     fireEvent.changeText(getByTestId("input-body-weight"), "180");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
@@ -122,10 +139,13 @@ describe("AnalyticsTabView", () => {
       unit: "lbs",
     });
 
-    // Delete entry via Alert confirmation
+    // Delete entry via Alert confirmation showing MM-DD-YYYY date
     fireEvent.press(getByTestId(`btn-delete-body-weight-${entryId}`));
     await waitFor(() => {
       expect(getByText("Delete Entry")).toBeTruthy();
+      expect(
+        getByText("Remove the body weight entry for 06-10-2026?")
+      ).toBeTruthy();
     });
     fireEvent.press(getByText("Delete"));
 
@@ -230,11 +250,11 @@ describe("AnalyticsTabView", () => {
     // Log a new weight of 80 kg -> persisted as ~176.37 lbs
     fireEvent.press(getByTestId("btn-open-log-weight"));
     fireEvent.changeText(getByTestId("input-body-weight"), "80");
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-08");
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-08-2026");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
-      expect(queryByTestId("body-weight-form") === null).toBe(true);
+      expect(queryByTestId("body-weight-modal") === null).toBe(true);
     });
 
     const raw = await AsyncStorage.getItem(BODY_WEIGHT_LOGS_STORAGE_KEY);

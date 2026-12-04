@@ -32,12 +32,51 @@ function generateBodyWeightId(): string {
 }
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DISPLAY_DATE_PATTERN = /^(\d{2})-(\d{2})-(\d{4})$/;
 
 export function formatLocalDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function formatDisplayDate(dateKey: string): string {
+  if (typeof dateKey !== "string") return "";
+  const trimmed = dateKey.trim();
+  const canonicalMatch = DATE_KEY_PATTERN.exec(trimmed);
+  if (canonicalMatch && isValidDateKey(trimmed)) {
+    const [, year, month, day] = canonicalMatch;
+    return `${month}-${day}-${year}`;
+  }
+  const parsedFromDisplay = parseDisplayDateToDateKey(trimmed);
+  if (parsedFromDisplay) {
+    return trimmed;
+  }
+  return trimmed;
+}
+
+export function formatLocalDisplayDate(date: Date): string {
+  return formatDisplayDate(formatLocalDateKey(date));
+}
+
+export function parseDisplayDateToDateKey(displayDate: string): string | null {
+  if (typeof displayDate !== "string") return null;
+  const match = DISPLAY_DATE_PATTERN.exec(displayDate.trim());
+  if (!match) return null;
+
+  const [, month, day, year] = match;
+  const canonical = `${year}-${month}-${day}`;
+  return isValidDateKey(canonical) ? canonical : null;
+}
+
+function normalizeToCanonicalDateKey(input: string): string | null {
+  if (typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (isValidDateKey(trimmed)) {
+    return trimmed;
+  }
+  return parseDisplayDateToDateKey(trimmed);
 }
 
 export function isValidDateKey(dateKey: string): boolean {
@@ -141,8 +180,8 @@ export async function getBodyWeightLogs(): Promise<BodyWeightLog[]> {
 export async function addBodyWeightLog(
   input: AddBodyWeightLogInput
 ): Promise<BodyWeightLog> {
-  const date = input.date.trim();
-  if (!isValidDateKey(date)) {
+  const date = normalizeToCanonicalDateKey(input.date);
+  if (!date) {
     throw new Error(`Invalid body weight date: ${input.date}`);
   }
   if (!Number.isFinite(input.weightLbs) || input.weightLbs <= 0) {
@@ -175,8 +214,11 @@ export async function updateBodyWeightLog(
   }
 
   const current = existing[idx];
-  const nextDate = updates.date !== undefined ? updates.date.trim() : current.date;
-  if (!isValidDateKey(nextDate)) {
+  const nextDate =
+    updates.date !== undefined
+      ? normalizeToCanonicalDateKey(updates.date)
+      : current.date;
+  if (!nextDate) {
     throw new Error(`Invalid body weight date: ${updates.date}`);
   }
 
