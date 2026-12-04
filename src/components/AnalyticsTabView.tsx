@@ -14,6 +14,7 @@ import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, {
+  COMPACT_CONTROL,
   RADIUS,
   SHADOWS,
   TOUCH_TARGET,
@@ -397,6 +398,7 @@ export function AnalyticsTabView({
             <PrimaryButton
               testID="btn-empty-start-lifting"
               title={t("analytics.startLiftingCta")}
+              size="compact"
               accessibilityLabel={t("analytics.startLiftingCta")}
               icon={<Ionicons name="barbell" size={18} color={Colors.white} />}
               style={styles.emptyPrimaryCta}
@@ -412,6 +414,7 @@ export function AnalyticsTabView({
               testID="btn-volume-show-all"
               accessibilityRole="button"
               accessibilityLabel={t("analytics.showAll")}
+              hitSlop={COMPACT_CONTROL.chip.hitSlop}
               style={styles.showAllButton}
               onPress={() => handleSelectRange("ALL")}
             >
@@ -485,6 +488,7 @@ export function AnalyticsTabView({
                     accessibilityRole="button"
                     accessibilityLabel={option.name}
                     accessibilityState={{ selected: isSelected }}
+                    hitSlop={COMPACT_CONTROL.chip.hitSlop}
                     activeOpacity={0.75}
                     style={[
                       styles.exerciseChip,
@@ -525,6 +529,7 @@ export function AnalyticsTabView({
                   testID="btn-exercise-show-all"
                   accessibilityRole="button"
                   accessibilityLabel={t("analytics.showAll")}
+                  hitSlop={COMPACT_CONTROL.chip.hitSlop}
                   style={styles.showAllButton}
                   onPress={() => handleSelectRange("ALL")}
                 >
@@ -569,6 +574,7 @@ export function AnalyticsTabView({
             testID="btn-open-log-weight"
             accessibilityRole="button"
             accessibilityLabel={t("analytics.logWeight")}
+            hitSlop={COMPACT_CONTROL.chip.hitSlop}
             style={styles.inlineLogButton}
             activeOpacity={0.8}
             onPress={openCreateBodyWeightForm}
@@ -706,6 +712,7 @@ export function AnalyticsTabView({
               <PrimaryButton
                 testID="btn-empty-log-body-weight"
                 title={t("analytics.logBodyWeight")}
+                size="compact"
                 accessibilityLabel={t("analytics.logBodyWeight")}
                 icon={
                   <Ionicons name="add-circle" size={18} color={Colors.white} />
@@ -960,8 +967,11 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
   },
   showAllButton: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    justifyContent: "center",
+    alignItems: "center",
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.tintActive,
   },
@@ -982,8 +992,11 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   exerciseChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    justifyContent: "center",
+    alignItems: "center",
     borderRadius: RADIUS.md,
     maxWidth: 200,
   },
@@ -1006,10 +1019,12 @@ const styles = StyleSheet.create({
   inlineLogButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.xs,
     backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.md,
-    minHeight: 36,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
     borderRadius: RADIUS.md,
   },
   inlineLogButtonText: {

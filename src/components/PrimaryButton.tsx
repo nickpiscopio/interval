@@ -11,14 +11,16 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
-import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, SHADOWS } from "../constants/Spacing";
 
 export type PrimaryButtonVariant = "primary" | "ai";
+export type PrimaryButtonSize = "default" | "compact";
 
 export interface PrimaryButtonProps {
   title: string;
   onPress: () => void;
   variant?: PrimaryButtonVariant;
+  size?: PrimaryButtonSize;
   icon?: React.ReactNode;
   disabled?: boolean;
   styles?: StyleProp<ViewStyle>;
@@ -32,6 +34,7 @@ export function PrimaryButton({
   title,
   onPress,
   variant = "primary",
+  size = "default",
   icon,
   disabled = false,
   styles,
@@ -40,6 +43,7 @@ export function PrimaryButton({
   accessibilityLabel,
   accessibilityHint,
 }: PrimaryButtonProps) {
+  const isCompact = size === "compact";
   function onPressHandler() {
     onPress();
   }
@@ -71,6 +75,7 @@ export function PrimaryButton({
       <Pressable
         testID={testID}
         disabled={disabled}
+        hitSlop={isCompact ? COMPACT_CONTROL.button.hitSlop : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityHint={accessibilityHint}
@@ -93,6 +98,7 @@ export function PrimaryButton({
                 end={Colors.aiGradientCoordinates.end}
                 style={[
                   componentStyles.button,
+                  isCompact && componentStyles.buttonCompact,
                   pressed && componentStyles.aiPressed,
                 ]}
               >
@@ -104,6 +110,7 @@ export function PrimaryButton({
               testID="primary-button-surface"
               style={[
                 componentStyles.button,
+                isCompact && componentStyles.buttonCompact,
                 { backgroundColor: getPrimaryColor(pressed) },
                 getShadowStyles(pressed),
                 disabled && componentStyles.disabled,
@@ -135,6 +142,11 @@ const componentStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: Spacing.sm,
+  },
+  buttonCompact: {
+    minHeight: COMPACT_CONTROL.button.minHeight,
+    paddingVertical: COMPACT_CONTROL.button.paddingVertical,
+    paddingHorizontal: COMPACT_CONTROL.button.paddingHorizontal,
   },
   iconContainer: {
     justifyContent: "center",

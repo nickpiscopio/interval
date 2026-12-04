@@ -28,22 +28,18 @@ export default function App() {
   const isLoadingComplete = useCachedResources();
   const isLoadingCompleteRef = useRef(isLoadingComplete);
   isLoadingCompleteRef.current = isLoadingComplete;
-  const splashHiddenRef = useRef(false);
 
-  const hideSplash = useCallback((isActive?: boolean) => {
-    if (splashHiddenRef.current) {
-      return;
+  const hideSplash = useCallback(() => {
+    try {
+      const result = SplashScreen.hideAsync();
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {
+          // Swallow native hide errors so subsequent lifecycle triggers can retry safely.
+        });
+      }
+    } catch {
+      // Swallow synchronous native errors so subsequent lifecycle triggers can retry safely.
     }
-    const currentlyActive = isActive ?? AppState.currentState === "active";
-    SplashScreen.hideAsync()
-      .then(() => {
-        if (currentlyActive) {
-          splashHiddenRef.current = true;
-        }
-      })
-      .catch(() => {
-        // Leave splashHiddenRef false so AppState "active" or safety timeout retries.
-      });
   }, []);
 
   const handleRootLayout = useCallback(() => {
@@ -60,13 +56,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (isLoadingComplete) {
+      hideSplash();
+    }
+  }, [isLoadingComplete, hideSplash]);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
-      if (
-        nextState === "active" &&
-        isLoadingCompleteRef.current &&
-        !splashHiddenRef.current
-      ) {
-        hideSplash(true);
+      if (nextState === "active" && isLoadingCompleteRef.current) {
+        hideSplash();
       }
     });
 
@@ -77,9 +75,7 @@ export default function App() {
 
   useEffect(() => {
     const safetyTimer = setTimeout(() => {
-      if (!splashHiddenRef.current) {
-        hideSplash();
-      }
+      hideSplash();
     }, SPLASH_SAFETY_TIMEOUT_MS);
 
     return () => {
