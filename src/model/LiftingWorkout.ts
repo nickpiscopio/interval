@@ -1,10 +1,11 @@
 export type BandColor =
   | "yellow"
+  | "orange"
   | "red"
   | "green"
   | "blue"
-  | "black"
-  | "purple";
+  | "purple"
+  | "black";
 
 export type SetResistanceType = "weight" | "band";
 
@@ -12,20 +13,22 @@ export const DEFAULT_BAND_COLOR: BandColor = "red";
 
 export const BAND_COLORS: BandColor[] = [
   "yellow",
+  "orange",
   "red",
   "green",
   "blue",
-  "black",
   "purple",
+  "black",
 ];
 
 export const BAND_COLOR_HEX: Record<BandColor, string> = {
   yellow: "#EAB308",
+  orange: "#F97316",
   red: "#EF4444",
   green: "#22C55E",
   blue: "#3B82F6",
-  black: "#1F2937",
   purple: "#9333EA",
+  black: "#1F2937",
 };
 
 export interface LiftingSet {
@@ -34,6 +37,7 @@ export interface LiftingSet {
   weightLbs: number;
   resistanceType?: SetResistanceType;
   bandColor?: BandColor;
+  bandColors?: BandColor[];
 }
 
 export interface LoggedLiftingSet extends LiftingSet {
@@ -104,6 +108,28 @@ export function generateLiftingId(prefix: string): string {
 
 export function isValidBandColor(color: unknown): color is BandColor {
   return typeof color === "string" && (BAND_COLORS as string[]).includes(color);
+}
+
+export function normalizeBandColors(
+  bandColors?: unknown,
+  fallbackBandColor?: unknown
+): BandColor[] {
+  const unique = new Set<BandColor>();
+  if (Array.isArray(bandColors)) {
+    for (const item of bandColors) {
+      if (isValidBandColor(item)) {
+        unique.add(item);
+      }
+    }
+  }
+  if (unique.size === 0) {
+    if (isValidBandColor(fallbackBandColor)) {
+      unique.add(fallbackBandColor);
+    } else {
+      unique.add(DEFAULT_BAND_COLOR);
+    }
+  }
+  return BAND_COLORS.filter((color) => unique.has(color));
 }
 
 export function isValidResistanceType(

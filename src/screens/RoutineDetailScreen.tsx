@@ -128,7 +128,10 @@ export default function RoutineDetailScreen({
               style={styles.editButton}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                navigation.navigate("CreateRoutine", { routine });
+                navigation.navigate("CreateRoutine", {
+                  routine,
+                  returnTo: "RoutineDetail",
+                });
               }}
             >
               <Ionicons
@@ -156,8 +159,12 @@ export default function RoutineDetailScreen({
           action={
             <View style={styles.emptyCtaWrap}>
               <PrimaryButton
+                size="compact"
                 title={t("routines.editRoutineButton")}
-                onPress={() => navigation.navigate("CreateRoutine", { routine })}
+                onPress={() => navigation.navigate("CreateRoutine", {
+                  routine,
+                  returnTo: "RoutineDetail",
+                })}
               />
             </View>
           }

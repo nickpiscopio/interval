@@ -77,4 +77,22 @@ describe("AnalyticsLineChart", () => {
     );
     expect(queryByTestId("empty-chart")).toBeNull();
   });
+
+  it("formats selected-point badge date using custom formatDate callback", () => {
+    const { getByTestId } = render(
+      <AnalyticsLineChart
+        testID="bw-chart"
+        data={samplePoints}
+        unitLabel="lbs"
+        formatDate={(dateKey) => {
+          const [y, m, d] = dateKey.split("-");
+          return `${m}-${d}-${y}`;
+        }}
+      />
+    );
+
+    fireEvent.press(getByTestId("bw-chart-point-1"));
+    const badge = getByTestId("bw-chart-selected-badge");
+    expect(badge.props.children.join("")).toContain("05-10-2026");
+  });
 });

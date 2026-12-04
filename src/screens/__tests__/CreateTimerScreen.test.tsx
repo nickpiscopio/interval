@@ -873,6 +873,10 @@ describe("CreateTimerScreen", () => {
 
       const editView = renderCreateTimerScreen({ timer: existing });
       fireEvent.press(editView.getByTestId("icon-save-outline"));
+      await waitFor(() => {
+        expect(editView.getByText("Overwrite")).toBeTruthy();
+      });
+      fireEvent.press(editView.getByText("Overwrite"));
 
       await waitFor(() => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(
@@ -898,6 +902,10 @@ describe("CreateTimerScreen", () => {
 
       const errView = renderCreateTimerScreen({ timer: existing });
       fireEvent.press(errView.getByTestId("icon-save-outline"));
+      await waitFor(() => {
+        expect(errView.getByText("Overwrite")).toBeTruthy();
+      });
+      fireEvent.press(errView.getByText("Overwrite"));
 
       await waitFor(() => {
         expect(firebaseRecordError).toHaveBeenCalledWith(
@@ -1208,5 +1216,180 @@ describe("CreateTimerScreen", () => {
     expect(dragHandle.props.accessibilityHint).toBe(
       "Press and drag to change order"
     );
+  });
+
+  it("prompts Overwrite vs. Save as New with upper-right X when editing an existing Timer, and dismisses without saving on X", async () => {
+    const existing: Timer = {
+      id: "timer_existing_prompt",
+      name: "Tabata Classic",
+      rounds: 4,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "orig_i1", name: "Work", duration: 20, color: "#1ACC6C", sound: "beep" },
+        { id: "orig_i2", name: "Rest", duration: 10, color: "#3B82F6", sound: "none" },
+      ],
+    };
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existing]));
+
+    const { getByTestId, getByText, queryByText, mockNavigation } =
+      renderCreateTimerScreen({ timer: existing });
+
+    // Edit rounds
+    fireEvent.press(getByTestId("btn-rounds-increment"));
+    fireEvent.press(getByTestId("btn-save-timer"));
+
+    await waitFor(() => {
+      expect(getByText("Save Changes?")).toBeTruthy();
+      expect(getByText("Overwrite")).toBeTruthy();
+      expect(getByText("Save as New")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+    });
+
+    // Dismiss via upper-right X -> returns to editing without saving
+    fireEvent.press(getByTestId("custom-alert-close-button"));
+
+    await waitFor(() => {
+      expect(queryByText("Save Changes?")).toBeNull();
+    });
+    expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+
+    const stored: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(stored).toHaveLength(1);
+    expect(stored[0].rounds).toBe(4);
+  });
+
+  it("overwrites an existing Timer in place when choosing Overwrite", async () => {
+    const existing: Timer = {
+      id: "timer_overwrite_1",
+      name: "HIIT Base",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "orig_i1", name: "Sprint", duration: 30, color: "#1ACC6C" },
+      ],
+    };
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existing]));
+
+    const { getByTestId, getByText, getByDisplayValue, mockNavigation } =
+      renderCreateTimerScreen({ timer: existing });
+
+    fireEvent.changeText(getByDisplayValue("HIIT Base"), "HIIT Base Updated");
+    fireEvent.press(getByTestId("btn-save-timer"));
+
+    await waitFor(() => {
+      expect(getByText("Overwrite")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Overwrite"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    const stored: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(stored).toHaveLength(1);
+    expect(stored[0].id).toBe("timer_overwrite_1");
+    expect(stored[0].name).toBe("HIIT Base Updated");
+  });
+
+  it("clones an existing Timer with fresh IDs and incrementing (Copy) suffix when choosing Save as New with unchanged name", async () => {
+    const existing: Timer = {
+      id: "timer_clone_1",
+      name: "Core Blast",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "orig_i1", name: "Plank", duration: 45, color: "#1ACC6C", sound: "whistle" },
+        { id: "orig_i2", name: "Rest", duration: 15, color: "#3B82F6", sound: "none" },
+      ],
+    };
+    const existingCopy: Timer = {
+      ...existing,
+      id: "timer_clone_existing_copy",
+      name: "Core Blast (Copy)",
+    };
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([existing, existingCopy])
+    );
+
+    const { getByTestId, getByText, mockNavigation } = renderCreateTimerScreen({
+      timer: existing,
+    });
+
+    fireEvent.press(getByTestId("btn-rounds-increment"));
+    fireEvent.press(getByTestId("btn-save-timer"));
+
+    await waitFor(() => {
+      expect(getByText("Save as New")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Save as New"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    const stored: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(stored).toHaveLength(3);
+    // Original preserved untouched
+    expect(stored[0].id).toBe("timer_clone_1");
+    expect(stored[0].rounds).toBe(3);
+
+    // New copy has incremented suffix and fresh IDs
+    const created = stored[2];
+    expect(created.id).not.toBe("timer_clone_1");
+    expect(created.name).toBe("Core Blast (Copy 2)");
+    expect(created.rounds).toBe(4);
+    expect(created.intervals).toHaveLength(2);
+    expect(created.intervals[0].id).not.toBe("orig_i1");
+    expect(created.intervals[1].id).not.toBe("orig_i2");
+    expect(created.intervals[0]).toMatchObject({
+      name: "Plank",
+      duration: 45,
+      color: "#1ACC6C",
+      sound: "whistle",
+    });
+  });
+
+  it("saves cloned Timer under edited name without (Copy) suffix when user renamed it before choosing Save as New", async () => {
+    const existing: Timer = {
+      id: "timer_rename_clone",
+      name: "Morning HIIT",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "orig_i1", name: "Burpees", duration: 30, color: "#1ACC6C" },
+      ],
+    };
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existing]));
+
+    const { getByTestId, getByText, getByDisplayValue, mockNavigation } =
+      renderCreateTimerScreen({ timer: existing });
+
+    fireEvent.changeText(getByDisplayValue("Morning HIIT"), "Evening HIIT");
+    fireEvent.press(getByTestId("btn-save-timer"));
+
+    await waitFor(() => {
+      expect(getByText("Save as New")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Save as New"));
+
+    await waitFor(() => {
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    });
+
+    const stored: Timer[] = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+    );
+    expect(stored).toHaveLength(2);
+    expect(stored[0].name).toBe("Morning HIIT");
+    expect(stored[1].id).not.toBe("timer_rename_clone");
+    expect(stored[1].name).toBe("Evening HIIT");
+    expect(stored[1].intervals[0].id).not.toBe("orig_i1");
   });
 });

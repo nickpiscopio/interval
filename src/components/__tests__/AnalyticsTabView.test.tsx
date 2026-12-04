@@ -8,7 +8,7 @@ import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
 import Colors from "../../constants/Colors";
-import { RADIUS } from "../../constants/Spacing";
+import { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
@@ -53,47 +53,75 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-empty")).toBeTruthy();
     expect(getByTestId("analytics-body-weight-empty")).toBeTruthy();
 
-    // Primary CTAs are rendered with the shared PrimaryButton component
+    // Primary CTAs are rendered with compact non-full-width PrimaryButton sizing + hitSlop
     const startLiftingBtn = getByTestId("btn-empty-start-lifting");
-    expect(within(startLiftingBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    const startLiftingSurface = within(startLiftingBtn).getByTestId("primary-button-surface");
+    const startLiftingStyle = StyleSheet.flatten(startLiftingSurface.props.style);
+    expect(startLiftingStyle.minHeight).toBe(COMPACT_CONTROL.button.minHeight);
+    expect(startLiftingBtn.props.hitSlop).toEqual(COMPACT_CONTROL.button.hitSlop);
+    expect(
+      startLiftingStyle.minHeight +
+        startLiftingBtn.props.hitSlop.top +
+        startLiftingBtn.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
     fireEvent.press(startLiftingBtn);
     expect(onStartLiftingWorkout).toHaveBeenCalledTimes(1);
 
     const logWeightBtn = getByTestId("btn-empty-log-body-weight");
-    expect(within(logWeightBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    const logWeightSurface = within(logWeightBtn).getByTestId("primary-button-surface");
+    const logWeightStyle = StyleSheet.flatten(logWeightSurface.props.style);
+    expect(logWeightStyle.minHeight).toBe(COMPACT_CONTROL.button.minHeight);
+    expect(logWeightBtn.props.hitSlop).toEqual(COMPACT_CONTROL.button.hitSlop);
+
+    const inlineLogBtn = getByTestId("btn-open-log-weight");
+    const inlineLogStyle = StyleSheet.flatten(inlineLogBtn.props.style);
+    expect(inlineLogStyle.minHeight).toBe(COMPACT_CONTROL.chip.minHeight);
+    expect(inlineLogStyle.paddingVertical).toBe(COMPACT_CONTROL.chip.paddingVertical);
+    expect(inlineLogStyle.paddingHorizontal).toBe(COMPACT_CONTROL.chip.paddingHorizontal);
+    expect(inlineLogBtn.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    expect(
+      inlineLogStyle.minHeight +
+        inlineLogBtn.props.hitSlop.top +
+        inlineLogBtn.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
     fireEvent.press(logWeightBtn);
-    expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
+    expect(
+      within(getByTestId("analytics-body-weight-card")).queryByTestId("body-weight-form")
+    ).toBeNull();
     expect(
       within(getByTestId("btn-save-body-weight")).getByTestId("primary-button-surface")
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries with analytics logging", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal with MM-DD-YYYY dates and filled pencil icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const { getByTestId, findByTestId, queryByTestId, getByText } =
       renderAnalytics();
 
     await findByTestId("analytics-body-weight-empty");
     fireEvent.press(getByTestId("btn-open-log-weight"));
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
 
     // Validation error on invalid weight
     fireEvent.changeText(getByTestId("input-body-weight"), "0");
     fireEvent.press(getByTestId("btn-save-body-weight"));
     expect(getByTestId("body-weight-form-error")).toBeTruthy();
 
-    // Validation error on invalid date
+    // Validation error on invalid date (must be MM-DD-YYYY)
     fireEvent.changeText(getByTestId("input-body-weight"), "182.5");
     fireEvent.changeText(getByTestId("input-body-weight-date"), "bad-date");
     fireEvent.press(getByTestId("btn-save-body-weight"));
     expect(getByTestId("body-weight-form-error")).toBeTruthy();
 
-    // Save valid entry
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-10");
+    // Save valid entry in MM-DD-YYYY format
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-10-2026");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
       expect(getByTestId("analytics-body-weight-chart")).toBeTruthy();
-      expect(queryByTestId("body-weight-form") === null).toBe(true);
+      expect(queryByTestId("body-weight-modal") === null).toBe(true);
     });
 
     expect(logEventSpy).toHaveBeenCalledWith("body_weight_logged", {
@@ -106,10 +134,23 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe("2026-06-10");
 
-    // Edit entry
+    // Recent entry displays MM-DD-YYYY and uses thicker filled pencil icon
     const entryId = savedLogs[0].id;
+    const entryRow = getByTestId(`body-weight-entry-${entryId}`);
+    expect(within(entryRow).getByText("06-10-2026")).toBeTruthy();
+    const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
+    expect(editIcon.props.children).toBe("pencil");
+
+    // Chart selected-point badge displays MM-DD-YYYY
+    fireEvent.press(getByTestId("analytics-body-weight-chart-point-0"));
+    const selectedBadge = getByTestId("analytics-body-weight-chart-selected-badge");
+    expect(selectedBadge.props.children.join("")).toContain("06-10-2026");
+
+    // Edit entry opens modal pre-filled with weight and MM-DD-YYYY date
     fireEvent.press(getByTestId(`btn-edit-body-weight-${entryId}`));
-    expect(getByTestId("body-weight-form")).toBeTruthy();
+    expect(getByTestId("body-weight-modal")).toBeTruthy();
+    expect(getByTestId("input-body-weight-date").props.value).toBe("06-10-2026");
+    expect(getByText("Update Weight")).toBeTruthy();
     fireEvent.changeText(getByTestId("input-body-weight"), "180");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
@@ -122,10 +163,13 @@ describe("AnalyticsTabView", () => {
       unit: "lbs",
     });
 
-    // Delete entry via Alert confirmation
+    // Delete entry via Alert confirmation showing MM-DD-YYYY date
     fireEvent.press(getByTestId(`btn-delete-body-weight-${entryId}`));
     await waitFor(() => {
       expect(getByText("Delete Entry")).toBeTruthy();
+      expect(
+        getByText("Remove the body weight entry for 06-10-2026?")
+      ).toBeTruthy();
     });
     fireEvent.press(getByText("Delete"));
 
@@ -230,11 +274,11 @@ describe("AnalyticsTabView", () => {
     // Log a new weight of 80 kg -> persisted as ~176.37 lbs
     fireEvent.press(getByTestId("btn-open-log-weight"));
     fireEvent.changeText(getByTestId("input-body-weight"), "80");
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "2026-06-08");
+    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-08-2026");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
-      expect(queryByTestId("body-weight-form") === null).toBe(true);
+      expect(queryByTestId("body-weight-modal") === null).toBe(true);
     });
 
     const raw = await AsyncStorage.getItem(BODY_WEIGHT_LOGS_STORAGE_KEY);
@@ -272,7 +316,14 @@ describe("AnalyticsTabView", () => {
     expect(activeRange.props.accessibilityRole).toBe("button");
     expect(activeRange.props.accessibilityLabel).toBe("3M");
     expect(activeRange.props.accessibilityState).toEqual({ selected: true });
-    expect(StyleSheet.flatten(activeRange.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    const activeRangeStyle = StyleSheet.flatten(activeRange.props.style);
+    expect(activeRangeStyle.minHeight).toBe(COMPACT_CONTROL.chip.minHeight);
+    expect(activeRange.props.hitSlop).toEqual(COMPACT_CONTROL.chip.hitSlop);
+    expect(
+      (activeRangeStyle.minHeight ?? 0) +
+        activeRange.props.hitSlop.top +
+        activeRange.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     expect(getByTestId("btn-open-log-weight").props.accessibilityRole).toBe("button");
     expect(getByTestId("btn-empty-start-lifting").props.accessibilityRole).toBe("button");

@@ -24,6 +24,21 @@ export const TOUCH_TARGET = {
   cta: 48,
 } as const;
 
+export const COMPACT_CONTROL = {
+  chip: {
+    minHeight: 36,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    hitSlop: { top: 4, bottom: 4, left: 4, right: 4 },
+  },
+  button: {
+    minHeight: 40,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    hitSlop: { top: 4, bottom: 4, left: 4, right: 4 },
+  },
+} as const;
+
 export const SHADOWS = {
   card: {
     shadowColor: "#000000",
@@ -68,6 +83,7 @@ export default {
   ...SPACING,
   radius: RADIUS,
   touchTarget: TOUCH_TARGET,
+  compact: COMPACT_CONTROL,
   shadows: SHADOWS,
   reorderSpring: REORDER_SPRING_CONFIG,
 

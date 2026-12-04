@@ -13,6 +13,7 @@ import {
   generateLiftingId,
   isValidBandColor,
   isValidResistanceType,
+  normalizeBandColors,
 } from "../model/LiftingWorkout";
 import { Timer } from "../model/Timer";
 import { recordNonFatalError } from "./crashlyticsService";
@@ -79,17 +80,22 @@ function normalizeLiftingSet(
   }
 
   if (resistanceType === "band") {
-    const resolvedBandColor: BandColor = isValidBandColor(set.bandColor)
+    const fallbackBandColor: BandColor = isValidBandColor(set.bandColor)
       ? set.bandColor
       : isValidBandColor(legacyBandColor)
         ? legacyBandColor
         : DEFAULT_BAND_COLOR;
+    const resolvedBandColors = normalizeBandColors(
+      set.bandColors,
+      fallbackBandColor
+    );
     return {
       id: set.id,
       reps,
       weightLbs: 0,
       resistanceType: "band",
-      bandColor: resolvedBandColor,
+      bandColor: resolvedBandColors[0],
+      bandColors: resolvedBandColors,
     };
   }
 
@@ -348,6 +354,7 @@ export async function completeLiftingSession(
           weightLbs: set.weightLbs,
           resistanceType: set.resistanceType,
           bandColor: set.bandColor,
+          bandColors: set.bandColors,
         })),
       })
     );

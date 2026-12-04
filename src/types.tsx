@@ -25,7 +25,9 @@ export type RootStackParamList = {
     routineSlotId?: string;
     onComplete?: (session: LiftingSessionLog) => void;
   };
-  CreateRoutine: { routine?: Routine } | undefined;
+  CreateRoutine:
+    | { routine?: Routine; returnTo?: "RoutineDetail" | "Home" }
+    | undefined;
   RoutineDetail: { routineId: string };
   Timer: {
     timer: Timer;

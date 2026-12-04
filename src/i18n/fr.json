@@ -24,7 +24,10 @@
     "play": "Lire",
     "add": "Ajouter",
     "roundSingular": "%{count} tour",
-    "roundPlural": "%{count} tours"
+    "roundPlural": "%{count} tours",
+    "saveChangesTitle": "Enregistrer les Modifications ?",
+    "overwrite": "Remplacer",
+    "saveAsNew": "Enregistrer comme Nouveau"
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",
@@ -106,7 +109,8 @@
     "validationIntervalRequired": "Veuillez ajouter au moins un intervalle.",
     "validationDurationRequired": "Tous les intervalles doivent avoir une durée supérieure à 0.",
     "timerNameLabel": "Nom",
-    "saveError": "Échec de l'enregistrement du minuteur. Veuillez réessayer."
+    "saveError": "Échec de l'enregistrement du minuteur. Veuillez réessayer.",
+    "saveOverwriteMessage": "Voulez-vous remplacer \"%{name}\" ou enregistrer vos modifications comme nouveau Minuteur ?"
   },
   "generateTimer": {
     "title": "Générateur d'Entraînement",
@@ -2124,6 +2128,51 @@
       "name": "Phénix de la Fonte",
       "tagline": "Renaît plus fort à chaque fois !",
       "description": "A réussi 10 retours après décharge. Une maîtrise totale de la musculation durable !"
+    },
+    "routine_architect": {
+      "name": "Architecte de Routine",
+      "tagline": "La structure forge la force !",
+      "description": "A créé votre toute première Routine d'entraînement."
+    },
+    "routine_full_circle": {
+      "name": "Boucle Complète",
+      "tagline": "Chaque créneau conquis !",
+      "description": "A terminé chaque séance d'une Routine pour accomplir un cycle complet."
+    },
+    "routine_mastery_5": {
+      "name": "Habitué de la Routine",
+      "tagline": "Vous trouvez votre rythme !",
+      "description": "A terminé 5 cycles complets de la même Routine."
+    },
+    "routine_mastery_10": {
+      "name": "Fidèle à la Routine",
+      "tagline": "Ancré dans le programme !",
+      "description": "A terminé 10 cycles complets de la même Routine."
+    },
+    "routine_mastery_25": {
+      "name": "Spécialiste de Routine",
+      "tagline": "Un dévouement sans faille !",
+      "description": "A terminé 25 cycles complets de la même Routine."
+    },
+    "routine_mastery_50": {
+      "name": "Grand Maître de Routine",
+      "tagline": "Cinquante cycles de pure maîtrise !",
+      "description": "A terminé 50 cycles complets de la même Routine."
+    },
+    "routine_consistency_2": {
+      "name": "Rythme sur Deux Semaines",
+      "tagline": "Deux semaines d'affilée !",
+      "description": "A terminé au moins une séance de Routine pendant 2 semaines civiles consécutives (dim–sam)."
+    },
+    "routine_consistency_4": {
+      "name": "Cadence Mensuelle",
+      "tagline": "Un mois complet de discipline !",
+      "description": "A terminé au moins une séance de Routine pendant 4 semaines civiles consécutives (dim–sam)."
+    },
+    "routine_consistency_8": {
+      "name": "Programme Infaillible",
+      "tagline": "Huit semaines de régularité imparable !",
+      "description": "A terminé au moins une séance de Routine pendant 8 semaines civiles consécutives (dim–sam)."
     }
   },
   "legal": {
@@ -2180,6 +2229,7 @@
     "exercisesHeading": "Exercices",
     "addFromLibrary": "Ajouter depuis la Bibliothèque",
     "addCustomExercise": "Ajouter un Exercice Personnalisé",
+    "reorderHint": "Appuyez longuement et faites glisser pour réorganiser l'exercice",
     "exerciseNameLabel": "Nom de l'Exercice",
     "exerciseNamePlaceholder": "ex., Développé Couché Barre",
     "removeExercise": "Supprimer l'Exercice",
@@ -2197,13 +2247,15 @@
     "selectBandColor": "Choisir la couleur de bande pour la série %{set}, actuelle %{color}",
     "bandColors": {
       "yellow": "Jaune",
+      "orange": "Orange",
       "red": "Rouge",
       "green": "Verte",
       "blue": "Bleue",
-      "black": "Noire",
-      "purple": "Violette"
+      "purple": "Violette",
+      "black": "Noire"
     },
     "saveWorkout": "Enregistrer l'Entraînement",
+    "saveOverwriteMessage": "Voulez-vous remplacer \"%{name}\" ou enregistrer vos modifications comme nouvel Entraînement de Musculation ?",
     "validationTitle": "Informations Manquantes",
     "validationNameRequired": "Veuillez saisir un nom pour votre entraînement de musculation.",
     "validationExercisesRequired": "Veuillez ajouter au moins un exercice avec un nom.",
@@ -2212,6 +2264,7 @@
     "compactSetsCount": "%{count} séries",
     "bandSummary": "Bande %{color}",
     "bandsSummary": "Bandes",
+    "bandsCountSummary": "%{count} Bandes",
     "bodyweightLabel": "Poids du corps",
     "expandExerciseHint": "Appuyez pour développer et modifier les séries",
     "collapseExerciseHint": "Appuyez pour réduire l'exercice",
@@ -2251,7 +2304,8 @@
     "editWeightTitle": "Modifier le Poids",
     "weightInputLabel": "Poids (%{unit})",
     "weightPlaceholder": "175",
-    "dateInputLabel": "Date (AAAA-MM-JJ)",
+    "dateInputLabel": "Date (MM-JJ-AAAA)",
+    "datePlaceholder": "MM-JJ-AAAA",
     "today": "Aujourd'hui",
     "saveEntry": "Enregistrer",
     "updateEntry": "Mettre à Jour",
@@ -2259,7 +2313,7 @@
     "deleteEntryTitle": "Supprimer l'Entrée",
     "deleteEntryMessage": "Supprimer la pesée du %{date} ?",
     "invalidWeightError": "Saisissez un poids supérieur à 0.",
-    "invalidDateError": "Saisissez une date valide au format AAAA-MM-JJ.",
+    "invalidDateError": "Saisissez une date valide au format MM-JJ-AAAA.",
     "emptyVolumeTitle": "Lancez Votre Progression",
     "emptyVolumeSubtitle": "Terminez une séance de musculation pour suivre l'évolution de votre volume total.",
     "emptyExerciseTitle": "Aucun Exercice Enregistré",

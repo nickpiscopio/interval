@@ -41,6 +41,14 @@ export interface ReorderableListDragEndParams<T> {
   to: number;
 }
 
+export interface ReorderableListScrollState {
+  offsetY: number;
+  contentHeight: number;
+  viewportHeight: number;
+  isScrolled: boolean;
+  hasMoreBelow: boolean;
+}
+
 export interface ReorderableListRef {
   scrollToEnd: (options?: { animated?: boolean }) => void;
   scrollToIndex: (params: { index: number; animated?: boolean; viewOffset?: number }) => void;
@@ -61,16 +69,20 @@ export interface ReorderableListProps<T> {
   ListHeaderComponent?: React.ReactNode | React.ComponentType<unknown> | null;
   ListFooterComponent?: React.ReactNode | React.ComponentType<unknown> | null;
   onScrollOffsetChange?: (offsetY: number) => void;
+  onScrollStateChange?: (state: ReorderableListScrollState) => void;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onContentSizeChange?: (width: number, height: number) => void;
   scrollEventThrottle?: number;
   keyboardShouldPersistTaps?: ScrollViewProps["keyboardShouldPersistTaps"];
+  keyboardDismissMode?: ScrollViewProps["keyboardDismissMode"];
   showsVerticalScrollIndicator?: boolean;
   scrollEnabled?: boolean;
   testID?: string;
 }
 
 const DEFAULT_ACTIVE_SCALE = 1.03;
+const SCROLL_TOP_THRESHOLD = 1;
+const SCROLL_BOTTOM_THRESHOLD = 4;
 
 export function clampIndex(index: number, count: number): number {
   "worklet";
@@ -333,10 +345,12 @@ function ReorderableListInner<T>(
     ListHeaderComponent,
     ListFooterComponent,
     onScrollOffsetChange,
+    onScrollStateChange,
     onScroll,
     onContentSizeChange,
     scrollEventThrottle = 16,
     keyboardShouldPersistTaps,
+    keyboardDismissMode,
     showsVerticalScrollIndicator,
     scrollEnabled = true,
     testID,
@@ -345,12 +359,16 @@ function ReorderableListInner<T>(
 ) {
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const itemLayoutsRef = useRef<ItemLayout[]>([]);
+  const scrollOffsetRef = useRef(0);
+  const contentHeightRef = useRef(0);
+  const viewportHeightRef = useRef(0);
   const dataRef = useRef(data);
   dataRef.current = data;
   const onDragEndRef = useRef(onDragEnd);
   onDragEndRef.current = onDragEnd;
   const pendingCommitRef = useRef(false);
   const fallbackResetFrameRef = useRef<number | null>(null);
+  const postCommitResetFrameRef = useRef<number | null>(null);
 
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
@@ -363,6 +381,7 @@ function ReorderableListInner<T>(
   const activeProgressSV = useSharedValue(0);
   const isDragArmedSV = useSharedValue(false);
   const isDroppingSV = useSharedValue(false);
+  const dropSettleCountSV = useSharedValue(0);
   const itemLayoutsSV = useSharedValue<ItemLayout[]>([]);
   const panStartTranslationYSV = useSharedValue(0);
   const scrollOffsetSV = useSharedValue(0);
@@ -378,6 +397,7 @@ function ReorderableListInner<T>(
     activeProgressSV.value = 0;
     isDragArmedSV.value = false;
     isDroppingSV.value = false;
+    dropSettleCountSV.value = 0;
     panStartTranslationYSV.value = 0;
   }, [
     activeKeySV,
@@ -389,6 +409,7 @@ function ReorderableListInner<T>(
     activeProgressSV,
     isDragArmedSV,
     isDroppingSV,
+    dropSettleCountSV,
     panStartTranslationYSV,
   ]);
 
@@ -399,11 +420,19 @@ function ReorderableListInner<T>(
     }
   }, []);
 
+  const clearPostCommitReset = useCallback(() => {
+    if (postCommitResetFrameRef.current !== null) {
+      cancelAnimationFrame(postCommitResetFrameRef.current);
+      postCommitResetFrameRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       clearFallbackReset();
+      clearPostCommitReset();
     };
-  }, [clearFallbackReset]);
+  }, [clearFallbackReset, clearPostCommitReset]);
 
   const orderSignature = useMemo(
     () => data.map((item, idx) => keyExtractor(item, idx)).join("\u0000"),
@@ -414,21 +443,33 @@ function ReorderableListInner<T>(
 
   const prevOrderSignatureRef = useRef(orderSignature);
 
-  // Atomically reset per-item UI-thread transforms in the same commit phase
-  // that React applies the newly reordered `data` array—eliminating Fabric's
-  // post-drop double-offset flicker and stale-index drag state.
+  // Synchronize per-item UI-thread transform resets with the committed reordered
+  // layout: when `orderSignature` changes, every ReorderableRow's animated style
+  // immediately outputs neutral transforms via `dragOrderSignatureSV !== orderSignature`
+  // in the exact Fabric commit that mounts the new order, and shared values are
+  // cleared on the following frame so JS-to-UI mutations never race ahead of layout.
   useLayoutEffect(() => {
     const orderChanged = prevOrderSignatureRef.current !== orderSignature;
     prevOrderSignatureRef.current = orderSignature;
 
     if (
-      pendingCommitRef.current ||
-      (orderChanged && (activeIndexSV.value !== -1 || activeKeySV.value !== ""))
+      orderChanged &&
+      (pendingCommitRef.current || activeIndexSV.value !== -1 || activeKeySV.value !== "")
     ) {
       pendingCommitRef.current = false;
       clearFallbackReset();
-      resetSharedValues();
       setActiveKey(null);
+
+      clearPostCommitReset();
+      postCommitResetFrameRef.current = requestAnimationFrame(() => {
+        postCommitResetFrameRef.current = null;
+        if (
+          dragOrderSignatureSV.value !== "" &&
+          dragOrderSignatureSV.value !== orderSignatureRef.current
+        ) {
+          resetSharedValues();
+        }
+      });
     }
     if (itemLayoutsRef.current.length > data.length) {
       const trimmed = itemLayoutsRef.current.slice(0, data.length);
@@ -439,8 +480,10 @@ function ReorderableListInner<T>(
     orderSignature,
     data.length,
     clearFallbackReset,
+    clearPostCommitReset,
     resetSharedValues,
     itemLayoutsSV,
+    dragOrderSignatureSV,
     activeIndexSV,
     activeKeySV,
   ]);
@@ -485,6 +528,7 @@ function ReorderableListInner<T>(
       const nextData = reorderArray(currentData, from, to);
 
       if (from === to) {
+        clearPostCommitReset();
         resetSharedValues();
         setActiveKey(null);
         onDragEndRef.current({ data: nextData, from, to });
@@ -492,25 +536,36 @@ function ReorderableListInner<T>(
       }
 
       pendingCommitRef.current = true;
-      setActiveKey(null);
       onDragEndRef.current({ data: nextData, from, to });
 
-      // Safety fallback if the parent ignores onDragEnd and does not update `data`
+      // Safety fallback if the parent ignores onDragEnd and does not update `data`.
+      // Wait two frames so batched or deferred parent commits can land without
+      // snapping the dropped card back prematurely on frame 1.
       clearFallbackReset();
       fallbackResetFrameRef.current = requestAnimationFrame(() => {
-        if (pendingCommitRef.current) {
-          pendingCommitRef.current = false;
-          resetSharedValues();
-        }
-        fallbackResetFrameRef.current = null;
+        fallbackResetFrameRef.current = requestAnimationFrame(() => {
+          if (pendingCommitRef.current) {
+            pendingCommitRef.current = false;
+            resetSharedValues();
+            setActiveKey(null);
+          }
+          fallbackResetFrameRef.current = null;
+        });
       });
     },
-    [clearFallbackReset, resetSharedValues]
+    [clearFallbackReset, clearPostCommitReset, resetSharedValues]
   );
 
   const startDrag = useCallback(
     (index: number) => {
       const currentData = dataRef.current;
+      if (
+        dragOrderSignatureSV.value !== "" &&
+        dragOrderSignatureSV.value !== orderSignatureRef.current
+      ) {
+        clearPostCommitReset();
+        resetSharedValues();
+      }
       if (
         currentData.length <= 1 ||
         index < 0 ||
@@ -560,6 +615,8 @@ function ReorderableListInner<T>(
       keyExtractor,
       hapticsEnabled,
       onDragBegin,
+      clearPostCommitReset,
+      resetSharedValues,
     ]
   );
 
@@ -571,24 +628,32 @@ function ReorderableListInner<T>(
 
     isDroppingSV.value = true;
     isDragArmedSV.value = false;
+    dropSettleCountSV.value = 0;
 
     const from = activeIndexSV.value;
     const to = targetIndexSV.value >= 0 ? targetIndexSV.value : from;
     const dropY = computeDropTranslateY(from, to, itemLayoutsSV.value);
 
-    activeScaleSV.value = withSpring(1, animationConfig);
-    activeProgressSV.value = withSpring(0, animationConfig);
-    dragTranslationYSV.value = withSpring(dropY, animationConfig, (finished) => {
+    const onSpringSettled = (finished?: boolean) => {
+      "worklet";
       if (finished === false) {
         return;
       }
-      runOnJS(handleDropSettled)(from, to);
-    });
+      dropSettleCountSV.value += 1;
+      if (dropSettleCountSV.value === 2) {
+        runOnJS(handleDropSettled)(from, to);
+      }
+    };
+
+    activeScaleSV.value = withSpring(1, animationConfig);
+    activeProgressSV.value = withSpring(0, animationConfig, onSpringSettled);
+    dragTranslationYSV.value = withSpring(dropY, animationConfig, onSpringSettled);
   }, [
     activeKeySV,
     activeIndexSV,
     isDroppingSV,
     isDragArmedSV,
+    dropSettleCountSV,
     targetIndexSV,
     itemLayoutsSV,
     activeScaleSV,
@@ -663,14 +728,61 @@ function ReorderableListInner<T>(
     ]
   );
 
+  const emitScrollState = useCallback(() => {
+    if (!onScrollStateChange) {
+      return;
+    }
+    const offsetY = scrollOffsetRef.current;
+    const contentHeight = contentHeightRef.current;
+    const viewportHeight = viewportHeightRef.current;
+    const remaining = contentHeight - (offsetY + viewportHeight);
+    onScrollStateChange({
+      offsetY,
+      contentHeight,
+      viewportHeight,
+      isScrolled: offsetY > SCROLL_TOP_THRESHOLD,
+      hasMoreBelow: viewportHeight > 0 && remaining > SCROLL_BOTTOM_THRESHOLD,
+    });
+  }, [onScrollStateChange]);
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const offsetY = event.nativeEvent.contentOffset.y;
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      const offsetY = contentOffset.y;
       scrollOffsetSV.value = offsetY;
+      scrollOffsetRef.current = offsetY;
+      if (contentSize && typeof contentSize.height === "number") {
+        contentHeightRef.current = contentSize.height;
+      }
+      if (layoutMeasurement && typeof layoutMeasurement.height === "number") {
+        viewportHeightRef.current = layoutMeasurement.height;
+      }
       onScrollOffsetChange?.(offsetY);
+      emitScrollState();
       onScroll?.(event);
     },
-    [scrollOffsetSV, onScrollOffsetChange, onScroll]
+    [scrollOffsetSV, onScrollOffsetChange, emitScrollState, onScroll]
+  );
+
+  const handleContentSizeChange = useCallback(
+    (width: number, height: number) => {
+      contentHeightRef.current = height;
+      onContentSizeChange?.(width, height);
+      if (viewportHeightRef.current > 0) {
+        emitScrollState();
+      }
+    },
+    [onContentSizeChange, emitScrollState]
+  );
+
+  const handleScrollViewLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      viewportHeightRef.current = event.nativeEvent.layout.height;
+      if (contentHeightRef.current > 0) {
+        emitScrollState();
+      }
+    },
+    [emitScrollState]
   );
 
   const isDragging = activeKey !== null;
@@ -682,10 +794,12 @@ function ReorderableListInner<T>(
           ref={scrollViewRef}
           testID={testID}
           contentContainerStyle={contentContainerStyle}
+          onLayout={handleScrollViewLayout}
           onScroll={handleScroll}
-          onContentSizeChange={onContentSizeChange}
+          onContentSizeChange={handleContentSizeChange}
           scrollEventThrottle={scrollEventThrottle}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+          keyboardDismissMode={keyboardDismissMode}
           showsVerticalScrollIndicator={showsVerticalScrollIndicator}
           scrollEnabled={scrollEnabled && !isDragging}
         >

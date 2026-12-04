@@ -184,4 +184,39 @@ describe("i18n Localization Test Suite", () => {
     expect(es.createTimer.doneReorder).toBe("Listo");
     expect(fr.createTimer.doneReorder).toBe("Terminé");
   });
+
+  it("uses MM-DD-YYYY body weight date format copy and deload recommended badge across EN, ES, and FR", () => {
+    expect(en.analytics.dateInputLabel).toContain("MM-DD-YYYY");
+    expect(en.analytics.datePlaceholder).toBe("MM-DD-YYYY");
+    expect(en.analytics.invalidDateError).toContain("MM-DD-YYYY");
+
+    expect(es.analytics.dateInputLabel).toContain("MM-DD-AAAA");
+    expect(es.analytics.datePlaceholder).toBe("MM-DD-AAAA");
+    expect(es.analytics.invalidDateError).toContain("MM-DD-AAAA");
+
+    expect(fr.analytics.dateInputLabel).toContain("MM-JJ-AAAA");
+    expect(fr.analytics.datePlaceholder).toBe("MM-JJ-AAAA");
+    expect(fr.analytics.invalidDateError).toContain("MM-JJ-AAAA");
+
+    expect(en.deload.recommendedBadge).toBe("Recommended");
+    expect(es.deload.recommendedBadge).toBe("Recomendado");
+    expect(fr.deload.recommendedBadge).toBe("Recommandé");
+  });
+
+  it("provides localized Overwrite vs. Save as New alert keys across EN, ES, and FR", () => {
+    for (const dict of [en, es, fr]) {
+      expect(dict.common.saveChangesTitle).toBeTruthy();
+      expect(dict.common.overwrite).toBeTruthy();
+      expect(dict.common.saveAsNew).toBeTruthy();
+      expect(dict.createTimer.saveOverwriteMessage).toContain("%{name}");
+      expect(dict.lifting.saveOverwriteMessage).toContain("%{name}");
+    }
+
+    expect(en.common.overwrite).toBe("Overwrite");
+    expect(en.common.saveAsNew).toBe("Save as New");
+    expect(es.common.overwrite).toBe("Sobrescribir");
+    expect(es.common.saveAsNew).toBe("Guardar como Nuevo");
+    expect(fr.common.overwrite).toBe("Remplacer");
+    expect(fr.common.saveAsNew).toBe("Enregistrer comme Nouveau");
+  });
 });

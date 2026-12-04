@@ -205,6 +205,95 @@ describe("ReorderableList component", () => {
     expect(onContentSizeChange).toHaveBeenCalledWith(375, 800);
   });
 
+  it("reports scroll offset and bottom-reach state via onScrollStateChange across layout, content resize, and scroll", () => {
+    const onScrollStateChange = jest.fn();
+
+    const { getByTestId } = renderWithRoot(
+      <ReorderableList
+        testID="reorder-list"
+        data={sampleItems}
+        keyExtractor={(item) => item.id}
+        onDragEnd={jest.fn()}
+        onScrollStateChange={onScrollStateChange}
+        renderItem={({ item }) => <Text>{item.label}</Text>}
+      />
+    );
+
+    const scrollView = getByTestId("reorder-list");
+
+    // Measure viewport (400px) and overflowing content (800px) before any scroll
+    fireEvent(scrollView, "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 400 } },
+    });
+    fireEvent(scrollView, "contentSizeChange", 375, 800);
+
+    expect(onScrollStateChange).toHaveBeenLastCalledWith({
+      offsetY: 0,
+      contentHeight: 800,
+      viewportHeight: 400,
+      isScrolled: false,
+      hasMoreBelow: true,
+    });
+
+    // Scroll mid-list
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 400 },
+      },
+    });
+    expect(onScrollStateChange).toHaveBeenLastCalledWith({
+      offsetY: 120,
+      contentHeight: 800,
+      viewportHeight: 400,
+      isScrolled: true,
+      hasMoreBelow: true,
+    });
+
+    // Scroll to bottom (within sub-pixel threshold)
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 398 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 400 },
+      },
+    });
+    expect(onScrollStateChange).toHaveBeenLastCalledWith({
+      offsetY: 398,
+      contentHeight: 800,
+      viewportHeight: 400,
+      isScrolled: true,
+      hasMoreBelow: false,
+    });
+
+    // Scroll back to top
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 400 },
+      },
+    });
+    expect(onScrollStateChange).toHaveBeenLastCalledWith({
+      offsetY: 0,
+      contentHeight: 800,
+      viewportHeight: 400,
+      isScrolled: false,
+      hasMoreBelow: true,
+    });
+
+    // Content shrinks to fit inside viewport -> hasMoreBelow becomes false
+    fireEvent(scrollView, "contentSizeChange", 375, 300);
+    expect(onScrollStateChange).toHaveBeenLastCalledWith({
+      offsetY: 0,
+      contentHeight: 300,
+      viewportHeight: 400,
+      isScrolled: false,
+      hasMoreBelow: false,
+    });
+  });
+
   it("exposes imperative scrollToEnd, scrollToOffset, and scrollToIndex via ref", () => {
     const scrollToEndSpy = jest
       .spyOn(ScrollView.prototype, "scrollToEnd")
@@ -624,6 +713,182 @@ describe("ReorderableList component", () => {
       fireEvent(getByTestId("handle-2"), "pressIn");
       expect(onDragBegin).toHaveBeenCalledTimes(2);
       expect(onDragBegin).toHaveBeenLastCalledWith(0);
+    });
+
+    it("waits for both drop translation and shadow/scale progress springs to settle before calling onDragEnd", () => {
+      const Reanimated = require("react-native-reanimated");
+      const pendingCallbacks: Array<{ toValue: number; cb: (finished?: boolean) => void }> = [];
+      const withSpringSpy = jest
+        .spyOn(Reanimated, "withSpring")
+        .mockImplementation((toValue: number, _config: unknown, callback?: (finished?: boolean) => void) => {
+          if (typeof callback === "function") {
+            pendingCallbacks.push({ toValue, cb: callback });
+          }
+          return toValue;
+        });
+
+      const onDragEnd = jest.fn();
+
+      function ControlledList() {
+        const [items, setItems] = useState(sampleItems);
+        return (
+          <ReorderableList
+            testID="reorder-list"
+            data={items}
+            keyExtractor={(item) => item.id}
+            onDragEnd={(params) => {
+              onDragEnd(params);
+              setItems(params.data);
+            }}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        );
+      }
+
+      const { getByTestId } = renderWithRoot(<ControlledList />);
+      measureRows(getByTestId, sampleItems.length);
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      pendingCallbacks.length = 0;
+
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      // Both translation (dropY=136) and progress (0) springs should register settlement callbacks
+      expect(pendingCallbacks.length).toBe(2);
+      expect(onDragEnd).not.toHaveBeenCalled();
+
+      // Translation settles first (e.g. user released right on target slot) — must NOT commit yet
+      act(() => {
+        pendingCallbacks[0].cb(true);
+      });
+      expect(onDragEnd).not.toHaveBeenCalled();
+
+      // Once shadow/scale progress spring also settles, onDragEnd commits once
+      act(() => {
+        pendingCallbacks[1].cb(true);
+      });
+      expect(onDragEnd).toHaveBeenCalledTimes(1);
+      expect(onDragEnd).toHaveBeenCalledWith({
+        data: [sampleItems[1], sampleItems[2], sampleItems[0]],
+        from: 0,
+        to: 2,
+      });
+
+      withSpringSpy.mockRestore();
+    });
+
+    it("holds settled drop transforms until reordered data commits instead of resetting prematurely on the first frame", () => {
+      jest.useFakeTimers();
+      let pendingNextData: TestItem[] | null = null;
+      const onDragBegin = jest.fn();
+      const onDragEnd = jest.fn(({ data }: { data: TestItem[] }) => {
+        pendingNextData = data;
+      });
+
+      const { getByTestId, getByText, rerender } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragBegin={onDragBegin}
+          onDragEnd={onDragEnd}
+          renderItem={({ item, drag, isActive }) => (
+            <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+              <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      );
+      measureRows(getByTestId, sampleItems.length);
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      expect(onDragEnd).toHaveBeenCalledTimes(1);
+      expect(pendingNextData).toEqual([sampleItems[1], sampleItems[2], sampleItems[0]]);
+
+      // Before parent commits the new data, advancing 1 frame must NOT trigger the
+      // safety fallback — settled transform and scroll lock hold steady
+      act(() => {
+        jest.advanceTimersToNextTimer(1);
+      });
+      rerender(
+        <GestureHandlerRootView>
+          <ReorderableList
+            testID="reorder-list"
+            data={sampleItems}
+            keyExtractor={(item) => item.id}
+            onDragBegin={onDragBegin}
+            onDragEnd={onDragEnd}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </GestureHandlerRootView>
+      );
+      const heldRowStyle = StyleSheet.flatten(
+        getByTestId("reorderable-item-0").props.style
+      );
+      expect(heldRowStyle.transform).toEqual([{ translateY: 136 }, { scale: 1 }]);
+      expect(getByText("Warmup:active")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(false);
+
+      // Once parent commits the reordered data, all rows immediately render neutral transforms
+      rerender(
+        <GestureHandlerRootView>
+          <ReorderableList
+            testID="reorder-list"
+            data={pendingNextData!}
+            keyExtractor={(item) => item.id}
+            onDragBegin={onDragBegin}
+            onDragEnd={onDragEnd}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </GestureHandlerRootView>
+      );
+
+      for (let i = 0; i < sampleItems.length; i++) {
+        const committedRowStyle = StyleSheet.flatten(
+          getByTestId(`reorderable-item-${i}`).props.style
+        );
+        expect(committedRowStyle.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+        expect(committedRowStyle.zIndex).toBe(0);
+        expect(committedRowStyle.elevation).toBe(0);
+        expect(committedRowStyle.shadowOpacity).toBe(0);
+      }
+      expect(getByText("Warmup:idle")).toBeTruthy();
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
+
+      // Even before post-commit cleanup frame runs, a new drag can begin immediately
+      fireEvent(getByTestId("handle-2"), "pressIn");
+      expect(onDragBegin).toHaveBeenCalledTimes(2);
+      expect(onDragBegin).toHaveBeenLastCalledWith(0);
+
+      jest.useRealTimers();
     });
   });
 });

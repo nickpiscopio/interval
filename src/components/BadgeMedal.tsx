@@ -486,6 +486,58 @@ const EMBLEM_SHAPES: Record<string, EmblemPrimitive[]> = {
     { type: "path", d: "M 50 27 C 55 34 57 41 54 48 C 60 44 66 39 72 32 C 70 46 63 56 54 61 L 50 68 L 46 61 C 37 56 30 46 28 32 C 34 39 40 44 46 48 C 43 41 45 34 50 27 Z", fill: "primary" },
     { type: "polygon", points: "50,36 55,47 50,56 45,47", fill: "accent" },
   ],
+
+  // Routine Achievements
+  routine_blueprint: [
+    { type: "rect", x: 31, y: 31, width: 38, height: 34, rx: 4, fill: "none", stroke: "primary", strokeWidth: 3.5 },
+    { type: "rect", x: 37, y: 38, width: 8, height: 8, rx: 1.5, fill: "accent" },
+    { type: "path", d: "M 49 42 L 63 42", stroke: "primary", strokeWidth: 3.5 },
+    { type: "rect", x: 37, y: 50, width: 8, height: 8, rx: 1.5, fill: "accent" },
+    { type: "path", d: "M 49 54 L 63 54", stroke: "primary", strokeWidth: 3.5 },
+  ],
+  routine_loop: [
+    { type: "path", d: "M 50 30 A 18 18 0 1 1 33 54", fill: "none", stroke: "primary", strokeWidth: 4.5 },
+    { type: "polygon", points: "27,49 34,42 39,52", fill: "accent" },
+    { type: "path", d: "M 43 48 L 48 53 L 58 42", fill: "none", stroke: "accent", strokeWidth: 4 },
+  ],
+  routine_rings_1: [
+    { type: "circle", cx: 50, cy: 48, r: 17, fill: "none", stroke: "primary", strokeWidth: 4 },
+    { type: "circle", cx: 50, cy: 48, r: 9, fill: "none", stroke: "accent", strokeWidth: 3.5 },
+    { type: "circle", cx: 50, cy: 48, r: 3.5, fill: "primary" },
+  ],
+  routine_rings_2: [
+    { type: "circle", cx: 43, cy: 48, r: 13, fill: "none", stroke: "primary", strokeWidth: 4 },
+    { type: "circle", cx: 57, cy: 48, r: 13, fill: "none", stroke: "accent", strokeWidth: 4 },
+    { type: "circle", cx: 50, cy: 48, r: 3.5, fill: "primary" },
+  ],
+  routine_crest_star: [
+    { type: "circle", cx: 50, cy: 48, r: 18, fill: "none", stroke: "primary", strokeWidth: 3.5 },
+    { type: "polygon", points: "50,34 54,43 64,44 56,50 58,60 50,55 42,60 44,50 36,44 46,43", fill: "accent" },
+  ],
+  routine_crown_loop: [
+    { type: "polygon", points: "35,41 38,30 45,36 50,27 55,36 62,30 65,41", fill: "accent" },
+    { type: "circle", cx: 50, cy: 54, r: 13, fill: "none", stroke: "primary", strokeWidth: 4 },
+    { type: "circle", cx: 50, cy: 54, r: 5, fill: "accent" },
+  ],
+  routine_cal_2: [
+    { type: "rect", x: 31, y: 34, width: 38, height: 30, rx: 4, fill: "none", stroke: "primary", strokeWidth: 3.5 },
+    { type: "path", d: "M 31 43 L 69 43 M 41 30 L 41 37 M 59 30 L 59 37", stroke: "primary", strokeWidth: 3.5 },
+    { type: "rect", x: 37, y: 48, width: 26, height: 4.5, rx: 2, fill: "accent" },
+    { type: "rect", x: 37, y: 55, width: 16, height: 4.5, rx: 2, fill: "primary" },
+  ],
+  routine_cal_4: [
+    { type: "rect", x: 31, y: 34, width: 38, height: 30, rx: 4, fill: "none", stroke: "primary", strokeWidth: 3.5 },
+    { type: "path", d: "M 31 43 L 69 43 M 41 30 L 41 37 M 59 30 L 59 37", stroke: "primary", strokeWidth: 3.5 },
+    { type: "rect", x: 37, y: 47, width: 11, height: 5, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 52, y: 47, width: 11, height: 5, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 37, y: 55, width: 11, height: 5, rx: 1.5, fill: "accent" },
+    { type: "rect", x: 52, y: 55, width: 11, height: 5, rx: 1.5, fill: "primary" },
+  ],
+  routine_cal_8: [
+    { type: "rect", x: 31, y: 35, width: 38, height: 29, rx: 4, fill: "none", stroke: "primary", strokeWidth: 3.5 },
+    { type: "path", d: "M 31 44 L 69 44 M 41 31 L 41 38 M 59 31 L 59 38", stroke: "primary", strokeWidth: 3.5 },
+    { type: "path", d: "M 41 54 L 47 59 L 60 47", fill: "none", stroke: "accent", strokeWidth: 4.5 },
+  ],
 };
 
 const FALLBACK_EMBLEM: EmblemPrimitive[] = [

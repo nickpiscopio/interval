@@ -3,7 +3,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -23,23 +22,32 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
-import { upsertLiftingWorkout } from "../services/liftingService";
+import {
+  getLiftingWorkouts,
+  upsertLiftingWorkout,
+} from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import {
+  cloneLiftingWorkoutAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
-import { toCanonicalLbs, WeightUnit } from "../utils/weightUnits";
+import { WeightUnit } from "../utils/weightUnits";
 import {
   EditableLiftingSet,
   appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
-  parseRepsInput,
-  parseWeightInput,
   removeEditableSet,
-  selectEditableSetBandColor,
+  serializeEditableSets,
+  toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
+import ReorderableList, {
+  ReorderableListRenderItemParams,
+} from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -53,7 +61,12 @@ import {
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
-import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, {
+  RADIUS,
+  REORDER_SPRING_CONFIG,
+  SHADOWS,
+  TOUCH_TARGET,
+} from "../constants/Spacing";
 
 interface DraftExercise {
   id: string;
@@ -183,15 +196,34 @@ export default function CreateLiftingWorkoutScreen({
     }));
   }
 
-  function handleSelectSetBandColor(
+  function handleToggleSetBandColor(
     exIndex: number,
     setIndex: number,
     color: BandColor
   ) {
     updateExercise(exIndex, (ex) => ({
       ...ex,
-      sets: selectEditableSetBandColor(ex.sets, setIndex, color),
+      sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
     }));
+  }
+
+  async function persistWorkout(
+    workoutToSave: LiftingWorkout,
+    mode: "create" | "edit"
+  ) {
+    await upsertLiftingWorkout(workoutToSave);
+    const totalSets = workoutToSave.exercises.reduce(
+      (sum, ex) => sum + ex.sets.length,
+      0
+    );
+    void logEvent("lifting_workout_created", {
+      mode,
+      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
+      exercise_count: workoutToSave.exercises.length,
+      total_sets: totalSets,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    navigation.popToTop();
   }
 
   async function handleSave() {
@@ -209,25 +241,7 @@ export default function CreateLiftingWorkoutScreen({
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
       .map((ex) => {
-        const sets = ex.sets.map((s) =>
-          s.resistanceType === "band"
-            ? {
-                id: s.id,
-                weightLbs: 0,
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "band" as const,
-                bandColor: s.bandColor,
-              }
-            : {
-                id: s.id,
-                weightLbs: toCanonicalLbs(
-                  parseWeightInput(s.weightText),
-                  weightUnit
-                ),
-                reps: parseRepsInput(s.repsText),
-                resistanceType: "weight" as const,
-              }
-        );
+        const sets = serializeEditableSets(ex.sets, weightUnit);
         const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
           id: ex.id,
@@ -262,80 +276,65 @@ export default function CreateLiftingWorkoutScreen({
       exercises: validExercises,
     };
 
-    await upsertLiftingWorkout(workoutToSave);
-    const totalSets = validExercises.reduce(
-      (sum, ex) => sum + ex.sets.length,
-      0
+    const existingWorkouts = await getLiftingWorkouts();
+    const isExistingSaved = Boolean(
+      editWorkout && existingWorkouts.some((w) => w.id === editWorkout.id)
     );
-    void logEvent("lifting_workout_created", {
-      mode: isEditMode ? "edit" : "create",
-      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
-      exercise_count: validExercises.length,
-      total_sets: totalSets,
-    });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    navigation.goBack();
+
+    if (isExistingSaved && editWorkout) {
+      const originalName = editWorkout.name ?? "";
+      showAlert({
+        title: t("common.saveChangesTitle"),
+        message: t("lifting.saveOverwriteMessage", {
+          name: originalName || trimmedName,
+        }),
+        icon: "help",
+        showCloseButton: true,
+        cancelable: true,
+        buttons: [
+          {
+            text: t("common.overwrite"),
+            style: "default",
+            onPress: () => {
+              void persistWorkout(workoutToSave, "edit");
+            },
+          },
+          {
+            text: t("common.saveAsNew"),
+            style: "default",
+            onPress: () => {
+              const resolvedName = resolveSaveAsNewName(
+                trimmedName,
+                originalName,
+                existingWorkouts.map((w) => w.name),
+                t("createTimer.copySuffix")
+              );
+              const clonedWorkout = cloneLiftingWorkoutAsNew(workoutToSave, {
+                name: resolvedName,
+              });
+              void persistWorkout(clonedWorkout, "create");
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    await persistWorkout(workoutToSave, "create");
   }
 
-  return (
-    <View style={styles.screen}>
-      <StatusBar style="dark" />
-
-      <ScreenHeader
-        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
-        onBack={() => navigation.goBack()}
-      />
-
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Workout Name Card */}
-          <View style={styles.card}>
-            <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
-            <TextInput
-              testID="lifting-workout-name-input"
-              accessibilityLabel={t("lifting.workoutNameLabel")}
-              style={styles.textInput}
-              placeholder={t("lifting.workoutNamePlaceholder")}
-              placeholderTextColor={Colors.textScale.muted}
-              value={workoutName}
-              onChangeText={setWorkoutName}
-              returnKeyType="done"
-            />
-          </View>
-
-          {/* Exercises Section Header */}
-          <Text style={styles.sectionHeading}>
-            {t("lifting.exercisesHeading")}
-          </Text>
-
-          {exercises.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons
-                name="barbell-outline"
-                size={36}
-                color={Colors.textScale.muted}
-              />
-              <Text style={styles.emptyHint}>
-                {t("lifting.emptyExercisesHint")}
-              </Text>
-            </View>
-          ) : (
-            exercises.map((exercise, exIndex) => (
-              <View
-                key={exercise.id}
-                testID={`exercise-card-${exIndex}`}
-                style={styles.card}
-              >
+  const renderExerciseCard = ({
+    item: exercise,
+    index: exIndex,
+    drag,
+  }: ReorderableListRenderItemParams<DraftExercise>) => (
+    <Pressable
+      testID={`exercise-card-${exIndex}`}
+      style={styles.card}
+      delayLongPress={250}
+      onLongPress={drag}
+      accessibilityHint={t("lifting.reorderHint")}
+    >
                 <View style={styles.exerciseCardHeader}>
                   <View style={styles.flex}>
                     <Text style={styles.inputLabel}>
@@ -373,12 +372,12 @@ export default function CreateLiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColIndex]}>
                     {t("lifting.setHeader")}
                   </Text>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
+                    {t("lifting.repsHeader")}
+                  </Text>
                   <View style={styles.setColMode} />
                   <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
-                  </Text>
-                  <Text style={[styles.setHeaderText, styles.setColReps]}>
-                    {t("lifting.repsHeader")}
                   </Text>
                   <View style={styles.setColAction} />
                 </View>
@@ -389,7 +388,7 @@ export default function CreateLiftingWorkoutScreen({
                     setNumber={setIndex + 1}
                     resistanceType={set.resistanceType}
                     weightText={set.weightText}
-                    bandColor={set.bandColor}
+                    bandColors={set.bandColors}
                     repsText={set.repsText}
                     weightUnit={weightUnit}
                     canRemove={exercise.sets.length > 1}
@@ -404,8 +403,8 @@ export default function CreateLiftingWorkoutScreen({
                         text
                       )
                     }
-                    onSelectBandColor={(color) =>
-                      handleSelectSetBandColor(exIndex, setIndex, color)
+                    onToggleBandColor={(color) =>
+                      handleToggleSetBandColor(exIndex, setIndex, color)
                     }
                     onChangeReps={(text) =>
                       handleUpdateSetField(
@@ -453,16 +452,54 @@ export default function CreateLiftingWorkoutScreen({
                     placeholder={t("lifting.notesPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
                     multiline
+                    scrollEnabled={false}
                     value={exercise.notes}
                     onChangeText={(text) =>
                       updateExercise(exIndex, (ex) => ({ ...ex, notes: text }))
                     }
                   />
                 </View>
-              </View>
-            ))
-          )}
+    </Pressable>
+  );
 
+  const listHeader = (
+    <>
+          {/* Workout Name Card */}
+          <View style={styles.card}>
+            <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
+            <TextInput
+              testID="lifting-workout-name-input"
+              accessibilityLabel={t("lifting.workoutNameLabel")}
+              style={styles.textInput}
+              placeholder={t("lifting.workoutNamePlaceholder")}
+              placeholderTextColor={Colors.textScale.muted}
+              value={workoutName}
+              onChangeText={setWorkoutName}
+              returnKeyType="done"
+            />
+          </View>
+
+          {/* Exercises Section Header */}
+          <Text style={styles.sectionHeading}>
+            {t("lifting.exercisesHeading")}
+          </Text>
+    </>
+  );
+
+  const listFooter = (
+    <>
+      {exercises.length === 0 && (
+            <View style={styles.emptyCard}>
+              <Ionicons
+                name="barbell-outline"
+                size={36}
+                color={Colors.textScale.muted}
+              />
+              <Text style={styles.emptyHint}>
+                {t("lifting.emptyExercisesHint")}
+              </Text>
+            </View>
+      )}
           {/* Add Exercise Action Buttons */}
           <View style={styles.addActionsContainer}>
             <TouchableOpacity
@@ -504,7 +541,36 @@ export default function CreateLiftingWorkoutScreen({
               </Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
+    </>
+  );
+
+  return (
+    <View style={styles.screen}>
+      <StatusBar style="dark" />
+
+      <ScreenHeader
+        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
+        onBack={() => navigation.goBack()}
+      />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ReorderableList
+          testID="lifting-exercises-reorderable-list"
+          data={exercises}
+          keyExtractor={(item) => item.id}
+          animationConfig={REORDER_SPRING_CONFIG}
+          activeScale={1.03}
+          onDragEnd={({ data }) => setExercises(data)}
+          renderItem={renderExerciseCard}
+          ListHeaderComponent={listHeader}
+          ListFooterComponent={listFooter}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
+        />
 
         {/* Bottom Save CTA */}
         <View

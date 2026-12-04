@@ -4,7 +4,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -14,6 +13,7 @@ import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, {
+  COMPACT_CONTROL,
   RADIUS,
   SHADOWS,
   TOUCH_TARGET,
@@ -27,10 +27,11 @@ import {
   BodyWeightLog,
   addBodyWeightLog,
   deleteBodyWeightLog,
-  formatLocalDateKey,
+  formatDisplayDate,
+  formatLocalDisplayDate,
   getBodyWeightLogs,
-  isValidDateKey,
   parseDateKeyToTimestamp,
+  parseDisplayDateToDateKey,
   updateBodyWeightLog,
 } from "../services/bodyWeightService";
 import { getLiftingSessions } from "../services/liftingService";
@@ -49,6 +50,7 @@ import {
   toCanonicalLbs,
 } from "../utils/weightUnits";
 import { AnalyticsLineChart } from "./AnalyticsLineChart";
+import { BodyWeightModal } from "./BodyWeightModal";
 import { PrimaryButton } from "./PrimaryButton";
 
 export interface AnalyticsTabViewProps {
@@ -89,11 +91,13 @@ export function AnalyticsTabView({
   const [selectedRange, setSelectedRange] = useState<AnalyticsTimeRange>("3M");
   const [selectedExerciseKey, setSelectedExerciseKey] = useState<string>("");
 
-  // Inline Body Weight form state
-  const [isBodyWeightFormOpen, setIsBodyWeightFormOpen] = useState(false);
+  // Body Weight modal state
+  const [isBodyWeightModalOpen, setIsBodyWeightModalOpen] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [weightInput, setWeightInput] = useState("");
-  const [dateInput, setDateInput] = useState(() => formatLocalDateKey(new Date()));
+  const [dateInput, setDateInput] = useState(() =>
+    formatLocalDisplayDate(new Date())
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [isSavingEntry, setIsSavingEntry] = useState(false);
 
@@ -185,22 +189,22 @@ export function AnalyticsTabView({
         ? formatWeightValue(latestBodyWeightLog.weightLbs, weightUnit, 1)
         : ""
     );
-    setDateInput(formatLocalDateKey(new Date()));
+    setDateInput(formatLocalDisplayDate(new Date()));
     setFormError(null);
-    setIsBodyWeightFormOpen(true);
+    setIsBodyWeightModalOpen(true);
   };
 
   const openEditBodyWeightForm = (entry: BodyWeightLog) => {
     Haptics.selectionAsync().catch(() => {});
     setEditingEntryId(entry.id);
     setWeightInput(formatWeightValue(entry.weightLbs, weightUnit, 1));
-    setDateInput(entry.date);
+    setDateInput(formatDisplayDate(entry.date));
     setFormError(null);
-    setIsBodyWeightFormOpen(true);
+    setIsBodyWeightModalOpen(true);
   };
 
   const closeBodyWeightForm = () => {
-    setIsBodyWeightFormOpen(false);
+    setIsBodyWeightModalOpen(false);
     setEditingEntryId(null);
     setFormError(null);
   };
@@ -212,8 +216,8 @@ export function AnalyticsTabView({
       return;
     }
 
-    const trimmedDate = dateInput.trim();
-    if (!isValidDateKey(trimmedDate)) {
+    const canonicalDate = parseDisplayDateToDateKey(dateInput);
+    if (!canonicalDate) {
       setFormError(t("analytics.invalidDateError"));
       return;
     }
@@ -226,12 +230,12 @@ export function AnalyticsTabView({
 
       if (editingEntryId) {
         await updateBodyWeightLog(editingEntryId, {
-          date: trimmedDate,
+          date: canonicalDate,
           weightLbs,
         });
       } else {
         await addBodyWeightLog({
-          date: trimmedDate,
+          date: canonicalDate,
           weightLbs,
         });
       }
@@ -241,7 +245,7 @@ export function AnalyticsTabView({
         unit: weightUnit,
       });
 
-      const entryTs = parseDateKeyToTimestamp(trimmedDate);
+      const entryTs = parseDateKeyToTimestamp(canonicalDate);
       const cutoff = getTimeRangeCutoffTimestamp(selectedRange);
       if (cutoff !== null && entryTs < cutoff) {
         setSelectedRange("ALL");
@@ -267,7 +271,9 @@ export function AnalyticsTabView({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     showAlert({
       title: t("analytics.deleteEntryTitle"),
-      message: t("analytics.deleteEntryMessage", { date: entry.date }),
+      message: t("analytics.deleteEntryMessage", {
+        date: formatDisplayDate(entry.date),
+      }),
       icon: "trash",
       buttons: [
         {
@@ -305,6 +311,7 @@ export function AnalyticsTabView({
   }
 
   return (
+    <>
     <ScrollView
       testID="analytics-tab-view"
       style={styles.scrollView}
@@ -332,6 +339,7 @@ export function AnalyticsTabView({
               accessibilityRole="button"
               accessibilityLabel={t(RANGE_LABEL_KEY[range])}
               accessibilityState={{ selected: isActive }}
+              hitSlop={COMPACT_CONTROL.chip.hitSlop}
               activeOpacity={0.75}
               style={[
                 styles.rangePill,
@@ -397,6 +405,7 @@ export function AnalyticsTabView({
             <PrimaryButton
               testID="btn-empty-start-lifting"
               title={t("analytics.startLiftingCta")}
+              size="compact"
               accessibilityLabel={t("analytics.startLiftingCta")}
               icon={<Ionicons name="barbell" size={18} color={Colors.white} />}
               style={styles.emptyPrimaryCta}
@@ -412,6 +421,7 @@ export function AnalyticsTabView({
               testID="btn-volume-show-all"
               accessibilityRole="button"
               accessibilityLabel={t("analytics.showAll")}
+              hitSlop={COMPACT_CONTROL.chip.hitSlop}
               style={styles.showAllButton}
               onPress={() => handleSelectRange("ALL")}
             >
@@ -485,6 +495,7 @@ export function AnalyticsTabView({
                     accessibilityRole="button"
                     accessibilityLabel={option.name}
                     accessibilityState={{ selected: isSelected }}
+                    hitSlop={COMPACT_CONTROL.chip.hitSlop}
                     activeOpacity={0.75}
                     style={[
                       styles.exerciseChip,
@@ -525,6 +536,7 @@ export function AnalyticsTabView({
                   testID="btn-exercise-show-all"
                   accessibilityRole="button"
                   accessibilityLabel={t("analytics.showAll")}
+                  hitSlop={COMPACT_CONTROL.chip.hitSlop}
                   style={styles.showAllButton}
                   onPress={() => handleSelectRange("ALL")}
                 >
@@ -569,6 +581,7 @@ export function AnalyticsTabView({
             testID="btn-open-log-weight"
             accessibilityRole="button"
             accessibilityLabel={t("analytics.logWeight")}
+            hitSlop={COMPACT_CONTROL.chip.hitSlop}
             style={styles.inlineLogButton}
             activeOpacity={0.8}
             onPress={openCreateBodyWeightForm}
@@ -579,114 +592,6 @@ export function AnalyticsTabView({
             </Text>
           </TouchableOpacity>
         </View>
-
-        {isBodyWeightFormOpen && (
-          <View testID="body-weight-form" style={styles.formContainer}>
-            {editingEntryId && (
-              <Text style={styles.formHeading}>
-                {t("analytics.editWeightTitle")}
-              </Text>
-            )}
-
-            <View style={styles.formRow}>
-              <View style={styles.formField}>
-                <Text style={styles.inputLabel}>
-                  {t("analytics.weightInputLabel", { unit: weightUnit })}
-                </Text>
-                <TextInput
-                  testID="input-body-weight"
-                  accessibilityLabel={t("analytics.weightInputLabel", {
-                    unit: weightUnit,
-                  })}
-                  style={styles.textInput}
-                  value={weightInput}
-                  onChangeText={(text) => {
-                    setWeightInput(text);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder={t("analytics.weightPlaceholder")}
-                  placeholderTextColor={Colors.textScale.muted}
-                  keyboardType="decimal-pad"
-                  returnKeyType="done"
-                />
-              </View>
-
-              <View style={styles.formField}>
-                <View style={styles.dateLabelRow}>
-                  <Text style={styles.inputLabel}>
-                    {t("analytics.dateInputLabel")}
-                  </Text>
-                  <TouchableOpacity
-                    testID="btn-body-weight-today"
-                    accessibilityRole="button"
-                    accessibilityLabel={t("analytics.today")}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    onPress={() => {
-                      setDateInput(formatLocalDateKey(new Date()));
-                      if (formError) setFormError(null);
-                    }}
-                  >
-                    <Text style={styles.todayLink}>{t("analytics.today")}</Text>
-                  </TouchableOpacity>
-                </View>
-                <TextInput
-                  testID="input-body-weight-date"
-                  accessibilityLabel={t("analytics.dateInputLabel")}
-                  style={styles.textInput}
-                  value={dateInput}
-                  onChangeText={(text) => {
-                    setDateInput(text);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={Colors.textScale.muted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </View>
-            </View>
-
-            {formError && (
-              <Text testID="body-weight-form-error" style={styles.formErrorText}>
-                {formError}
-              </Text>
-            )}
-
-            <View style={styles.formActionsRow}>
-              <TouchableOpacity
-                testID="btn-cancel-body-weight"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.cancel")}
-                accessibilityState={{ disabled: isSavingEntry }}
-                style={styles.secondaryCtaButton}
-                activeOpacity={0.75}
-                onPress={closeBodyWeightForm}
-                disabled={isSavingEntry}
-              >
-                <Text style={styles.secondaryCtaText}>
-                  {t("common.cancel")}
-                </Text>
-              </TouchableOpacity>
-
-              <PrimaryButton
-                testID="btn-save-body-weight"
-                title={
-                  editingEntryId
-                    ? t("analytics.updateEntry")
-                    : t("analytics.saveEntry")
-                }
-                accessibilityLabel={
-                  editingEntryId
-                    ? t("analytics.updateEntry")
-                    : t("analytics.saveEntry")
-                }
-                disabled={isSavingEntry}
-                style={styles.formPrimaryButton}
-                onPress={handleSaveBodyWeight}
-              />
-            </View>
-          </View>
-        )}
 
         {bodyWeightLogs.length === 0 ? (
           <View
@@ -702,18 +607,17 @@ export function AnalyticsTabView({
             <Text style={styles.emptySubtitle}>
               {t("analytics.emptyBodyWeightSubtitle")}
             </Text>
-            {!isBodyWeightFormOpen && (
-              <PrimaryButton
-                testID="btn-empty-log-body-weight"
-                title={t("analytics.logBodyWeight")}
-                accessibilityLabel={t("analytics.logBodyWeight")}
-                icon={
-                  <Ionicons name="add-circle" size={18} color={Colors.white} />
-                }
-                style={styles.emptyPrimaryCta}
-                onPress={openCreateBodyWeightForm}
-              />
-            )}
+            <PrimaryButton
+              testID="btn-empty-log-body-weight"
+              title={t("analytics.logBodyWeight")}
+              size="compact"
+              accessibilityLabel={t("analytics.logBodyWeight")}
+              icon={
+                <Ionicons name="add-circle" size={18} color={Colors.white} />
+              }
+              style={styles.emptyPrimaryCta}
+              onPress={openCreateBodyWeightForm}
+            />
           </View>
         ) : (
           <>
@@ -743,6 +647,7 @@ export function AnalyticsTabView({
                 data={bodyWeightSeries}
                 unitLabel={weightUnit}
                 lineColor={Colors.primaryDark}
+                formatDate={formatDisplayDate}
               />
             )}
 
@@ -760,7 +665,9 @@ export function AnalyticsTabView({
                     <Text style={styles.entryWeight}>
                       {formatWeight(entry.weightLbs, weightUnit, 1)}
                     </Text>
-                    <Text style={styles.entryDate}>{entry.date}</Text>
+                    <Text style={styles.entryDate}>
+                      {formatDisplayDate(entry.date)}
+                    </Text>
                   </View>
 
                   <View style={styles.entryActions}>
@@ -772,7 +679,8 @@ export function AnalyticsTabView({
                       onPress={() => openEditBodyWeightForm(entry)}
                     >
                       <Ionicons
-                        name="pencil-outline"
+                        testID={`icon-edit-body-weight-${entry.id}`}
+                        name="pencil"
                         size={18}
                         color={Colors.textScale.secondary}
                       />
@@ -799,6 +707,31 @@ export function AnalyticsTabView({
         )}
       </View>
     </ScrollView>
+
+    <BodyWeightModal
+      visible={isBodyWeightModalOpen}
+      mode={editingEntryId ? "edit" : "create"}
+      weightUnit={weightUnit}
+      weightInput={weightInput}
+      dateInput={dateInput}
+      error={formError}
+      isSaving={isSavingEntry}
+      onChangeWeight={(text) => {
+        setWeightInput(text);
+        if (formError) setFormError(null);
+      }}
+      onChangeDate={(text) => {
+        setDateInput(text);
+        if (formError) setFormError(null);
+      }}
+      onPressToday={() => {
+        setDateInput(formatLocalDisplayDate(new Date()));
+        if (formError) setFormError(null);
+      }}
+      onSave={handleSaveBodyWeight}
+      onClose={closeBodyWeightForm}
+    />
+    </>
   );
 }
 
@@ -827,7 +760,9 @@ const styles = StyleSheet.create({
   },
   rangePill: {
     flex: 1,
-    minHeight: TOUCH_TARGET.icon,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
     borderRadius: RADIUS.md,
     justifyContent: "center",
     alignItems: "center",
@@ -933,22 +868,6 @@ const styles = StyleSheet.create({
   emptyPrimaryCta: {
     marginTop: Spacing.md,
   },
-  secondaryCtaButton: {
-    flex: 1,
-    minHeight: TOUCH_TARGET.cta,
-    paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.neutralAction.surface,
-    borderWidth: 1,
-    borderColor: Colors.neutralAction.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryCtaText: {
-    fontFamily: FontSize.fontFamily.bold,
-    fontSize: FontSize.sm,
-    color: Colors.neutralAction.text,
-  },
   rangeEmptyBox: {
     paddingVertical: Spacing.lg,
     alignItems: "center",
@@ -960,8 +879,11 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
   },
   showAllButton: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    justifyContent: "center",
+    alignItems: "center",
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.tintActive,
   },
@@ -982,8 +904,11 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   exerciseChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    justifyContent: "center",
+    alignItems: "center",
     borderRadius: RADIUS.md,
     maxWidth: 200,
   },
@@ -1006,71 +931,18 @@ const styles = StyleSheet.create({
   inlineLogButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.xs,
     backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.md,
-    minHeight: 36,
+    paddingHorizontal: COMPACT_CONTROL.chip.paddingHorizontal,
+    paddingVertical: COMPACT_CONTROL.chip.paddingVertical,
+    minHeight: COMPACT_CONTROL.chip.minHeight,
     borderRadius: RADIUS.md,
   },
   inlineLogButtonText: {
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
     color: Colors.textScale.inverse,
-  },
-  formContainer: {
-    backgroundColor: Colors.surface.screen,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  formHeading: {
-    fontFamily: FontSize.fontFamily.bold,
-    fontSize: FontSize.sm,
-    color: Colors.textScale.primary,
-    marginBottom: Spacing.sm,
-  },
-  formRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  formField: {
-    flex: 1,
-  },
-  dateLabelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  todayLink: {
-    fontFamily: FontSize.fontFamily.bold,
-    fontSize: FontSize.xs,
-    color: Colors.primary,
-    marginBottom: Spacing.inputLabelGap,
-  },
-  textInput: {
-    minHeight: TOUCH_TARGET.min,
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    paddingHorizontal: Spacing.sm,
-    fontFamily: FontSize.fontFamily.medium,
-    fontSize: FontSize.sm,
-    color: Colors.textScale.primary,
-  },
-  formErrorText: {
-    fontFamily: FontSize.fontFamily.medium,
-    fontSize: FontSize.xs,
-    color: Colors.destructive,
-    marginTop: Spacing.sm,
-  },
-  formActionsRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
-  },
-  formPrimaryButton: {
-    flex: 1,
   },
   entriesSection: {
     marginTop: Spacing.md,

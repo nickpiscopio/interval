@@ -105,7 +105,7 @@ describe("SelectTimerScreen 7-day inactivity deload prompt", () => {
     });
   });
 
-  it("snoozes the prompt for the current inactivity gap when user taps No thanks", async () => {
+  it("snoozes the prompt for the current inactivity gap when user taps the close button", async () => {
     const lastActivity = Date.now() - 8 * DAY_MS;
 
     await saveLiftingWorkouts([makeWorkout("lift_1")]);
@@ -123,7 +123,7 @@ describe("SelectTimerScreen 7-day inactivity deload prompt", () => {
       { timeout: 3500 }
     );
 
-    fireEvent.press(getByTestId("deload-dismiss-btn"));
+    fireEvent.press(getByTestId("deload-close-btn"));
 
     await waitFor(() => {
       expect(queryByTestId("deload-prompt-modal")).toBeNull();

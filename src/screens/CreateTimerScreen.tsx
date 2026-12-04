@@ -33,6 +33,10 @@ import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
+import {
+  cloneTimerAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -378,6 +382,42 @@ export default function CreateTimerScreen({
     setEditingInterval(null);
   }
 
+  async function persistTimer(
+    timerToSave: Timer,
+    savedTimers: Timer[],
+    existingIndex: number
+  ) {
+    try {
+      const nextTimers = [...savedTimers];
+      if (existingIndex >= 0) {
+        // Update existing timer
+        nextTimers[existingIndex] = timerToSave;
+      } else {
+        // Create new timer
+        nextTimers.push(timerToSave);
+      }
+
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextTimers));
+      void logEvent("timer_saved", {
+        mode: existingIndex >= 0 ? "edit" : "create",
+        is_ai_generated: Boolean(timerToSave.isAiGenerated),
+        interval_count: timerToSave.intervals.length,
+        rounds: timerToSave.rounds,
+        total_seconds: totalTimeSeconds,
+      });
+      navigation.popToTop();
+    } catch (e) {
+      recordNonFatalError(e, "storage.saveTimer");
+      console.error(e);
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.saveError"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+    }
+  }
+
   // Save Timer to local database
   async function saveTimer() {
     if (!timerName.trim()) {
@@ -392,7 +432,7 @@ export default function CreateTimerScreen({
 
     try {
       const data = await AsyncStorage.getItem(STORAGE_KEY);
-      let savedTimers: Timer[] = data ? JSON.parse(data) : [];
+      const savedTimers: Timer[] = data ? JSON.parse(data) : [];
 
       const timerToSave: Timer = {
         id: editTimer?.id || `timer_${Date.now()}`,
@@ -403,24 +443,50 @@ export default function CreateTimerScreen({
         isAiGenerated: isAiGenerated ? true : undefined,
       };
 
-      const existingIndex = savedTimers.findIndex((t) => t.id === timerToSave.id);
-      if (existingIndex >= 0) {
-        // Update existing timer
-        savedTimers[existingIndex] = timerToSave;
-      } else {
-        // Create new timer
-        savedTimers.push(timerToSave);
+      const existingIndex = savedTimers.findIndex(
+        (item) => item.id === timerToSave.id
+      );
+
+      if (existingIndex >= 0 && editTimer && !isImportMode) {
+        const originalName = editTimer.name ?? "";
+        showAlert({
+          title: t("common.saveChangesTitle"),
+          message: t("createTimer.saveOverwriteMessage", {
+            name: originalName || timerToSave.name,
+          }),
+          icon: "help",
+          showCloseButton: true,
+          cancelable: true,
+          buttons: [
+            {
+              text: t("common.overwrite"),
+              style: "default",
+              onPress: () => {
+                void persistTimer(timerToSave, savedTimers, existingIndex);
+              },
+            },
+            {
+              text: t("common.saveAsNew"),
+              style: "default",
+              onPress: () => {
+                const resolvedName = resolveSaveAsNewName(
+                  timerName,
+                  originalName,
+                  savedTimers.map((item) => item.name),
+                  t("createTimer.copySuffix")
+                );
+                const clonedTimer = cloneTimerAsNew(timerToSave, {
+                  name: resolvedName,
+                });
+                void persistTimer(clonedTimer, savedTimers, -1);
+              },
+            },
+          ],
+        });
+        return;
       }
 
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(savedTimers));
-      void logEvent("timer_saved", {
-        mode: existingIndex >= 0 ? "edit" : "create",
-        is_ai_generated: Boolean(timerToSave.isAiGenerated),
-        interval_count: intervals.length,
-        rounds,
-        total_seconds: totalTimeSeconds,
-      });
-      navigation.popToTop();
+      await persistTimer(timerToSave, savedTimers, existingIndex);
     } catch (e) {
       recordNonFatalError(e, "storage.saveTimer");
       console.error(e);
