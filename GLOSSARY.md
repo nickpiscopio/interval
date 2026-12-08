@@ -77,8 +77,8 @@ High-stiffness, overshoot-clamped spring physics (`REORDER_SPRING_CONFIG`) and r
 _Avoid_: Sluggish Release Springs, Abrupt Shadow Popping
 
 **Workout Completion Audio**:
-An automatic audio celebration cue (`beep_3` triple beep) that triggers when the final interval finishes and the Workout Completed screen is presented, reinforcing routine conclusion.
-_Avoid_: Mid-Timer Completion Sound, Silent Completion Screen
+An automatic audio celebration cue (`beep_3` triple beep) that triggers when a timed HIIT Timer finishes and the Workout Completed screen is presented, reinforcing routine conclusion. Weight Lifting Workout completions open silently without playing completion audio while preserving existing haptic confirmation.
+_Avoid_: Mid-Timer Completion Sound, Silent HIIT Completion Screen, Weight Lifting Completion Beep
 
 **Timer Pause Audio**:
 The non-configurable runner audio cue played once whenever an active Timer transitions from running to paused, regardless of the current Interval's Interval Sound setting.
