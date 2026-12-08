@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import * as Reanimated from "react-native-reanimated";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { render, fireEvent, act } from "@testing-library/react-native";
@@ -338,6 +339,32 @@ describe("ReorderableList component", () => {
     // Unmeasured index past measured items falls back to scrollToEnd
     listRef.current?.scrollToIndex({ index: 5, animated: true });
     expect(scrollToEndSpy).toHaveBeenCalledTimes(2);
+
+    // getScrollOffset tracks the latest scroll offset
+    expect(listRef.current?.getScrollOffset()).toBe(0);
+    fireEvent.scroll(getByTestId("reorder-list"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 84 },
+        contentSize: { width: 375, height: 800 },
+        layoutMeasurement: { width: 375, height: 400 },
+      },
+    });
+    expect(listRef.current?.getScrollOffset()).toBe(84);
+  });
+
+  it("bounds the inner ScrollView to its container height with flex: 1", () => {
+    const { getByTestId } = renderWithRoot(
+      <ReorderableList
+        testID="reorder-list"
+        data={sampleItems}
+        keyExtractor={(item) => item.id}
+        onDragEnd={jest.fn()}
+        renderItem={({ item }) => <Text>{item.label}</Text>}
+      />
+    );
+
+    const scrollViewStyle = StyleSheet.flatten(getByTestId("reorder-list").props.style);
+    expect(scrollViewStyle?.flex).toBe(1);
   });
 
   describe("drag lifecycle", () => {
@@ -1004,6 +1031,76 @@ describe("ReorderableList component", () => {
       expect(renderCounts["1"]).toBe(2);
       expect(renderCounts["2"]).toBe(1);
       expect(renderCounts["3"]).toBe(1);
+    });
+
+    it("keeps each row's Reanimated animatedStyle continuously attached across idle, drag, and post-drop states", () => {
+      const animatedStyleObjects = new WeakSet<object>();
+      const originalUseAnimatedStyle = Reanimated.useAnimatedStyle;
+      jest
+        .spyOn(Reanimated, "useAnimatedStyle")
+        .mockImplementation(((updater: Parameters<typeof Reanimated.useAnimatedStyle>[0], deps?: Parameters<typeof Reanimated.useAnimatedStyle>[1]) => {
+          const result = originalUseAnimatedStyle(updater, deps);
+          if (result && typeof result === "object") {
+            animatedStyleObjects.add(result);
+          }
+          return result;
+        }) as typeof Reanimated.useAnimatedStyle);
+
+      function hasAttachedAnimatedStyle(styleProp: unknown): boolean {
+        const entries = Array.isArray(styleProp) ? styleProp : [styleProp];
+        return entries.some(
+          (entry) => Boolean(entry) && typeof entry === "object" && animatedStyleObjects.has(entry)
+        );
+      }
+
+      function ControlledList() {
+        const [items, setItems] = useState(sampleItems);
+        return (
+          <ReorderableList
+            testID="reorder-list"
+            data={items}
+            keyExtractor={(item) => item.id}
+            onDragEnd={({ data }) => setItems(data)}
+            renderItem={({ item, drag, isActive }) => (
+              <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        );
+      }
+
+      const { getByTestId } = renderWithRoot(<ControlledList />);
+      measureRows(getByTestId, sampleItems.length);
+
+      // 1. Initial idle state: every row has its animatedStyle continuously attached
+      for (let i = 0; i < sampleItems.length; i++) {
+        expect(hasAttachedAnimatedStyle(getByTestId(`reorderable-item-${i}`).props.style)).toBe(true);
+      }
+
+      // 2. Active drag start
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      for (let i = 0; i < sampleItems.length; i++) {
+        expect(hasAttachedAnimatedStyle(getByTestId(`reorderable-item-${i}`).props.style)).toBe(true);
+      }
+
+      // 3. Drag update and drop commit
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      // 4. Post-drop idle state: every row still keeps its animatedStyle attached with neutral transforms
+      for (let i = 0; i < sampleItems.length; i++) {
+        const row = getByTestId(`reorderable-item-${i}`);
+        expect(hasAttachedAnimatedStyle(row.props.style)).toBe(true);
+        const flat = StyleSheet.flatten(row.props.style);
+        expect(flat.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+      }
     });
   });
 });

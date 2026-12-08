@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { download, createLLMChatSession } from "react-native-executorch";
@@ -293,11 +293,19 @@ describe("GenerateLiftingWorkoutScreen", () => {
 
   it("supports customizing the generated workout in CreateLiftingWorkoutScreen", async () => {
     jest.useFakeTimers();
-    const { getByTestId, mockNavigation } = await renderScreen();
+    const { getByTestId, queryByTestId, mockNavigation } = await renderScreen();
 
     fireEvent.press(getByTestId("generate-lifting-button"));
     await finishGenerationTimer();
-    fireEvent.press(getByTestId("customize-generated-lifting-button"));
+
+    const customizeButton = getByTestId("customize-generated-lifting-button");
+    const editIcon = within(customizeButton).getByTestId("icon-mode-edit");
+    expect(editIcon.props.children).toBe("mode-edit");
+    expect(editIcon.props.size).toBe(18);
+    expect(editIcon.props.color).toBe(Colors.neutralAction.text);
+    expect(queryByTestId("icon-create-outline")).toBeNull();
+
+    fireEvent.press(customizeButton);
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(
       "CreateLiftingWorkout",

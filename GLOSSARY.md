@@ -77,8 +77,8 @@ High-stiffness, overshoot-clamped spring physics (`REORDER_SPRING_CONFIG`) and r
 _Avoid_: Sluggish Release Springs, Abrupt Shadow Popping
 
 **Workout Completion Audio**:
-An automatic audio celebration cue (`beep_3` triple beep) that triggers when the final interval finishes and the Workout Completed screen is presented, reinforcing routine conclusion.
-_Avoid_: Mid-Timer Completion Sound, Silent Completion Screen
+An automatic audio celebration cue (`beep_3` triple beep) that triggers when a timed HIIT Timer finishes and the Workout Completed screen is presented, reinforcing routine conclusion. Weight Lifting Workout completions open silently without playing completion audio while preserving existing haptic confirmation.
+_Avoid_: Mid-Timer Completion Sound, Silent HIIT Completion Screen, Weight Lifting Completion Beep
 
 **Timer Pause Audio**:
 The non-configurable runner audio cue played once whenever an active Timer transitions from running to paused, regardless of the current Interval's Interval Sound setting.
@@ -152,7 +152,7 @@ The user-selectable imperial (`lbs`, default) or metric (`kg`) display unit pers
 _Avoid_: Destructive Unit Migration, Per-Workout Unit Override
 
 **Fitness Band Tracking**:
-Per-set resistance band mode (`resistanceType: "band"` paired with the standard 7-color `BandColor` enum: `yellow`, `orange`, `red`, `green`, `blue`, `purple`, `black`, storing `weightLbs: 0`) allowing individual sets within the same Exercise to independently use either weight (`lbs`/`kg`) or one or more stacked resistance band colors (per-set `bandColors` multi-band selection, shown with a custom resistance-band SVG icon on the mode toggle), with set rows laid out `Set | Reps | Mode Toggle | Weight / Band | Remove`, toggling between modes preserving both the typed weight and the selected bands, newly added sets inheriting the previous set's resistance mode and bands, accessible color swatches and localized labels, and automatic idempotent on-load migration from legacy exercise-level `usedBand`/`bandColor` fields.
+Per-set resistance band mode (`resistanceType: "band"` paired with the standard 7-color `BandColor` enum: `yellow`, `orange`, `red`, `green`, `blue`, `purple`, `black`, storing `weightLbs: 0`) allowing individual sets within the same Exercise to independently use either weight (`lbs`/`kg`) or one or more stacked resistance band colors (per-set `bandColors` multi-band selection, shown with a custom resistance-band SVG icon on the mode toggle), with set rows laid out `Set | Reps | Weight / Band | Mode Toggle | Remove`, toggling between modes preserving both the typed weight and the selected bands, newly added sets inheriting the previous set's resistance mode and bands, accessible color swatches and localized labels, and automatic idempotent on-load migration from legacy exercise-level `usedBand`/`bandColor` fields.
 _Avoid_: Exercise-Level Band Toggle, Freeform Band Text, Accessory Note Tag
 
 **Compact Workout View**:

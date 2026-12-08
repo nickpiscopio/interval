@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  LayoutChangeEvent,
   ScrollView,
   StyleSheet,
   Text,
@@ -263,7 +262,6 @@ function ExerciseAccordionCard({
 }: ExerciseAccordionCardProps) {
   const [isClosing, setIsClosing] = useState(false);
   const progress = useSharedValue(isExpanded ? 1 : 0);
-  const measuredHeight = useSharedValue(0);
   const prevExpandedRef = useRef(isExpanded);
 
   useEffect(() => {
@@ -295,15 +293,14 @@ function ExerciseAccordionCard({
   function handleHeaderPress() {
     if (isExpanded) {
       setIsClosing(true);
+    } else {
+      setIsClosing(false);
+      prevExpandedRef.current = true;
+      progress.value = withTiming(1, {
+        duration: ACCORDION_EXPAND_DURATION_MS,
+      });
     }
     onToggle();
-  }
-
-  function handleBodyLayout(event: LayoutChangeEvent) {
-    const nextHeight = event.nativeEvent.layout.height;
-    if (nextHeight > 0 && isExpanded) {
-      measuredHeight.value = nextHeight;
-    }
   }
 
   const chevronAnimatedStyle = useAnimatedStyle(() => ({
@@ -312,18 +309,8 @@ function ExerciseAccordionCard({
 
   const bodyAnimatedStyle = useAnimatedStyle(() => {
     const p = progress.value;
-    const h = measuredHeight.value;
-    if (h > 0 && p < 1) {
-      return {
-        maxHeight: h * p,
-        opacity: p,
-        overflow: "hidden" as const,
-        transform: [{ translateY: (1 - p) * -6 }],
-      };
-    }
     return {
       opacity: p,
-      overflow: "visible" as const,
       transform: [{ translateY: (1 - p) * -6 }],
     };
   });
@@ -377,7 +364,6 @@ function ExerciseAccordionCard({
         <Animated.View
           testID={`session-exercise-body-${exIndex}`}
           style={[styles.accordionBody, bodyAnimatedStyle]}
-          onLayout={handleBodyLayout}
         >
           {children}
         </Animated.View>
@@ -816,14 +802,17 @@ export default function LiftingWorkoutScreen({
         scrollTargetRef={scrollTargetRef}
         extraScrollHeight={96}
       >
-        <View style={styles.scrollContainer}>
+        <View
+          testID="lifting-session-scroll-container"
+          style={styles.scrollContainer}
+        >
           <ScrollView
             testID="lifting-session-scroll-view"
             ref={scrollViewRef}
             style={styles.flex}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
+              { paddingBottom: Spacing.md },
             ]}
             onScroll={(event) => {
               scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
@@ -833,7 +822,7 @@ export default function LiftingWorkoutScreen({
             onLayout={scrollShadow.onLayout}
             scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
           >
           {activeDeloadState && (
             <View testID="deload-comeback-banner" style={styles.deloadBanner}>
@@ -929,10 +918,10 @@ export default function LiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColReps]}>
                     {t("lifting.repsHeader")}
                   </Text>
-                  <View style={styles.setColModeSpacer} />
                   <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
                   </Text>
+                  <View style={styles.setColModeSpacer} />
                   <View style={styles.setColActionSpacer} />
                 </View>
 
@@ -1099,6 +1088,7 @@ const styles = StyleSheet.create({
   scrollContainer: {
     flex: 1,
     position: "relative",
+    overflow: "hidden",
   },
   deloadHeaderBtn: {
     flexDirection: "row",
@@ -1260,7 +1250,8 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
     textAlign: "right",
-    marginRight: SET_ROW_COL_ACTION_WIDTH + Spacing.xs,
+    marginRight:
+      SET_ROW_COL_MODE_WIDTH + Spacing.xs + SET_ROW_COL_ACTION_WIDTH + Spacing.xs,
     marginTop: -Spacing.xs,
     marginBottom: Spacing.xs,
   },

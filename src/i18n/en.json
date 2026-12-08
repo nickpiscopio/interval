@@ -2401,7 +2401,7 @@
     "pickerEmpty": "No Timers or Weight Lifting Workouts available yet. Create a workout first.",
     "timersSection": "HIIT Timers",
     "liftingSection": "Weight Lifting Workouts",
-    "emptySlotsHint": "+ Add workout to build your split with Timers, Weight Lifting Workouts, or both.",
+    "emptySlotsHint": "Tap Add Workout below to build your split with Timers, Weight Lifting Workouts, or both.",
     "upNextLabel": "Up Next",
     "nextUpPrefix": "Next: %{name}",
     "noAvailableWorkouts": "No workouts assigned",

@@ -867,7 +867,7 @@ describe("CompletionScreen", () => {
     expect(banner.props.colors).toEqual(Colors.celebration.gradient);
   });
 
-  it("renders unified Weight Lifting completion with amber banner, lifting stats, streak, time range, Awards button, audio, close X, and 2-action Share+Rate pill (no Restart)", async () => {
+  it("renders unified Weight Lifting completion with amber banner, lifting stats, streak, time range, Awards button, silent (no audio), close X, and 2-action Share+Rate pill (no Restart)", async () => {
     const mockNavigation: any = {
       navigate: jest.fn(),
       popToTop: jest.fn(),
@@ -946,11 +946,12 @@ describe("CompletionScreen", () => {
       // Must NOT call HIIT timer recordWorkoutCompletion
       expect(recordTimerSpy).not.toHaveBeenCalled();
 
-      // Amber celebration banner & beep_3 audio
+      // Amber celebration banner & silent completion (no beep_3 audio for Weight Lifting)
       expect(getByTestId("completion-celebration-banner").props.colors).toEqual(
         Colors.celebration.gradient
       );
-      expect(createAudioPlayer).toHaveBeenCalled();
+      expect(setAudioModeAsync).not.toHaveBeenCalled();
+      expect(createAudioPlayer).not.toHaveBeenCalled();
 
       // Lifting stats card: Total Volume, Completed Sets, Exercises Logged, Current Streak, Time Range
       expect(getByText("2240 lbs")).toBeTruthy();

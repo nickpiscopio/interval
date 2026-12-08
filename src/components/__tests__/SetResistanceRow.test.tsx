@@ -7,7 +7,7 @@ import Colors from "../../constants/Colors";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("SetResistanceRow", () => {
-  it("renders weight mode in Set | Reps | [Mode Toggle] | Weight | [Remove] column order and toggles to band mode", () => {
+  it("renders weight mode in Set | Reps | Weight | [Mode Toggle] | [Remove] column order and toggles to band mode", () => {
     const onToggleResistanceType = jest.fn();
     const onChangeWeight = jest.fn();
     const onChangeReps = jest.fn();
@@ -44,19 +44,19 @@ describe("SetResistanceRow", () => {
     expect(queryByTestId("set-band-pill-0-0")).toBeNull();
     expect(queryByTestId("resistance-band-icon")).toBeNull();
 
-    // Verify flipped column order in rendered tree:
-    // Set | Reps | Mode Toggle | Weight | Remove
+    // Verify column order in rendered tree:
+    // Set | Reps | Weight | Mode Toggle | Remove
     const serialized = JSON.stringify(toJSON());
     const idxSet = serialized.indexOf('"1"');
     const idxReps = serialized.indexOf('"set-reps-input-0-0"');
-    const idxToggle = serialized.indexOf('"set-mode-toggle-0-0"');
     const idxWeight = serialized.indexOf('"set-weight-input-0-0"');
+    const idxToggle = serialized.indexOf('"set-mode-toggle-0-0"');
     const idxRemove = serialized.indexOf('"remove-set-btn-0-0"');
     expect(idxSet).toBeGreaterThan(-1);
     expect(idxReps).toBeGreaterThan(idxSet);
-    expect(idxToggle).toBeGreaterThan(idxReps);
-    expect(idxWeight).toBeGreaterThan(idxToggle);
-    expect(idxRemove).toBeGreaterThan(idxWeight);
+    expect(idxWeight).toBeGreaterThan(idxReps);
+    expect(idxToggle).toBeGreaterThan(idxWeight);
+    expect(idxRemove).toBeGreaterThan(idxToggle);
 
     fireEvent.changeText(getByTestId("set-weight-input-0-0"), "145");
     expect(onChangeWeight).toHaveBeenCalledWith("145");
@@ -98,7 +98,21 @@ describe("SetResistanceRow", () => {
 
     // Uses custom SVG resistance-band icon instead of heart icon ("fitness-outline")
     expect(getByTestId("resistance-band-icon")).toBeTruthy();
-    expect(JSON.stringify(toJSON())).not.toContain("fitness-outline");
+    const serializedBand = JSON.stringify(toJSON());
+    expect(serializedBand).not.toContain("fitness-outline");
+
+    // Verify column order in band mode:
+    // Set | Reps | Band Pill | Mode Toggle | Remove
+    const idxSet = serializedBand.indexOf('"2"');
+    const idxReps = serializedBand.indexOf('"set-reps-input-0-1"');
+    const idxBandPill = serializedBand.indexOf('"set-band-pill-0-1"');
+    const idxToggle = serializedBand.indexOf('"set-mode-toggle-0-1"');
+    const idxRemove = serializedBand.indexOf('"remove-set-btn-0-1"');
+    expect(idxSet).toBeGreaterThan(-1);
+    expect(idxReps).toBeGreaterThan(idxSet);
+    expect(idxBandPill).toBeGreaterThan(idxReps);
+    expect(idxToggle).toBeGreaterThan(idxBandPill);
+    expect(idxRemove).toBeGreaterThan(idxToggle);
 
     // Weight input is replaced by the band pill with overlapping dots and concise summary
     expect(queryByTestId("set-weight-input-0-1")).toBeNull();

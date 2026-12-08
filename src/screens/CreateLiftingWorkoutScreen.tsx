@@ -222,10 +222,10 @@ const ExerciseCard = React.memo(function ExerciseCard({
         <Text style={[styles.setHeaderText, styles.setColReps]}>
           {t("lifting.repsHeader")}
         </Text>
-        <View style={styles.setColMode} />
         <Text style={[styles.setHeaderText, styles.setColWeight]}>
           {t("lifting.weightHeader", { unit: weightUnit })}
         </Text>
+        <View style={styles.setColMode} />
         <View style={styles.setColAction} />
       </View>
 
@@ -772,7 +772,7 @@ export default function CreateLiftingWorkoutScreen({
         scrollTargetRef={listRef}
         extraScrollHeight={96}
       >
-        <View style={styles.listContainer}>
+        <View testID="lifting-editor-list-container" style={styles.listContainer}>
           <ReorderableList
             ref={listRef}
             testID="lifting-exercises-reorderable-list"
@@ -786,7 +786,7 @@ export default function CreateLiftingWorkoutScreen({
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
           />
           <ScrollShadow
@@ -862,6 +862,7 @@ const styles = StyleSheet.create({
   listContainer: {
     flex: 1,
     position: "relative",
+    overflow: "hidden",
   },
   scrollContent: {
     paddingTop: Spacing.sm,

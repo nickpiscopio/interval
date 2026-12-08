@@ -26,11 +26,6 @@ import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 export const SET_ROW_COL_INDEX_WIDTH = 24;
 export const SET_ROW_COL_MODE_WIDTH = TOUCH_TARGET.icon;
 export const SET_ROW_COL_ACTION_WIDTH = TOUCH_TARGET.icon;
-export const SET_ROW_WEIGHT_OFFSET =
-  SET_ROW_COL_INDEX_WIDTH +
-  Spacing.xs +
-  SET_ROW_COL_MODE_WIDTH +
-  Spacing.xs;
 
 export interface SetResistanceRowProps {
   setNumber: number;
@@ -121,37 +116,6 @@ export function SetResistanceRow({
           onChangeText={onChangeReps}
         />
 
-        <TouchableOpacity
-          testID={modeToggleTestID}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isBand
-              ? t("lifting.switchToWeight", { set: setNumber })
-              : t("lifting.switchToBand", { set: setNumber })
-          }
-          accessibilityState={{ selected: isBand }}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-          activeOpacity={0.7}
-          style={[
-            styles.modeToggleBtn,
-            isBand && styles.modeToggleBtnBand,
-          ]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onToggleResistanceType();
-          }}
-        >
-          {isBand ? (
-            <ResistanceBandIcon size={18} color={Colors.primary} />
-          ) : (
-            <Ionicons
-              name="barbell-outline"
-              size={18}
-              color={Colors.textScale.secondary}
-            />
-          )}
-        </TouchableOpacity>
-
         {isBand ? (
           <TouchableOpacity
             testID={bandPillTestID}
@@ -206,6 +170,37 @@ export function SetResistanceRow({
             onChangeText={onChangeWeight}
           />
         )}
+
+        <TouchableOpacity
+          testID={modeToggleTestID}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isBand
+              ? t("lifting.switchToWeight", { set: setNumber })
+              : t("lifting.switchToBand", { set: setNumber })
+          }
+          accessibilityState={{ selected: isBand }}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          activeOpacity={0.7}
+          style={[
+            styles.modeToggleBtn,
+            isBand && styles.modeToggleBtnBand,
+          ]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onToggleResistanceType();
+          }}
+        >
+          {isBand ? (
+            <ResistanceBandIcon size={18} color={Colors.primary} />
+          ) : (
+            <Ionicons
+              name="barbell-outline"
+              size={18}
+              color={Colors.textScale.secondary}
+            />
+          )}
+        </TouchableOpacity>
 
         <View style={styles.setColAction}>
           {canRemove && (
