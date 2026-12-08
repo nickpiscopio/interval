@@ -69,8 +69,8 @@ An intelligent post-workout motivation generator that dynamically evaluates work
 _Avoid_: Static Victory Message, Generic Congratulations
 
 **Contextual Selection & Reorder Header Mode**:
-A clean list interaction with no permanent drag handles. On the Timer list, long-pressing any Timer activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar.
-_Avoid_: Permanent Drag Handles, Inline Delete Swipe Clutter
+A clean browse-list interaction with no permanent drag handles on everyday browsing screens. On the Workouts tab, long-pressing any Timer or Weight Lifting Workout activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar. By contrast, structured template editors (Routine editor and Weight Lifting Workout editor) display permanent `drag-indicator` grab bars (`onPressIn` immediate drag) directly on each card so users can reorganize ordered sequences without discovering a hidden gesture (see ADR 0062, amending ADR 0044).
+_Avoid_: Permanent Drag Handles on Browse Lists, Hidden-Only Reordering in Template Editors, Inline Delete Swipe Clutter
 
 **Snappy Reorder Physics & Continuous Shadow Interpolation**:
 High-stiffness, overshoot-clamped spring physics (`REORDER_SPRING_CONFIG`) and real-time Reanimated shadow interpolation (`useOnCellActiveAnimation`), ensuring dragged items settle crisply in ~120ms to persist immediately while shadows smoothly glide between resting (`SHADOWS.card`) and floating states without sudden snapping or delay.

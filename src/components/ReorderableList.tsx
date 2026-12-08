@@ -222,10 +222,15 @@ export function reorderArray<T>(data: T[], from: number, to: number): T[] {
   return copy;
 }
 
-interface ReorderableRowProps {
+interface ReorderableRowProps<T> {
+  item: T;
   itemKey: string;
   index: number;
   orderSignature: string;
+  isActive: boolean;
+  isDragging: boolean;
+  renderItem: (params: ReorderableListRenderItemParams<T>) => React.ReactNode;
+  onStartDrag: (index: number) => void;
   activeKeySV: SharedValue<string>;
   activeIndexSV: SharedValue<number>;
   targetIndexSV: SharedValue<number>;
@@ -236,13 +241,17 @@ interface ReorderableRowProps {
   itemLayoutsSV: SharedValue<ItemLayout[]>;
   springConfig: WithSpringConfig;
   onMeasureLayout: (index: number, layout: ItemLayout) => void;
-  children: React.ReactNode;
 }
 
-const ReorderableRow = React.memo(function ReorderableRow({
+function ReorderableRowInner<T>({
+  item,
   itemKey,
   index,
   orderSignature,
+  isActive,
+  isDragging,
+  renderItem,
+  onStartDrag,
   activeKeySV,
   activeIndexSV,
   targetIndexSV,
@@ -253,8 +262,7 @@ const ReorderableRow = React.memo(function ReorderableRow({
   itemLayoutsSV,
   springConfig,
   onMeasureLayout,
-  children,
-}: ReorderableRowProps) {
+}: ReorderableRowProps<T>) {
   const animatedStyle = useAnimatedStyle(() => {
     const activeKey = activeKeySV.value;
     const activeIdx = activeIndexSV.value;
@@ -306,16 +314,23 @@ const ReorderableRow = React.memo(function ReorderableRow({
     [index, onMeasureLayout]
   );
 
+  const getIndex = useCallback(() => index, [index]);
+  const drag = useCallback(() => onStartDrag(index), [onStartDrag, index]);
+
   return (
     <Animated.View
       testID={`reorderable-item-${index}`}
       onLayout={handleLayout}
-      style={[styles.row, animatedStyle]}
+      style={[styles.row, isDragging ? animatedStyle : styles.idleRow]}
     >
-      {children}
+      {renderItem({ item, index, getIndex, drag, isActive })}
     </Animated.View>
   );
-});
+}
+
+const ReorderableRow = React.memo(ReorderableRowInner) as <T>(
+  props: ReorderableRowProps<T>
+) => React.ReactElement;
 
 function renderOptionalComponent(
   ComponentOrNode?: React.ReactNode | React.ComponentType<unknown> | null
@@ -364,13 +379,19 @@ function ReorderableListInner<T>(
   const viewportHeightRef = useRef(0);
   const dataRef = useRef(data);
   dataRef.current = data;
+  const keyExtractorRef = useRef(keyExtractor);
+  keyExtractorRef.current = keyExtractor;
+  const onDragBeginRef = useRef(onDragBegin);
+  onDragBeginRef.current = onDragBegin;
   const onDragEndRef = useRef(onDragEnd);
   onDragEndRef.current = onDragEnd;
   const pendingCommitRef = useRef(false);
   const fallbackResetFrameRef = useRef<number | null>(null);
-  const postCommitResetFrameRef = useRef<number | null>(null);
 
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [activeDrag, setActiveDrag] = useState<{
+    key: string;
+    generation: number;
+  } | null>(null);
 
   const activeKeySV = useSharedValue("");
   const activeIndexSV = useSharedValue(-1);
@@ -420,19 +441,11 @@ function ReorderableListInner<T>(
     }
   }, []);
 
-  const clearPostCommitReset = useCallback(() => {
-    if (postCommitResetFrameRef.current !== null) {
-      cancelAnimationFrame(postCommitResetFrameRef.current);
-      postCommitResetFrameRef.current = null;
-    }
-  }, []);
-
   useEffect(() => {
     return () => {
       clearFallbackReset();
-      clearPostCommitReset();
     };
-  }, [clearFallbackReset, clearPostCommitReset]);
+  }, [clearFallbackReset]);
 
   const orderSignature = useMemo(
     () => data.map((item, idx) => keyExtractor(item, idx)).join("\u0000"),
@@ -441,13 +454,28 @@ function ReorderableListInner<T>(
   const orderSignatureRef = useRef(orderSignature);
   orderSignatureRef.current = orderSignature;
 
+  // Monotonically increment generation whenever the item order changes so
+  // `activeKey` and `isDragging` transition to idle synchronously on the exact
+  // commit render that mounts the reordered children (no synchronous setState
+  // in useLayoutEffect and no double-render).
+  const orderStateRef = useRef({ signature: orderSignature, generation: 0 });
+  if (orderStateRef.current.signature !== orderSignature) {
+    orderStateRef.current = {
+      signature: orderSignature,
+      generation: orderStateRef.current.generation + 1,
+    };
+  }
+  const orderGeneration = orderStateRef.current.generation;
+  const orderGenerationRef = useRef(orderGeneration);
+  orderGenerationRef.current = orderGeneration;
+
   const prevOrderSignatureRef = useRef(orderSignature);
 
-  // Synchronize per-item UI-thread transform resets with the committed reordered
-  // layout: when `orderSignature` changes, every ReorderableRow's animated style
-  // immediately outputs neutral transforms via `dragOrderSignatureSV !== orderSignature`
-  // in the exact Fabric commit that mounts the new order, and shared values are
-  // cleared on the following frame so JS-to-UI mutations never race ahead of layout.
+  // Because `isDragging` flips to `false` synchronously on the commit render
+  // when `orderSignature` changes, every ReorderableRow atomically commits
+  // `styles.idleRow` (zeroed transforms) alongside the new child layout in
+  // Fabric. Resetting shared values in useLayoutEffect immediately readies
+  // the list for the next drag without risking a 1-frame double-offset jump.
   useLayoutEffect(() => {
     const orderChanged = prevOrderSignatureRef.current !== orderSignature;
     prevOrderSignatureRef.current = orderSignature;
@@ -458,18 +486,7 @@ function ReorderableListInner<T>(
     ) {
       pendingCommitRef.current = false;
       clearFallbackReset();
-      setActiveKey(null);
-
-      clearPostCommitReset();
-      postCommitResetFrameRef.current = requestAnimationFrame(() => {
-        postCommitResetFrameRef.current = null;
-        if (
-          dragOrderSignatureSV.value !== "" &&
-          dragOrderSignatureSV.value !== orderSignatureRef.current
-        ) {
-          resetSharedValues();
-        }
-      });
+      resetSharedValues();
     }
     if (itemLayoutsRef.current.length > data.length) {
       const trimmed = itemLayoutsRef.current.slice(0, data.length);
@@ -480,10 +497,8 @@ function ReorderableListInner<T>(
     orderSignature,
     data.length,
     clearFallbackReset,
-    clearPostCommitReset,
     resetSharedValues,
     itemLayoutsSV,
-    dragOrderSignatureSV,
     activeIndexSV,
     activeKeySV,
   ]);
@@ -528,9 +543,8 @@ function ReorderableListInner<T>(
       const nextData = reorderArray(currentData, from, to);
 
       if (from === to) {
-        clearPostCommitReset();
         resetSharedValues();
-        setActiveKey(null);
+        setActiveDrag(null);
         onDragEndRef.current({ data: nextData, from, to });
         return;
       }
@@ -547,13 +561,13 @@ function ReorderableListInner<T>(
           if (pendingCommitRef.current) {
             pendingCommitRef.current = false;
             resetSharedValues();
-            setActiveKey(null);
+            setActiveDrag(null);
           }
           fallbackResetFrameRef.current = null;
         });
       });
     },
-    [clearFallbackReset, clearPostCommitReset, resetSharedValues]
+    [clearFallbackReset, resetSharedValues]
   );
 
   const startDrag = useCallback(
@@ -563,7 +577,6 @@ function ReorderableListInner<T>(
         dragOrderSignatureSV.value !== "" &&
         dragOrderSignatureSV.value !== orderSignatureRef.current
       ) {
-        clearPostCommitReset();
         resetSharedValues();
       }
       if (
@@ -577,7 +590,7 @@ function ReorderableListInner<T>(
         return;
       }
 
-      const draggedKey = keyExtractor(currentData[index], index);
+      const draggedKey = keyExtractorRef.current(currentData[index], index);
       activeKeySV.value = draggedKey;
       activeIndexSV.value = index;
       targetIndexSV.value = index;
@@ -589,13 +602,13 @@ function ReorderableListInner<T>(
       activeScaleSV.value = withSpring(activeScale, animationConfig);
       activeProgressSV.value = withSpring(1, animationConfig);
 
-      setActiveKey(draggedKey);
+      setActiveDrag({ key: draggedKey, generation: orderGenerationRef.current });
 
       if (hapticsEnabled) {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
 
-      onDragBegin?.(index);
+      onDragBeginRef.current?.(index);
     },
     [
       activeKeySV,
@@ -612,10 +625,7 @@ function ReorderableListInner<T>(
       activeProgressSV,
       activeScale,
       animationConfig,
-      keyExtractor,
       hapticsEnabled,
-      onDragBegin,
-      clearPostCommitReset,
       resetSharedValues,
     ]
   );
@@ -785,6 +795,10 @@ function ReorderableListInner<T>(
     [emitScrollState]
   );
 
+  const activeKey =
+    activeDrag && activeDrag.generation === orderGeneration
+      ? activeDrag.key
+      : null;
   const isDragging = activeKey !== null;
 
   return (
@@ -811,9 +825,14 @@ function ReorderableListInner<T>(
               return (
                 <ReorderableRow
                   key={key}
+                  item={item}
                   itemKey={key}
                   index={index}
                   orderSignature={orderSignature}
+                  isActive={isActive}
+                  isDragging={isDragging}
+                  renderItem={renderItem}
+                  onStartDrag={startDrag}
                   activeKeySV={activeKeySV}
                   activeIndexSV={activeIndexSV}
                   targetIndexSV={targetIndexSV}
@@ -824,15 +843,7 @@ function ReorderableListInner<T>(
                   itemLayoutsSV={itemLayoutsSV}
                   springConfig={animationConfig}
                   onMeasureLayout={handleMeasureLayout}
-                >
-                  {renderItem({
-                    item,
-                    index,
-                    getIndex: () => index,
-                    drag: () => startDrag(index),
-                    isActive,
-                  })}
-                </ReorderableRow>
+                />
               );
             })}
           </View>
@@ -854,6 +865,12 @@ const styles = StyleSheet.create({
     shadowColor: SHADOWS.floating.shadowColor,
     shadowOffset: SHADOWS.floating.shadowOffset,
     shadowRadius: SHADOWS.floating.shadowRadius,
+  },
+  idleRow: {
+    transform: [{ translateY: 0 }, { scale: 1 }],
+    zIndex: 0,
+    elevation: 0,
+    shadowOpacity: 0,
   },
 });
 
