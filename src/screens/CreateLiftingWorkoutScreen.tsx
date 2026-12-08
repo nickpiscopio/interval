@@ -52,6 +52,8 @@ import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -105,6 +107,7 @@ export default function CreateLiftingWorkoutScreen({
     editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []
   );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const listScrollShadow = useScrollShadow();
 
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
@@ -557,23 +560,37 @@ export default function CreateLiftingWorkoutScreen({
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ReorderableList
-          testID="lifting-exercises-reorderable-list"
-          data={exercises}
-          keyExtractor={(item) => item.id}
-          animationConfig={REORDER_SPRING_CONFIG}
-          activeScale={1.03}
-          onDragEnd={({ data }) => setExercises(data)}
-          renderItem={renderExerciseCard}
-          ListHeaderComponent={listHeader}
-          ListFooterComponent={listFooter}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
-        />
+        <View style={styles.listContainer}>
+          <ReorderableList
+            testID="lifting-exercises-reorderable-list"
+            data={exercises}
+            keyExtractor={(item) => item.id}
+            animationConfig={REORDER_SPRING_CONFIG}
+            activeScale={1.03}
+            onDragEnd={({ data }) => setExercises(data)}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
+            renderItem={renderExerciseCard}
+            ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
+          />
+          <ScrollShadow
+            edge="top"
+            visible={listScrollShadow.showTopShadow}
+            testID="lifting-editor-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={listScrollShadow.showBottomShadow}
+            testID="lifting-editor-footer-shadow"
+          />
+        </View>
 
         {/* Bottom Save CTA */}
         <View
+          testID="lifting-editor-footer"
           style={[
             styles.footer,
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
@@ -612,6 +629,10 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  listContainer: {
+    flex: 1,
+    position: "relative",
   },
   scrollContent: {
     paddingTop: Spacing.sm,

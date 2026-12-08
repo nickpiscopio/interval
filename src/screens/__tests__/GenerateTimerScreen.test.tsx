@@ -433,4 +433,76 @@ describe("GenerateTimerScreen", () => {
       (global as any).__DEV__ = originalDev;
     }
   });
+
+  it("anchors the primary Generate CTA to a bottom footer with safe-area padding and renders dynamic top/bottom scroll shadows", () => {
+    const { getByTestId, queryByTestId } = render(
+      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
+    );
+
+    const footer = getByTestId("generate-timer-footer");
+    const footerStyle = StyleSheet.flatten(footer.props.style);
+    // jest.setup.js provides safe-area bottom inset of 34
+    expect(footerStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+
+    // Generate button lives inside the docked footer, not inside the ScrollView
+    const scroll = getByTestId("generate-timer-scroll");
+    const button = getByTestId("generate-timer-button");
+    let current = button.parent;
+    let foundFooter = false;
+    let foundScroll = false;
+    while (current) {
+      if (current.props?.testID === "generate-timer-footer") foundFooter = true;
+      if (current.props?.testID === "generate-timer-scroll") foundScroll = true;
+      current = current.parent;
+    }
+    expect(foundFooter).toBe(true);
+    expect(foundScroll).toBe(false);
+
+    // Scroll content retains generous bottom padding
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(Spacing.xl);
+
+    // Scroll shadows toggle dynamically
+    expect(queryByTestId("generate-timer-header-shadow")).toBeNull();
+    expect(queryByTestId("generate-timer-footer-shadow")).toBeNull();
+
+    // Overflow below at top -> bottom shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1100 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("generate-timer-header-shadow")).toBeNull();
+    expect(
+      StyleSheet.flatten(getByTestId("generate-timer-footer-shadow").props.style)
+        .height
+    ).toBe(12);
+
+    // Mid-scroll -> both top and bottom shadows
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 375, height: 1100 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(
+      StyleSheet.flatten(getByTestId("generate-timer-header-shadow").props.style)
+        .height
+    ).toBe(12);
+    expect(getByTestId("generate-timer-footer-shadow")).toBeTruthy();
+
+    // Scrolled to bottom -> top shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 600 },
+        contentSize: { width: 375, height: 1100 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(getByTestId("generate-timer-header-shadow")).toBeTruthy();
+    expect(queryByTestId("generate-timer-footer-shadow")).toBeNull();
+  });
 });

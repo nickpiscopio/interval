@@ -23,6 +23,8 @@ import { logEvent } from "../services/analyticsService";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -42,6 +44,7 @@ export default function RoutineDetailScreen({
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const scrollShadow = useScrollShadow();
 
   useEffect(() => {
     if (!isFocused) return;
@@ -170,14 +173,16 @@ export default function RoutineDetailScreen({
           }
         />
       ) : (
-        <ScrollView
-          testID="routine-detail-list"
-          style={styles.scrollView}
-          contentContainerStyle={{
-            paddingTop: Spacing.sm,
-            paddingBottom: Math.max(insets.bottom, Spacing.lg) + Spacing.lg,
-          }}
-        >
+        <View style={styles.listContainer}>
+          <ScrollView
+            testID="routine-detail-list"
+            style={styles.scrollView}
+            contentContainerStyle={{
+              paddingTop: Spacing.sm,
+              paddingBottom: Math.max(insets.bottom, Spacing.lg) + Spacing.lg,
+            }}
+            {...scrollShadow.scrollProps}
+          >
           <View style={styles.sectionIntro}>
             <Text style={styles.sectionTitle}>{t("routines.queueTitle")}</Text>
             <Text style={styles.sectionSubtitle}>
@@ -297,7 +302,13 @@ export default function RoutineDetailScreen({
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+          <ScrollShadow
+            edge="top"
+            visible={scrollShadow.showTopShadow}
+            testID="routine-detail-header-shadow"
+          />
+        </View>
       )}
     </View>
   );
@@ -314,6 +325,10 @@ const styles = StyleSheet.create({
     marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
+  },
+  listContainer: {
+    flex: 1,
+    position: "relative",
   },
   scrollView: {
     flex: 1,

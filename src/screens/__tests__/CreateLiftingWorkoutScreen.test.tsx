@@ -570,5 +570,50 @@ describe("CreateLiftingWorkoutScreen", () => {
       const saved = await getLiftingWorkouts();
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
     });
+
+    it("shows a dynamic 12px top scroll shadow under the header and bottom scroll shadow above the docked Save footer when content overflows", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      expect(getByTestId("lifting-editor-footer")).toBeTruthy();
+      expect(queryByTestId("lifting-editor-header-shadow")).toBeNull();
+      expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
+
+      const list = getByTestId("lifting-exercises-reorderable-list");
+
+      // At top with overflow below -> bottom shadow visible, top shadow hidden
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(queryByTestId("lifting-editor-header-shadow")).toBeNull();
+      const bottomShadow = getByTestId("lifting-editor-footer-shadow");
+      expect(StyleSheet.flatten(bottomShadow.props.style).height).toBe(12);
+
+      // Scrolled mid-way -> both top and bottom shadows visible
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      const topShadow = getByTestId("lifting-editor-header-shadow");
+      expect(StyleSheet.flatten(topShadow.props.style).height).toBe(12);
+      expect(getByTestId("lifting-editor-footer-shadow")).toBeTruthy();
+
+      // Scrolled to bottom -> top shadow visible, bottom shadow hidden
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 700 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-editor-header-shadow")).toBeTruthy();
+      expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
+    });
   });
 });
