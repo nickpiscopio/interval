@@ -929,10 +929,10 @@ export default function LiftingWorkoutScreen({
                   <Text style={[styles.setHeaderText, styles.setColReps]}>
                     {t("lifting.repsHeader")}
                   </Text>
-                  <View style={styles.setColModeSpacer} />
                   <Text style={[styles.setHeaderText, styles.setColWeight]}>
                     {t("lifting.weightHeader", { unit: weightUnit })}
                   </Text>
+                  <View style={styles.setColModeSpacer} />
                   <View style={styles.setColActionSpacer} />
                 </View>
 
@@ -1260,7 +1260,8 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
     textAlign: "right",
-    marginRight: SET_ROW_COL_ACTION_WIDTH + Spacing.xs,
+    marginRight:
+      SET_ROW_COL_MODE_WIDTH + Spacing.xs + SET_ROW_COL_ACTION_WIDTH + Spacing.xs,
     marginTop: -Spacing.xs,
     marginBottom: Spacing.xs,
   },

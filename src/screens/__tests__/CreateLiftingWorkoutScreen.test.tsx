@@ -91,7 +91,8 @@ describe("CreateLiftingWorkoutScreen", () => {
 
   it("creates a manual lifting workout with multi-band stacking, flipped set headers, mode-toggle state preservation, and + Add Set inheritance", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
-    const { getByTestId, queryByTestId, toJSON, mockNavigation } = renderScreen();
+    const { getByTestId, getByText, queryByTestId, toJSON, mockNavigation } =
+      renderScreen();
 
     fireEvent.changeText(
       getByTestId("lifting-workout-name-input"),
@@ -102,7 +103,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     // Exercise-level "Used Fitness Band" toggle is removed
     expect(queryByTestId("band-toggle-0")).toBeNull();
 
-    // Verify flipped set header order: Set | Reps | Weight (lbs)
+    // Verify set header order aligns with Set | Reps | Weight / Band | Mode Toggle | Remove
     const serialized = JSON.stringify(toJSON());
     const idxSetHeader = serialized.indexOf('"Set"');
     const idxRepsHeader = serialized.indexOf('"Reps"');
@@ -110,6 +111,25 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(idxSetHeader).toBeGreaterThan(-1);
     expect(idxRepsHeader).toBeGreaterThan(idxSetHeader);
     expect(idxWeightHeader).toBeGreaterThan(idxRepsHeader);
+
+    let headerRow = getByText("Set").parent;
+    while (headerRow && headerRow.type !== "View") {
+      headerRow = headerRow.parent;
+    }
+    expect(headerRow).toBeTruthy();
+    const headerColumns = headerRow!.children.filter(
+      (child) => typeof child !== "string"
+    );
+    expect(headerColumns).toHaveLength(5);
+    expect(headerColumns[0].props.children).toBe("Set");
+    expect(headerColumns[1].props.children).toBe("Reps");
+    expect(headerColumns[2].props.children).toBe("Weight (lbs)");
+    expect(StyleSheet.flatten(headerColumns[3].props.style).width).toBe(
+      SetResistanceRowModule.SET_ROW_COL_MODE_WIDTH
+    );
+    expect(StyleSheet.flatten(headerColumns[4].props.style).width).toBe(
+      SetResistanceRowModule.SET_ROW_COL_ACTION_WIDTH
+    );
 
     fireEvent.changeText(
       getByTestId("exercise-name-input-0"),

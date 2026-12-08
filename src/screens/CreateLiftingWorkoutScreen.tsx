@@ -222,10 +222,10 @@ const ExerciseCard = React.memo(function ExerciseCard({
         <Text style={[styles.setHeaderText, styles.setColReps]}>
           {t("lifting.repsHeader")}
         </Text>
-        <View style={styles.setColMode} />
         <Text style={[styles.setHeaderText, styles.setColWeight]}>
           {t("lifting.weightHeader", { unit: weightUnit })}
         </Text>
+        <View style={styles.setColMode} />
         <View style={styles.setColAction} />
       </View>
 
