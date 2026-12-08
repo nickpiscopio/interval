@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  LayoutChangeEvent,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,6 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -230,6 +237,152 @@ function formatCompactExerciseSummary(
     return `${setsLabel} • ${bandPart}`;
   }
   return setsLabel;
+}
+
+interface ExerciseAccordionCardProps {
+  exIndex: number;
+  exerciseName: string;
+  compactSummary: string;
+  isExpanded: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}
+
+const ACCORDION_EXPAND_DURATION_MS = 220;
+const ACCORDION_COLLAPSE_DURATION_MS = 180;
+
+function ExerciseAccordionCard({
+  exIndex,
+  exerciseName,
+  compactSummary,
+  isExpanded,
+  onToggle,
+  children,
+}: ExerciseAccordionCardProps) {
+  const [isClosing, setIsClosing] = useState(false);
+  const progress = useSharedValue(isExpanded ? 1 : 0);
+  const measuredHeight = useSharedValue(0);
+
+  useEffect(() => {
+    const target = isExpanded ? 1 : 0;
+    if (isExpanded) {
+      setIsClosing(false);
+    }
+    if (progress.value !== target) {
+      progress.value = withTiming(target, {
+        duration: isExpanded
+          ? ACCORDION_EXPAND_DURATION_MS
+          : ACCORDION_COLLAPSE_DURATION_MS,
+      });
+    }
+  }, [isExpanded, progress]);
+
+  function handleHeaderPress() {
+    if (isExpanded) {
+      setIsClosing(true);
+      progress.value = withTiming(
+        0,
+        { duration: ACCORDION_COLLAPSE_DURATION_MS },
+        (finished) => {
+          if (finished) {
+            runOnJS(setIsClosing)(false);
+          }
+        }
+      );
+    } else {
+      setIsClosing(false);
+      progress.value = withTiming(1, {
+        duration: ACCORDION_EXPAND_DURATION_MS,
+      });
+    }
+    onToggle();
+  }
+
+  function handleBodyLayout(event: LayoutChangeEvent) {
+    const nextHeight = event.nativeEvent.layout.height;
+    if (nextHeight > 0 && isExpanded) {
+      measuredHeight.value = nextHeight;
+    }
+  }
+
+  const chevronAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${progress.value * 180}deg` }],
+  }));
+
+  const bodyAnimatedStyle = useAnimatedStyle(() => {
+    const p = progress.value;
+    const h = measuredHeight.value;
+    if (h > 0 && p < 1) {
+      return {
+        maxHeight: h * p,
+        opacity: p,
+        overflow: "hidden" as const,
+        transform: [{ translateY: (1 - p) * -6 }],
+      };
+    }
+    return {
+      opacity: p,
+      overflow: "visible" as const,
+      transform: [{ translateY: (1 - p) * -6 }],
+    };
+  });
+
+  const isBodyMounted = isExpanded || isClosing;
+
+  return (
+    <View
+      testID={`session-exercise-card-${exIndex}`}
+      style={[styles.card, !isExpanded && styles.cardCompact]}
+    >
+      <TouchableOpacity
+        testID={`session-exercise-row-${exIndex}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${exerciseName}, ${compactSummary}`}
+        accessibilityHint={
+          isExpanded
+            ? t("lifting.collapseExerciseHint")
+            : t("lifting.expandExerciseHint")
+        }
+        accessibilityState={{ expanded: isExpanded }}
+        activeOpacity={0.7}
+        style={styles.accordionHeader}
+        onPress={handleHeaderPress}
+      >
+        <View style={styles.accordionHeaderText}>
+          <Text style={styles.exerciseTitle} numberOfLines={1}>
+            {exerciseName}
+          </Text>
+          <Text
+            testID={`session-exercise-summary-${exIndex}`}
+            style={styles.compactSummaryText}
+            numberOfLines={1}
+          >
+            {compactSummary}
+          </Text>
+        </View>
+        <Animated.View
+          testID={`session-exercise-chevron-${exIndex}`}
+          style={chevronAnimatedStyle}
+        >
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color={Colors.textScale.secondary}
+          />
+        </Animated.View>
+      </TouchableOpacity>
+
+      {isBodyMounted && (
+        <Animated.View
+          testID={`session-exercise-body-${exIndex}`}
+          style={[styles.accordionBody, bodyAnimatedStyle]}
+          onLayout={handleBodyLayout}
+        >
+          {children}
+        </Animated.View>
+      )}
+    </View>
+  );
 }
 
 export default function LiftingWorkoutScreen({
@@ -752,172 +905,138 @@ export default function LiftingWorkoutScreen({
             );
 
             return (
-              <View
+              <ExerciseAccordionCard
                 key={exercise.id}
-                testID={`session-exercise-card-${exIndex}`}
-                style={[styles.card, !isExpanded && styles.cardCompact]}
+                exIndex={exIndex}
+                exerciseName={exercise.name}
+                compactSummary={compactSummary}
+                isExpanded={isExpanded}
+                onToggle={() => handleToggleExerciseExpanded(exercise.id)}
               >
+                {/* Set Header */}
+                <View style={styles.setHeaderRow}>
+                  <Text style={[styles.setHeaderText, styles.setColIndex]}>
+                    {t("lifting.setHeader")}
+                  </Text>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
+                    {t("lifting.repsHeader")}
+                  </Text>
+                  <View style={styles.setColModeSpacer} />
+                  <Text style={[styles.setHeaderText, styles.setColWeight]}>
+                    {t("lifting.weightHeader", { unit: weightUnit })}
+                  </Text>
+                  <View style={styles.setColActionSpacer} />
+                </View>
+
+                {exercise.sets.map((set, setIndex) => {
+                  const baselineWeightLbs =
+                    activeDeloadState?.baselineWeightsLbs[exercise.id]?.[
+                      setIndex
+                    ];
+                  const showBaselineHint =
+                    set.resistanceType !== "band" &&
+                    typeof baselineWeightLbs === "number" &&
+                    baselineWeightLbs > 0;
+
+                  return (
+                    <View key={set.id} style={styles.setRowWrapper}>
+                      <SetResistanceRow
+                        setNumber={setIndex + 1}
+                        resistanceType={set.resistanceType}
+                        weightText={set.weightText}
+                        bandColors={set.bandColors}
+                        repsText={set.repsText}
+                        weightUnit={weightUnit}
+                        canRemove={exercise.sets.length > 1}
+                        onToggleResistanceType={() =>
+                          handleToggleSetResistanceType(exIndex, setIndex)
+                        }
+                        onChangeWeight={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "weightText",
+                            text
+                          )
+                        }
+                        onToggleBandColor={(color) =>
+                          handleToggleSetBandColor(exIndex, setIndex, color)
+                        }
+                        onChangeReps={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "repsText",
+                            text
+                          )
+                        }
+                        onRemove={() => handleRemoveSet(exIndex, setIndex)}
+                        weightInputTestID={`session-weight-input-${exIndex}-${setIndex}`}
+                        repsInputTestID={`session-reps-input-${exIndex}-${setIndex}`}
+                        modeToggleTestID={`session-resistance-toggle-${exIndex}-${setIndex}`}
+                        bandPillTestID={`session-band-pill-${exIndex}-${setIndex}`}
+                        bandPickerTestID={`session-band-picker-${exIndex}-${setIndex}`}
+                        bandColorTestIDPrefix={`session-band-color-${exIndex}-${setIndex}`}
+                        removeButtonTestID={`session-remove-set-${exIndex}-${setIndex}`}
+                      />
+                      {showBaselineHint && (
+                        <Text
+                          testID={`session-baseline-hint-${exIndex}-${setIndex}`}
+                          style={styles.baselineHintText}
+                        >
+                          {t("deload.baselineHint", {
+                            weight: formatWeight(
+                              baselineWeightLbs,
+                              weightUnit,
+                              1
+                            ),
+                          })}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
+
                 <TouchableOpacity
-                  testID={`session-exercise-row-${exIndex}`}
+                  testID={`session-add-set-${exIndex}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${exercise.name}, ${compactSummary}`}
-                  accessibilityHint={
-                    isExpanded
-                      ? t("lifting.collapseExerciseHint")
-                      : t("lifting.expandExerciseHint")
-                  }
-                  accessibilityState={{ expanded: isExpanded }}
-                  activeOpacity={0.7}
-                  style={styles.accordionHeader}
-                  onPress={() => handleToggleExerciseExpanded(exercise.id)}
+                  accessibilityLabel={t("lifting.addSet")}
+                  style={styles.addSetBtn}
+                  onPress={() => handleAddSet(exIndex)}
                 >
-                  <View style={styles.accordionHeaderText}>
-                    <Text style={styles.exerciseTitle} numberOfLines={1}>
-                      {exercise.name}
-                    </Text>
-                    <Text
-                      testID={`session-exercise-summary-${exIndex}`}
-                      style={styles.compactSummaryText}
-                      numberOfLines={1}
-                    >
-                      {compactSummary}
-                    </Text>
-                  </View>
                   <Ionicons
-                    name={isExpanded ? "chevron-up" : "chevron-down"}
-                    size={20}
-                    color={Colors.textScale.secondary}
+                    name="add-circle-outline"
+                    size={18}
+                    color={Colors.primary}
                   />
+                  <Text style={styles.addSetText}>
+                    {t("lifting.addSet")}
+                  </Text>
                 </TouchableOpacity>
 
-                {isExpanded && (
-                  <View style={styles.accordionBody}>
-                    {/* Set Header */}
-                    <View style={styles.setHeaderRow}>
-                      <Text style={[styles.setHeaderText, styles.setColIndex]}>
-                        {t("lifting.setHeader")}
-                      </Text>
-                      <Text style={[styles.setHeaderText, styles.setColReps]}>
-                        {t("lifting.repsHeader")}
-                      </Text>
-                      <View style={styles.setColModeSpacer} />
-                      <Text style={[styles.setHeaderText, styles.setColWeight]}>
-                        {t("lifting.weightHeader", { unit: weightUnit })}
-                      </Text>
-                      <View style={styles.setColActionSpacer} />
-                    </View>
-
-                    {exercise.sets.map((set, setIndex) => {
-                      const baselineWeightLbs =
-                        activeDeloadState?.baselineWeightsLbs[exercise.id]?.[
-                          setIndex
-                        ];
-                      const showBaselineHint =
-                        set.resistanceType !== "band" &&
-                        typeof baselineWeightLbs === "number" &&
-                        baselineWeightLbs > 0;
-
-                      return (
-                        <View key={set.id} style={styles.setRowWrapper}>
-                          <SetResistanceRow
-                            setNumber={setIndex + 1}
-                            resistanceType={set.resistanceType}
-                            weightText={set.weightText}
-                            bandColors={set.bandColors}
-                            repsText={set.repsText}
-                            weightUnit={weightUnit}
-                            canRemove={exercise.sets.length > 1}
-                            onToggleResistanceType={() =>
-                              handleToggleSetResistanceType(exIndex, setIndex)
-                            }
-                            onChangeWeight={(text) =>
-                              handleUpdateSetField(
-                                exIndex,
-                                setIndex,
-                                "weightText",
-                                text
-                              )
-                            }
-                            onToggleBandColor={(color) =>
-                              handleToggleSetBandColor(exIndex, setIndex, color)
-                            }
-                            onChangeReps={(text) =>
-                              handleUpdateSetField(
-                                exIndex,
-                                setIndex,
-                                "repsText",
-                                text
-                              )
-                            }
-                            onRemove={() => handleRemoveSet(exIndex, setIndex)}
-                            weightInputTestID={`session-weight-input-${exIndex}-${setIndex}`}
-                            repsInputTestID={`session-reps-input-${exIndex}-${setIndex}`}
-                            modeToggleTestID={`session-resistance-toggle-${exIndex}-${setIndex}`}
-                            bandPillTestID={`session-band-pill-${exIndex}-${setIndex}`}
-                            bandPickerTestID={`session-band-picker-${exIndex}-${setIndex}`}
-                            bandColorTestIDPrefix={`session-band-color-${exIndex}-${setIndex}`}
-                            removeButtonTestID={`session-remove-set-${exIndex}-${setIndex}`}
-                          />
-                          {showBaselineHint && (
-                            <Text
-                              testID={`session-baseline-hint-${exIndex}-${setIndex}`}
-                              style={styles.baselineHintText}
-                            >
-                              {t("deload.baselineHint", {
-                                weight: formatWeight(
-                                  baselineWeightLbs,
-                                  weightUnit,
-                                  1
-                                ),
-                              })}
-                            </Text>
-                          )}
-                        </View>
-                      );
-                    })}
-
-                    <TouchableOpacity
-                      testID={`session-add-set-${exIndex}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("lifting.addSet")}
-                      style={styles.addSetBtn}
-                      onPress={() => handleAddSet(exIndex)}
-                    >
-                      <Ionicons
-                        name="add-circle-outline"
-                        size={18}
-                        color={Colors.primary}
-                      />
-                      <Text style={styles.addSetText}>
-                        {t("lifting.addSet")}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {/* Live Exercise Notes */}
-                    <View style={styles.notesBlock}>
-                      <Text style={styles.inputLabel}>
-                        {t("lifting.notesLabel")}
-                      </Text>
-                      <TextInput
-                        testID={`session-notes-input-${exIndex}`}
-                        accessibilityLabel={t("lifting.notesLabel")}
-                        style={styles.notesInput}
-                        placeholder={t("lifting.notesPlaceholder")}
-                        placeholderTextColor={Colors.textScale.muted}
-                        multiline
-                        scrollEnabled={false}
-                        value={exercise.notes}
-                        onChangeText={(text) =>
-                          updateExercise(exIndex, (ex) => ({
-                            ...ex,
-                            notes: text,
-                          }))
-                        }
-                      />
-                    </View>
-                  </View>
-                )}
-              </View>
+                {/* Live Exercise Notes */}
+                <View style={styles.notesBlock}>
+                  <Text style={styles.inputLabel}>
+                    {t("lifting.notesLabel")}
+                  </Text>
+                  <TextInput
+                    testID={`session-notes-input-${exIndex}`}
+                    accessibilityLabel={t("lifting.notesLabel")}
+                    style={styles.notesInput}
+                    placeholder={t("lifting.notesPlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    multiline
+                    scrollEnabled={false}
+                    value={exercise.notes}
+                    onChangeText={(text) =>
+                      updateExercise(exIndex, (ex) => ({
+                        ...ex,
+                        notes: text,
+                      }))
+                    }
+                  />
+                </View>
+              </ExerciseAccordionCard>
             );
           })}
         </ScrollView>
@@ -1126,10 +1245,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    alignSelf: "stretch",
     gap: Spacing.xs,
     paddingVertical: Spacing.sm,
-    minHeight: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.md,
+    minHeight: TOUCH_TARGET.min,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.tintActive,
     marginTop: Spacing.xs,
     marginBottom: Spacing.md,
@@ -1138,6 +1259,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   notesBlock: {
     marginBottom: Spacing.xs,

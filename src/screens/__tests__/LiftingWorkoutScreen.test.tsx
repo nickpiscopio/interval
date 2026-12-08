@@ -926,4 +926,54 @@ describe("LiftingWorkoutScreen", () => {
       addListenerSpy.mockRestore();
     }
   });
+
+  it("animates exercise accordion body and chevron rotation in Compact mode while preserving multi-open behavior and 16px Add Set styling", () => {
+    const workout = makeMultiSummaryWorkout();
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    // Initially collapsed: chevrons at 0deg, bodies not mounted
+    const chevron0Collapsed = StyleSheet.flatten(
+      getByTestId("session-exercise-chevron-0").props.style
+    );
+    expect(chevron0Collapsed.transform).toEqual([{ rotate: "0deg" }]);
+    expect(queryByTestId("session-exercise-body-0")).toBeNull();
+    expect(queryByTestId("session-exercise-body-1")).toBeNull();
+
+    // Expand exercise 0
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    const chevron0Expanded = StyleSheet.flatten(
+      getByTestId("session-exercise-chevron-0").props.style
+    );
+    expect(chevron0Expanded.transform).toEqual([{ rotate: "180deg" }]);
+    const body0Style = StyleSheet.flatten(
+      getByTestId("session-exercise-body-0").props.style
+    );
+    expect(body0Style.opacity).toBe(1);
+
+    // Verify Add Set button uses 16px corners, consistent touch-target height, and balanced alignment
+    const addSetStyle = StyleSheet.flatten(
+      getByTestId("session-add-set-0").props.style
+    );
+    expect(addSetStyle.borderRadius).toBe(16);
+    expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
+    expect(addSetStyle.alignSelf).toBe("stretch");
+
+    // Expand exercise 1 while exercise 0 stays open (multi-open preserved)
+    fireEvent.press(getByTestId("session-exercise-row-1"));
+    expect(getByTestId("session-exercise-body-0")).toBeTruthy();
+    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+    expect(
+      StyleSheet.flatten(getByTestId("session-exercise-chevron-1").props.style)
+        .transform
+    ).toEqual([{ rotate: "180deg" }]);
+
+    // Collapse exercise 0: chevron returns to 0deg, body 0 unmounts, exercise 1 stays open
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    expect(
+      StyleSheet.flatten(getByTestId("session-exercise-chevron-0").props.style)
+        .transform
+    ).toEqual([{ rotate: "0deg" }]);
+    expect(queryByTestId("session-exercise-body-0")).toBeNull();
+    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+  });
 });

@@ -288,17 +288,6 @@ export default function RoutineDetailScreen({
                     <Ionicons name="play" size={18} color={Colors.white} />
                   </TouchableOpacity>
                 </View>
-
-                {isUpNext && (
-                  <View style={styles.upNextCtaWrap}>
-                    <View testID="btn-start-next-workout">
-                      <PrimaryButton
-                        title={t("routines.startNext")}
-                        onPress={() => handleLaunchSlot(resolved)}
-                      />
-                    </View>
-                  </View>
-                )}
               </TouchableOpacity>
             );
           })}
@@ -375,8 +364,13 @@ const styles = StyleSheet.create({
   },
   positionText: {
     fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.secondary,
+    textAlign: "center",
+    textAlignVertical: "center",
+    includeFontPadding: false,
+    fontVariant: ["tabular-nums"],
   },
   upNextPositionText: {
     color: Colors.white,
@@ -440,9 +434,6 @@ const styles = StyleSheet.create({
   },
   liftingPlayButton: {
     backgroundColor: Colors.primaryDark,
-  },
-  upNextCtaWrap: {
-    marginTop: Spacing.md,
   },
   emptyCtaWrap: {
     width: "100%",

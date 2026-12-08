@@ -88,7 +88,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await upsertRoutine(routine);
 
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByTestId, getByText, getByRole } = renderWithProviders(
+    const { getByTestId, queryByTestId, getByText, getByRole } = renderWithProviders(
       <RoutineDetailScreen
         navigation={mockNav}
         route={{ params: { routineId: "r_main" } } as any}
@@ -107,8 +107,33 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
 
-    // Launch Up Next (Lifting slot)
-    fireEvent.press(getByTestId("primary-button-surface"));
+    // Redundant "Start next workout" button is removed; card tap & Play icon remain
+    expect(queryByTestId("btn-start-next-workout")).toBeNull();
+    expect(queryByTestId("primary-button-surface")).toBeNull();
+    expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
+
+    // Numbered circle digits are horizontally and vertically centered with tabular-nums
+    const badgeDigit = getByText("1");
+    const digitStyle = StyleSheet.flatten(badgeDigit.props.style);
+    expect(digitStyle.textAlign).toBe("center");
+    expect(digitStyle.includeFontPadding).toBe(false);
+    expect(typeof digitStyle.lineHeight).toBe("number");
+    expect(digitStyle.fontVariant).toEqual(["tabular-nums"]);
+
+    // Launch Up Next (Lifting slot) via card tap
+    fireEvent.press(getByTestId("routine-detail-slot-slot_upper"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+      workout: expect.objectContaining({
+        id: liftingB.id,
+        name: liftingB.name,
+      }),
+      routineId: "r_main",
+      routineSlotId: "slot_upper",
+    });
+
+    // Launch Up Next via Play icon
+    mockNav.navigate.mockClear();
+    fireEvent.press(getByTestId("btn-start-slot-slot_upper"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
       workout: expect.objectContaining({
         id: liftingB.id,
