@@ -11,7 +11,8 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import * as Haptics from "expo-haptics";
 import ReorderableList, {
   ReorderableListRef,
@@ -91,7 +92,7 @@ export default function CreateTimerScreen({
   const editingIntervalRef = useRef<Interval | null>(null);
   const isAddingNewIntervalRef = useRef<boolean>(false);
   const isClosingModalRef = useRef<boolean>(false);
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const scrollShadow = useScrollShadow();
   const [headerHeight, setHeaderHeight] = useState<number>(0);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
 
@@ -710,13 +711,12 @@ export default function CreateTimerScreen({
         </View>
       </View>
 
-      {isScrolled && (
-        <LinearGradient
-          colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-          style={[styles.headerShadowGradient, { top: headerHeight }]}
-          pointerEvents="none"
-        />
-      )}
+      <ScrollShadow
+        edge="top"
+        visible={scrollShadow.showTopShadow}
+        offset={headerHeight}
+        testID="timer-editor-header-shadow"
+      />
 
       {/* Interval Reorderable List Area */}
       <View style={styles.listContainer}>
@@ -730,10 +730,7 @@ export default function CreateTimerScreen({
           onDragEnd={({ data }) => {
             setIntervals(data);
           }}
-          onScrollOffsetChange={(offsetY) => {
-            const nextScrolled = offsetY > 0;
-            setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-          }}
+          onScrollOffsetChange={scrollShadow.updateFromOffset}
           scrollEventThrottle={16}
           renderItem={renderIntervalItem}
           contentContainerStyle={styles.scrollContent}
@@ -872,13 +869,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  headerShadowGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 12,
-    zIndex: 9,
   },
   backButton: {
     width: TOUCH_TARGET.icon,

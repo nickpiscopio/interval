@@ -12,7 +12,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -112,8 +113,7 @@ export default function SelectTimerScreen({
   );
   const [userStats, setUserStats] = useState<UserStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const scrollShadow = useScrollShadow();
   const [headerHeight, setHeaderHeight] = useState(120);
   const [showLegalGate, setShowLegalGate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -155,7 +155,7 @@ export default function SelectTimerScreen({
         TAB_INDEX[tab],
         TAB_INDICATOR_SPRING_CONFIG
       );
-      setIsScrolled(false);
+      scrollShadow.reset();
       setActiveTab(tab);
       trackRootTabScreen(TAB_SCREEN_NAME[tab]);
     }
@@ -802,9 +802,7 @@ export default function SelectTimerScreen({
             navigation.navigate("RoutineDetail", { routineId: routine.id })
           }
           onStartNextSlot={handleStartNextRoutineSlot}
-          onScrollChange={(scrolled) =>
-            setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev))
-          }
+          onScrollChange={scrollShadow.setTopShadowVisible}
         />
       ) : activeTab === "workouts" ? (
         loading ? (
@@ -854,23 +852,7 @@ export default function SelectTimerScreen({
                 paddingBottom: bottomDockOffset + 80,
               },
             ]}
-            onScrollOffsetChange={(offsetY) => {
-              const nextScrolled = offsetY > 1;
-              setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-            }}
-            onScroll={(e) => {
-              const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-              const offsetY = contentOffset.y;
-              const nextScrolled = offsetY > 0;
-              setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-              const remaining = contentSize.height - (offsetY + layoutMeasurement.height);
-              const nextHasMore = remaining > 10;
-              setHasMoreBelow((prev) => (prev !== nextHasMore ? nextHasMore : prev));
-            }}
-            onContentSizeChange={(_, contentHeight) => {
-              const nextHasMore = contentHeight > 550;
-              setHasMoreBelow((prev) => (prev !== nextHasMore ? nextHasMore : prev));
-            }}
+            onScrollStateChange={scrollShadow.onScrollStateChange}
             scrollEventThrottle={16}
           />
         )
@@ -878,12 +860,7 @@ export default function SelectTimerScreen({
         <AnalyticsTabView
           headerHeight={headerHeight}
           bottomPadding={bottomDockOffset + 20}
-          onScrollOffsetChange={(offsetY) => {
-            const nextScrolled = offsetY > 0;
-            setIsScrolled((prev) =>
-              prev !== nextScrolled ? nextScrolled : prev
-            );
-          }}
+          onScrollOffsetChange={scrollShadow.updateFromOffset}
           onStartLiftingWorkout={() => {
             if (liftingWorkouts.length > 0) {
               handleSelectTab("workouts");
@@ -908,7 +885,7 @@ export default function SelectTimerScreen({
         onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
         style={[
           styles.header,
-          isScrolled &&
+          scrollShadow.showTopShadow &&
           (activeTab === "workouts" ||
             activeTab === "routines" ||
             activeTab === "analytics")
@@ -1067,20 +1044,17 @@ export default function SelectTimerScreen({
         )}
       </View>
 
-      {isScrolled &&
-        (activeTab === "workouts" ||
-          activeTab === "routines" ||
-          activeTab === "analytics") && (
-          <LinearGradient
-            testID="root-header-scroll-shadow"
-            colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-            style={[
-              styles.headerShadowGradient,
-              { top: headerHeight },
-            ]}
-            pointerEvents="none"
-          />
-        )}
+      <ScrollShadow
+        edge="top"
+        visible={
+          scrollShadow.showTopShadow &&
+          (activeTab === "workouts" ||
+            activeTab === "routines" ||
+            activeTab === "analytics")
+        }
+        offset={headerHeight}
+        testID="root-header-scroll-shadow"
+      />
 
       {/* Floating Action Button (Workouts & Routines Tabs) */}
       {(activeTab === "workouts" || activeTab === "routines") && (
@@ -1328,13 +1302,6 @@ const styles = StyleSheet.create({
   },
   headerScrolled: {
     backgroundColor: Colors.surface.screen,
-  },
-  headerShadowGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 12,
-    zIndex: 9,
   },
   headerTopRow: {
     flexDirection: "row",

@@ -12,6 +12,8 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -39,7 +41,7 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
   const [badges, setBadges] = useState<Badge[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<Badge | null>(null);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const scrollShadow = useScrollShadow();
   const [headerHeight, setHeaderHeight] = useState(0);
 
   useEffect(() => {
@@ -183,19 +185,17 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
         />
       </View>
 
-      {isScrolled && (
-        <LinearGradient
-          colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-          style={[styles.headerShadowGradient, { top: headerHeight }]}
-          pointerEvents="none"
-        />
-      )}
+      <ScrollShadow
+        edge="top"
+        visible={scrollShadow.showTopShadow}
+        offset={headerHeight}
+        testID="awards-header-scroll-shadow"
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 0)}
-        scrollEventThrottle={16}
+        {...scrollShadow.scrollProps}
       >
         {/* User Stats Overview Banner */}
         <LinearGradient
@@ -364,13 +364,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
-  },
-  headerShadowGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 12,
-    zIndex: 9,
   },
   scrollContent: {
     padding: Spacing.md,

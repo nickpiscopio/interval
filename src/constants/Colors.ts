@@ -64,6 +64,18 @@ export default {
     end: { x: 1, y: 0 },
   },
 
+  // Dynamic Scroll Shadow Gradient Tokens (12px directional overlays)
+  scrollShadowTop: [
+    "rgba(0, 0, 0, 0.15)",
+    "rgba(0, 0, 0, 0.05)",
+    "transparent",
+  ] as readonly [string, string, string],
+  scrollShadowBottom: [
+    "transparent",
+    "rgba(0, 0, 0, 0.05)",
+    "rgba(0, 0, 0, 0.15)",
+  ] as readonly [string, string, string],
+
   // Action Button Tokens
   destructive: DESTRUCTIVE,
   destructiveSurface: DESTRUCTIVE_SURFACE,

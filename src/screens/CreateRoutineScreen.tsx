@@ -12,7 +12,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -37,7 +38,6 @@ import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import ReorderableList, {
   ReorderableListRenderItemParams,
-  ReorderableListScrollState,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -53,12 +53,6 @@ import Spacing, {
 } from "../constants/Spacing";
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
-const SCROLL_SHADOW_COLORS = [
-  "rgba(0, 0, 0, 0.15)",
-  "rgba(0, 0, 0, 0.05)",
-  "transparent",
-] as const;
-const SCROLL_SHADOW_HEIGHT = 12;
 const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
@@ -80,33 +74,20 @@ export default function CreateRoutineScreen({
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>([]);
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
-  const [isPickerScrolled, setIsPickerScrolled] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isListScrolled, setIsListScrolled] = useState<boolean>(false);
-  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(false);
-
-  const handleListScrollState = useCallback(
-    (state: ReorderableListScrollState) => {
-      setIsListScrolled((prev) =>
-        prev !== state.isScrolled ? state.isScrolled : prev
-      );
-      setHasMoreBelow((prev) =>
-        prev !== state.hasMoreBelow ? state.hasMoreBelow : prev
-      );
-    },
-    []
-  );
+  const listScrollShadow = useScrollShadow();
+  const pickerScrollShadow = useScrollShadow();
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsPickerScrolled(false);
+    pickerScrollShadow.reset();
     setIsPickerVisible(true);
-  }, []);
+  }, [pickerScrollShadow]);
 
   const handleClosePicker = useCallback(() => {
-    setIsPickerScrolled(false);
+    pickerScrollShadow.reset();
     setIsPickerVisible(false);
-  }, []);
+  }, [pickerScrollShadow]);
 
   useEffect(() => {
     let mounted = true;
@@ -477,29 +458,33 @@ export default function CreateRoutineScreen({
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ReorderableList
-          testID="routine-slots-reorderable-list"
-          data={slots}
-          keyExtractor={(item) => item.slotId}
-          animationConfig={REORDER_SPRING_CONFIG}
-          activeScale={1.03}
-          onDragEnd={({ data }) => setSlots(data)}
-          onScrollStateChange={handleListScrollState}
-          renderItem={renderSlotItem}
-          ListHeaderComponent={listHeader}
-          ListFooterComponent={listFooter}
-          contentContainerStyle={{
-            paddingBottom: Spacing.xl,
-          }}
-        />
-        {isListScrolled && (
-          <LinearGradient
-            testID="routine-editor-header-shadow"
-            colors={SCROLL_SHADOW_COLORS}
-            style={styles.headerShadow}
-            pointerEvents="none"
+        <View style={styles.flex}>
+          <ReorderableList
+            testID="routine-slots-reorderable-list"
+            data={slots}
+            keyExtractor={(item) => item.slotId}
+            animationConfig={REORDER_SPRING_CONFIG}
+            activeScale={1.03}
+            onDragEnd={({ data }) => setSlots(data)}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
+            renderItem={renderSlotItem}
+            ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
+            contentContainerStyle={{
+              paddingBottom: Spacing.xl,
+            }}
           />
-        )}
+          <ScrollShadow
+            edge="top"
+            visible={listScrollShadow.showTopShadow}
+            testID="routine-editor-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={listScrollShadow.showBottomShadow}
+            testID="routine-editor-footer-shadow"
+          />
+        </View>
 
         <View
           testID="routine-editor-footer"
@@ -508,14 +493,6 @@ export default function CreateRoutineScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
-          {hasMoreBelow && (
-            <LinearGradient
-              testID="routine-editor-footer-shadow"
-              colors={["transparent", "rgba(0, 0, 0, 0.05)", "rgba(0, 0, 0, 0.15)"]}
-              style={styles.footerShadow}
-              pointerEvents="none"
-            />
-          )}
           <View testID="btn-save-routine">
             <PrimaryButton
               title={t("routines.saveRoutine")}
@@ -558,29 +535,18 @@ export default function CreateRoutineScreen({
             testID="routine-picker-scroll-wrapper"
             style={styles.pickerScrollWrapper}
           >
-            {isPickerScrolled && (
-              <LinearGradient
-                testID="routine-picker-scroll-shadow"
-                colors={[
-                  "rgba(0, 0, 0, 0.15)",
-                  "rgba(0, 0, 0, 0.05)",
-                  "transparent",
-                ]}
-                style={styles.pickerScrollShadow}
-                pointerEvents="none"
-              />
-            )}
+            <ScrollShadow
+              edge="top"
+              visible={pickerScrollShadow.showTopShadow}
+              style={styles.pickerScrollShadow}
+              testID="routine-picker-scroll-shadow"
+            />
             <BottomSheetScrollView
               testID="routine-picker-scroll-view"
               style={styles.pickerScroll}
               contentContainerStyle={styles.pickerScrollContent}
               showsVerticalScrollIndicator={false}
-              onScroll={(e) => {
-                const nextScrolled = e.nativeEvent.contentOffset.y > 0;
-                setIsPickerScrolled((prev) =>
-                  prev !== nextScrolled ? nextScrolled : prev
-                );
-              }}
+              {...pickerScrollShadow.scrollProps}
             >
               {liftingWorkouts.length > 0 && (
                 <View style={styles.pickerSection}>
@@ -810,22 +776,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerShadow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    // Pinned to the top of the content area, i.e. directly beneath the header.
-    top: 0,
-    height: SCROLL_SHADOW_HEIGHT,
-    zIndex: 9,
-  },
-  footerShadow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: -SCROLL_SHADOW_HEIGHT,
-    height: SCROLL_SHADOW_HEIGHT,
-  },
   bottomBar: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
@@ -864,12 +814,8 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   pickerScrollShadow: {
-    position: "absolute",
-    top: 0,
     left: -Spacing.md,
     right: -Spacing.md,
-    height: 12,
-    zIndex: 9,
   },
   pickerScroll: {
     flex: 1,
