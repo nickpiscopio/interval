@@ -178,7 +178,7 @@ export default function GenerateLiftingWorkoutScreen({
         total_sets: totalSets,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      navigation.navigate("Root");
+      navigation.popToTop();
     } catch {
       showAlert({
         title: t("generateLifting.saveErrorTitle"),

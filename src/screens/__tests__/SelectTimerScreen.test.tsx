@@ -1,6 +1,7 @@
 import React from "react";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
-import { Share, StyleSheet } from "react-native";
+import { ActivityIndicator, Share, StyleSheet } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
@@ -1104,6 +1105,172 @@ describe("SelectTimerScreen", () => {
     expect(getByTestId("btn-header-done-reorder").props.accessibilityRole).toBe(
       "button"
     );
+  });
+
+  it("stays on the Routines tab showing empty state without loading spinner when refocusing after the last routine is deleted", async () => {
+    const mockUseIsFocused = useIsFocused as jest.Mock;
+    mockUseIsFocused.mockReturnValue(true);
+
+    try {
+      await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+      await AsyncStorage.setItem("@hiit_initialized", "true");
+      await AsyncStorage.setItem("@hiit_timers", JSON.stringify([]));
+      await AsyncStorage.setItem(
+        "@interval_routines",
+        JSON.stringify([
+          { id: "r_last", name: "Solo Split", createdAt: 1000, headIndex: 0, slots: [] },
+        ])
+      );
+
+      const mockNavigation: any = { navigate: jest.fn() };
+      const { getByTestId, rerender, UNSAFE_queryByType } = renderWithAlert(
+        <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+      );
+
+      await waitFor(
+        () => {
+          expect(getByTestId("routine-card-r_last")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+      // Allow initial 1500ms load floor to finish so hasLoadedRef.current is true
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1600));
+      });
+      expect(getByTestId("tab-routines").props.accessibilityState).toEqual({
+        selected: true,
+      });
+
+      // Simulate navigating to CreateRoutine and deleting the last remaining routine
+      mockUseIsFocused.mockReturnValue(false);
+      rerender(
+        <GestureHandlerRootView>
+          <AlertProvider>
+            <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+          </AlertProvider>
+        </GestureHandlerRootView>
+      );
+
+      await AsyncStorage.setItem("@interval_routines", JSON.stringify([]));
+
+      // Simulate popToTop returning focus to the existing Root screen
+      mockUseIsFocused.mockReturnValue(true);
+      rerender(
+        <GestureHandlerRootView>
+          <AlertProvider>
+            <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+          </AlertProvider>
+        </GestureHandlerRootView>
+      );
+
+      expect(UNSAFE_queryByType(ActivityIndicator)).toBeNull();
+      await waitFor(() => {
+        expect(getByTestId("routines-empty-state")).toBeTruthy();
+      });
+      expect(getByTestId("tab-routines").props.accessibilityState).toEqual({
+        selected: true,
+      });
+      expect(getByTestId("tab-workouts").props.accessibilityState).toEqual({
+        selected: false,
+      });
+    } finally {
+      mockUseIsFocused.mockReturnValue(true);
+    }
+  });
+
+  it("stays on the Workouts tab without loading spinner when refocusing after saving a newly generated lifting workout", async () => {
+    const mockUseIsFocused = useIsFocused as jest.Mock;
+    mockUseIsFocused.mockReturnValue(true);
+
+    try {
+      await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+      await AsyncStorage.setItem("@hiit_initialized", "true");
+      await AsyncStorage.setItem("@hiit_timers", JSON.stringify([]));
+      await AsyncStorage.setItem(
+        "@interval_routines",
+        JSON.stringify([
+          { id: "r_existing", name: "Existing Split", createdAt: 1000, headIndex: 0, slots: [] },
+        ])
+      );
+
+      const mockNavigation: any = { navigate: jest.fn() };
+      const { getByTestId, getByText, rerender, UNSAFE_queryByType } = renderWithAlert(
+        <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+      );
+
+      await waitFor(
+        () => {
+          expect(getByTestId("routine-card-r_existing")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      // User switches to the Workouts tab before creating an AI lifting workout
+      fireEvent.press(getByTestId("tab-workouts"));
+      await waitFor(
+        () => {
+          expect(getByTestId("empty-timers-state")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+      expect(getByTestId("tab-workouts").props.accessibilityState).toEqual({
+        selected: true,
+      });
+
+      // Simulate navigating away to AddWorkoutChooser -> GenerateLiftingWorkout
+      mockUseIsFocused.mockReturnValue(false);
+      rerender(
+        <GestureHandlerRootView>
+          <AlertProvider>
+            <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+          </AlertProvider>
+        </GestureHandlerRootView>
+      );
+
+      await AsyncStorage.setItem(
+        "@interval_lifting_workouts",
+        JSON.stringify([
+          {
+            id: "lift_ai_1",
+            name: "Bicep Bandit Banquet",
+            isAiGenerated: true,
+            createdAt: 2000,
+            updatedAt: 2000,
+            exercises: [
+              {
+                id: "ex1",
+                name: "Bench Press",
+                usedBand: false,
+                sets: [{ id: "s1", reps: 8, weightLbs: 135 }],
+              },
+            ],
+          },
+        ])
+      );
+
+      // Simulate popToTop returning focus to the existing Root screen
+      mockUseIsFocused.mockReturnValue(true);
+      rerender(
+        <GestureHandlerRootView>
+          <AlertProvider>
+            <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
+          </AlertProvider>
+        </GestureHandlerRootView>
+      );
+
+      expect(UNSAFE_queryByType(ActivityIndicator)).toBeNull();
+      await waitFor(() => {
+        expect(getByText("Bicep Bandit Banquet")).toBeTruthy();
+      });
+      expect(getByTestId("tab-workouts").props.accessibilityState).toEqual({
+        selected: true,
+      });
+      expect(getByTestId("tab-routines").props.accessibilityState).toEqual({
+        selected: false,
+      });
+    } finally {
+      mockUseIsFocused.mockReturnValue(true);
+    }
   });
 });
 
