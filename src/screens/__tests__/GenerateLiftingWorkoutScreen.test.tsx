@@ -32,6 +32,7 @@ async function renderScreen() {
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
+    popToTop: jest.fn(),
   };
 
   const utils = render(
@@ -213,7 +214,8 @@ describe("GenerateLiftingWorkoutScreen", () => {
 
     const raw = await AsyncStorage.getItem(LIFTING_WORKOUTS_STORAGE_KEY);
     expect(raw).not.toBeNull();
-    expect(mockNavigation.navigate).toHaveBeenCalledWith("Root");
+    expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).not.toHaveBeenCalledWith("Root");
   });
 
   it("falls back cleanly at 2000ms when on-device LLM download stalls during generation", async () => {

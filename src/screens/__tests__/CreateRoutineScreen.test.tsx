@@ -148,7 +148,11 @@ describe("CreateRoutineScreen", () => {
     };
     await upsertRoutine(existing);
 
-    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const mockNav: any = {
+      goBack: jest.fn(),
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+    };
     const { getByTestId, getByText } = renderScreen({
       navigation: mockNav,
       route: { params: { routine: existing } },
@@ -173,14 +177,16 @@ describe("CreateRoutineScreen", () => {
     expect(afterSave[0].slots.map((s) => s.slotId)).toEqual(["slot_b"]);
 
     // Delete routine
+    mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-delete-routine"));
     await waitFor(() => expect(getByText("Delete")).toBeTruthy());
     fireEvent.press(getByText("Delete"));
 
     await waitFor(async () => {
       expect(await getRoutines()).toEqual([]);
-      expect(mockNav.navigate).toHaveBeenCalledWith("Root");
+      expect(mockNav.popToTop).toHaveBeenCalledTimes(1);
     });
+    expect(mockNav.navigate).not.toHaveBeenCalledWith("Root");
   });
 
   it("renders unified left-aligned ScreenHeader with arrow-back", () => {
@@ -340,7 +346,11 @@ describe("CreateRoutineScreen", () => {
       };
       await upsertRoutine(existing);
 
-      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const mockNav: any = {
+        goBack: jest.fn(),
+        navigate: jest.fn(),
+        popToTop: jest.fn(),
+      };
       const { getByTestId, getByText } = renderScreen({
         navigation: mockNav,
         route: { params: { routine: existing } },

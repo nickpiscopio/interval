@@ -297,7 +297,7 @@ export default function CreateRoutineScreen({
             });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             allowNextExit();
-            navigation.navigate("Root");
+            navigation.popToTop();
           },
         },
       ],
