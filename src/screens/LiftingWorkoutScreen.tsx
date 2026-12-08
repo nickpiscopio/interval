@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Modal,
-  Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -19,21 +16,20 @@ import { RootStackScreenProps } from "../types";
 import {
   BandColor,
   DeloadState,
-  LiftingSessionLog,
   LiftingWorkout,
   LoggedLiftingExercise,
   normalizeBandColors,
 } from "../model/LiftingWorkout";
-import { Badge } from "../model/Badge";
+import { Badge, UserStats } from "../model/Badge";
 import { getLocalizedBadge } from "../constants/badges";
 import {
   completeLiftingSession,
   upsertLiftingWorkout,
 } from "../services/liftingService";
 import {
+  getUserStats,
   recordDeloadRecovery,
   recordLiftingWorkoutCompletion,
-  recordShare,
 } from "../services/badgeService";
 import {
   DeloadPercent,
@@ -56,7 +52,6 @@ import {
   toCanonicalLbs,
   WeightUnit,
 } from "../utils/weightUnits";
-import { buildBadgeShareMessage } from "../utils/timerSharing";
 import {
   EditableLiftingSet,
   appendEditableSet,
@@ -70,7 +65,6 @@ import {
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
-import BadgeMedal from "../components/BadgeMedal";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
@@ -238,28 +232,6 @@ function formatCompactExerciseSummary(
   return setsLabel;
 }
 
-function formatClockTime(timestampMs: number): string {
-  return new Date(timestampMs).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function formatElapsedDuration(durationSeconds: number): string {
-  const safeSeconds = Math.max(1, Math.round(durationSeconds));
-  if (safeSeconds < 60) {
-    return t("lifting.durationSecondsShort", { seconds: safeSeconds });
-  }
-  if (safeSeconds < 3600) {
-    return t("lifting.durationMinutesShort", {
-      minutes: Math.round(safeSeconds / 60),
-    });
-  }
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.round((safeSeconds % 3600) / 60);
-  return t("lifting.durationHoursMinutesShort", { hours, minutes });
-}
-
 export default function LiftingWorkoutScreen({
   route,
   navigation,
@@ -289,13 +261,6 @@ export default function LiftingWorkoutScreen({
   const [expandedExerciseIds, setExpandedExerciseIds] = useState<
     Record<string, boolean>
   >(() => buildInitialExpandedMap(workout, workoutLayout));
-  const [completedSession, setCompletedSession] =
-    useState<LiftingSessionLog | null>(null);
-  const [unlockedBadges, setUnlockedBadges] = useState<Badge[]>([]);
-  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(null);
-  const [currentStreak, setCurrentStreak] = useState<number | undefined>(
-    undefined
-  );
   const [isSaving, setIsSaving] = useState(false);
   const [activeDeloadState, setActiveDeloadState] = useState<
     DeloadState | undefined
@@ -416,7 +381,7 @@ export default function LiftingWorkoutScreen({
   }
 
   function handleBackPress() {
-    if (completedSession || !hasUserEditedRef.current) {
+    if (!hasUserEditedRef.current) {
       navigation.goBack();
       return;
     }
@@ -586,6 +551,7 @@ export default function LiftingWorkoutScreen({
 
       let newlyUnlocked: Badge[] = [];
       let comebackUnlocked: Badge[] = [];
+      let latestStats: UserStats | undefined;
 
       if (loggedSetCount > 0) {
         const completionResult = await recordLiftingWorkoutCompletion({
@@ -595,7 +561,7 @@ export default function LiftingWorkoutScreen({
           routineSlotId,
         });
         newlyUnlocked = completionResult.newlyUnlocked;
-        setCurrentStreak(completionResult.stats.currentStreak);
+        latestStats = completionResult.stats;
 
         if (activeDeloadState) {
           const resolution = await resolveDeloadAfterSession(
@@ -609,11 +575,14 @@ export default function LiftingWorkoutScreen({
           if (resolution.recovered) {
             const recoveryResult = await recordDeloadRecovery();
             comebackUnlocked = recoveryResult.newlyUnlocked;
+            latestStats = recoveryResult.stats;
             setActiveDeloadState(undefined);
           } else if (resolution.updatedWorkout?.deloadState) {
             setActiveDeloadState(resolution.updatedWorkout.deloadState);
           }
         }
+      } else {
+        latestStats = await getUserStats();
       }
 
       const deferred = consumeDeferredBadgeUnlocks();
@@ -626,11 +595,6 @@ export default function LiftingWorkoutScreen({
       const mergedBadges = Array.from(mergedMap.values());
 
       setIsSessionActive(false);
-      setUnlockedBadges(mergedBadges);
-      if (mergedBadges.length > 0) {
-        setActiveModalBadge(mergedBadges[0]);
-      }
-      setCompletedSession(session);
 
       void logEvent("lifting_session_completed", {
         workout_id: workout.id,
@@ -643,267 +607,23 @@ export default function LiftingWorkoutScreen({
 
       onComplete?.(session);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      navigation.replace("Completion", {
+        mode: "lifting",
+        liftingSession: session,
+        liftingWorkout: workout,
+        unlockedBadges: mergedBadges,
+        userStats: latestStats,
+        routineId,
+        routineSlotId,
+      });
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function handleShareBadge(badge: Badge) {
-    try {
-      const message = buildBadgeShareMessage({
-        name: badge.name,
-        description: badge.description,
-        currentStreak,
-      });
-
-      const result = await Share.share({
-        message,
-        title: badge.name,
-      });
-
-      if (result.action === Share.sharedAction) {
-        void logEvent("badge_shared", {
-          badge_id: badge.id,
-          category: badge.category,
-        });
-        const { newlyUnlocked, stats } = await recordShare(
-          result.activityType,
-          {
-            suppressImmediateAlert: true,
-          }
-        );
-        setCurrentStreak(stats.currentStreak);
-        if (newlyUnlocked.length > 0) {
-          const localizedList = newlyUnlocked.map(getLocalizedBadge);
-          setUnlockedBadges((prev) => {
-            const seen = new Set(prev.map((b) => b.id));
-            const next = [...prev];
-            for (const item of localizedList) {
-              if (!seen.has(item.id)) {
-                seen.add(item.id);
-                next.push(item);
-              }
-            }
-            return next;
-          });
-          setActiveModalBadge(localizedList[0]);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }
-      }
-    } catch {
-      // Ignore share cancellation or platform errors
-    }
-  }
-
   function handleFinishPress() {
     void finalizeSession();
-  }
-
-  if (completedSession) {
-    const completedSetsCount = completedSession.exercises.reduce(
-      (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
-      0
-    );
-    const sessionStartedAt =
-      completedSession.startedAt ??
-      completedSession.completedAt - completedSession.durationSeconds * 1000;
-    const timeRangeSummary = t("lifting.sessionTimeSummary", {
-      start: formatClockTime(sessionStartedAt),
-      end: formatClockTime(completedSession.completedAt),
-      duration: formatElapsedDuration(completedSession.durationSeconds),
-    });
-
-    return (
-      <View style={styles.screen}>
-        <StatusBar style="dark" />
-        <ScrollView
-          contentContainerStyle={[
-            styles.completionScroll,
-            {
-              paddingTop: Math.max(insets.top, 24) + Spacing.lg,
-              paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xl,
-            },
-          ]}
-        >
-          <View style={styles.completionIconCircle}>
-            <Ionicons name="checkmark-sharp" size={40} color={Colors.white} />
-          </View>
-
-          <Text accessibilityRole="header" style={styles.completionTitle}>
-            {t("lifting.completedTitle")}
-          </Text>
-          <Text style={styles.completionSubtitle}>
-            {t("lifting.completedSubtitle")}
-          </Text>
-
-          <View style={styles.timeRangePill}>
-            <Ionicons
-              name="time-outline"
-              size={16}
-              color={Colors.textScale.secondary}
-            />
-            <Text
-              testID="lifting-completion-time-summary"
-              style={styles.timeRangeText}
-            >
-              {timeRangeSummary}
-            </Text>
-          </View>
-
-          <View style={styles.statsCard}>
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>
-                {formatWeight(completedSession.totalVolumeLbs, weightUnit, 0)}
-              </Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.totalVolumeLabel")}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>{completedSetsCount}</Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.completedSetsLabel")}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>
-                {completedSession.exercises.length}
-              </Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.exercisesLoggedLabel")}
-              </Text>
-            </View>
-          </View>
-
-          {unlockedBadges.length > 0 && (
-            <View style={styles.badgesCard} testID="lifting-unlocked-badges">
-              <Text style={styles.badgesHeading}>
-                {t("lifting.newlyUnlockedTitle")}
-              </Text>
-              <View style={styles.badgesList}>
-                {unlockedBadges.map((badge) => (
-                  <TouchableOpacity
-                    key={badge.id}
-                    testID={`lifting-unlocked-badge-${badge.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={badge.name}
-                    activeOpacity={0.8}
-                    style={styles.badgeItem}
-                    onPress={() => {
-                      void logEvent("completion_badge_inspected", {
-                        badge_id: badge.id,
-                        category: badge.category,
-                      });
-                      setActiveModalBadge(badge);
-                    }}
-                  >
-                    <BadgeMedal badge={badge} size={56} locked={false} />
-                    <View style={styles.badgeMeta}>
-                      <Text style={styles.badgeName}>{badge.name}</Text>
-                      <Text style={styles.badgeTagline}>{badge.tagline}</Text>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={Colors.textScale.muted}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          <PrimaryButton
-            testID="lifting-completion-done-btn"
-            title={t("lifting.doneButton")}
-            style={styles.completionDoneWrap}
-            onPress={() => navigation.goBack()}
-          />
-        </ScrollView>
-
-        {activeModalBadge && (
-          <Modal
-            visible={Boolean(activeModalBadge)}
-            transparent
-            animationType="fade"
-            statusBarTranslucent
-            onRequestClose={() => setActiveModalBadge(null)}
-          >
-            <Pressable
-              testID="lifting-badge-modal-overlay"
-              style={[
-                styles.modalOverlay,
-                {
-                  paddingTop: insets.top + Spacing.lg,
-                  paddingBottom: insets.bottom + Spacing.lg,
-                  paddingLeft: insets.left + Spacing.lg,
-                  paddingRight: insets.right + Spacing.lg,
-                },
-              ]}
-              onPress={() => setActiveModalBadge(null)}
-            >
-              <Pressable
-                testID="lifting-badge-modal-content"
-                style={styles.modalContent}
-                onPress={(e) => e.stopPropagation()}
-              >
-                <View style={styles.modalBadgeHeaderPill}>
-                  <Ionicons name="sparkles" size={14} color={Colors.primary} />
-                  <Text style={styles.modalBadgeHeaderText}>
-                    {t("completion.newAchievementUnlocked").toUpperCase()}
-                  </Text>
-                </View>
-
-                <View style={styles.modalMedalWrap}>
-                  <BadgeMedal
-                    badge={activeModalBadge}
-                    size={96}
-                    locked={false}
-                    testID={`lifting-modal-badge-medal-${activeModalBadge.id}`}
-                  />
-                </View>
-
-                <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                  {activeModalBadge.name}
-                </Text>
-                <Text style={styles.modalBadgeTagline}>
-                  {activeModalBadge.tagline}
-                </Text>
-                <Text
-                  testID="lifting-badge-modal-desc"
-                  style={styles.modalBadgeDesc}
-                >
-                  {activeModalBadge.description}
-                </Text>
-
-                <PrimaryButton
-                  testID="lifting-badge-modal-share-btn"
-                  title={t("completion.shareBadge")}
-                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
-                  onPress={() => {
-                    void handleShareBadge(activeModalBadge);
-                  }}
-                  style={styles.modalShareBtnWrap}
-                />
-
-                <TouchableOpacity
-                  testID="lifting-badge-modal-close-btn"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.ok")}
-                  style={styles.modalContinueBtn}
-                  activeOpacity={0.8}
-                  onPress={() => setActiveModalBadge(null)}
-                >
-                  <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
-                </TouchableOpacity>
-              </Pressable>
-            </Pressable>
-          </Modal>
-        )}
-      </View>
-    );
   }
 
   return (
@@ -1445,195 +1165,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  completionScroll: {
-    paddingHorizontal: Spacing.screen,
-    alignItems: "center",
-  },
-  completionIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.accentDark,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  completionTitle: {
-    fontSize: FontSize["2xl"],
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-    marginBottom: Spacing.xs,
-  },
-  completionSubtitle: {
-    fontSize: FontSize.sm,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-    marginBottom: Spacing.md,
-  },
-  timeRangePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  timeRangeText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.primary,
-  },
-  statsCard: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  statLabel: {
-    fontSize: FontSize.xs,
-    color: Colors.textScale.secondary,
-    marginTop: 2,
-    textAlign: "center",
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: Colors.borderDefault,
-  },
-  badgesCard: {
-    width: "100%",
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    ...SHADOWS.card,
-  },
-  badgesHeading: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginBottom: Spacing.md,
-  },
-  badgesList: {
-    gap: Spacing.md,
-  },
-  badgeItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  badgeMeta: {
-    flex: 1,
-  },
-  badgeName: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  badgeTagline: {
-    fontSize: FontSize.xs,
-    color: Colors.textScale.secondary,
-  },
-  completionDoneWrap: {
-    width: "100%",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: Colors.surface.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalContent: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    alignItems: "center",
-    ...SHADOWS.modal,
-  },
-  modalBadgeHeaderPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    backgroundColor: Colors.surface.tintActive,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: RADIUS.sm,
-    marginBottom: Spacing.md,
-  },
-  modalBadgeHeaderText: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    letterSpacing: 1,
-  },
-  modalMedalWrap: {
-    marginBottom: Spacing.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalBadgeName: {
-    fontSize: FontSize.xl,
-    lineHeight: FontSize.lineHeight.xl,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-  },
-  modalBadgeTagline: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  modalBadgeDesc: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalShareBtnWrap: {
-    width: "100%",
-    marginBottom: Spacing.sm,
-  },
-  modalContinueBtn: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.min,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.neutralAction.surface,
-  },
-  modalContinueText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
   },
 });

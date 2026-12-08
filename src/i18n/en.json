@@ -246,6 +246,7 @@
     "shareBadge": "Share Badge",
     "shareWorkoutTitle": "Share Workout: %{name}",
     "shareMessage": "I just smashed my workout using Interval! ⚡️\n\nTimer: \"%{name}\" (%{roundsLabel}, %{duration} duration)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the timer:\n%{deepLink}",
+    "shareLiftingMessage": "I just crushed my strength workout using Interval! ⚡️\n\nWorkout: \"%{name}\" (%{setLabel}, %{volume} total volume)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the workout:\n%{deepLink}",
     "shareStreakText": "\nStreak: 🔥 %{streak}-Day Streak",
     "shareBadgeStreakSuffix": " (🔥 %{streak}-Day Streak!)",
     "shareBadgeText": "\nUnlocked: 🏆 %{badges}",

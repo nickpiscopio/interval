@@ -246,6 +246,7 @@
     "shareBadge": "Partager le Trophée",
     "shareWorkoutTitle": "Partager l'Entraînement : %{name}",
     "shareMessage": "Je viens de terminer mon entraînement sur Interval ! ⚡️\n\nMinuteur : \"%{name}\" (%{roundsLabel}, %{duration} de durée)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
+    "shareLiftingMessage": "Je viens de terminer ma séance de musculation sur Interval ! ⚡️\n\nEntraînement : \"%{name}\" (%{setLabel}, %{volume} de volume total)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
     "shareStreakText": "\nSérie : 🔥 Série de %{streak} Jours",
     "shareBadgeStreakSuffix": " (🔥 Série de %{streak} Jours !)",
     "shareBadgeText": "\nDébloqué : 🏆 %{badges}",
