@@ -1,7 +1,7 @@
 import React from "react";
 import { Keyboard, Modal, Platform, StyleSheet } from "react-native";
 import { act, render, fireEvent } from "@testing-library/react-native";
-import { RADIUS } from "../../constants/Spacing";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { BodyWeightModal } from "../BodyWeightModal";
 
 describe("BodyWeightModal", () => {
@@ -108,6 +108,24 @@ describe("BodyWeightModal", () => {
     });
     fireEvent.press(futureDay);
     expect(baseProps.onChangeDate).not.toHaveBeenCalled();
+
+    // Verify calendar nav buttons meet 44px icon touch target and day cells avoid fixed height
+    const prevBtnStyle = StyleSheet.flatten(
+      getByTestId("calendar-prev-month").props.style
+    );
+    const nextBtnStyle = StyleSheet.flatten(
+      getByTestId("calendar-next-month").props.style
+    );
+    expect(prevBtnStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(prevBtnStyle.height).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(nextBtnStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(nextBtnStyle.height).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    const dayCellStyle = StyleSheet.flatten(
+      getByTestId("calendar-day-2026-06-15").props.style
+    );
+    expect(dayCellStyle.height).toBeUndefined();
+    expect(dayCellStyle.minHeight).toBeGreaterThanOrEqual(36);
 
     // Navigate backward to May 2026
     fireEvent.press(getByTestId("calendar-prev-month"));

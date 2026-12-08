@@ -4,6 +4,7 @@ import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import * as Reanimated from "react-native-reanimated";
 import LiftingWorkoutScreen from "../LiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -976,6 +977,85 @@ describe("LiftingWorkoutScreen", () => {
     ).toEqual([{ rotate: "0deg" }]);
     expect(queryByTestId("session-exercise-body-0")).toBeNull();
     expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+  });
+
+  it("drives accordion collapse with a single withTiming animation and unmounts body cleanly once finished", () => {
+    const workout = makeSampleWorkout();
+    const pendingCallbacks: Array<(finished?: boolean) => void> = [];
+    const withTimingSpy = jest
+      .spyOn(Reanimated, "withTiming")
+      .mockImplementation((toValue, _config, callback) => {
+        if (callback) {
+          pendingCallbacks.push(callback);
+        }
+        return toValue;
+      });
+
+    try {
+      const { getByTestId, queryByTestId } = renderScreen(workout);
+
+      // Expand exercise 0
+      fireEvent.press(getByTestId("session-exercise-row-0"));
+      expect(getByTestId("session-exercise-body-0")).toBeTruthy();
+      withTimingSpy.mockClear();
+      pendingCallbacks.length = 0;
+
+      // Collapse exercise 0: only one withTiming(0) call should fire with a completion callback
+      fireEvent.press(getByTestId("session-exercise-row-0"));
+      expect(withTimingSpy).toHaveBeenCalledTimes(1);
+      expect(withTimingSpy.mock.calls[0][0]).toBe(0);
+      expect(pendingCallbacks).toHaveLength(1);
+      // Body remains mounted while collapse animation is in flight
+      expect(getByTestId("session-exercise-body-0")).toBeTruthy();
+
+      // Complete the animation -> body unmounts cleanly
+      act(() => {
+        pendingCallbacks[0](true);
+      });
+      expect(queryByTestId("session-exercise-body-0")).toBeNull();
+    } finally {
+      withTimingSpy.mockRestore();
+    }
+  });
+
+  it("renders dynamic top and bottom ScrollShadows on the active lifting session ScrollView", () => {
+    const workout = makeMultiSummaryWorkout();
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    expect(queryByTestId("lifting-session-header-shadow")).toBeNull();
+    expect(queryByTestId("lifting-session-footer-shadow")).toBeNull();
+
+    const scrollView = getByTestId("lifting-session-scroll-view");
+
+    // Layout viewport 400px with 900px content -> bottom shadow visible, top hidden
+    fireEvent(scrollView, "layout", {
+      nativeEvent: { layout: { width: 390, height: 400 } },
+    });
+    fireEvent(scrollView, "contentSizeChange", 390, 900);
+    expect(queryByTestId("lifting-session-header-shadow")).toBeNull();
+    expect(getByTestId("lifting-session-footer-shadow")).toBeTruthy();
+
+    // Scrolled mid-way -> both shadows visible
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 390, height: 900 },
+        layoutMeasurement: { width: 390, height: 400 },
+      },
+    });
+    expect(getByTestId("lifting-session-header-shadow")).toBeTruthy();
+    expect(getByTestId("lifting-session-footer-shadow")).toBeTruthy();
+
+    // Scrolled to bottom -> top shadow visible, bottom hidden
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 500 },
+        contentSize: { width: 390, height: 900 },
+        layoutMeasurement: { width: 390, height: 400 },
+      },
+    });
+    expect(getByTestId("lifting-session-header-shadow")).toBeTruthy();
+    expect(queryByTestId("lifting-session-footer-shadow")).toBeNull();
   });
 
   it("passes accurate startedAt and completedAt timestamps to recordLiftingWorkoutCompletion on finish", async () => {

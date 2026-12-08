@@ -822,6 +822,27 @@ describe("CreateLiftingWorkoutScreen", () => {
       const editEvt = editView.emitBeforeRemove({ type: "POP" });
       expect(editEvt.preventDefault).not.toHaveBeenCalled();
       expect(editView.queryByText("Unsaved Changes")).toBeNull();
+      editView.unmount();
+
+      // Existing workout containing an exercise with 0 sets should also be clean
+      const emptySetsWorkout: LiftingWorkout = {
+        id: "lift_empty_sets",
+        name: "Empty Set Day",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_empty_sets",
+            name: "Plank",
+            usedBand: false,
+            sets: [],
+          },
+        ],
+      };
+      const emptySetView = renderScreen(emptySetsWorkout);
+      const emptySetEvt = emptySetView.emitBeforeRemove({ type: "GO_BACK" });
+      expect(emptySetEvt.preventDefault).not.toHaveBeenCalled();
+      expect(emptySetView.queryByText("Unsaved Changes")).toBeNull();
     });
 
     it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {

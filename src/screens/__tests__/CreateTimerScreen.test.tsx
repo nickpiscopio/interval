@@ -1632,4 +1632,48 @@ describe("CreateTimerScreen", () => {
       expect(mockNavigation.popToTop).not.toHaveBeenCalled();
     });
   });
+
+  describe("scroll shadows", () => {
+    it("renders dynamic top and bottom ScrollShadows driven by ReorderableList scroll state", () => {
+      const { getByTestId, queryByTestId } = renderCreateTimerScreen();
+
+      expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
+      expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+
+      const list = getByTestId("interval-list");
+
+      // At top with overflow below -> bottom shadow visible, top shadow hidden
+      act(() => {
+        list.props.onScrollStateChange({
+          offsetY: 0,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
+      });
+      expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
+      expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
+
+      // Scrolled mid-way -> both shadows visible
+      act(() => {
+        list.props.onScrollStateChange({
+          offsetY: 120,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
+      });
+      expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
+      expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
+
+      // Scrolled to bottom -> top shadow visible, bottom shadow hidden
+      act(() => {
+        list.props.onScrollStateChange({
+          offsetY: 500,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
+      });
+      expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
+      expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+    });
+  });
 });
