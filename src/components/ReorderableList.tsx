@@ -229,7 +229,6 @@ interface ReorderableRowProps<T> {
   index: number;
   orderSignature: string;
   isActive: boolean;
-  isDragging: boolean;
   renderItem: (params: ReorderableListRenderItemParams<T>) => React.ReactNode;
   onStartDrag: (index: number) => void;
   activeKeySV: SharedValue<string>;
@@ -250,7 +249,6 @@ function ReorderableRowInner<T>({
   index,
   orderSignature,
   isActive,
-  isDragging,
   renderItem,
   onStartDrag,
   activeKeySV,
@@ -322,7 +320,7 @@ function ReorderableRowInner<T>({
     <Animated.View
       testID={`reorderable-item-${index}`}
       onLayout={handleLayout}
-      style={[styles.row, isDragging ? animatedStyle : styles.idleRow]}
+      style={[styles.row, animatedStyle]}
     >
       {renderItem({ item, index, getIndex, drag, isActive })}
     </Animated.View>
@@ -472,10 +470,10 @@ function ReorderableListInner<T>(
 
   const prevOrderSignatureRef = useRef(orderSignature);
 
-  // Because `isDragging` flips to `false` synchronously on the commit render
-  // when `orderSignature` changes, every ReorderableRow atomically commits
-  // `styles.idleRow` (zeroed transforms) alongside the new child layout in
-  // Fabric. Resetting shared values in useLayoutEffect immediately readies
+  // Because `dragOrderSignatureSV.value !== orderSignature` on the commit render
+  // when `orderSignature` changes, every ReorderableRow's continuously attached
+  // `animatedStyle` immediately evaluates to zeroed transforms alongside the new
+  // child layout. Resetting shared values in useLayoutEffect immediately readies
   // the list for the next drag without risking a 1-frame double-offset jump.
   useLayoutEffect(() => {
     const orderChanged = prevOrderSignatureRef.current !== orderSignature;
@@ -809,6 +807,7 @@ function ReorderableListInner<T>(
         <ScrollView
           ref={scrollViewRef}
           testID={testID}
+          style={styles.scrollView}
           contentContainerStyle={contentContainerStyle}
           onLayout={handleScrollViewLayout}
           onScroll={handleScroll}
@@ -832,7 +831,6 @@ function ReorderableListInner<T>(
                   index={index}
                   orderSignature={orderSignature}
                   isActive={isActive}
-                  isDragging={isDragging}
                   renderItem={renderItem}
                   onStartDrag={startDrag}
                   activeKeySV={activeKeySV}
@@ -860,6 +858,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollView: {
+    flex: 1,
+  },
   listBody: {
     position: "relative",
   },
@@ -867,12 +868,6 @@ const styles = StyleSheet.create({
     shadowColor: SHADOWS.floating.shadowColor,
     shadowOffset: SHADOWS.floating.shadowOffset,
     shadowRadius: SHADOWS.floating.shadowRadius,
-  },
-  idleRow: {
-    transform: [{ translateY: 0 }, { scale: 1 }],
-    zIndex: 0,
-    elevation: 0,
-    shadowOpacity: 0,
   },
 });
 
