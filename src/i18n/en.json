@@ -42,6 +42,10 @@
     "generateAi": "Generate with AI",
     "shareTimerTitle": "Share Timer: %{name}",
     "shareMessage": "🔥 Try my custom HIIT workout \"%{name}\" on Interval!\n\nWorkout details: %{roundsLabel}, %{duration} total time.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the timer:\n%{deepLink}",
+    "shareLiftingTitle": "Share Workout: %{name}",
+    "shareLiftingMessage": "🏋️ Try my weight lifting workout \"%{name}\" on Interval!\n\nWorkout details: %{exerciseLabel}, %{setLabel}.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the workout:\n%{deepLink}",
+    "shareRoutineTitle": "Share Routine: %{name}",
+    "shareRoutineMessage": "📅 Try my workout routine \"%{name}\" on Interval!\n\nRoutine details: %{workoutCountLabel}.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the routine:\n%{deepLink}",
     "routinesTab": "Routines",
     "workoutsTab": "Workouts",
     "analyticsTab": "Analytics",
@@ -2006,7 +2010,7 @@
     "hype_machine": {
       "name": "Hype Machine",
       "tagline": "Contagious energy!",
-      "description": "Shared 5 workouts, badges, or timers with friends."
+      "description": "Shared 5 workouts, Timers, Routines, or badges with friends."
     },
     "sweat_influencer": {
       "name": "Sweat Influencer",
@@ -2227,6 +2231,8 @@
   },
   "lifting": {
     "createTitle": "Create Lifting Workout",
+    "importTitle": "Import Lifting Workout",
+    "importBanner": "Review & Import Shared Workout",
     "editTitle": "Edit Lifting Workout",
     "workoutNameLabel": "Workout Name",
     "workoutNamePlaceholder": "Upper Body Push",
@@ -2373,6 +2379,8 @@
   },
   "routines": {
     "createTitle": "Create Routine",
+    "importTitle": "Import Routine",
+    "importBanner": "Review & Import Shared Routine",
     "editTitle": "Edit Routine",
     "nameLabel": "Routine Name",
     "namePlaceholder": "e.g. Push / Pull / Legs",

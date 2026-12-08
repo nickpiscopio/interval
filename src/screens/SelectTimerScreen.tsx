@@ -51,7 +51,11 @@ import {
   resolveSaveAsNewName,
 } from "../utils/workoutCopyHelpers";
 import { DEFAULT_AI_TIMERS } from "../constants/defaultTimers";
-import { buildPreWorkoutShareMessage } from "../utils/timerSharing";
+import {
+  buildLiftingWorkoutShareMessage,
+  buildPreWorkoutShareMessage,
+  buildRoutineShareMessage,
+} from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -156,10 +160,11 @@ export default function SelectTimerScreen({
     selectedRoutineIds.length === 1
       ? routines.find((item) => item.id === selectedRoutineIds[0])
       : undefined;
-  const canDuplicateSelected =
+  const canShareSelected =
     !isReorderMode &&
     ((isSelectionActive && Boolean(selectedSingleWorkout)) ||
       (isRoutineSelectionActive && Boolean(selectedSingleRoutine)));
+  const canDuplicateSelected = canShareSelected;
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const hasLoadedRef = React.useRef(false);
@@ -373,6 +378,46 @@ export default function SelectTimerScreen({
     }
   }
 
+  async function handleShareLiftingWorkout(workout: LiftingWorkout) {
+    try {
+      const message = buildLiftingWorkoutShareMessage(workout);
+      const result = await Share.share({
+        title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
+        message,
+      });
+
+      if (result.action === Share.sharedAction) {
+        await recordShare(result.activityType);
+        void logEvent("lifting_workout_shared", {
+          method: "link",
+          exercise_count: workout.exercises.length,
+        });
+      }
+    } catch (e) {
+      console.warn("Failed to share lifting workout:", e);
+    }
+  }
+
+  async function handleShareRoutine(routine: Routine) {
+    try {
+      const message = buildRoutineShareMessage(routine, timers, liftingWorkouts);
+      const result = await Share.share({
+        title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
+        message,
+      });
+
+      if (result.action === Share.sharedAction) {
+        await recordShare(result.activityType);
+        void logEvent("routine_shared", {
+          method: "link",
+          slot_count: routine.slots.length,
+        });
+      }
+    } catch (e) {
+      console.warn("Failed to share routine:", e);
+    }
+  }
+
   function handleStartQuickRoutine(exercise: Exercise) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const quickTimer: Timer = {
@@ -468,8 +513,14 @@ export default function SelectTimerScreen({
   }
 
   function handleShareSelected() {
+    if (isRoutineSelectionActive && selectedSingleRoutine) {
+      void handleShareRoutine(selectedSingleRoutine);
+      return;
+    }
     if (selectedSingleTimer) {
-      handleShareTimer(selectedSingleTimer);
+      void handleShareTimer(selectedSingleTimer);
+    } else if (selectedSingleWorkout?.kind === "lifting") {
+      void handleShareLiftingWorkout(selectedSingleWorkout.workout);
     }
   }
 
@@ -1118,7 +1169,7 @@ export default function SelectTimerScreen({
             </Text>
 
             <View style={styles.selectionActionsRow}>
-              {isSelectionActive && Boolean(selectedSingleTimer) && (
+              {canShareSelected && (
                 <TouchableOpacity
                   testID="btn-header-share"
                   accessibilityRole="button"

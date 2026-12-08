@@ -1,8 +1,29 @@
 import { PLAY_STORE_LINK } from "../constants/storeLinks";
 import { t } from "../i18n";
 import { normalizeInterval } from "../model/Interval";
+import {
+  BandColor,
+  LiftingExercise,
+  LiftingSet,
+  LiftingWorkout,
+  SetResistanceType,
+  generateLiftingId,
+  isValidBandColor,
+  isValidResistanceType,
+  normalizeBandColors,
+} from "../model/LiftingWorkout";
+import {
+  Routine,
+  RoutineWorkoutType,
+  generateSlotId,
+} from "../model/Routine";
 import { Timer } from "../model/Timer";
-import { decodeBase64, encodeBase64 } from "./base64";
+import {
+  decodeBase64,
+  decodeBase64Url,
+  encodeBase64,
+  encodeBase64Url,
+} from "./base64";
 
 export interface SharedIntervalPayload {
   name: string;
@@ -273,5 +294,507 @@ export function buildBadgeShareMessage({
 export function buildAppShareMessage(): string {
   return t("awards.shareAppMessage", {
     playStoreLink: PLAY_STORE_LINK,
+  });
+}
+
+// --- Weight Lifting Workout Sharing ---
+
+export interface SharedLiftingSetPayload {
+  reps: number;
+  weightLbs: number;
+  resistanceType?: SetResistanceType;
+  bandColor?: BandColor;
+  bandColors?: BandColor[];
+}
+
+export interface SharedLiftingExercisePayload {
+  name: string;
+  exerciseId?: string;
+  notes?: string;
+  sets: SharedLiftingSetPayload[];
+}
+
+export interface SharedLiftingWorkoutPayload {
+  v: 1;
+  name: string;
+  isAiGenerated?: boolean;
+  exercises: SharedLiftingExercisePayload[];
+}
+
+const SHARED_LIFTING_DEEP_LINK_BASE = "interval://import?lifting=";
+const SHARED_ROUTINE_DEEP_LINK_BASE = "interval://import?routine=";
+
+function extractQueryParam(rawQuery: string, targetKey: string): string | undefined {
+  if (!rawQuery || typeof rawQuery !== "string") {
+    return undefined;
+  }
+  const withoutHash = rawQuery.split("#")[0];
+  const params = withoutHash.split("&");
+  for (const param of params) {
+    const eqIndex = param.indexOf("=");
+    if (eqIndex === -1) continue;
+    const key = param.slice(0, eqIndex);
+    const value = param.slice(eqIndex + 1);
+    if (key === targetKey) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function decodeBase64UrlJson(encodedData: string): unknown {
+  if (!encodedData || typeof encodedData !== "string") {
+    return undefined;
+  }
+  let urlDecoded = encodedData;
+  try {
+    urlDecoded = decodeURIComponent(encodedData);
+  } catch {
+    urlDecoded = encodedData;
+  }
+  const jsonStr = decodeBase64Url(urlDecoded);
+  return JSON.parse(jsonStr);
+}
+
+export function serializeLiftingWorkoutForShare(
+  workout: LiftingWorkout
+): SharedLiftingWorkoutPayload {
+  const payload: SharedLiftingWorkoutPayload = {
+    v: 1,
+    name: workout.name,
+    exercises: workout.exercises.map((exercise) => {
+      const serializedEx: SharedLiftingExercisePayload = {
+        name: exercise.name,
+        sets: exercise.sets.map((set) => {
+          const isBand = set.resistanceType === "band";
+          const serializedSet: SharedLiftingSetPayload = {
+            reps: Number.isFinite(set.reps) ? set.reps : 0,
+            weightLbs: isBand ? 0 : Number.isFinite(set.weightLbs) ? set.weightLbs : 0,
+            resistanceType: isBand ? "band" : "weight",
+          };
+          if (isBand) {
+            const colors = normalizeBandColors(set.bandColors, set.bandColor);
+            serializedSet.bandColor = colors[0];
+            serializedSet.bandColors = colors;
+          }
+          return serializedSet;
+        }),
+      };
+      if (exercise.exerciseId !== undefined) {
+        serializedEx.exerciseId = exercise.exerciseId;
+      }
+      if (exercise.notes !== undefined && exercise.notes.trim().length > 0) {
+        serializedEx.notes = exercise.notes;
+      }
+      return serializedEx;
+    }),
+  };
+
+  if (workout.isAiGenerated !== undefined) {
+    payload.isAiGenerated = workout.isAiGenerated;
+  }
+
+  return payload;
+}
+
+function hydrateSharedLiftingPayload(
+  parsed: unknown
+): LiftingWorkout | undefined {
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    !Array.isArray((parsed as Record<string, unknown>).exercises)
+  ) {
+    return undefined;
+  }
+
+  const record = parsed as Record<string, unknown>;
+  const rawExercises = record.exercises as Array<Record<string, unknown>>;
+
+  const exercises: LiftingExercise[] = rawExercises
+    .filter((ex) => ex && typeof ex === "object")
+    .map((ex, exIndex) => {
+      const rawSets = Array.isArray(ex.sets)
+        ? (ex.sets as Array<Record<string, unknown>>)
+        : [];
+      const sets: LiftingSet[] = rawSets
+        .filter((s) => s && typeof s === "object")
+        .map((s) => {
+          const reps =
+            typeof s.reps === "number" && Number.isFinite(s.reps) && s.reps >= 0
+              ? s.reps
+              : 0;
+          const weightLbs =
+            typeof s.weightLbs === "number" &&
+            Number.isFinite(s.weightLbs) &&
+            s.weightLbs >= 0
+              ? s.weightLbs
+              : 0;
+          const resistanceType: SetResistanceType = isValidResistanceType(
+            s.resistanceType
+          )
+            ? s.resistanceType
+            : "weight";
+
+          if (resistanceType === "band") {
+            const colors = normalizeBandColors(
+              s.bandColors,
+              isValidBandColor(s.bandColor) ? s.bandColor : undefined
+            );
+            return {
+              id: generateLiftingId("lset"),
+              reps,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: colors[0],
+              bandColors: colors,
+            };
+          }
+
+          return {
+            id: generateLiftingId("lset"),
+            reps,
+            weightLbs,
+            resistanceType: "weight",
+          };
+        });
+
+      const firstBandSet = sets.find((s) => s.resistanceType === "band");
+      return {
+        id: generateLiftingId("lex"),
+        exerciseId:
+          typeof ex.exerciseId === "string" ? ex.exerciseId : undefined,
+        name:
+          typeof ex.name === "string" && ex.name.trim().length > 0
+            ? ex.name
+            : `Exercise ${exIndex + 1}`,
+        notes: typeof ex.notes === "string" ? ex.notes : undefined,
+        usedBand: Boolean(firstBandSet),
+        bandColor: firstBandSet?.bandColor,
+        sets,
+      };
+    });
+
+  return {
+    id: generateLiftingId("shared_lift"),
+    name: typeof record.name === "string" ? record.name : "",
+    createdAt: 0,
+    updatedAt: 0,
+    isAiGenerated:
+      typeof record.isAiGenerated === "boolean"
+        ? record.isAiGenerated
+        : undefined,
+    exercises,
+  };
+}
+
+export function buildLiftingWorkoutShareDeepLink(
+  workout: LiftingWorkout
+): string {
+  const payload = serializeLiftingWorkoutForShare(workout);
+  const encoded = encodeBase64Url(JSON.stringify(payload));
+  return `${SHARED_LIFTING_DEEP_LINK_BASE}${encoded}`;
+}
+
+export function decodeSharedLiftingWorkout(
+  encodedData: string
+): LiftingWorkout | undefined {
+  try {
+    const parsed = decodeBase64UrlJson(encodedData);
+    return hydrateSharedLiftingPayload(parsed);
+  } catch {
+    return undefined;
+  }
+}
+
+export function extractSharedLiftingParam(rawQuery: string): string | undefined {
+  return extractQueryParam(rawQuery, "lifting");
+}
+
+export function parseSharedLiftingWorkoutDeepLink(
+  url: string
+): LiftingWorkout | undefined {
+  if (!url || typeof url !== "string") {
+    return undefined;
+  }
+  const queryIndex = url.indexOf("?");
+  if (queryIndex === -1) {
+    return undefined;
+  }
+  const rawParam = extractSharedLiftingParam(url.slice(queryIndex + 1));
+  return rawParam !== undefined ? decodeSharedLiftingWorkout(rawParam) : undefined;
+}
+
+export function buildLiftingWorkoutShareMessage(
+  workout: LiftingWorkout
+): string {
+  const deepLink = buildLiftingWorkoutShareDeepLink(workout);
+  const exerciseCount = workout.exercises.length;
+  const totalSets = workout.exercises.reduce(
+    (sum, ex) => sum + ex.sets.length,
+    0
+  );
+  const exerciseLabel =
+    exerciseCount === 1
+      ? t("selectTimer.exerciseCountSingular")
+      : t("selectTimer.exerciseCount", { count: exerciseCount });
+  const setLabel =
+    totalSets === 1
+      ? t("selectTimer.setCountSingular")
+      : t("selectTimer.setCount", { count: totalSets });
+
+  return t("selectTimer.shareLiftingMessage", {
+    name: workout.name,
+    exerciseLabel,
+    setLabel,
+    playStoreLink: PLAY_STORE_LINK,
+    deepLink,
+  });
+}
+
+// --- Self-Contained Routine Sharing ---
+
+export interface SharedRoutineSlotPayload {
+  workoutType: RoutineWorkoutType;
+  refIndex: number;
+}
+
+export interface SharedRoutinePayload {
+  v: 1;
+  name: string;
+  slots: SharedRoutineSlotPayload[];
+  timers: SharedTimerPayload[];
+  lifting: SharedLiftingWorkoutPayload[];
+}
+
+export interface DecodedSharedRoutineSlot {
+  slotId: string;
+  workoutType: RoutineWorkoutType;
+  refIndex: number;
+}
+
+export interface DecodedSharedRoutine {
+  name: string;
+  slots: DecodedSharedRoutineSlot[];
+  bundledTimers: Timer[];
+  bundledLiftingWorkouts: LiftingWorkout[];
+}
+
+export function serializeRoutineForShare(
+  routine: Routine,
+  timers: Timer[],
+  liftingWorkouts: LiftingWorkout[]
+): SharedRoutinePayload {
+  const timerMap = new Map(timers.map((item) => [item.id, item]));
+  const liftingMap = new Map(liftingWorkouts.map((item) => [item.id, item]));
+
+  const timerRefIndex = new Map<string, number>();
+  const liftingRefIndex = new Map<string, number>();
+
+  const bundledTimers: SharedTimerPayload[] = [];
+  const bundledLifting: SharedLiftingWorkoutPayload[] = [];
+  const slots: SharedRoutineSlotPayload[] = [];
+
+  for (const slot of routine.slots) {
+    if (slot.workoutType === "timer") {
+      const timer = timerMap.get(slot.workoutId);
+      if (!timer) continue;
+      let refIndex = timerRefIndex.get(timer.id);
+      if (refIndex === undefined) {
+        refIndex = bundledTimers.length;
+        bundledTimers.push(serializeTimerForShare(timer));
+        timerRefIndex.set(timer.id, refIndex);
+      }
+      slots.push({ workoutType: "timer", refIndex });
+    } else {
+      const lifting = liftingMap.get(slot.workoutId);
+      if (!lifting) continue;
+      let refIndex = liftingRefIndex.get(lifting.id);
+      if (refIndex === undefined) {
+        refIndex = bundledLifting.length;
+        bundledLifting.push(serializeLiftingWorkoutForShare(lifting));
+        liftingRefIndex.set(lifting.id, refIndex);
+      }
+      slots.push({ workoutType: "lifting", refIndex });
+    }
+  }
+
+  return {
+    v: 1,
+    name: routine.name,
+    slots,
+    timers: bundledTimers,
+    lifting: bundledLifting,
+  };
+}
+
+function hydrateSharedTimerPayload(parsed: unknown): Timer | undefined {
+  if (
+    !parsed ||
+    typeof parsed !== "object" ||
+    !Array.isArray((parsed as Record<string, unknown>).intervals) ||
+    typeof (parsed as Record<string, unknown>).rounds !== "number"
+  ) {
+    return undefined;
+  }
+  const record = parsed as Record<string, unknown>;
+  const rawIntervals = record.intervals as Array<Record<string, unknown>>;
+  const normalizedIntervals = rawIntervals.map((interval, index) =>
+    normalizeInterval(
+      {
+        id: typeof interval?.id === "string" ? interval.id : undefined,
+        name:
+          typeof interval?.name === "string"
+            ? interval.name
+            : `Interval ${index + 1}`,
+        duration: Number(interval?.duration) || 0,
+        color: typeof interval?.color === "string" ? interval.color : "",
+        sound: typeof interval?.sound === "string" ? interval.sound : undefined,
+        exerciseId:
+          typeof interval?.exerciseId === "string"
+            ? interval.exerciseId
+            : undefined,
+      },
+      index
+    )
+  );
+
+  return {
+    id: `ai_shared_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    name: typeof record.name === "string" ? record.name : "",
+    rounds: record.rounds as number,
+    intervals: normalizedIntervals,
+    createdAt: 0,
+    isAiGenerated:
+      typeof record.isAiGenerated === "boolean"
+        ? record.isAiGenerated
+        : undefined,
+  };
+}
+
+export function buildRoutineShareDeepLink(
+  routine: Routine,
+  timers: Timer[],
+  liftingWorkouts: LiftingWorkout[]
+): string {
+  const payload = serializeRoutineForShare(routine, timers, liftingWorkouts);
+  const encoded = encodeBase64Url(JSON.stringify(payload));
+  return `${SHARED_ROUTINE_DEEP_LINK_BASE}${encoded}`;
+}
+
+export function decodeSharedRoutine(
+  encodedData: string
+): DecodedSharedRoutine | undefined {
+  try {
+    const parsed = decodeBase64UrlJson(encodedData);
+    if (!parsed || typeof parsed !== "object") {
+      return undefined;
+    }
+    const record = parsed as Record<string, unknown>;
+    if (
+      typeof record.name !== "string" ||
+      !Array.isArray(record.slots) ||
+      !Array.isArray(record.timers) ||
+      !Array.isArray(record.lifting)
+    ) {
+      return undefined;
+    }
+
+    const bundledTimers: Timer[] = [];
+    for (const rawTimer of record.timers) {
+      const hydrated = hydrateSharedTimerPayload(rawTimer);
+      if (!hydrated) {
+        return undefined;
+      }
+      bundledTimers.push(hydrated);
+    }
+
+    const bundledLiftingWorkouts: LiftingWorkout[] = [];
+    for (const rawLifting of record.lifting) {
+      const hydrated = hydrateSharedLiftingPayload(rawLifting);
+      if (!hydrated) {
+        return undefined;
+      }
+      bundledLiftingWorkouts.push(hydrated);
+    }
+
+    const slots: DecodedSharedRoutineSlot[] = [];
+    for (const rawSlot of record.slots as Array<Record<string, unknown>>) {
+      if (!rawSlot || typeof rawSlot !== "object") continue;
+      const workoutType = rawSlot.workoutType;
+      const refIndex = rawSlot.refIndex;
+      if (
+        (workoutType !== "timer" && workoutType !== "lifting") ||
+        typeof refIndex !== "number" ||
+        !Number.isInteger(refIndex) ||
+        refIndex < 0
+      ) {
+        continue;
+      }
+      if (workoutType === "timer" && refIndex >= bundledTimers.length) {
+        continue;
+      }
+      if (
+        workoutType === "lifting" &&
+        refIndex >= bundledLiftingWorkouts.length
+      ) {
+        continue;
+      }
+      slots.push({
+        slotId: generateSlotId(),
+        workoutType,
+        refIndex,
+      });
+    }
+
+    return {
+      name: record.name,
+      slots,
+      bundledTimers,
+      bundledLiftingWorkouts,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function extractSharedRoutineParam(rawQuery: string): string | undefined {
+  return extractQueryParam(rawQuery, "routine");
+}
+
+export function parseSharedRoutineDeepLink(
+  url: string
+): DecodedSharedRoutine | undefined {
+  if (!url || typeof url !== "string") {
+    return undefined;
+  }
+  const queryIndex = url.indexOf("?");
+  if (queryIndex === -1) {
+    return undefined;
+  }
+  const rawParam = extractSharedRoutineParam(url.slice(queryIndex + 1));
+  return rawParam !== undefined ? decodeSharedRoutine(rawParam) : undefined;
+}
+
+export function buildRoutineShareMessage(
+  routine: Routine,
+  timers: Timer[],
+  liftingWorkouts: LiftingWorkout[]
+): string {
+  const payload = serializeRoutineForShare(routine, timers, liftingWorkouts);
+  const deepLink = `${SHARED_ROUTINE_DEEP_LINK_BASE}${encodeBase64Url(
+    JSON.stringify(payload)
+  )}`;
+  const slotCount = payload.slots.length;
+  const workoutCountLabel =
+    slotCount === 1
+      ? t("routines.workoutCountSingular")
+      : t("routines.workoutCount", { count: slotCount });
+
+  return t("selectTimer.shareRoutineMessage", {
+    name: routine.name,
+    workoutCountLabel,
+    playStoreLink: PLAY_STORE_LINK,
+    deepLink,
   });
 }

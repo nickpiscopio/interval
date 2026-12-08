@@ -15,12 +15,13 @@ import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 import * as SetResistanceRowModule from "../../components/SetResistanceRow";
 
-function renderScreen(workout?: LiftingWorkout) {
+function renderScreen(workout?: LiftingWorkout, isImportPreview?: boolean) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
     popToTop: jest.fn(),
+    canGoBack: jest.fn(() => true),
     dispatch: jest.fn(),
     addListener: jest.fn((event: string, cb: (e: any) => void) => {
       if (event === "beforeRemove") {
@@ -55,7 +56,9 @@ function renderScreen(workout?: LiftingWorkout) {
               {
                 key: "CreateLiftingWorkout",
                 name: "CreateLiftingWorkout",
-                params: workout ? { workout } : undefined,
+                params: workout
+                  ? { workout, isImportPreview }
+                  : undefined,
               } as any
             }
           />
@@ -954,6 +957,71 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(mockNavigation.dispatch).not.toHaveBeenCalled();
       expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("shared Weight Lifting Workout import preview", () => {
+    it("renders import preview banner and saves as a brand new workout without overwriting existing workouts", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_existing_1",
+        name: "Shared Push Day",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_existing",
+            name: "Incline Press",
+            sets: [{ id: "s_ex", reps: 10, weightLbs: 135, resistanceType: "weight" }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const importedWorkout: LiftingWorkout = {
+        id: "shared_lift_abc",
+        name: "Shared Push Day",
+        createdAt: 0,
+        updatedAt: 0,
+        exercises: [
+          {
+            id: "lex_imp_1",
+            name: "Bench Press",
+            notes: "Control the eccentric",
+            sets: [{ id: "lset_imp_1", reps: 8, weightLbs: 185, resistanceType: "weight" }],
+          },
+        ],
+      };
+
+      const { getByTestId, getByText, queryByText, mockNavigation } = renderScreen(
+        importedWorkout,
+        true
+      );
+
+      expect(getByTestId("lifting-import-banner")).toBeTruthy();
+      expect(getByText("Review & Import Shared Workout")).toBeTruthy();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Shared Push Day"
+      );
+      expect(getByTestId("exercise-name-input-0").props.value).toBe("Bench Press");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+      await waitFor(() => {
+        expect(mockNavigation.popToTop).toHaveBeenCalled();
+      });
+      // Must NOT prompt Overwrite
+      expect(queryByText("Save Changes?")).toBeNull();
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(2);
+      const original = saved.find((w) => w.id === "lift_existing_1");
+      const newlyImported = saved.find((w) => w.id !== "lift_existing_1");
+      expect(original?.exercises[0].name).toBe("Incline Press");
+      expect(newlyImported).toBeDefined();
+      expect(newlyImported!.id).not.toBe("shared_lift_abc");
+      expect(newlyImported!.name).toBe("Shared Push Day");
+      expect(newlyImported!.exercises[0].name).toBe("Bench Press");
+      expect(newlyImported!.createdAt).toBeGreaterThan(0);
     });
   });
 });

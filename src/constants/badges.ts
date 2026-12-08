@@ -443,7 +443,7 @@ export const BADGE_CATALOG: Badge[] = [
     emoji: "🚀",
     iconName: "rocket",
     tagline: "Contagious energy!",
-    description: "Shared 5 workouts, badges, or timers with friends.",
+    description: "Shared 5 workouts, Timers, Routines, or badges with friends.",
     category: "sharing",
     gradientColors: ["#FB7185", "#F43F5E"],
     medalShape: "pentagon",

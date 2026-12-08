@@ -11,8 +11,15 @@ import Navigation from "../index";
 import LinkingConfiguration from "../LinkingConfiguration";
 import { AlertProvider } from "../../context/AlertContext";
 import { encodeBase64 } from "../../utils/base64";
-import { buildTimerShareDeepLink } from "../../utils/timerSharing";
+import {
+  buildLiftingWorkoutShareDeepLink,
+  buildRoutineShareDeepLink,
+  buildTimerShareDeepLink,
+  DecodedSharedRoutine,
+} from "../../utils/timerSharing";
 import { INTERVAL_COLORS } from "../../model/Interval";
+import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 
 describe("Navigation Root Stack", () => {
@@ -258,5 +265,133 @@ describe("Navigation Root Stack", () => {
     expect(parseConfig.timer(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
     expect(parseConfig.data(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
     expect(parseConfig.t(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
+  });
+
+  it("routes import?lifting=... to CreateLiftingWorkout in import preview mode and records non-fatal on malformed payload", () => {
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const sourceLifting: LiftingWorkout = {
+      id: "lift_orig_99",
+      name: "Leg Day Power",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "lex_1",
+          name: "Back Squat",
+          sets: [
+            { id: "set_1", reps: 5, weightLbs: 225, resistanceType: "weight" },
+            { id: "set_2", reps: 5, weightLbs: 245, resistanceType: "weight" },
+          ],
+        },
+      ],
+    };
+
+    const deepLink = buildLiftingWorkoutShareDeepLink(sourceLifting);
+    const encodedParam = deepLink.slice("interval://import?lifting=".length);
+
+    const state = LinkingConfiguration.getStateFromPath!(
+      `import?lifting=${encodedParam}`,
+      LinkingConfiguration.config as any
+    );
+    const route = state?.routes?.[0];
+    expect(route?.name).toBe("CreateLiftingWorkout");
+    const params = route?.params as { workout?: LiftingWorkout; isImportPreview?: boolean };
+    expect(params.isImportPreview).toBe(true);
+    expect(params.workout).toBeDefined();
+    expect(params.workout?.name).toBe("Leg Day Power");
+    expect(params.workout?.id).not.toBe(sourceLifting.id);
+    expect(params.workout?.exercises).toHaveLength(1);
+    expect(firebaseLogEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      "lifting_workout_imported",
+      { exercise_count: 1, total_sets: 2 }
+    );
+
+    // Malformed lifting payload
+    const badState = LinkingConfiguration.getStateFromPath!(
+      "import?lifting=!!!not-valid!!!",
+      LinkingConfiguration.config as any
+    );
+    expect((badState?.routes?.[0]?.params as any)?.workout).toBeUndefined();
+    expect(firebaseRecordError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(Error),
+      "deepLink.parseSharedLiftingWorkout"
+    );
+    warnSpy.mockRestore();
+  });
+
+  it("routes import?routine=... to CreateRoutine with decoded bundled workouts and records non-fatal on malformed payload", () => {
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const sourceTimer: Timer = {
+      id: "timer_r_1",
+      name: "Finisher HIIT",
+      rounds: 3,
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "i1", name: "Work", duration: 30, color: INTERVAL_COLORS.green },
+      ],
+    };
+    const sourceLifting: LiftingWorkout = {
+      id: "lift_r_1",
+      name: "Pull Day",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "e1",
+          name: "Barbell Row",
+          sets: [{ id: "s1", reps: 8, weightLbs: 155, resistanceType: "weight" }],
+        },
+      ],
+    };
+    const sourceRoutine: Routine = {
+      id: "rt_orig_1",
+      name: "Push Pull HIIT",
+      createdAt: 1700000000000,
+      headIndex: 1,
+      slots: [
+        { slotId: "sl_1", workoutType: "lifting", workoutId: "lift_r_1" },
+        { slotId: "sl_2", workoutType: "timer", workoutId: "timer_r_1" },
+      ],
+    };
+
+    const deepLink = buildRoutineShareDeepLink(
+      sourceRoutine,
+      [sourceTimer],
+      [sourceLifting]
+    );
+    const encodedParam = deepLink.slice("interval://import?routine=".length);
+
+    const state = LinkingConfiguration.getStateFromPath!(
+      `import?routine=${encodedParam}`,
+      LinkingConfiguration.config as any
+    );
+    const route = state?.routes?.[0];
+    expect(route?.name).toBe("CreateRoutine");
+    const params = route?.params as { importedRoutine?: DecodedSharedRoutine };
+    expect(params.importedRoutine).toBeDefined();
+    expect(params.importedRoutine?.name).toBe("Push Pull HIIT");
+    expect(params.importedRoutine?.slots).toHaveLength(2);
+    expect(params.importedRoutine?.bundledTimers).toHaveLength(1);
+    expect(params.importedRoutine?.bundledLiftingWorkouts).toHaveLength(1);
+    expect(firebaseLogEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      "routine_imported",
+      { slot_count: 2, timer_count: 1, lifting_count: 1 }
+    );
+
+    // Malformed routine payload
+    const badState = LinkingConfiguration.getStateFromPath!(
+      "import?routine=!!!not-valid!!!",
+      LinkingConfiguration.config as any
+    );
+    expect((badState?.routes?.[0]?.params as any)?.importedRoutine).toBeUndefined();
+    expect(firebaseRecordError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(Error),
+      "deepLink.parseSharedRoutine"
+    );
+    warnSpy.mockRestore();
   });
 });

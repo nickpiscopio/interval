@@ -46,3 +46,17 @@ export const decodeBase64 = (str: string): string => {
     return result; // Fallback to raw string
   }
 };
+
+export const encodeBase64Url = (str: string): string => {
+  return encodeBase64(str)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+};
+
+export const decodeBase64Url = (str: string): string => {
+  const normalized = str.replace(/-/g, "+").replace(/_/g, "/");
+  const padLength = (4 - (normalized.length % 4)) % 4;
+  const padded = normalized + "=".repeat(padLength);
+  return decodeBase64(padded);
+};
