@@ -70,6 +70,8 @@ export const SHADOWS = {
   },
 } as const;
 
+export const SCROLL_SHADOW_HEIGHT = 12;
+
 export const REORDER_SPRING_CONFIG = {
   damping: 28,
   mass: 0.6,
