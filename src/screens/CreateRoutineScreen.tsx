@@ -12,6 +12,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
+import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -59,6 +60,20 @@ interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
 }
 
+function serializeRoutineDraft(
+  name: string,
+  slots: DraftRoutineSlot[]
+): string {
+  return JSON.stringify({
+    name,
+    slots: slots.map((s) => ({
+      slotId: s.slotId,
+      workoutType: s.workoutType,
+      workoutId: s.workoutId,
+    })),
+  });
+}
+
 export default function CreateRoutineScreen({
   route,
   navigation,
@@ -73,6 +88,9 @@ export default function CreateRoutineScreen({
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>([]);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(() =>
+    existingRoutine ? null : serializeRoutineDraft("", [])
+  );
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const listScrollShadow = useScrollShadow();
@@ -139,6 +157,9 @@ export default function CreateRoutineScreen({
           }
         }
         setSlots(initialDraftSlots);
+        setInitialSnapshot(
+          serializeRoutineDraft(existingRoutine.name, initialDraftSlots)
+        );
       }
     }
     void loadAvailableWorkouts();
@@ -148,6 +169,9 @@ export default function CreateRoutineScreen({
   }, [existingRoutine]);
 
   const hasAvailableWorkouts = timers.length > 0 || liftingWorkouts.length > 0;
+  const hasUnsavedChanges =
+    initialSnapshot !== null &&
+    serializeRoutineDraft(name, slots) !== initialSnapshot;
 
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
@@ -172,8 +196,10 @@ export default function CreateRoutineScreen({
     setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
   }
 
-  async function handleSave() {
-    if (isSaving) return;
+  async function handleSave(options?: {
+    skipNavigate?: boolean;
+  }): Promise<boolean> {
+    if (isSaving) return false;
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -183,7 +209,7 @@ export default function CreateRoutineScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     if (slots.length === 0) {
@@ -193,7 +219,7 @@ export default function CreateRoutineScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     setIsSaving(true);
@@ -231,15 +257,25 @@ export default function CreateRoutineScreen({
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (isEditing && returnTo === "RoutineDetail") {
-        navigation.goBack();
-      } else {
-        navigation.navigate("Root");
+      if (!options?.skipNavigate) {
+        allowNextExit();
+        if (isEditing && returnTo === "RoutineDetail") {
+          navigation.goBack();
+        } else {
+          navigation.navigate("Root");
+        }
       }
+      return true;
     } finally {
       setIsSaving(false);
     }
   }
+
+  const { allowNextExit } = useUnsavedChangesGuard({
+    navigation,
+    hasUnsavedChanges,
+    onSave: () => handleSave({ skipNavigate: true }),
+  });
 
   function handleDelete() {
     if (!existingRoutine) return;
@@ -260,6 +296,7 @@ export default function CreateRoutineScreen({
               slot_count: existingRoutine.slots.length,
             });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            allowNextExit();
             navigation.navigate("Root");
           },
         },
@@ -500,7 +537,9 @@ export default function CreateRoutineScreen({
           <View testID="btn-save-routine">
             <PrimaryButton
               title={t("routines.saveRoutine")}
-              onPress={handleSave}
+              onPress={() => {
+                void handleSave();
+              }}
             />
           </View>
         </View>

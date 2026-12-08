@@ -1,7 +1,7 @@
 import React from "react";
 import { FlatList, Keyboard, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -17,12 +17,35 @@ import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 
 function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
+  const beforeRemoveListeners = new Set<(e: any) => void>();
   const mockNavigation: any = {
     setOptions: jest.fn(),
     navigate: jest.fn(),
     goBack: jest.fn(),
     popToTop: jest.fn(),
+    dispatch: jest.fn(),
+    addListener: jest.fn((event: string, cb: (e: any) => void) => {
+      if (event === "beforeRemove") {
+        beforeRemoveListeners.add(cb);
+      }
+      return () => {
+        beforeRemoveListeners.delete(cb);
+      };
+    }),
   };
+
+  function emitBeforeRemove(action: any = { type: "GO_BACK" }) {
+    const preventDefault = jest.fn();
+    act(() => {
+      beforeRemoveListeners.forEach((cb) => {
+        cb({
+          preventDefault,
+          data: { action },
+        });
+      });
+    });
+    return { preventDefault, action };
+  }
 
   const utils = render(
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -35,7 +58,7 @@ function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
     </GestureHandlerRootView>
   );
 
-  return { ...utils, mockNavigation };
+  return { ...utils, mockNavigation, emitBeforeRemove };
 }
 
 describe("CreateTimerScreen", () => {
@@ -1231,7 +1254,7 @@ describe("CreateTimerScreen", () => {
     };
     await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existing]));
 
-    const { getByTestId, getByText, queryByText, mockNavigation } =
+    const { getByTestId, getByText, getByLabelText, queryByText, mockNavigation } =
       renderCreateTimerScreen({ timer: existing });
 
     // Edit rounds
@@ -1244,6 +1267,15 @@ describe("CreateTimerScreen", () => {
       expect(getByText("Save as New")).toBeTruthy();
       expect(getByTestId("custom-alert-close-button")).toBeTruthy();
     });
+
+    const overwriteBtn = getByLabelText("Overwrite");
+    expect(StyleSheet.flatten(overwriteBtn.props.style).backgroundColor).toBe(
+      Colors.destructive
+    );
+    const saveAsNewBtn = getByLabelText("Save as New");
+    expect(StyleSheet.flatten(saveAsNewBtn.props.style).backgroundColor).toBe(
+      Colors.primary
+    );
 
     // Dismiss via upper-right X -> returns to editing without saving
     fireEvent.press(getByTestId("custom-alert-close-button"));
@@ -1458,5 +1490,146 @@ describe("CreateTimerScreen", () => {
       });
       addListenerSpy.mockRestore();
     }
+  });
+
+  describe("unsaved-changes back guard", () => {
+    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+      const createView = renderCreateTimerScreen();
+      const createEvt = createView.emitBeforeRemove({ type: "GO_BACK" });
+      expect(createEvt.preventDefault).not.toHaveBeenCalled();
+      expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      createView.unmount();
+
+      const existing: Timer = {
+        id: "timer_clean_edit",
+        name: "Steady State",
+        rounds: 2,
+        createdAt: 1700000000000,
+        intervals: [{ id: "c1", name: "Work", duration: 30, color: "#1ACC6C" }],
+      };
+      const editView = renderCreateTimerScreen({ timer: existing });
+      const editEvt = editView.emitBeforeRemove({ type: "POP" });
+      expect(editEvt.preventDefault).not.toHaveBeenCalled();
+      expect(editView.queryByText("Unsaved Changes")).toBeNull();
+    });
+
+    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay with edits intact; Discard leaves without saving", async () => {
+      const {
+        getByPlaceholderText,
+        getByText,
+        getByTestId,
+        getByLabelText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderCreateTimerScreen();
+
+      fireEvent.changeText(getByPlaceholderText("Morning Blast"), "Unsaved HIIT");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+      const alertButtons = within(getByTestId("custom-alert-buttons"));
+      const discardBtn = alertButtons.getByLabelText("Discard");
+      expect(StyleSheet.flatten(discardBtn.props.style).backgroundColor).toBe(
+        Colors.destructive
+      );
+      const saveBtn = alertButtons.getByLabelText("Save");
+      expect(StyleSheet.flatten(saveBtn.props.style).backgroundColor).toBe(
+        Colors.primary
+      );
+
+      // Tapping X closes alert and keeps edits intact
+      fireEvent.press(getByTestId("custom-alert-close-button"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(getByPlaceholderText("Morning Blast").props.value).toBe("Unsaved HIIT");
+
+      // Tapping backdrop also closes alert and stays on screen
+      const evt2 = emitBeforeRemove(action);
+      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByTestId("custom-alert-backdrop"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+      // Tapping Discard exits without saving
+      const evt3 = emitBeforeRemove(action);
+      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByText("Discard"));
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await AsyncStorage.getItem("@hiit_timers")).toBeNull();
+    });
+
+    it("directly overwrites an existing timer and exits when tapping Save from the unsaved-changes alert", async () => {
+      const existing: Timer = {
+        id: "timer_direct_save",
+        name: "Original Tabata",
+        rounds: 4,
+        createdAt: 1700000000000,
+        intervals: [{ id: "ds1", name: "Work", duration: 20, color: "#1ACC6C" }],
+      };
+      await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existing]));
+
+      const {
+        getByDisplayValue,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderCreateTimerScreen({ timer: existing });
+
+      fireEvent.changeText(getByDisplayValue("Original Tabata"), "Updated Tabata");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(getByText("Save"));
+
+      await waitFor(() => {
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      });
+      expect(queryByText("Save Changes?")).toBeNull();
+
+      const stored: Timer[] = JSON.parse(
+        (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+      );
+      expect(stored).toHaveLength(1);
+      expect(stored[0].id).toBe("timer_direct_save");
+      expect(stored[0].name).toBe("Updated Tabata");
+    });
+
+    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+      const {
+        getByTestId,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderCreateTimerScreen();
+
+      // Make dirty by changing rounds while name remains empty
+      fireEvent.press(getByTestId("btn-rounds-increment"));
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(getByText("Save"));
+
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+        expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+    });
   });
 });

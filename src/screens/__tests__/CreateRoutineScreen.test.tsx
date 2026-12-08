@@ -16,6 +16,7 @@ import { getUserStats } from "../../services/badgeService";
 import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
+import Colors from "../../constants/Colors";
 import { SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
@@ -756,5 +757,201 @@ describe("CreateRoutineScreen", () => {
       });
       addListenerSpy.mockRestore();
     }
+  });
+
+  describe("unsaved-changes back guard", () => {
+    function createGuardNav() {
+      const beforeRemoveListeners = new Set<(e: any) => void>();
+      const navigation: any = {
+        goBack: jest.fn(),
+        navigate: jest.fn(),
+        popToTop: jest.fn(),
+        dispatch: jest.fn(),
+        addListener: jest.fn((event: string, cb: (e: any) => void) => {
+          if (event === "beforeRemove") {
+            beforeRemoveListeners.add(cb);
+          }
+          return () => {
+            beforeRemoveListeners.delete(cb);
+          };
+        }),
+      };
+
+      function emitBeforeRemove(action: any = { type: "GO_BACK" }) {
+        const preventDefault = jest.fn();
+        act(() => {
+          beforeRemoveListeners.forEach((cb) => {
+            cb({
+              preventDefault,
+              data: { action },
+            });
+          });
+        });
+        return { preventDefault, action };
+      }
+
+      return { navigation, emitBeforeRemove };
+    }
+
+    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+      const createGuard = createGuardNav();
+      const createView = renderScreen({
+        navigation: createGuard.navigation,
+        route: { params: undefined },
+      });
+      const createEvt = createGuard.emitBeforeRemove({ type: "GO_BACK" });
+      expect(createEvt.preventDefault).not.toHaveBeenCalled();
+      expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      createView.unmount();
+
+      const existing: Routine = {
+        id: "r_clean",
+        name: "Clean Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const editGuard = createGuardNav();
+      const editView = renderScreen({
+        navigation: editGuard.navigation,
+        route: { params: { routine: existing } },
+      });
+      await waitFor(() => {
+        expect(editView.getByTestId("routine-slot-row-slot_1")).toBeTruthy();
+      });
+
+      const editEvt = editGuard.emitBeforeRemove({ type: "POP" });
+      expect(editEvt.preventDefault).not.toHaveBeenCalled();
+      expect(editView.queryByText("Unsaved Changes")).toBeNull();
+    });
+
+    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId, getByText, queryByText } = renderScreen({
+        navigation,
+        route: { params: undefined },
+      });
+
+      fireEvent.changeText(getByTestId("input-routine-name"), "Dirty Split");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+      const alertButtons = within(getByTestId("custom-alert-buttons"));
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Discard").props.style)
+          .backgroundColor
+      ).toBe(Colors.destructive);
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Save").props.style)
+          .backgroundColor
+      ).toBe(Colors.primary);
+
+      // X dismisses and stays with edits intact
+      fireEvent.press(getByTestId("custom-alert-close-button"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+      expect(getByTestId("input-routine-name").props.value).toBe("Dirty Split");
+
+      // Backdrop dismisses and stays
+      const evt2 = emitBeforeRemove(action);
+      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByTestId("custom-alert-backdrop"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+
+      // Discard leaves without saving
+      const evt3 = emitBeforeRemove(action);
+      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Discard")
+      );
+      expect(navigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getRoutines()).toHaveLength(0);
+    });
+
+    it("saves changes directly and exits when tapping Save from the unsaved-changes alert", async () => {
+      const existing: Routine = {
+        id: "r_direct_save",
+        name: "Old Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId } = renderScreen({
+        navigation,
+        route: { params: { routine: existing } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_1")).toBeTruthy();
+      });
+
+      fireEvent.changeText(
+        getByTestId("input-routine-name"),
+        "Updated Routine"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Save")
+      );
+
+      await waitFor(() => {
+        expect(navigation.dispatch).toHaveBeenCalledWith(action);
+      });
+
+      const saved = await getRoutines();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].id).toBe("r_direct_save");
+      expect(saved[0].name).toBe("Updated Routine");
+    });
+
+    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId, getByText, queryByText } = renderScreen({
+        navigation,
+        route: { params: undefined },
+      });
+
+      // Dirty name with zero slots -> validation fails
+      fireEvent.changeText(getByTestId("input-routine-name"), "Empty Routine");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Save")
+      );
+
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+        expect(
+          getByText("Please add at least one workout to your routine.")
+        ).toBeTruthy();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+      expect(navigation.navigate).not.toHaveBeenCalled();
+    });
   });
 });

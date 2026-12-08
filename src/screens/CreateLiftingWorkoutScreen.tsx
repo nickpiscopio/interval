@@ -54,6 +54,7 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
+import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -89,6 +90,28 @@ function workoutToDraftExercises(
     notes: ex.notes ?? "",
     sets: exerciseSetsToEditableSets(ex, unit),
   }));
+}
+
+function serializeLiftingDraft(
+  name: string,
+  exercises: DraftExercise[]
+): string {
+  return JSON.stringify({
+    name,
+    exercises: exercises.map((ex) => ({
+      id: ex.id,
+      exerciseId: ex.exerciseId ?? "",
+      name: ex.name,
+      notes: ex.notes,
+      sets: ex.sets.map((s) => ({
+        id: s.id,
+        resistanceType: s.resistanceType,
+        weightText: s.weightText,
+        bandColors: s.bandColors,
+        repsText: s.repsText,
+      })),
+    })),
+  });
 }
 
 interface ExerciseCardProps {
@@ -290,6 +313,12 @@ export default function CreateLiftingWorkoutScreen({
   const [exercises, setExercises] = useState<DraftExercise[]>(() =>
     editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []
   );
+  const [initialSnapshot, setInitialSnapshot] = useState<string>(() =>
+    serializeLiftingDraft(
+      editWorkout?.name ?? "",
+      editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []
+    )
+  );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const listScrollShadow = useScrollShadow();
   const listRef = useRef<ReorderableListRef>(null);
@@ -299,9 +328,14 @@ export default function CreateLiftingWorkoutScreen({
   useEffect(() => {
     if (editWorkout && hydratedUnitRef.current !== weightUnit) {
       hydratedUnitRef.current = weightUnit;
-      setExercises(workoutToDraftExercises(editWorkout, weightUnit));
+      const hydrated = workoutToDraftExercises(editWorkout, weightUnit);
+      setExercises(hydrated);
+      setInitialSnapshot(serializeLiftingDraft(editWorkout.name ?? "", hydrated));
     }
   }, [editWorkout, weightUnit]);
+
+  const hasUnsavedChanges =
+    serializeLiftingDraft(workoutName, exercises) !== initialSnapshot;
 
   function handleAddCustomExercise() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -422,8 +456,9 @@ export default function CreateLiftingWorkoutScreen({
 
   async function persistWorkout(
     workoutToSave: LiftingWorkout,
-    mode: "create" | "edit"
-  ) {
+    mode: "create" | "edit",
+    skipNavigate = false
+  ): Promise<boolean> {
     await upsertLiftingWorkout(workoutToSave);
     const totalSets = workoutToSave.exercises.reduce(
       (sum, ex) => sum + ex.sets.length,
@@ -436,10 +471,17 @@ export default function CreateLiftingWorkoutScreen({
       total_sets: totalSets,
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    navigation.popToTop();
+    if (!skipNavigate) {
+      allowNextExit();
+      navigation.popToTop();
+    }
+    return true;
   }
 
-  async function handleSave() {
+  async function handleSave(options?: {
+    directOverwrite?: boolean;
+    skipNavigate?: boolean;
+  }): Promise<boolean> {
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
       showAlert({
@@ -448,7 +490,7 @@ export default function CreateLiftingWorkoutScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     const validExercises: LiftingExercise[] = exercises
@@ -474,7 +516,7 @@ export default function CreateLiftingWorkoutScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     const now = Date.now();
@@ -494,7 +536,7 @@ export default function CreateLiftingWorkoutScreen({
       editWorkout && existingWorkouts.some((w) => w.id === editWorkout.id)
     );
 
-    if (isExistingSaved && editWorkout) {
+    if (isExistingSaved && editWorkout && !options?.directOverwrite) {
       const originalName = editWorkout.name ?? "";
       showAlert({
         title: t("common.saveChangesTitle"),
@@ -507,7 +549,7 @@ export default function CreateLiftingWorkoutScreen({
         buttons: [
           {
             text: t("common.overwrite"),
-            style: "default",
+            style: "destructive",
             onPress: () => {
               void persistWorkout(workoutToSave, "edit");
             },
@@ -530,11 +572,21 @@ export default function CreateLiftingWorkoutScreen({
           },
         ],
       });
-      return;
+      return false;
     }
 
-    await persistWorkout(workoutToSave, "create");
+    return await persistWorkout(
+      workoutToSave,
+      isExistingSaved ? "edit" : "create",
+      options?.skipNavigate
+    );
   }
+
+  const { allowNextExit } = useUnsavedChangesGuard({
+    navigation,
+    hasUnsavedChanges,
+    onSave: () => handleSave({ directOverwrite: true, skipNavigate: true }),
+  });
 
   const renderExerciseCard = useCallback(
     ({
@@ -715,7 +767,9 @@ export default function CreateLiftingWorkoutScreen({
           <PrimaryButton
             testID="save-lifting-workout-btn"
             title={t("lifting.saveWorkout")}
-            onPress={handleSave}
+            onPress={() => {
+              void handleSave();
+            }}
           />
         </View>
       </KeyboardViewport>
