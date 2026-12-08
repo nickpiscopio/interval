@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -316,15 +316,19 @@ export default function CreateLiftingWorkoutScreen({
   );
   const isEditMode = Boolean(editWorkout) && !isImportMode;
 
+  const initialDraftExercises = useMemo<DraftExercise[]>(
+    () => (editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []),
+    // Compute initial draft once so exercises and initialSnapshot share identical generated IDs;
+    // async weightUnit hydration is synced in the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   const [workoutName, setWorkoutName] = useState(editWorkout?.name ?? "");
-  const [exercises, setExercises] = useState<DraftExercise[]>(() =>
-    editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []
+  const [exercises, setExercises] = useState<DraftExercise[]>(
+    () => initialDraftExercises
   );
   const [initialSnapshot, setInitialSnapshot] = useState<string>(() =>
-    serializeLiftingDraft(
-      editWorkout?.name ?? "",
-      editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []
-    )
+    serializeLiftingDraft(editWorkout?.name ?? "", initialDraftExercises)
   );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const listScrollShadow = useScrollShadow();
@@ -848,7 +852,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   importBannerText: {
-    fontFamily: "Poppins-SemiBold",
+    fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.sm,
     color: Colors.white,
   },

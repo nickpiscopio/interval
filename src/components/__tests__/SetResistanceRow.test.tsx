@@ -217,9 +217,9 @@ describe("SetResistanceRow", () => {
       getByTestId("remove-set-btn-0-0").props.style
     );
 
-    expect(weightStyle.borderRadius).toBe(RADIUS.sm);
+    expect(weightStyle.borderRadius).toBe(RADIUS.md);
     expect(weightStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(repsStyle.borderRadius).toBe(RADIUS.sm);
+    expect(repsStyle.borderRadius).toBe(RADIUS.md);
     expect(repsStyle.minHeight).toBe(TOUCH_TARGET.min);
     expect(modeToggleStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
     expect(modeToggleStyle.minHeight).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);

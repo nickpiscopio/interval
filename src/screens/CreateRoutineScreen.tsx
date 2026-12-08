@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   importBannerText: {
-    fontFamily: "Poppins-SemiBold",
+    fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.sm,
     color: Colors.white,
   },

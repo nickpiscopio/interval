@@ -554,8 +554,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   calendarNavButton: {
-    width: 36,
-    height: 36,
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
     borderRadius: RADIUS.full,
     justifyContent: "center",
     alignItems: "center",
@@ -581,7 +581,8 @@ const styles = StyleSheet.create({
   },
   calendarDayCell: {
     flex: 1,
-    height: 34,
+    minHeight: 36,
+    paddingVertical: Spacing.xs,
     borderRadius: RADIUS.full,
     justifyContent: "center",
     alignItems: "center",

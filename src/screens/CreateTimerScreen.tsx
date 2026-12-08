@@ -112,7 +112,6 @@ export default function CreateTimerScreen({
   const isAddingNewIntervalRef = useRef<boolean>(false);
   const isClosingModalRef = useRef<boolean>(false);
   const scrollShadow = useScrollShadow();
-  const [headerHeight, setHeaderHeight] = useState<number>(0);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
 
@@ -687,7 +686,7 @@ export default function CreateTimerScreen({
       scrollTargetRef={listRef}
     >
       {/* Header Container */}
-      <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+      <View>
         {/* Custom In-Screen Navigation Header */}
         {isReorderMode ? (
           <View
@@ -765,13 +764,6 @@ export default function CreateTimerScreen({
         </View>
       </View>
 
-      <ScrollShadow
-        edge="top"
-        visible={scrollShadow.showTopShadow}
-        offset={headerHeight}
-        testID="timer-editor-header-shadow"
-      />
-
       {/* Interval Reorderable List Area */}
       <View style={styles.listContainer}>
         <ReorderableList
@@ -784,10 +776,21 @@ export default function CreateTimerScreen({
           onDragEnd={({ data }) => {
             setIntervals(data);
           }}
-          onScrollOffsetChange={scrollShadow.updateFromOffset}
+          onScrollStateChange={scrollShadow.onScrollStateChange}
           scrollEventThrottle={16}
           renderItem={renderIntervalItem}
           contentContainerStyle={styles.scrollContent}
+        />
+        <ScrollShadow
+          edge="top"
+          visible={scrollShadow.showTopShadow}
+          testID="timer-editor-header-shadow"
+        />
+        <ScrollShadow
+          edge="bottom"
+          visible={scrollShadow.showBottomShadow}
+          offset={!isReorderMode ? RADIUS.md : 0}
+          testID="timer-editor-footer-shadow"
         />
       </View>
 
@@ -960,6 +963,7 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
+    position: "relative",
   },
   importBanner: {
     flexDirection: "row",

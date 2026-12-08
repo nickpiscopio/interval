@@ -1193,7 +1193,6 @@ export default function SelectTimerScreen({
                   onPress={() => {
                     void handleDuplicateSelected();
                   }}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
                   <Ionicons name="copy-outline" size={22} color={Colors.textScale.primary} />
                 </TouchableOpacity>

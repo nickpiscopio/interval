@@ -4,15 +4,11 @@ import {
   Keyboard,
   Platform,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
 import { act, render } from "@testing-library/react-native";
-import {
-  KeyboardViewport,
-  useKeyboardViewportContext,
-} from "../KeyboardViewport";
+import { KeyboardViewport } from "../KeyboardViewport";
 import {
   KeyboardScrollTarget,
   computeKeyboardScrollOffset,
@@ -217,19 +213,9 @@ describe("KeyboardViewport", () => {
       value: "android",
     });
 
-    function StatusProbe() {
-      const { isKeyboardVisible, keyboardHeight } =
-        useKeyboardViewportContext();
-      return (
-        <Text testID="kv-probe">
-          {`${isKeyboardVisible}:${keyboardHeight}`}
-        </Text>
-      );
-    }
-
     const { getByTestId } = render(
       <KeyboardViewport testID="kv-android-screen" style={{ flex: 1 }}>
-        <StatusProbe />
+        <View />
       </KeyboardViewport>
     );
 
@@ -239,10 +225,12 @@ describe("KeyboardViewport", () => {
       getByTestId("kv-android-screen").props.style
     );
     expect(flatStyle.paddingBottom ?? 0).toBe(0);
-    expect(getByTestId("kv-probe").props.children).toBe("true:280");
 
     emitKeyboardEvent("keyboardDidHide", { height: 0, screenY: 844 });
-    expect(getByTestId("kv-probe").props.children).toBe("false:0");
+    const restoredStyle = StyleSheet.flatten(
+      getByTestId("kv-android-screen").props.style
+    );
+    expect(restoredStyle.paddingBottom ?? 0).toBe(0);
   });
 
   it("applies bottom padding on Android when mode is modal and restores on hide", () => {

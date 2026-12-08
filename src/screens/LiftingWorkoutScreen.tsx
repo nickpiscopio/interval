@@ -77,6 +77,8 @@ import { KeyboardViewport } from "../components/KeyboardViewport";
 import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -262,23 +264,21 @@ function ExerciseAccordionCard({
   const [isClosing, setIsClosing] = useState(false);
   const progress = useSharedValue(isExpanded ? 1 : 0);
   const measuredHeight = useSharedValue(0);
+  const prevExpandedRef = useRef(isExpanded);
 
   useEffect(() => {
-    const target = isExpanded ? 1 : 0;
+    const wasExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = isExpanded;
+    if (wasExpanded === isExpanded) {
+      return;
+    }
+
     if (isExpanded) {
       setIsClosing(false);
-    }
-    if (progress.value !== target) {
-      progress.value = withTiming(target, {
-        duration: isExpanded
-          ? ACCORDION_EXPAND_DURATION_MS
-          : ACCORDION_COLLAPSE_DURATION_MS,
+      progress.value = withTiming(1, {
+        duration: ACCORDION_EXPAND_DURATION_MS,
       });
-    }
-  }, [isExpanded, progress]);
-
-  function handleHeaderPress() {
-    if (isExpanded) {
+    } else {
       setIsClosing(true);
       progress.value = withTiming(
         0,
@@ -289,11 +289,12 @@ function ExerciseAccordionCard({
           }
         }
       );
-    } else {
-      setIsClosing(false);
-      progress.value = withTiming(1, {
-        duration: ACCORDION_EXPAND_DURATION_MS,
-      });
+    }
+  }, [isExpanded, progress]);
+
+  function handleHeaderPress() {
+    if (isExpanded) {
+      setIsClosing(true);
     }
     onToggle();
   }
@@ -398,6 +399,7 @@ export default function LiftingWorkoutScreen({
   const [isSessionActive, setIsSessionActive] = useState(true);
   useWorkoutSessionGuard(isSessionActive);
 
+  const scrollShadow = useScrollShadow();
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollOffsetRef = useRef(0);
   const scrollTargetRef = useRef<KeyboardScrollTarget>({
@@ -814,20 +816,25 @@ export default function LiftingWorkoutScreen({
         scrollTargetRef={scrollTargetRef}
         extraScrollHeight={96}
       >
-        <ScrollView
-          ref={scrollViewRef}
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
-          ]}
-          onScroll={(event) => {
-            scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-          }}
-          scrollEventThrottle={16}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
+        <View style={styles.scrollContainer}>
+          <ScrollView
+            testID="lifting-session-scroll-view"
+            ref={scrollViewRef}
+            style={styles.flex}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
+            ]}
+            onScroll={(event) => {
+              scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+              scrollShadow.onScroll(event);
+            }}
+            onContentSizeChange={scrollShadow.onContentSizeChange}
+            onLayout={scrollShadow.onLayout}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
           {activeDeloadState && (
             <View testID="deload-comeback-banner" style={styles.deloadBanner}>
               <View style={styles.deloadBannerHeader}>
@@ -1040,7 +1047,18 @@ export default function LiftingWorkoutScreen({
               </ExerciseAccordionCard>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+          <ScrollShadow
+            edge="top"
+            visible={scrollShadow.showTopShadow}
+            testID="lifting-session-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={scrollShadow.showBottomShadow}
+            testID="lifting-session-footer-shadow"
+          />
+        </View>
 
         <View
           style={[
@@ -1077,6 +1095,10 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  scrollContainer: {
+    flex: 1,
+    position: "relative",
   },
   deloadHeaderBtn: {
     flexDirection: "row",

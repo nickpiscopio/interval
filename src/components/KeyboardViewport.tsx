@@ -1,33 +1,10 @@
-import React, { createContext, useContext, useMemo } from "react";
+import React from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import {
   KeyboardScrollTarget,
   KeyboardViewportMode,
   useKeyboardViewport,
 } from "../hooks/useKeyboardViewport";
-
-export interface KeyboardViewportContextValue {
-  keyboardHeight: number;
-  keyboardTopY: number;
-  isKeyboardVisible: boolean;
-  bottomPadding: number;
-  scrollToFocusedInput: (overrideKeyboardTopY?: number) => void;
-}
-
-const DEFAULT_CONTEXT: KeyboardViewportContextValue = {
-  keyboardHeight: 0,
-  keyboardTopY: 0,
-  isKeyboardVisible: false,
-  bottomPadding: 0,
-  scrollToFocusedInput: () => {},
-};
-
-const KeyboardViewportContext =
-  createContext<KeyboardViewportContextValue>(DEFAULT_CONTEXT);
-
-export function useKeyboardViewportContext(): KeyboardViewportContextValue {
-  return useContext(KeyboardViewportContext);
-}
 
 export interface KeyboardViewportProps {
   children: React.ReactNode;
@@ -74,29 +51,10 @@ export function KeyboardViewport({
       ? { paddingBottom: basePaddingBottom + state.bottomPadding }
       : null;
 
-  const contextValue = useMemo<KeyboardViewportContextValue>(
-    () => ({
-      keyboardHeight: state.keyboardHeight,
-      keyboardTopY: state.keyboardTopY,
-      isKeyboardVisible: state.isKeyboardVisible,
-      bottomPadding: state.bottomPadding,
-      scrollToFocusedInput: state.scrollToFocusedInput,
-    }),
-    [
-      state.keyboardHeight,
-      state.keyboardTopY,
-      state.isKeyboardVisible,
-      state.bottomPadding,
-      state.scrollToFocusedInput,
-    ]
-  );
-
   return (
-    <KeyboardViewportContext.Provider value={contextValue}>
-      <View testID={testID} style={[styles.container, style, adjustedStyle]}>
-        {children}
-      </View>
-    </KeyboardViewportContext.Provider>
+    <View testID={testID} style={[styles.container, style, adjustedStyle]}>
+      {children}
+    </View>
   );
 }
 
