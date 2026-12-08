@@ -552,6 +552,48 @@ export function buildLiftingWorkoutShareMessage(
   });
 }
 
+export interface PostLiftingShareOptions {
+  workout: LiftingWorkout;
+  completedSets: number;
+  formattedVolume: string;
+  currentStreak?: number | null;
+  newlyUnlockedBadgeNames?: string[];
+}
+
+export function buildPostLiftingShareMessage({
+  workout,
+  completedSets,
+  formattedVolume,
+  currentStreak,
+  newlyUnlockedBadgeNames,
+}: PostLiftingShareOptions): string {
+  const deepLink = buildLiftingWorkoutShareDeepLink(workout);
+  const setLabel =
+    completedSets === 1
+      ? t("selectTimer.setCountSingular")
+      : t("selectTimer.setCount", { count: completedSets });
+  const streakText =
+    currentStreak && currentStreak > 0
+      ? t("completion.shareStreakText", { streak: currentStreak })
+      : "";
+  const badgeText =
+    newlyUnlockedBadgeNames && newlyUnlockedBadgeNames.length > 0
+      ? t("completion.shareBadgeText", {
+          badges: newlyUnlockedBadgeNames.join(", "),
+        })
+      : "";
+
+  return t("completion.shareLiftingMessage", {
+    name: workout.name,
+    setLabel,
+    volume: formattedVolume,
+    streakText,
+    badgeText,
+    playStoreLink: PLAY_STORE_LINK,
+    deepLink,
+  });
+}
+
 // --- Self-Contained Routine Sharing ---
 
 export interface SharedRoutineSlotPayload {

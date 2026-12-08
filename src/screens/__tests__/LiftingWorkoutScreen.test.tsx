@@ -108,6 +108,8 @@ function renderScreen(
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
+    replace: jest.fn(),
+    popToTop: jest.fn(),
   };
 
   const utils = render(
@@ -249,15 +251,32 @@ describe("LiftingWorkoutScreen", () => {
       expect(queryByText("No Completed Sets")).toBeNull();
 
       await waitFor(() => {
-        expect(getByText("Workout Logged!")).toBeTruthy();
-        expect(getByTestId("lifting-completion-time-summary")).toBeTruthy();
+        expect(mockNavigation.replace).toHaveBeenCalledWith(
+          "Completion",
+          expect.objectContaining({
+            mode: "lifting",
+            liftingWorkout: workout,
+            routineId: "routine_ppl",
+            routineSlotId: "slot_1",
+            liftingSession: expect.objectContaining({
+              startedAt: startMs,
+              completedAt: endMs,
+              durationSeconds: 42 * 60,
+              totalVolumeLbs: 2240,
+            }),
+            unlockedBadges: expect.arrayContaining([
+              expect.objectContaining({ id: "lifting_1" }),
+            ]),
+            userStats: expect.objectContaining({
+              totalLiftingWorkouts: 1,
+              totalWorkouts: 1,
+            }),
+          })
+        );
       });
 
-      const timeSummaryText = String(
-        getByTestId("lifting-completion-time-summary").props.children
-      );
-      expect(timeSummaryText).toContain("→");
-      expect(timeSummaryText).toContain("42m");
+      // Legacy separate inline completion layout is no longer rendered
+      expect(queryByText("Workout Logged!")).toBeNull();
 
       // Session guard released
       expect(isWorkoutSessionActive()).toBe(false);
@@ -293,10 +312,6 @@ describe("LiftingWorkoutScreen", () => {
           from_routine: true,
         })
       );
-
-      // Tap Done navigates back
-      fireEvent.press(getByTestId("lifting-completion-done-btn"));
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     } finally {
       dateNowSpy.mockRestore();
     }
@@ -306,7 +321,7 @@ describe("LiftingWorkoutScreen", () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, getByText, toJSON } = renderScreen(workout);
+    const { getByTestId, toJSON, mockNavigation } = renderScreen(workout);
 
     // Expand exercise inline
     fireEvent.press(getByTestId("session-exercise-row-0"));
@@ -351,7 +366,10 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({ mode: "lifting" })
+      );
     });
 
     // Total volume = only weighted set 1: 140 * 10 = 1400 lbs (band sets store weightLbs: 0)
@@ -480,7 +498,7 @@ describe("LiftingWorkoutScreen", () => {
     await saveLiftingWorkouts([workout]);
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
 
-    const { getByTestId, getByText } = renderScreen(workout);
+    const { getByTestId, getByText, mockNavigation } = renderScreen(workout);
 
     // Expand exercise to inspect live weights & baseline hints
     fireEvent.press(getByTestId("session-exercise-row-0"));
@@ -526,12 +544,19 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
     });
 
-    // Frictionless finish -> credits Comeback Deload Recovery
+    // Frictionless finish -> credits Comeback Deload Recovery and navigates to unified Completion screen
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
-      expect(getByTestId("lifting-unlocked-badge-comeback_1")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "comeback_1" }),
+          ]),
+        })
+      );
     });
 
     const stats = await getUserStats();
@@ -604,7 +629,7 @@ describe("LiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([deloadedWorkout]);
 
-    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+    const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
 
     fireEvent.press(getByTestId("session-exercise-row-0"));
     fireEvent.changeText(getByTestId("session-reps-input-0-0"), "0");
@@ -612,7 +637,13 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: [],
+        })
+      );
     });
 
     const sessions = await getLiftingSessions();
@@ -652,7 +683,7 @@ describe("LiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([deloadedWorkout]);
 
-    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+    const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
     fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Manual step-up: 90% -> 95%
@@ -664,7 +695,10 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({ mode: "lifting" })
+      );
     });
 
     // Should remain at 95%, NOT bumped a second time to 100%
@@ -673,30 +707,24 @@ describe("LiftingWorkoutScreen", () => {
     expect(persisted?.exercises[0].sets[0].weightLbs).toBe(125);
   });
 
-  it("allows inspecting newly unlocked badges in the interactive modal overlay", async () => {
+  it("passes newly unlocked badges to unified Completion screen on finish", async () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, queryByTestId } = renderScreen(workout);
+    const { getByTestId, mockNavigation } = renderScreen(workout);
 
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
-    // Modal auto-opens for the first unlocked badge
     await waitFor(() => {
-      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
-      expect(getByTestId("lifting-badge-modal-share-btn")).toBeTruthy();
-    });
-
-    // Close modal
-    fireEvent.press(getByTestId("lifting-badge-modal-close-btn"));
-    await waitFor(() => {
-      expect(queryByTestId("lifting-badge-modal-content")).toBeNull();
-    });
-
-    // Tap badge item to re-open modal
-    fireEvent.press(getByTestId("lifting-unlocked-badge-lifting_1"));
-    await waitFor(() => {
-      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "lifting_1" }),
+          ]),
+        })
+      );
     });
   });
 
@@ -805,7 +833,7 @@ describe("LiftingWorkoutScreen", () => {
       },
     ]);
 
-    const { getByTestId, getAllByText } = renderScreen(workout, {
+    const { getByTestId, mockNavigation } = renderScreen(workout, {
       routineId: "rt_lift_1",
       routineSlotId: "slot_lift_1",
     });
@@ -813,8 +841,17 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByTestId("badge-medal-routine_full_circle")).toBeTruthy();
-      expect(getAllByText("Full Circle").length).toBeGreaterThan(0);
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          routineId: "rt_lift_1",
+          routineSlotId: "slot_lift_1",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "routine_full_circle" }),
+          ]),
+        })
+      );
     });
 
     const stats = await getUserStats();

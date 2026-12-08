@@ -161,6 +161,7 @@ describe("i18n Localization Test Suite", () => {
         dict.selectTimer.shareLiftingMessage,
         dict.selectTimer.shareRoutineMessage,
         dict.completion.shareMessage,
+        dict.completion.shareLiftingMessage,
         dict.completion.shareBadgeMessage,
         dict.awards.shareAppMessage,
       ];

@@ -7,7 +7,28 @@ import { StackScreenProps } from "@react-navigation/stack";
 import { Timer } from "./model/Timer";
 import { LiftingSessionLog, LiftingWorkout } from "./model/LiftingWorkout";
 import { Routine } from "./model/Routine";
+import { Badge, UserStats } from "./model/Badge";
 import type { DecodedSharedRoutine } from "./utils/timerSharing";
+
+export type CompletionRouteParams =
+  | {
+      mode?: "timer";
+      timer: Timer;
+      performedSeconds?: number;
+      completedIntervals?: number;
+      qualifiesForCredit?: boolean;
+      routineId?: string;
+      routineSlotId?: string;
+    }
+  | {
+      mode: "lifting";
+      liftingSession: LiftingSessionLog;
+      liftingWorkout: LiftingWorkout;
+      unlockedBadges?: Badge[];
+      userStats?: UserStats;
+      routineId?: string;
+      routineSlotId?: string;
+    };
 
 declare global {
   namespace ReactNavigation {
@@ -43,14 +64,7 @@ export type RootStackParamList = {
   };
   GenerateTimer: undefined;
   GenerateLiftingWorkout: undefined;
-  Completion: {
-    timer: Timer;
-    performedSeconds?: number;
-    completedIntervals?: number;
-    qualifiesForCredit?: boolean;
-    routineId?: string;
-    routineSlotId?: string;
-  };
+  Completion: CompletionRouteParams;
   Awards: undefined;
   Modal: undefined;
   NotFound: undefined;
