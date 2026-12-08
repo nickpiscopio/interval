@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from "react";
 import { CustomAlertModal, AlertOptions } from "../components/CustomAlertModal";
 
 interface AlertContextValue {
@@ -11,15 +11,33 @@ const AlertContext = createContext<AlertContextValue | undefined>(undefined);
 export function AlertProvider({ children }: { children: ReactNode }) {
   const [alertOptions, setAlertOptions] = useState<AlertOptions | null>(null);
   const [visible, setVisible] = useState(false);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const showAlert = useCallback((options: AlertOptions) => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
     setAlertOptions(options);
     setVisible(true);
   }, []);
 
   const hideAlert = useCallback(() => {
     setVisible(false);
-    setTimeout(() => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+    }
+    hideTimerRef.current = setTimeout(() => {
+      hideTimerRef.current = null;
       setAlertOptions(null);
     }, 200);
   }, []);

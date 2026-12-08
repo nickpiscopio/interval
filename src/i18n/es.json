@@ -27,7 +27,10 @@
     "roundPlural": "%{count} rondas",
     "saveChangesTitle": "¿Guardar Cambios?",
     "overwrite": "Sobrescribir",
-    "saveAsNew": "Guardar como Nuevo"
+    "saveAsNew": "Guardar como Nuevo",
+    "unsavedChangesTitle": "Cambios Sin Guardar",
+    "unsavedChangesMessage": "Tienes cambios sin guardar. ¿Quieres guardarlos antes de salir?",
+    "discard": "Descartar"
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",

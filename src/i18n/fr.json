@@ -27,7 +27,10 @@
     "roundPlural": "%{count} tours",
     "saveChangesTitle": "Enregistrer les Modifications ?",
     "overwrite": "Remplacer",
-    "saveAsNew": "Enregistrer comme Nouveau"
+    "saveAsNew": "Enregistrer comme Nouveau",
+    "unsavedChangesTitle": "Modifications Non Enregistrées",
+    "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous enregistrer avant de quitter ?",
+    "discard": "Ignorer"
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",

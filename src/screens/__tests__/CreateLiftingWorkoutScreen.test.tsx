@@ -1,10 +1,11 @@
 import React from "react";
 import { Keyboard, Platform, StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import Spacing from "../../constants/Spacing";
+import Colors from "../../constants/Colors";
 import CreateLiftingWorkoutScreen from "../CreateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -15,11 +16,34 @@ import * as analyticsService from "../../services/analyticsService";
 import * as SetResistanceRowModule from "../../components/SetResistanceRow";
 
 function renderScreen(workout?: LiftingWorkout) {
+  const beforeRemoveListeners = new Set<(e: any) => void>();
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
     popToTop: jest.fn(),
+    dispatch: jest.fn(),
+    addListener: jest.fn((event: string, cb: (e: any) => void) => {
+      if (event === "beforeRemove") {
+        beforeRemoveListeners.add(cb);
+      }
+      return () => {
+        beforeRemoveListeners.delete(cb);
+      };
+    }),
   };
+
+  function emitBeforeRemove(action: any = { type: "GO_BACK" }) {
+    const preventDefault = jest.fn();
+    act(() => {
+      beforeRemoveListeners.forEach((cb) => {
+        cb({
+          preventDefault,
+          data: { action },
+        });
+      });
+    });
+    return { preventDefault, action };
+  }
 
   const utils = render(
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -40,7 +64,7 @@ function renderScreen(workout?: LiftingWorkout) {
     </GestureHandlerRootView>
   );
 
-  return { ...utils, mockNavigation };
+  return { ...utils, mockNavigation, emitBeforeRemove };
 }
 
 describe("CreateLiftingWorkoutScreen", () => {
@@ -239,7 +263,8 @@ describe("CreateLiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([existing]);
 
-    const { getByTestId, getByText, mockNavigation } = renderScreen(existing);
+    const { getByTestId, getByText, getByLabelText, mockNavigation } =
+      renderScreen(existing);
 
     expect(getByTestId("lifting-workout-name-input").props.value).toBe("Pull Day");
     fireEvent.changeText(
@@ -254,6 +279,16 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByText("Save Changes?")).toBeTruthy();
       expect(getByText("Overwrite")).toBeTruthy();
     });
+
+    const overwriteBtn = getByLabelText("Overwrite");
+    expect(StyleSheet.flatten(overwriteBtn.props.style).backgroundColor).toBe(
+      Colors.destructive
+    );
+    const saveAsNewBtn = getByLabelText("Save as New");
+    expect(StyleSheet.flatten(saveAsNewBtn.props.style).backgroundColor).toBe(
+      Colors.primary
+    );
+
     fireEvent.press(getByText("Overwrite"));
 
     await waitFor(async () => {
@@ -755,6 +790,170 @@ describe("CreateLiftingWorkoutScreen", () => {
         });
         addListenerSpy.mockRestore();
       }
+    });
+  });
+
+  describe("unsaved-changes back guard", () => {
+    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+      const createView = renderScreen();
+      const createEvt = createView.emitBeforeRemove({ type: "GO_BACK" });
+      expect(createEvt.preventDefault).not.toHaveBeenCalled();
+      expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      createView.unmount();
+
+      const existing: LiftingWorkout = {
+        id: "lift_clean",
+        name: "Leg Day",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_clean",
+            name: "Squat",
+            usedBand: false,
+            sets: [{ id: "s1", reps: 5, weightLbs: 225 }],
+          },
+        ],
+      };
+      const editView = renderScreen(existing);
+      const editEvt = editView.emitBeforeRemove({ type: "POP" });
+      expect(editEvt.preventDefault).not.toHaveBeenCalled();
+      expect(editView.queryByText("Unsaved Changes")).toBeNull();
+    });
+
+    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {
+      const {
+        getByTestId,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen();
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Dirty Push Day"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+      const alertButtons = within(getByTestId("custom-alert-buttons"));
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Discard").props.style)
+          .backgroundColor
+      ).toBe(Colors.destructive);
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Save").props.style)
+          .backgroundColor
+      ).toBe(Colors.primary);
+
+      // X dismisses and stays with edits intact
+      fireEvent.press(getByTestId("custom-alert-close-button"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Dirty Push Day"
+      );
+
+      // Backdrop dismisses and stays
+      const evt2 = emitBeforeRemove(action);
+      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByTestId("custom-alert-backdrop"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+      // Discard leaves without saving
+      const evt3 = emitBeforeRemove(action);
+      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Discard"));
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+
+    it("directly overwrites an existing workout and exits when tapping Save from the unsaved-changes alert", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_direct_overwrite",
+        name: "Pull Base",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex1",
+            name: "Barbell Row",
+            usedBand: false,
+            sets: [{ id: "s1", reps: 8, weightLbs: 135 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const {
+        getByTestId,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existing);
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Pull Base Updated"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Save"));
+
+      await waitFor(() => {
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      });
+      expect(queryByText("Save Changes?")).toBeNull();
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].id).toBe("lift_direct_overwrite");
+      expect(saved[0].name).toBe("Pull Base Updated");
+    });
+
+    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+      const {
+        getByTestId,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen();
+
+      // Dirty with a name but no exercises -> validation error
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Empty Exercises"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Save"));
+
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+        expect(getByText("Missing Information")).toBeTruthy();
+        expect(
+          getByText("Please add at least one exercise with a name.")
+        ).toBeTruthy();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(mockNavigation.popToTop).not.toHaveBeenCalled();
     });
   });
 });

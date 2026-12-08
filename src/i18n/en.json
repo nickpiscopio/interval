@@ -27,7 +27,10 @@
     "roundPlural": "%{count} rounds",
     "saveChangesTitle": "Save Changes?",
     "overwrite": "Overwrite",
-    "saveAsNew": "Save as New"
+    "saveAsNew": "Save as New",
+    "unsavedChangesTitle": "Unsaved Changes",
+    "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
+    "discard": "Discard"
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",
