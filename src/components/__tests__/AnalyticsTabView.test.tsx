@@ -13,6 +13,8 @@ import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
   addBodyWeightLog,
+  formatDisplayDate,
+  formatLocalDateKey,
   getBodyWeightLogs,
 } from "../../services/bodyWeightService";
 import { setWeightUnitPreference } from "../../services/preferencesService";
@@ -95,8 +97,20 @@ describe("AnalyticsTabView", () => {
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries via modal with MM-DD-YYYY dates and filled pencil icon", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and create-outline 20px edit icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
+    const today = new Date();
+    const targetDate = new Date(
+      today.getFullYear(),
+      today.getMonth() - 1,
+      10,
+      12,
+      0,
+      0
+    );
+    const targetDateKey = formatLocalDateKey(targetDate);
+    const targetDisplayDate = formatDisplayDate(targetDateKey);
+
     const { getByTestId, findByTestId, queryByTestId, getByText } =
       renderAnalytics();
 
@@ -109,14 +123,17 @@ describe("AnalyticsTabView", () => {
     fireEvent.press(getByTestId("btn-save-body-weight"));
     expect(getByTestId("body-weight-form-error")).toBeTruthy();
 
-    // Validation error on invalid date (must be MM-DD-YYYY)
+    // Enter valid weight and pick date via embedded inline calendar
     fireEvent.changeText(getByTestId("input-body-weight"), "182.5");
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "bad-date");
-    fireEvent.press(getByTestId("btn-save-body-weight"));
-    expect(getByTestId("body-weight-form-error")).toBeTruthy();
+    fireEvent.press(getByTestId("input-body-weight-date"));
+    expect(getByTestId("body-weight-inline-calendar")).toBeTruthy();
+    fireEvent.press(getByTestId("calendar-prev-month"));
+    fireEvent.press(getByTestId(`calendar-day-${targetDateKey}`));
+    expect(queryByTestId("body-weight-inline-calendar")).toBeNull();
+    expect(
+      within(getByTestId("input-body-weight-date")).getByText(targetDisplayDate)
+    ).toBeTruthy();
 
-    // Save valid entry in MM-DD-YYYY format
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-10-2026");
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
@@ -132,24 +149,27 @@ describe("AnalyticsTabView", () => {
     const savedLogs = await getBodyWeightLogs();
     expect(savedLogs).toHaveLength(1);
     expect(savedLogs[0].weightLbs).toBe(182.5);
-    expect(savedLogs[0].date).toBe("2026-06-10");
+    expect(savedLogs[0].date).toBe(targetDateKey);
 
-    // Recent entry displays MM-DD-YYYY and uses thicker filled pencil icon
+    // Recent entry displays formatted date and uses standardized create-outline icon at 20px
     const entryId = savedLogs[0].id;
     const entryRow = getByTestId(`body-weight-entry-${entryId}`);
-    expect(within(entryRow).getByText("06-10-2026")).toBeTruthy();
+    expect(within(entryRow).getByText(targetDisplayDate)).toBeTruthy();
     const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
-    expect(editIcon.props.children).toBe("pencil");
+    expect(editIcon.props.children).toBe("create-outline");
+    expect(editIcon.props.size).toBe(20);
 
-    // Chart selected-point badge displays MM-DD-YYYY
+    // Chart selected-point badge displays formatted date
     fireEvent.press(getByTestId("analytics-body-weight-chart-point-0"));
     const selectedBadge = getByTestId("analytics-body-weight-chart-selected-badge");
-    expect(selectedBadge.props.children.join("")).toContain("06-10-2026");
+    expect(selectedBadge.props.children.join("")).toContain(targetDisplayDate);
 
-    // Edit entry opens modal pre-filled with weight and MM-DD-YYYY date
+    // Edit entry opens modal pre-filled with weight and saved date
     fireEvent.press(getByTestId(`btn-edit-body-weight-${entryId}`));
     expect(getByTestId("body-weight-modal")).toBeTruthy();
-    expect(getByTestId("input-body-weight-date").props.value).toBe("06-10-2026");
+    expect(
+      within(getByTestId("input-body-weight-date")).getByText(targetDisplayDate)
+    ).toBeTruthy();
     expect(getByText("Update Weight")).toBeTruthy();
     fireEvent.changeText(getByTestId("input-body-weight"), "180");
     fireEvent.press(getByTestId("btn-save-body-weight"));
@@ -163,12 +183,12 @@ describe("AnalyticsTabView", () => {
       unit: "lbs",
     });
 
-    // Delete entry via Alert confirmation showing MM-DD-YYYY date
+    // Delete entry via Alert confirmation showing formatted date
     fireEvent.press(getByTestId(`btn-delete-body-weight-${entryId}`));
     await waitFor(() => {
       expect(getByText("Delete Entry")).toBeTruthy();
       expect(
-        getByText("Remove the body weight entry for 06-10-2026?")
+        getByText(`Remove the body weight entry for ${targetDisplayDate}?`)
       ).toBeTruthy();
     });
     fireEvent.press(getByText("Delete"));
@@ -259,9 +279,20 @@ describe("AnalyticsTabView", () => {
   });
 
   it("displays and saves body weight in kg when kg preference is active", async () => {
+    const today = new Date();
+    const targetDate = new Date(
+      today.getFullYear(),
+      today.getMonth() - 1,
+      8,
+      12,
+      0,
+      0
+    );
+    const targetDateKey = formatLocalDateKey(targetDate);
+
     await setWeightUnitPreference("kg");
     await addBodyWeightLog({
-      date: "2026-06-05",
+      date: formatLocalDateKey(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)),
       weightLbs: 220.46, // ~100 kg
       timestamp: Date.now() - 2 * 24 * 60 * 60 * 1000,
     });
@@ -274,7 +305,9 @@ describe("AnalyticsTabView", () => {
     // Log a new weight of 80 kg -> persisted as ~176.37 lbs
     fireEvent.press(getByTestId("btn-open-log-weight"));
     fireEvent.changeText(getByTestId("input-body-weight"), "80");
-    fireEvent.changeText(getByTestId("input-body-weight-date"), "06-08-2026");
+    fireEvent.press(getByTestId("input-body-weight-date"));
+    fireEvent.press(getByTestId("calendar-prev-month"));
+    fireEvent.press(getByTestId(`calendar-day-${targetDateKey}`));
     fireEvent.press(getByTestId("btn-save-body-weight"));
 
     await waitFor(() => {
@@ -284,7 +317,7 @@ describe("AnalyticsTabView", () => {
     const raw = await AsyncStorage.getItem(BODY_WEIGHT_LOGS_STORAGE_KEY);
     const parsed = JSON.parse(raw!);
     const added = parsed.find(
-      (entry: { date: string }) => entry.date === "2026-06-08"
+      (entry: { date: string }) => entry.date === targetDateKey
     );
     expect(added).toBeDefined();
     expect(added.weightLbs).toBeCloseTo(176.37, 1);

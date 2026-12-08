@@ -161,7 +161,7 @@ describe("analyticsService", () => {
       });
 
       await expect(
-        logEvent("legal_disclaimer_accepted", { app_version: "2026.12.05" })
+        logEvent("legal_disclaimer_accepted", { app_version: "2026.12.08" })
       ).resolves.toBeUndefined();
     });
 

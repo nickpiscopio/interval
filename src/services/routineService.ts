@@ -261,8 +261,13 @@ export async function upsertRoutine(routine: Routine): Promise<Routine[]> {
 }
 
 export async function deleteRoutine(id: string): Promise<Routine[]> {
+  return deleteRoutines([id]);
+}
+
+export async function deleteRoutines(ids: string[]): Promise<Routine[]> {
+  const idSet = new Set(ids);
   const existing = await getRoutines();
-  const remaining = existing.filter((r) => r.id !== id);
+  const remaining = existing.filter((r) => !idSet.has(r.id));
   await saveRoutines(remaining);
   return remaining;
 }

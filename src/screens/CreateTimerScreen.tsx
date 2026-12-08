@@ -5,13 +5,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
+import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import * as Haptics from "expo-haptics";
 import ReorderableList, {
   ReorderableListRef,
@@ -28,6 +28,7 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
@@ -42,6 +43,25 @@ import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
 const STORAGE_KEY = "@hiit_timers";
+
+function serializeTimerDraft(
+  name: string,
+  rounds: number,
+  intervals: Interval[]
+): string {
+  return JSON.stringify({
+    name,
+    rounds,
+    intervals: intervals.map((item) => ({
+      id: item.id,
+      name: item.name,
+      duration: item.duration,
+      color: item.color ?? "",
+      sound: item.sound ?? "",
+      exerciseId: item.exerciseId ?? "",
+    })),
+  });
+}
 
 function formatSeconds(totalSec: number): string {
   const safeSec = Math.max(0, Math.floor(isNaN(totalSec) ? 0 : totalSec));
@@ -91,19 +111,20 @@ export default function CreateTimerScreen({
   const editingIntervalRef = useRef<Interval | null>(null);
   const isAddingNewIntervalRef = useRef<boolean>(false);
   const isClosingModalRef = useRef<boolean>(false);
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  const [headerHeight, setHeaderHeight] = useState<number>(0);
+  const scrollShadow = useScrollShadow();
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
 
   // Initialize form if in edit/import mode
   useEffect(() => {
     if (editTimer) {
-      setTimerName(editTimer.name ?? "");
-      setRounds(
+      const initName = editTimer.name ?? "";
+      const initRounds =
         typeof editTimer.rounds === "number" && editTimer.rounds > 0
           ? editTimer.rounds
-          : 1
-      );
+          : 1;
+      setTimerName(initName);
+      setRounds(initRounds);
       setIsAiGenerated(
         Boolean(
           editTimer.isAiGenerated ||
@@ -119,6 +140,7 @@ export default function CreateTimerScreen({
         normalizeInterval(int, idx)
       );
       setIntervals(normalized);
+      setInitialSnapshot(serializeTimerDraft(initName, initRounds, normalized));
     } else {
       setTimerName("");
       setRounds(3);
@@ -128,8 +150,13 @@ export default function CreateTimerScreen({
         { id: generateIntervalId(), name: "Low Interval", duration: 15, color: "#3B82F6" }
       ];
       setIntervals(initial);
+      setInitialSnapshot(serializeTimerDraft("", 3, initial));
     }
   }, [editTimer]);
+
+  const hasUnsavedChanges =
+    initialSnapshot !== null &&
+    serializeTimerDraft(timerName, rounds, intervals) !== initialSnapshot;
 
   const isSaved = Boolean(editTimer && editTimer.createdAt && !isImportMode);
   const fallbackTitle = isSaved ? t("createTimer.titleEdit") : t("createTimer.titleCreate");
@@ -385,8 +412,9 @@ export default function CreateTimerScreen({
   async function persistTimer(
     timerToSave: Timer,
     savedTimers: Timer[],
-    existingIndex: number
-  ) {
+    existingIndex: number,
+    skipNavigate = false
+  ): Promise<boolean> {
     try {
       const nextTimers = [...savedTimers];
       if (existingIndex >= 0) {
@@ -405,7 +433,11 @@ export default function CreateTimerScreen({
         rounds: timerToSave.rounds,
         total_seconds: totalTimeSeconds,
       });
-      navigation.popToTop();
+      if (!skipNavigate) {
+        allowNextExit();
+        navigation.popToTop();
+      }
+      return true;
     } catch (e) {
       recordNonFatalError(e, "storage.saveTimer");
       console.error(e);
@@ -415,11 +447,15 @@ export default function CreateTimerScreen({
         icon: "error",
         buttons: [{ text: t("common.ok"), style: "default" }],
       });
+      return false;
     }
   }
 
   // Save Timer to local database
-  async function saveTimer() {
+  async function saveTimer(options?: {
+    directOverwrite?: boolean;
+    skipNavigate?: boolean;
+  }): Promise<boolean> {
     if (!timerName.trim()) {
       showAlert({
         title: t("common.appName"),
@@ -427,7 +463,7 @@ export default function CreateTimerScreen({
         icon: "error",
         buttons: [{ text: t("common.ok"), style: "default" }],
       });
-      return;
+      return false;
     }
 
     try {
@@ -447,7 +483,12 @@ export default function CreateTimerScreen({
         (item) => item.id === timerToSave.id
       );
 
-      if (existingIndex >= 0 && editTimer && !isImportMode) {
+      if (
+        existingIndex >= 0 &&
+        editTimer &&
+        !isImportMode &&
+        !options?.directOverwrite
+      ) {
         const originalName = editTimer.name ?? "";
         showAlert({
           title: t("common.saveChangesTitle"),
@@ -460,7 +501,7 @@ export default function CreateTimerScreen({
           buttons: [
             {
               text: t("common.overwrite"),
-              style: "default",
+              style: "destructive",
               onPress: () => {
                 void persistTimer(timerToSave, savedTimers, existingIndex);
               },
@@ -483,10 +524,15 @@ export default function CreateTimerScreen({
             },
           ],
         });
-        return;
+        return false;
       }
 
-      await persistTimer(timerToSave, savedTimers, existingIndex);
+      return await persistTimer(
+        timerToSave,
+        savedTimers,
+        existingIndex,
+        options?.skipNavigate
+      );
     } catch (e) {
       recordNonFatalError(e, "storage.saveTimer");
       console.error(e);
@@ -496,8 +542,15 @@ export default function CreateTimerScreen({
         icon: "error",
         buttons: [{ text: t("common.ok"), style: "default" }],
       });
+      return false;
     }
   }
+
+  const { allowNextExit } = useUnsavedChangesGuard({
+    navigation,
+    hasUnsavedChanges,
+    onSave: () => saveTimer({ directOverwrite: true, skipNavigate: true }),
+  });
 
   // Start workout directly without saving
   function startTimer() {
@@ -544,6 +597,7 @@ export default function CreateTimerScreen({
                 await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
                 void logEvent("timer_deleted", { count: 1 });
               }
+              allowNextExit();
               navigation.popToTop();
             } catch (e) {
               recordNonFatalError(e, "storage.deleteTimer");
@@ -626,13 +680,13 @@ export default function CreateTimerScreen({
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardViewport
+      testID="create-timer-keyboard-viewport"
       style={styles.container}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      scrollTargetRef={listRef}
     >
       {/* Header Container */}
-      <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+      <View>
         {/* Custom In-Screen Navigation Header */}
         {isReorderMode ? (
           <View
@@ -710,14 +764,6 @@ export default function CreateTimerScreen({
         </View>
       </View>
 
-      {isScrolled && (
-        <LinearGradient
-          colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-          style={[styles.headerShadowGradient, { top: headerHeight }]}
-          pointerEvents="none"
-        />
-      )}
-
       {/* Interval Reorderable List Area */}
       <View style={styles.listContainer}>
         <ReorderableList
@@ -730,13 +776,21 @@ export default function CreateTimerScreen({
           onDragEnd={({ data }) => {
             setIntervals(data);
           }}
-          onScrollOffsetChange={(offsetY) => {
-            const nextScrolled = offsetY > 0;
-            setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-          }}
+          onScrollStateChange={scrollShadow.onScrollStateChange}
           scrollEventThrottle={16}
           renderItem={renderIntervalItem}
           contentContainerStyle={styles.scrollContent}
+        />
+        <ScrollShadow
+          edge="top"
+          visible={scrollShadow.showTopShadow}
+          testID="timer-editor-header-shadow"
+        />
+        <ScrollShadow
+          edge="bottom"
+          visible={scrollShadow.showBottomShadow}
+          offset={!isReorderMode ? RADIUS.md : 0}
+          testID="timer-editor-footer-shadow"
         />
       </View>
 
@@ -820,7 +874,9 @@ export default function CreateTimerScreen({
               testID="btn-save-timer"
               accessibilityRole="button"
               accessibilityLabel={t("common.save")}
-              onPress={saveTimer}
+              onPress={() => {
+                void saveTimer();
+              }}
               style={styles.saveIconButton}
             >
               <Ionicons name="save-outline" size={22} color="#4B5563" />
@@ -856,7 +912,7 @@ export default function CreateTimerScreen({
         onDuplicate={duplicateSelectedInterval}
         onSelectExercise={handlePickExercise}
       />
-    </KeyboardAvoidingView>
+    </KeyboardViewport>
   );
 }
 
@@ -872,13 +928,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  headerShadowGradient: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 12,
-    zIndex: 9,
   },
   backButton: {
     width: TOUCH_TARGET.icon,
@@ -914,6 +963,7 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
+    position: "relative",
   },
   importBanner: {
     flexDirection: "row",

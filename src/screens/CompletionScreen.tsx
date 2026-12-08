@@ -22,6 +22,7 @@ import { RootStackScreenProps } from "../types";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
 import {
   buildBadgeShareMessage,
+  buildPostLiftingShareMessage,
   buildPostWorkoutShareMessage,
 } from "../utils/timerSharing";
 import { recordWorkoutCompletion, recordShare, getUserStats } from "../services/badgeService";
@@ -37,6 +38,8 @@ import { Badge, UserStats } from "../model/Badge";
 import { Routine } from "../model/Routine";
 import { getLocalizedBadge } from "../constants/badges";
 import { resolveSoundSource } from "../constants/Sounds";
+import { usePreferences } from "../context/PreferencesContext";
+import { formatWeight } from "../utils/weightUnits";
 import { t } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
@@ -46,29 +49,100 @@ import { PrimaryButton } from "../components/PrimaryButton";
 
 const MAX_MODAL_WIDTH = 340;
 
+function formatClockTime(timestampMs: number): string {
+  return new Date(timestampMs).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatElapsedDuration(durationSeconds: number): string {
+  const safeSeconds = Math.max(1, Math.round(durationSeconds));
+  if (safeSeconds < 60) {
+    return t("lifting.durationSecondsShort", { seconds: safeSeconds });
+  }
+  if (safeSeconds < 3600) {
+    return t("lifting.durationMinutesShort", {
+      minutes: Math.round(safeSeconds / 60),
+    });
+  }
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.round((safeSeconds % 3600) / 60);
+  return t("lifting.durationHoursMinutesShort", { hours, minutes });
+}
+
 export default function CompletionScreen({
   route,
   navigation,
 }: RootStackScreenProps<"Completion">) {
   const insets = useSafeAreaInsets();
-  const {
-    timer,
-    performedSeconds,
-    completedIntervals,
-    qualifiesForCredit = true,
-    routineId,
-    routineSlotId,
-  } = route.params;
+  const { weightUnit } = usePreferences();
+  const params = route.params;
+  const isLiftingMode = params.mode === "lifting";
+  const timer = isLiftingMode ? undefined : params.timer;
+  const liftingSession = isLiftingMode ? params.liftingSession : undefined;
+  const liftingWorkout = isLiftingMode ? params.liftingWorkout : undefined;
+  const performedSeconds = isLiftingMode ? undefined : params.performedSeconds;
+  const completedIntervals = isLiftingMode ? undefined : params.completedIntervals;
+  const startedAt = isLiftingMode ? undefined : params.startedAt;
+  const completedAt = isLiftingMode ? undefined : params.completedAt;
+  const qualifiesForCredit = isLiftingMode
+    ? true
+    : (params.qualifiesForCredit ?? true);
+  const routineId = params.routineId;
+  const routineSlotId = params.routineSlotId;
 
-  const [newlyUnlockedBadges, setNewlyUnlockedBadges] = useState<Badge[]>([]);
-  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(null);
-  const [userStats, setUserStats] = useState<UserStats | null>(null);
+  const initialLiftingBadges = useMemo(() => {
+    if (!isLiftingMode || !params.unlockedBadges?.length) {
+      return [];
+    }
+    return params.unlockedBadges.map(getLocalizedBadge);
+  }, [isLiftingMode, params]);
+
+  const [newlyUnlockedBadges, setNewlyUnlockedBadges] =
+    useState<Badge[]>(initialLiftingBadges);
+  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(
+    initialLiftingBadges[0] ?? null
+  );
+  const [userStats, setUserStats] = useState<UserStats | null>(
+    isLiftingMode && params.userStats ? params.userStats : null
+  );
   const [actionsHeight, setActionsHeight] = useState<number>(0);
 
-  // Calculate total configured and performed seconds/intervals
-  const totalSeconds = timer.intervals.reduce((sum, int) => sum + int.duration, 0) * timer.rounds;
-  const displaySeconds = performedSeconds ?? totalSeconds;
-  const displayCompletedIntervals = completedIntervals ?? timer.intervals.length * timer.rounds;
+  // Calculate total configured and performed seconds/intervals for HIIT Timer mode
+  const totalSeconds = timer
+    ? timer.intervals.reduce((sum, int) => sum + int.duration, 0) * timer.rounds
+    : 0;
+  const displaySeconds = isLiftingMode
+    ? (liftingSession?.durationSeconds ?? 0)
+    : (performedSeconds ?? totalSeconds);
+  const displayCompletedIntervals = timer
+    ? (completedIntervals ?? timer.intervals.length * timer.rounds)
+    : 0;
+
+  const completedSetsCount = useMemo(() => {
+    if (!liftingSession) return 0;
+    return liftingSession.exercises.reduce(
+      (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
+      0
+    );
+  }, [liftingSession]);
+
+  const liftingTimeRangeSummary = useMemo(() => {
+    if (!liftingSession) return "";
+    const sessionStartedAt =
+      liftingSession.startedAt ??
+      liftingSession.completedAt - liftingSession.durationSeconds * 1000;
+    return t("lifting.sessionTimeSummary", {
+      start: formatClockTime(sessionStartedAt),
+      end: formatClockTime(liftingSession.completedAt),
+      duration: formatElapsedDuration(liftingSession.durationSeconds),
+    });
+  }, [liftingSession]);
+
+  const workoutDisplayName = isLiftingMode
+    ? (liftingSession?.workoutName ?? liftingWorkout?.name ?? "")
+    : (timer?.name ?? "");
 
   // Format seconds to mm:ss
   function formatTime(seconds: number): string {
@@ -105,10 +179,26 @@ export default function CompletionScreen({
     };
   }, []);
 
-  // Record workout completion and check for new badges (only when >= 85% threshold met)
+  // Record workout completion and check for new badges (HIIT mode) or hydrate stats (Lifting mode)
   useEffect(() => {
+    if (isLiftingMode) {
+      if (!params.userStats) {
+        getUserStats()
+          .then((stats) => setUserStats(stats))
+          .catch((error) => {
+            recordNonFatalError(error, "completion.loadLiftingStats");
+          });
+      }
+      return;
+    }
+
+    if (!timer) {
+      return;
+    }
+
+    const activeTimer = timer;
     void logEvent("timer_completed", {
-      is_ai_generated: Boolean(timer.isAiGenerated),
+      is_ai_generated: Boolean(activeTimer.isAiGenerated),
       total_seconds: totalSeconds,
       performed_seconds: displaySeconds,
       qualifies_for_credit: qualifiesForCredit,
@@ -135,14 +225,23 @@ export default function CompletionScreen({
           updatedRoutine = await recordRoutineSlotCompletion(routineId, routineSlotId);
         }
 
-        const completionOptions =
-          routineId && routineSlotId
-            ? { routineContext: { routineId, routineSlotId, routine: updatedRoutine } }
-            : undefined;
+        const hasCompletionOptions =
+          Boolean(routineId && routineSlotId) ||
+          startedAt !== undefined ||
+          completedAt !== undefined;
+        const completionOptions = hasCompletionOptions
+          ? {
+              ...(routineId && routineSlotId
+                ? { routineContext: { routineId, routineSlotId, routine: updatedRoutine } }
+                : {}),
+              ...(startedAt !== undefined ? { startedAt } : {}),
+              ...(completedAt !== undefined ? { completedAt } : {}),
+            }
+          : undefined;
         const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>
           completionOptions
-            ? recordWorkoutCompletion(timer, displaySeconds, completionOptions)
-            : recordWorkoutCompletion(timer, displaySeconds)
+            ? recordWorkoutCompletion(activeTimer, displaySeconds, completionOptions)
+            : recordWorkoutCompletion(activeTimer, displaySeconds)
         );
         setUserStats(stats);
 
@@ -171,27 +270,63 @@ export default function CompletionScreen({
   // Handle native sharing triggers
   async function handleShare() {
     try {
-      const shareMessage = buildPostWorkoutShareMessage({
-        timer,
-        durationSeconds: displaySeconds,
-        currentStreak: userStats?.currentStreak,
-        newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
-      });
+      let shareMessage: string;
+      let shareTitle: string;
+
+      if (isLiftingMode && liftingWorkout && liftingSession) {
+        shareMessage = buildPostLiftingShareMessage({
+          workout: liftingWorkout,
+          completedSets: completedSetsCount,
+          formattedVolume: formatWeight(
+            liftingSession.totalVolumeLbs,
+            weightUnit,
+            0
+          ),
+          currentStreak: userStats?.currentStreak,
+          newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
+        });
+        shareTitle = t("completion.shareWorkoutTitle", {
+          name: workoutDisplayName,
+        });
+      } else if (timer) {
+        shareMessage = buildPostWorkoutShareMessage({
+          timer,
+          durationSeconds: displaySeconds,
+          currentStreak: userStats?.currentStreak,
+          newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
+        });
+        shareTitle = t("completion.shareWorkoutTitle", { name: timer.name });
+      } else {
+        return;
+      }
 
       const result = await Share.share({
         message: shareMessage,
-        title: t("completion.shareWorkoutTitle", { name: timer.name }),
+        title: shareTitle,
       });
 
       if (result.action === Share.sharedAction) {
-        void logEvent("timer_shared", { method: "completion_card", count: 1 });
+        void logEvent(
+          isLiftingMode ? "lifting_workout_shared" : "timer_shared",
+          { method: "completion_card", count: 1 }
+        );
         const { newlyUnlocked, stats } = await recordShare(result.activityType, {
           suppressImmediateAlert: true,
         });
         setUserStats(stats);
         if (newlyUnlocked.length > 0) {
           const localizedList = newlyUnlocked.map(getLocalizedBadge);
-          setNewlyUnlockedBadges((prev) => [...prev, ...localizedList]);
+          setNewlyUnlockedBadges((prev) => {
+            const seen = new Set(prev.map((b) => b.id));
+            const next = [...prev];
+            for (const item of localizedList) {
+              if (!seen.has(item.id)) {
+                seen.add(item.id);
+                next.push(item);
+              }
+            }
+            return next;
+          });
           setActiveModalBadge(localizedList[0]);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
@@ -248,9 +383,11 @@ export default function CompletionScreen({
   const motivationalMessage = useMemo(() => {
     return getMotivationalCompletionMessage({
       durationSeconds: displaySeconds,
-      rounds: timer.rounds,
+      rounds: isLiftingMode
+        ? Math.max(1, completedSetsCount)
+        : (timer?.rounds ?? 1),
     });
-  }, [displaySeconds, timer.rounds]);
+  }, [displaySeconds, isLiftingMode, completedSetsCount, timer?.rounds]);
 
   const unlockedTitle =
     newlyUnlockedBadges.length === 1
@@ -275,7 +412,7 @@ export default function CompletionScreen({
           navigation.navigate("Awards");
         }}
       >
-        <Ionicons name="trophy" size={22} color="#F59E0B" />
+        <Ionicons name="trophy" size={22} color={Colors.celebration.accent} />
       </TouchableOpacity>
     );
   }
@@ -302,12 +439,12 @@ export default function CompletionScreen({
       {/* Pinned Top Celebration Banner */}
       <LinearGradient
         testID="completion-celebration-banner"
-        colors={["#FFFBEB", "#FEF3C7"]}
+        colors={Colors.celebration.gradient}
         style={styles.celebrationBg}
       >
         <View style={styles.trophyContainer}>
           <View style={styles.trophyBubble}>
-            <Ionicons name="trophy" size={44} color="#F59E0B" />
+            <Ionicons name="trophy" size={44} color={Colors.celebration.accent} />
           </View>
         </View>
 
@@ -319,37 +456,104 @@ export default function CompletionScreen({
 
       {/* Pinned Workout Stats Details */}
       <View style={styles.statsCard}>
-        <Text style={styles.workoutTitle}>{timer.name}</Text>
+        <Text style={styles.workoutTitle}>{workoutDisplayName}</Text>
 
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
-            <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>{t("common.rounds")}</Text>
-            <Text style={styles.statValue}>{timer.rounds} {t("common.rounds")}</Text>
-          </View>
-          {userStats && userStats.currentStreak > 0 && (
-            <>
-              <View style={styles.statDivider} />
+        {isLiftingMode && liftingSession ? (
+          <>
+            <View style={styles.statsRow}>
               <View style={styles.statBox}>
-                <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-                <Text style={[styles.statValue, { color: "#D97706" }]}>
-                  🔥 {userStats.currentStreak}d
+                <Text style={styles.statLabel}>
+                  {t("lifting.totalVolumeLabel")}
+                </Text>
+                <Text style={styles.statValue}>
+                  {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
                 </Text>
               </View>
-            </>
-          )}
-        </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>
+                  {t("lifting.completedSetsLabel")}
+                </Text>
+                <Text style={styles.statValue}>{completedSetsCount}</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>
+                  {t("lifting.exercisesLoggedLabel")}
+                </Text>
+                <Text style={styles.statValue}>
+                  {liftingSession.exercises.length}
+                </Text>
+              </View>
+              {userStats && userStats.currentStreak > 0 && (
+                <>
+                  <View style={styles.statDivider} />
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>
+                      {t("awards.currentStreak")}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        { color: Colors.celebration.accentDark },
+                      ]}
+                    >
+                      🔥 {userStats.currentStreak}d
+                    </Text>
+                  </View>
+                </>
+              )}
+            </View>
 
-        <View style={styles.infoRow}>
-          <Ionicons name="fitness-outline" size={18} color="#4B5563" />
-          <Text style={styles.infoText}>
-            {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
-          </Text>
-        </View>
+            <View style={styles.infoRow}>
+              <Ionicons
+                name="time-outline"
+                size={18}
+                color={Colors.neutralAction.text}
+              />
+              <Text
+                testID="lifting-completion-time-summary"
+                style={styles.infoText}
+              >
+                {liftingTimeRangeSummary}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.statsRow}>
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
+                <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>{t("common.rounds")}</Text>
+                <Text style={styles.statValue}>
+                  {timer?.rounds ?? 0} {t("common.rounds")}
+                </Text>
+              </View>
+              {userStats && userStats.currentStreak > 0 && (
+                <>
+                  <View style={styles.statDivider} />
+                  <View style={styles.statBox}>
+                    <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
+                    <Text style={[styles.statValue, { color: Colors.celebration.accentDark }]}>
+                      🔥 {userStats.currentStreak}d
+                    </Text>
+                  </View>
+                </>
+              )}
+            </View>
+
+            <View style={styles.infoRow}>
+              <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
+              <Text style={styles.infoText}>
+                {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
 
       {/* Newly Unlocked Badges Section or Centered Trophy Button */}
@@ -357,7 +561,7 @@ export default function CompletionScreen({
         <View style={styles.unlockedSection}>
           <View testID="unlocked-section-header" style={styles.unlockedSectionHeader}>
             <View style={styles.unlockedSectionTitleRow}>
-              <Ionicons name="sparkles" size={18} color="#F59E0B" />
+              <Ionicons name="sparkles" size={18} color={Colors.celebration.accent} />
               <Text style={styles.unlockedSectionTitle}>{unlockedTitle}</Text>
             </View>
             {renderTrophyButton()}
@@ -391,7 +595,7 @@ export default function CompletionScreen({
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                <Ionicons name="chevron-forward" size={18} color={Colors.textScale.muted} />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -411,24 +615,28 @@ export default function CompletionScreen({
         onLayout={(e) => setActionsHeight(e.nativeEvent.layout.height)}
       >
         <View testID="completion-action-bar" style={styles.actionPillCard}>
-          <TouchableOpacity
-            testID="btn-restart-workout"
-            accessibilityRole="button"
-            accessibilityLabel={t("completion.restartWorkout")}
-            style={styles.actionIconButton}
-            activeOpacity={0.8}
-            onPress={() => {
-              void logEvent("completion_restart_tapped", {
-                is_ai_generated: Boolean(timer.isAiGenerated),
-                total_seconds: totalSeconds,
-              });
-              navigation.replace("Timer", { timer });
-            }}
-          >
-            <MaterialIcons name="replay" size={24} color={Colors.white} />
-          </TouchableOpacity>
+          {!isLiftingMode && timer && (
+            <>
+              <TouchableOpacity
+                testID="btn-restart-workout"
+                accessibilityRole="button"
+                accessibilityLabel={t("completion.restartWorkout")}
+                style={styles.actionIconButton}
+                activeOpacity={0.8}
+                onPress={() => {
+                  void logEvent("completion_restart_tapped", {
+                    is_ai_generated: Boolean(timer.isAiGenerated),
+                    total_seconds: totalSeconds,
+                  });
+                  navigation.replace("Timer", { timer });
+                }}
+              >
+                <MaterialIcons name="replay" size={24} color={Colors.white} />
+              </TouchableOpacity>
 
-          <View style={styles.actionPillDivider} />
+              <View style={styles.actionPillDivider} />
+            </>
+          )}
 
           <TouchableOpacity
             testID="btn-share-workout"
@@ -485,7 +693,7 @@ export default function CompletionScreen({
               onPress={(e) => e.stopPropagation()}
             >
               <View style={styles.modalBadgeHeaderPill}>
-                <Ionicons name="sparkles" size={14} color="#D97706" />
+                <Ionicons name="sparkles" size={14} color={Colors.celebration.accentDark} />
                 <Text style={styles.modalBadgeHeaderText}>
                   {t("completion.newAchievementUnlocked").toUpperCase()}
                 </Text>
@@ -545,7 +753,7 @@ const styles = StyleSheet.create({
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
     borderRadius: RADIUS.full,
-    backgroundColor: "rgba(255, 255, 255, 0.75)",
+    backgroundColor: Colors.surface.closeButtonOverlay,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 10,
@@ -603,7 +811,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.lg,
     lineHeight: FontSize.lineHeight.lg,
     fontFamily: "Poppins-Bold",
-    color: "#1F2937",
+    color: Colors.textScale.primary,
     textAlign: "center",
     marginBottom: Spacing.md,
   },
@@ -620,26 +828,26 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Medium",
-    color: "#6B7280",
+    color: Colors.textScale.secondary,
     marginBottom: Spacing.xs,
   },
   statValue: {
     fontSize: FontSize.xl,
     lineHeight: FontSize.lineHeight.xl,
     fontFamily: "Poppins-Bold",
-    color: "#111827",
+    color: Colors.textScale.primary,
   },
   statDivider: {
     width: 1,
     height: 36,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: Colors.borderDefault,
   },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
+    borderTopColor: Colors.neutralAction.surface,
     paddingTop: Spacing.md,
     justifyContent: "center",
   },
@@ -647,18 +855,18 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Medium",
-    color: "#4B5563",
+    color: Colors.neutralAction.text,
     flexShrink: 1,
   },
   trophyIconWrap: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
     borderRadius: RADIUS.full,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: Colors.celebration.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: Colors.celebration.border,
   },
   centeredTrophyRow: {
     alignItems: "center",
@@ -690,7 +898,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
-    color: "#1F2937",
+    color: Colors.textScale.primary,
   },
   badgeCardsRow: {
     gap: Spacing.sm,
@@ -698,12 +906,12 @@ const styles = StyleSheet.create({
   unlockedBadgeCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surface.card,
     borderRadius: Spacing.radius.md,
     marginHorizontal: Spacing.md,
     padding: Spacing.sm,
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: Colors.celebration.border,
     gap: Spacing.md,
     ...SHADOWS.card,
   },
@@ -711,20 +919,20 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
-    color: "#1F2937",
+    color: Colors.textScale.primary,
   },
   unlockedBadgeTagline: {
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Regular",
-    color: "#6B7280",
+    color: Colors.textScale.secondary,
   },
   actionsContainer: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "transparent",
+    backgroundColor: Colors.transparent,
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.xs,
   },
@@ -748,7 +956,7 @@ const styles = StyleSheet.create({
   actionPillDivider: {
     width: 1,
     height: Spacing.lg,
-    backgroundColor: "rgba(255, 255, 255, 0.25)",
+    backgroundColor: Colors.surface.dividerInverse,
   },
   modalOverlay: {
     flex: 1,
@@ -771,7 +979,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: Colors.celebration.surface,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: Spacing.radius.sm,
@@ -780,7 +988,7 @@ const styles = StyleSheet.create({
   modalBadgeHeaderText: {
     fontSize: FontSize.xs,
     fontFamily: "Poppins-Bold",
-    color: "#D97706",
+    color: Colors.celebration.accentDark,
     letterSpacing: 1,
   },
   modalMedalWrap: {
@@ -792,14 +1000,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xl,
     lineHeight: FontSize.lineHeight.xl,
     fontFamily: "Poppins-Bold",
-    color: "#1F2937",
+    color: Colors.textScale.primary,
     textAlign: "center",
   },
   modalBadgeTagline: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
-    color: "#3B82F6",
+    color: Colors.primary,
     textAlign: "center",
     marginBottom: Spacing.sm,
   },
@@ -807,7 +1015,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Regular",
-    color: "#4B5563",
+    color: Colors.neutralAction.text,
     textAlign: "center",
     marginBottom: Spacing.lg,
   },

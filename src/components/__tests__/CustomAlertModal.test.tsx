@@ -1,7 +1,8 @@
 import React from "react";
-import { Modal, StyleSheet } from "react-native";
-import { render, fireEvent } from "@testing-library/react-native";
+import { Modal, StyleSheet, TouchableOpacity, Text } from "react-native";
+import { render, fireEvent, act } from "@testing-library/react-native";
 import { CustomAlertModal } from "../CustomAlertModal";
+import { AlertProvider, useAlert } from "../../context/AlertContext";
 import Colors from "../../constants/Colors";
 import Spacing from "../../constants/Spacing";
 
@@ -407,6 +408,60 @@ describe("CustomAlertModal Component", () => {
     for (const button of actionButtons) {
       const style = StyleSheet.flatten(button.props.style);
       expect(style.borderRadius).toBe(16);
+    }
+  });
+
+  it("keeps a follow-up alert visible when triggered synchronously from a previous alert button press", () => {
+    jest.useFakeTimers();
+    try {
+      function Harness() {
+        const { showAlert } = useAlert();
+        return (
+          <TouchableOpacity
+            testID="open-first-alert"
+            onPress={() =>
+              showAlert({
+                title: "Unsaved Changes",
+                buttons: [
+                  {
+                    text: "Save",
+                    style: "default",
+                    onPress: () =>
+                      showAlert({
+                        title: "Validation Error",
+                        message: "Name is required.",
+                        buttons: [{ text: "OK" }],
+                      }),
+                  },
+                ],
+              })
+            }
+          >
+            <Text>Open</Text>
+          </TouchableOpacity>
+        );
+      }
+
+      const { getByTestId, getByText } = render(
+        <AlertProvider>
+          <Harness />
+        </AlertProvider>
+      );
+
+      fireEvent.press(getByTestId("open-first-alert"));
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+
+      fireEvent.press(getByText("Save"));
+      expect(getByText("Validation Error")).toBeTruthy();
+
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+
+      expect(getByText("Validation Error")).toBeTruthy();
+      expect(getByText("Name is required.")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
     }
   });
 });

@@ -271,22 +271,30 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
+    alignItems: "center",
+    justifyContent: "center",
   },
   recommendedTagSelected: {
     backgroundColor: Colors.primary,
   },
   recommendedText: {
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.secondary,
+    textAlignVertical: "center",
+    includeFontPadding: false,
   },
   recommendedTextSelected: {
     color: Colors.textScale.inverse,
   },
   optionPercentText: {
     fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.md,
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.primary,
+    textAlignVertical: "center",
+    includeFontPadding: false,
   },
   optionPercentTextSelected: {
     color: Colors.primary,

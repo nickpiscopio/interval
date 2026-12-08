@@ -214,6 +214,8 @@ describe("TimerScreen", () => {
       performedSeconds: 6,
       completedIntervals: 4,
       qualifiesForCredit: true,
+      startedAt: expect.any(Number),
+      completedAt: expect.any(Number),
     });
     expect(deactivateKeepAwake).toHaveBeenCalledWith("timer-running");
   });
@@ -416,6 +418,8 @@ describe("TimerScreen", () => {
       performedSeconds: 1,
       completedIntervals: 1,
       qualifiesForCredit: false,
+      startedAt: expect.any(Number),
+      completedAt: expect.any(Number),
     });
   });
 
@@ -444,6 +448,8 @@ describe("TimerScreen", () => {
       performedSeconds: 9,
       completedIntervals: 1,
       qualifiesForCredit: true,
+      startedAt: expect.any(Number),
+      completedAt: expect.any(Number),
     });
   });
 
@@ -475,6 +481,8 @@ describe("TimerScreen", () => {
       performedSeconds: 3,
       completedIntervals: 2,
       qualifiesForCredit: false,
+      startedAt: expect.any(Number),
+      completedAt: expect.any(Number),
     });
   });
 
@@ -841,5 +849,25 @@ describe("TimerScreen", () => {
     expect(firstRow.props.accessibilityRole).toBe("button");
     expect(firstRow.props.accessibilityLabel).toBe("Jumping Jacks, 2 sec");
     expect(firstRow.props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("passes accurate startedAt and completedAt timestamps to Completion screen when finished", () => {
+    const startMs = new Date(2026, 10, 10, 8, 0, 0).getTime();
+    jest.setSystemTime(startMs);
+
+    const { mockNavigation } = renderTimerScreen(mockTimer);
+
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+
+    expect(mockNavigation.replace).toHaveBeenCalledWith(
+      "Completion",
+      expect.objectContaining({
+        timer: mockTimer,
+        startedAt: startMs,
+        completedAt: startMs + 6000,
+      })
+    );
   });
 });

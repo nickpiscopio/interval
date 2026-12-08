@@ -88,7 +88,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await upsertRoutine(routine);
 
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByTestId, getByText, getByRole } = renderWithProviders(
+    const { getByTestId, queryByTestId, getByText, getByRole } = renderWithProviders(
       <RoutineDetailScreen
         navigation={mockNav}
         route={{ params: { routineId: "r_main" } } as any}
@@ -107,8 +107,33 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
 
-    // Launch Up Next (Lifting slot)
-    fireEvent.press(getByTestId("primary-button-surface"));
+    // Redundant "Start next workout" button is removed; card tap & Play icon remain
+    expect(queryByTestId("btn-start-next-workout")).toBeNull();
+    expect(queryByTestId("primary-button-surface")).toBeNull();
+    expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
+
+    // Numbered circle digits are horizontally and vertically centered with tabular-nums
+    const badgeDigit = getByText("1");
+    const digitStyle = StyleSheet.flatten(badgeDigit.props.style);
+    expect(digitStyle.textAlign).toBe("center");
+    expect(digitStyle.includeFontPadding).toBe(false);
+    expect(typeof digitStyle.lineHeight).toBe("number");
+    expect(digitStyle.fontVariant).toEqual(["tabular-nums"]);
+
+    // Launch Up Next (Lifting slot) via card tap
+    fireEvent.press(getByTestId("routine-detail-slot-slot_upper"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+      workout: expect.objectContaining({
+        id: liftingB.id,
+        name: liftingB.name,
+      }),
+      routineId: "r_main",
+      routineSlotId: "slot_upper",
+    });
+
+    // Launch Up Next via Play icon
+    mockNav.navigate.mockClear();
+    fireEvent.press(getByTestId("btn-start-slot-slot_upper"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
       workout: expect.objectContaining({
         id: liftingB.id,
@@ -384,5 +409,50 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     );
     expect(titleStyle.fontSize).toBe(FontSize.lg);
     expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+  });
+
+  it("displays a dynamic 12px top scroll shadow under the header when the slot list scrolls", async () => {
+    const routine: Routine = {
+      id: "r_scroll",
+      name: "Scrollable Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "slot_2", workoutType: "lifting", workoutId: "l_upper" },
+        { slotId: "slot_3", workoutType: "lifting", workoutId: "l_lower" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId, queryByTestId } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_scroll" } } as any}
+      />
+    );
+
+    const list = await waitFor(() => getByTestId("routine-detail-list"));
+    expect(queryByTestId("routine-detail-header-shadow")).toBeNull();
+
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const topShadow = getByTestId("routine-detail-header-shadow");
+    expect(StyleSheet.flatten(topShadow.props.style).height).toBe(12);
+
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("routine-detail-header-shadow")).toBeNull();
   });
 });

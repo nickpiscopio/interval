@@ -8,6 +8,7 @@
     "done": "Done",
     "close": "Close",
     "share": "Share",
+    "duplicate": "Duplicate",
     "rounds": "Rounds",
     "round": "Round",
     "days": "Days",
@@ -27,7 +28,10 @@
     "roundPlural": "%{count} rounds",
     "saveChangesTitle": "Save Changes?",
     "overwrite": "Overwrite",
-    "saveAsNew": "Save as New"
+    "saveAsNew": "Save as New",
+    "unsavedChangesTitle": "Unsaved Changes",
+    "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
+    "discard": "Discard"
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",
@@ -38,6 +42,10 @@
     "generateAi": "Generate with AI",
     "shareTimerTitle": "Share Timer: %{name}",
     "shareMessage": "🔥 Try my custom HIIT workout \"%{name}\" on Interval!\n\nWorkout details: %{roundsLabel}, %{duration} total time.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the timer:\n%{deepLink}",
+    "shareLiftingTitle": "Share Workout: %{name}",
+    "shareLiftingMessage": "🏋️ Try my weight lifting workout \"%{name}\" on Interval!\n\nWorkout details: %{exerciseLabel}, %{setLabel}.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the workout:\n%{deepLink}",
+    "shareRoutineTitle": "Share Routine: %{name}",
+    "shareRoutineMessage": "📅 Try my workout routine \"%{name}\" on Interval!\n\nRoutine details: %{workoutCountLabel}.\n\n1. Download Interval:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the routine:\n%{deepLink}",
     "routinesTab": "Routines",
     "workoutsTab": "Workouts",
     "analyticsTab": "Analytics",
@@ -238,6 +246,7 @@
     "shareBadge": "Share Badge",
     "shareWorkoutTitle": "Share Workout: %{name}",
     "shareMessage": "I just smashed my workout using Interval! ⚡️\n\nTimer: \"%{name}\" (%{roundsLabel}, %{duration} duration)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the timer:\n%{deepLink}",
+    "shareLiftingMessage": "I just crushed my strength workout using Interval! ⚡️\n\nWorkout: \"%{name}\" (%{setLabel}, %{volume} total volume)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the workout:\n%{deepLink}",
     "shareStreakText": "\nStreak: 🔥 %{streak}-Day Streak",
     "shareBadgeStreakSuffix": " (🔥 %{streak}-Day Streak!)",
     "shareBadgeText": "\nUnlocked: 🏆 %{badges}",
@@ -1860,9 +1869,9 @@
       "description": "Crushed a 3-day workout streak. Your legs may be pasta, but your spirit is iron!"
     },
     "workweek_warrior": {
-      "name": "Workweek Warrior",
-      "tagline": "Monday to Friday crushed!",
-      "description": "Achieved a 5-day workout streak. You conquered the entire working week with sweat!"
+      "name": "5-Day Streak",
+      "tagline": "Five days straight — unstoppable!",
+      "description": "Achieved a 5-day workout streak."
     },
     "sweat_monster": {
       "name": "Sweat Monster",
@@ -2002,7 +2011,7 @@
     "hype_machine": {
       "name": "Hype Machine",
       "tagline": "Contagious energy!",
-      "description": "Shared 5 workouts, badges, or timers with friends."
+      "description": "Shared 5 workouts, Timers, Routines, or badges with friends."
     },
     "sweat_influencer": {
       "name": "Sweat Influencer",
@@ -2223,6 +2232,8 @@
   },
   "lifting": {
     "createTitle": "Create Lifting Workout",
+    "importTitle": "Import Lifting Workout",
+    "importBanner": "Review & Import Shared Workout",
     "editTitle": "Edit Lifting Workout",
     "workoutNameLabel": "Workout Name",
     "workoutNamePlaceholder": "Upper Body Push",
@@ -2304,16 +2315,40 @@
     "editWeightTitle": "Edit Body Weight",
     "weightInputLabel": "Weight (%{unit})",
     "weightPlaceholder": "175",
-    "dateInputLabel": "Date (MM-DD-YYYY)",
-    "datePlaceholder": "MM-DD-YYYY",
+    "dateInputLabel": "Date",
     "today": "Today",
+    "calendarPrevMonth": "Previous month",
+    "calendarNextMonth": "Next month",
+    "calendarMonths": {
+      "jan": "January",
+      "feb": "February",
+      "mar": "March",
+      "apr": "April",
+      "may": "May",
+      "jun": "June",
+      "jul": "July",
+      "aug": "August",
+      "sep": "September",
+      "oct": "October",
+      "nov": "November",
+      "dec": "December"
+    },
+    "calendarWeekdays": {
+      "sun": "Su",
+      "mon": "Mo",
+      "tue": "Tu",
+      "wed": "We",
+      "thu": "Th",
+      "fri": "Fr",
+      "sat": "Sa"
+    },
     "saveEntry": "Save Weight",
     "updateEntry": "Update Weight",
     "recentEntries": "Recent Entries",
     "deleteEntryTitle": "Delete Entry",
     "deleteEntryMessage": "Remove the body weight entry for %{date}?",
     "invalidWeightError": "Enter a weight greater than 0.",
-    "invalidDateError": "Enter a valid date in MM-DD-YYYY format.",
+    "invalidDateError": "Select a valid date.",
     "emptyVolumeTitle": "Start Your Strength Story",
     "emptyVolumeSubtitle": "Complete a Weight Lifting Workout to see your total lifting volume climb over time.",
     "emptyExerciseTitle": "No Exercises Logged Yet",
@@ -2345,6 +2380,8 @@
   },
   "routines": {
     "createTitle": "Create Routine",
+    "importTitle": "Import Routine",
+    "importBanner": "Review & Import Shared Routine",
     "editTitle": "Edit Routine",
     "nameLabel": "Routine Name",
     "namePlaceholder": "e.g. Push / Pull / Legs",
@@ -2355,6 +2392,8 @@
     "deleteRoutine": "Delete Routine",
     "deleteConfirmTitle": "Delete Routine",
     "deleteConfirmMessage": "Are you sure you want to delete \"%{name}\"?",
+    "deleteSelectedConfirmTitle": "Delete Routines",
+    "deleteSelectedConfirmMessage": "Are you sure you want to delete the selected routine(s)?",
     "validationTitle": "Missing Information",
     "validationNameRequired": "Please enter a name for your routine.",
     "validationSlotsRequired": "Please add at least one workout to your routine.",
@@ -2387,6 +2426,7 @@
   },
   "accessibility": {
     "longPressToSelectHint": "Long press to select multiple workouts",
+    "longPressToSelectRoutinesHint": "Long press to select multiple routines",
     "longPressToReorderHint": "Long press to reorder intervals",
     "dragToReorderHint": "Press and drag to change order",
     "reorderItemLabel": "Reorder %{name}",

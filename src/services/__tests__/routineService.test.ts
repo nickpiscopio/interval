@@ -8,6 +8,7 @@ import {
   advanceRoutineHead,
   cleanupDeletedWorkoutsFromRoutines,
   deleteRoutine,
+  deleteRoutines,
   getRoutineById,
   getRotatedSlots,
   getRoutines,
@@ -258,6 +259,37 @@ describe("routineService", () => {
 
       await deleteRoutine("r1");
       expect(await getRoutines()).toEqual([]);
+    });
+
+    it("deletes multiple routines in a single batch via deleteRoutines", async () => {
+      const r1: Routine = {
+        id: "r1",
+        name: "Split A",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [{ slotId: "s1", workoutType: "timer", workoutId: "t1" }],
+      };
+      const r2: Routine = {
+        id: "r2",
+        name: "Split B",
+        createdAt: 2000,
+        headIndex: 0,
+        slots: [{ slotId: "s2", workoutType: "lifting", workoutId: "l1" }],
+      };
+      const r3: Routine = {
+        id: "r3",
+        name: "Split C",
+        createdAt: 3000,
+        headIndex: 0,
+        slots: [{ slotId: "s3", workoutType: "timer", workoutId: "t1" }],
+      };
+      await upsertRoutine(r1);
+      await upsertRoutine(r2);
+      await upsertRoutine(r3);
+
+      const remaining = await deleteRoutines(["r1", "r3"]);
+      expect(remaining.map((r) => r.id)).toEqual(["r2"]);
+      expect((await getRoutines()).map((r) => r.id)).toEqual(["r2"]);
     });
 
     it("returns empty array on malformed JSON in storage", async () => {

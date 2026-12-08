@@ -15,6 +15,14 @@ const ACCENT = "#1ACC6C";
 const ACCENT_DARK = "#10B981";
 const ACCENT_TINT = "#ECFDF5";
 
+// Celebration / Achievement Amber Tokens
+const CELEBRATION_GRADIENT_START = "#FFFBEB";
+const CELEBRATION_GRADIENT_END = "#FEF3C7";
+const CELEBRATION_SURFACE = "#FEF3C7";
+const CELEBRATION_BORDER = "#FDE68A";
+const CELEBRATION_ACCENT = "#F59E0B";
+const CELEBRATION_ACCENT_DARK = "#D97706";
+
 // Destructive / Warning Colors
 const DESTRUCTIVE = "#E63946";
 const DESTRUCTIVE_SURFACE = "#FFF5F5";
@@ -64,6 +72,30 @@ export default {
     end: { x: 1, y: 0 },
   },
 
+  // Celebration / Achievement Amber Tokens
+  celebration: {
+    gradient: [CELEBRATION_GRADIENT_START, CELEBRATION_GRADIENT_END] as [
+      string,
+      string,
+    ],
+    surface: CELEBRATION_SURFACE,
+    border: CELEBRATION_BORDER,
+    accent: CELEBRATION_ACCENT,
+    accentDark: CELEBRATION_ACCENT_DARK,
+  },
+
+  // Dynamic Scroll Shadow Gradient Tokens (12px directional overlays)
+  scrollShadowTop: [
+    "rgba(0, 0, 0, 0.15)",
+    "rgba(0, 0, 0, 0.05)",
+    "transparent",
+  ] as readonly [string, string, string],
+  scrollShadowBottom: [
+    "transparent",
+    "rgba(0, 0, 0, 0.05)",
+    "rgba(0, 0, 0, 0.15)",
+  ] as readonly [string, string, string],
+
   // Action Button Tokens
   destructive: DESTRUCTIVE,
   destructiveSurface: DESTRUCTIVE_SURFACE,
@@ -90,6 +122,8 @@ export default {
     tintActive: "#EFF6FF",
     overlay: "rgba(0, 0, 0, 0.4)",
     floatingNav: "rgba(255, 255, 255, 0.88)",
+    closeButtonOverlay: "rgba(255, 255, 255, 0.75)",
+    dividerInverse: "rgba(255, 255, 255, 0.25)",
     timeline: "rgba(0, 0, 0, 0.22)",
     timelineBorder: "rgba(255, 255, 255, 0.2)",
     timelineActivePill: "rgba(255, 255, 255, 0.92)",

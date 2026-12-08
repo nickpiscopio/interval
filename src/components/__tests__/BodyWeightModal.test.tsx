@@ -1,6 +1,7 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent } from "@testing-library/react-native";
+import { Keyboard, Modal, Platform, StyleSheet } from "react-native";
+import { act, render, fireEvent } from "@testing-library/react-native";
+import { RADIUS } from "../../constants/Spacing";
 import { BodyWeightModal } from "../BodyWeightModal";
 
 describe("BodyWeightModal", () => {
@@ -9,7 +10,7 @@ describe("BodyWeightModal", () => {
     mode: "create" as const,
     weightUnit: "lbs" as const,
     weightInput: "180",
-    dateInput: "06-10-2026",
+    dateInput: "2026-06-10",
     error: null,
     isSaving: false,
     onChangeWeight: jest.fn(),
@@ -20,7 +21,13 @@ describe("BodyWeightModal", () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 5, 15, 12, 0, 0)); // June 15, 2026
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it("renders nothing when visible is false", () => {
@@ -30,7 +37,7 @@ describe("BodyWeightModal", () => {
     expect(queryByTestId("body-weight-modal")).toBeNull();
   });
 
-  it("renders create mode with upper-right close button, MM-DD-YYYY placeholder, Today shortcut, single full-width Save CTA, and no Cancel button", () => {
+  it("renders create mode with upper-right close button, RADIUS.md inputs, tappable date field, Today shortcut, single full-width Save CTA, and no Cancel button", () => {
     const { getByTestId, getByText, queryByText, queryByTestId, getByRole } =
       render(<BodyWeightModal {...baseProps} />);
 
@@ -47,16 +54,22 @@ describe("BodyWeightModal", () => {
     expect(queryByText("Cancel")).toBeNull();
     expect(queryByTestId("btn-cancel-body-weight")).toBeNull();
 
-    // Inputs and placeholder
-    const dateInput = getByTestId("input-body-weight-date");
-    expect(dateInput.props.placeholder).toBe("MM-DD-YYYY");
-    expect(dateInput.props.value).toBe("06-10-2026");
-
-    fireEvent.changeText(getByTestId("input-body-weight"), "182.5");
+    // Weight input uses RADIUS.md (16px)
+    const weightInput = getByTestId("input-body-weight");
+    expect(StyleSheet.flatten(weightInput.props.style).borderRadius).toBe(
+      RADIUS.md
+    );
+    fireEvent.changeText(weightInput, "182.5");
     expect(baseProps.onChangeWeight).toHaveBeenCalledWith("182.5");
 
-    fireEvent.changeText(dateInput, "06-12-2026");
-    expect(baseProps.onChangeDate).toHaveBeenCalledWith("06-12-2026");
+    // Date field is a tappable button with RADIUS.md (16px), not a manual text input
+    const dateField = getByTestId("input-body-weight-date");
+    expect(dateField.props.accessibilityRole).toBe("button");
+    expect(StyleSheet.flatten(dateField.props.style).borderRadius).toBe(
+      RADIUS.md
+    );
+    expect(getByText("06-10-2026")).toBeTruthy();
+    expect(queryByTestId("body-weight-inline-calendar")).toBeNull();
 
     fireEvent.press(getByTestId("btn-body-weight-today"));
     expect(baseProps.onPressToday).toHaveBeenCalledTimes(1);
@@ -74,19 +87,159 @@ describe("BodyWeightModal", () => {
     expect(baseProps.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("renders edit mode with pre-filled values, Update CTA, and displays validation error when provided", () => {
+  it("toggles an embedded inline calendar inside the modal with zero stacked native popups, supports prev/next month navigation, blocks future dates, and emits canonical YYYY-MM-DD", () => {
+    const { UNSAFE_getAllByType, getByTestId, queryByTestId } = render(
+      <BodyWeightModal {...baseProps} dateInput="2026-06-15" />
+    );
+
+    // Open inline calendar
+    fireEvent.press(getByTestId("input-body-weight-date"));
+    expect(getByTestId("body-weight-inline-calendar")).toBeTruthy();
+    // Single modal only (no stacked Modal popups)
+    expect(UNSAFE_getAllByType(Modal)).toHaveLength(1);
+    expect(getByTestId("calendar-month-label").props.children).toBe(
+      "June 2026"
+    );
+
+    // Future date (June 16, 2026) is disabled and cannot be selected
+    const futureDay = getByTestId("calendar-day-2026-06-16");
+    expect(futureDay.props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    fireEvent.press(futureDay);
+    expect(baseProps.onChangeDate).not.toHaveBeenCalled();
+
+    // Navigate backward to May 2026
+    fireEvent.press(getByTestId("calendar-prev-month"));
+    expect(getByTestId("calendar-month-label").props.children).toBe("May 2026");
+    expect(getByTestId("calendar-day-2026-05-20")).toBeTruthy();
+
+    // Navigate forward back to June 2026
+    fireEvent.press(getByTestId("calendar-next-month"));
+    expect(getByTestId("calendar-month-label").props.children).toBe(
+      "June 2026"
+    );
+
+    // Navigate forward into July 2026 -> all days are in the future and disabled
+    fireEvent.press(getByTestId("calendar-next-month"));
+    expect(getByTestId("calendar-month-label").props.children).toBe(
+      "July 2026"
+    );
+    const julyFirst = getByTestId("calendar-day-2026-07-01");
+    expect(julyFirst.props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    fireEvent.press(julyFirst);
+    expect(baseProps.onChangeDate).not.toHaveBeenCalled();
+
+    // Navigate back to June 2026 and select a valid past day (June 8, 2026)
+    fireEvent.press(getByTestId("calendar-prev-month"));
+    fireEvent.press(getByTestId("calendar-day-2026-06-08"));
+    expect(baseProps.onChangeDate).toHaveBeenCalledWith("2026-06-08");
+    // Calendar collapses after selecting a day
+    expect(queryByTestId("body-weight-inline-calendar")).toBeNull();
+  });
+
+  it("opens edit mode calendar to the saved entry month and displays Update CTA and validation error", () => {
     const { getByRole, getByText, getByTestId } = render(
       <BodyWeightModal
         {...baseProps}
         mode="edit"
-        error="Enter a valid date in MM-DD-YYYY format."
+        dateInput="2026-03-14"
+        error="Select a valid date."
       />
     );
 
     expect(getByRole("header").props.children).toBe("Edit Body Weight");
     expect(getByText("Update Weight")).toBeTruthy();
+    expect(getByText("03-14-2026")).toBeTruthy();
     expect(getByTestId("body-weight-form-error").props.children).toBe(
-      "Enter a valid date in MM-DD-YYYY format."
+      "Select a valid date."
     );
+
+    // Expanding calendar shows March 2026 with March 14 selected
+    fireEvent.press(getByTestId("input-body-weight-date"));
+    expect(getByTestId("calendar-month-label").props.children).toBe(
+      "March 2026"
+    );
+    expect(
+      getByTestId("calendar-day-2026-03-14").props.accessibilityState
+    ).toMatchObject({ selected: true, disabled: false });
+  });
+
+  it("applies modal keyboard viewport padding on both iOS and Android and restores on hide", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      // iOS
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = render(<BodyWeightModal {...baseProps} />);
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 290, screenY: 554 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+      ).toMatchObject({ paddingBottom: 290 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+          .paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      // Android modal still adjusts so centered card stays above keyboard
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = render(<BodyWeightModal {...baseProps} />);
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 270, screenY: 574 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        )
+      ).toMatchObject({ paddingBottom: 270 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
   });
 });

@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "./ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
@@ -65,7 +66,8 @@ export function ExerciseLibraryView({
   const [selectedBodyPart, setSelectedBodyPart] = useState<string>("all");
   const [selectedEquipment, setSelectedEquipment] = useState<string>("all");
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const scrollShadow = useScrollShadow();
+  const { reset: resetScrollShadow } = scrollShadow;
   const listRef = useRef<FlatList<Exercise>>(null);
   const isInitialMountRef = useRef(true);
   const isSheetMode = Boolean(onBack || onClose);
@@ -85,8 +87,8 @@ export function ExerciseLibraryView({
       return;
     }
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    setIsScrolled(false);
-  }, [searchQuery, selectedCategory, selectedBodyPart, selectedEquipment]);
+    resetScrollShadow();
+  }, [searchQuery, selectedCategory, selectedBodyPart, selectedEquipment, resetScrollShadow]);
 
   const localizedCatalog = useMemo(() => {
     return EXERCISE_CATALOG.map(getLocalizedExercise);
@@ -156,7 +158,7 @@ export function ExerciseLibraryView({
       has_video: Boolean(exercise.videoUrl),
     });
     if (isSheetMode) {
-      setIsScrolled(false);
+      resetScrollShadow();
     }
     setSelectedExercise(exercise);
   }
@@ -474,25 +476,18 @@ export function ExerciseLibraryView({
 
       {/* Exercises List */}
       <View style={styles.listWrapper}>
-        {isScrolled && (
-          <LinearGradient
-            testID="exercise-list-scroll-shadow"
-            colors={["rgba(0, 0, 0, 0.15)", "rgba(0, 0, 0, 0.05)", "transparent"]}
-            style={styles.listShadowGradient}
-            pointerEvents="none"
-          />
-        )}
+        <ScrollShadow
+          edge="top"
+          visible={scrollShadow.showTopShadow}
+          testID="exercise-list-scroll-shadow"
+        />
         <FlatList
           ref={listRef}
           testID="exercise-list"
           data={filteredExercises}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={(e) => {
-            const nextScrolled = e.nativeEvent.contentOffset.y > 0;
-            setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-          }}
+          {...scrollShadow.scrollProps}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
         renderItem={({ item }) => {
           return (
@@ -763,14 +758,6 @@ const styles = StyleSheet.create({
   },
   listWrapper: {
     flex: 1,
-  },
-  listShadowGradient: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 12,
-    zIndex: 9,
   },
   listContent: {
     flexGrow: 1,

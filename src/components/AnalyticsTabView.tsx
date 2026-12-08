@@ -28,8 +28,9 @@ import {
   addBodyWeightLog,
   deleteBodyWeightLog,
   formatDisplayDate,
-  formatLocalDisplayDate,
+  formatLocalDateKey,
   getBodyWeightLogs,
+  isValidDateKey,
   parseDateKeyToTimestamp,
   parseDisplayDateToDateKey,
   updateBodyWeightLog,
@@ -96,7 +97,7 @@ export function AnalyticsTabView({
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [weightInput, setWeightInput] = useState("");
   const [dateInput, setDateInput] = useState(() =>
-    formatLocalDisplayDate(new Date())
+    formatLocalDateKey(new Date())
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [isSavingEntry, setIsSavingEntry] = useState(false);
@@ -189,7 +190,7 @@ export function AnalyticsTabView({
         ? formatWeightValue(latestBodyWeightLog.weightLbs, weightUnit, 1)
         : ""
     );
-    setDateInput(formatLocalDisplayDate(new Date()));
+    setDateInput(formatLocalDateKey(new Date()));
     setFormError(null);
     setIsBodyWeightModalOpen(true);
   };
@@ -198,7 +199,7 @@ export function AnalyticsTabView({
     Haptics.selectionAsync().catch(() => {});
     setEditingEntryId(entry.id);
     setWeightInput(formatWeightValue(entry.weightLbs, weightUnit, 1));
-    setDateInput(formatDisplayDate(entry.date));
+    setDateInput(entry.date);
     setFormError(null);
     setIsBodyWeightModalOpen(true);
   };
@@ -216,8 +217,11 @@ export function AnalyticsTabView({
       return;
     }
 
-    const canonicalDate = parseDisplayDateToDateKey(dateInput);
-    if (!canonicalDate) {
+    const trimmedDate = dateInput.trim();
+    const canonicalDate = isValidDateKey(trimmedDate)
+      ? trimmedDate
+      : parseDisplayDateToDateKey(trimmedDate);
+    if (!canonicalDate || canonicalDate > formatLocalDateKey(new Date())) {
       setFormError(t("analytics.invalidDateError"));
       return;
     }
@@ -680,8 +684,8 @@ export function AnalyticsTabView({
                     >
                       <Ionicons
                         testID={`icon-edit-body-weight-${entry.id}`}
-                        name="pencil"
-                        size={18}
+                        name="create-outline"
+                        size={20}
                         color={Colors.textScale.secondary}
                       />
                     </TouchableOpacity>
@@ -725,7 +729,7 @@ export function AnalyticsTabView({
         if (formError) setFormError(null);
       }}
       onPressToday={() => {
-        setDateInput(formatLocalDisplayDate(new Date()));
+        setDateInput(formatLocalDateKey(new Date()));
         if (formError) setFormError(null);
       }}
       onSave={handleSaveBodyWeight}

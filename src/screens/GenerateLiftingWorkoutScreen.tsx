@@ -34,7 +34,9 @@ import { usePreferences } from "../context/PreferencesContext";
 import { formatWeight } from "../utils/weightUnits";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
 import { SelectableChip } from "../components/SelectableChip";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -82,6 +84,8 @@ export default function GenerateLiftingWorkoutScreen({
   );
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const questionnaireScrollShadow = useScrollShadow();
+  const previewScrollShadow = useScrollShadow();
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -151,6 +155,7 @@ export default function GenerateLiftingWorkoutScreen({
       exercise_count: workout.exercises.length,
     });
 
+    previewScrollShadow.reset();
     setGenerating(false);
     setPreviewWorkout(workout);
   }
@@ -173,7 +178,7 @@ export default function GenerateLiftingWorkoutScreen({
         total_sets: totalSets,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      navigation.navigate("Root");
+      navigation.popToTop();
     } catch {
       showAlert({
         title: t("generateLifting.saveErrorTitle"),
@@ -196,6 +201,7 @@ export default function GenerateLiftingWorkoutScreen({
 
   function handleBack() {
     if (previewWorkout) {
+      previewScrollShadow.reset();
       setPreviewWorkout(null);
       return;
     }
@@ -235,16 +241,16 @@ export default function GenerateLiftingWorkoutScreen({
           onBack={handleBack}
         />
 
-        <ScrollView
-          testID="generate-lifting-preview-scroll"
-          style={styles.container}
-          contentContainerStyle={[
-            styles.previewContent,
-            {
-              paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xl,
-            },
-          ]}
-        >
+        <View style={styles.scrollWrapper}>
+          <ScrollView
+            testID="generate-lifting-preview-scroll"
+            style={styles.container}
+            contentContainerStyle={[
+              styles.previewContent,
+              { paddingBottom: Spacing.xl },
+            ]}
+            {...previewScrollShadow.scrollProps}
+          >
           <View style={styles.summaryCard}>
             <View style={styles.aiBadgeRow}>
               <LinearGradient
@@ -328,42 +334,60 @@ export default function GenerateLiftingWorkoutScreen({
               </View>
             );
           })}
+          </ScrollView>
+          <ScrollShadow
+            edge="top"
+            visible={previewScrollShadow.showTopShadow}
+            testID="generate-lifting-preview-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={previewScrollShadow.showBottomShadow}
+            testID="generate-lifting-preview-footer-shadow"
+          />
+        </View>
 
-          <View style={styles.previewActions}>
-            <PrimaryButton
-              testID="save-generated-lifting-button"
-              title={t("generateLifting.saveButton")}
-              icon={
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={20}
-                  color={Colors.white}
-                />
-              }
-              onPress={handleSaveWorkout}
-              disabled={saving}
-            />
-
-            <TouchableOpacity
-              testID="customize-generated-lifting-button"
-              accessibilityRole="button"
-              accessibilityLabel={t("generateLifting.customizeButton")}
-              style={styles.customizeButton}
-              activeOpacity={0.85}
-              onPress={handleCustomizeWorkout}
-            >
+        <View
+          testID="generate-lifting-preview-footer"
+          style={[
+            styles.footer,
+            styles.previewFooter,
+            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+          ]}
+        >
+          <PrimaryButton
+            testID="save-generated-lifting-button"
+            title={t("generateLifting.saveButton")}
+            icon={
               <Ionicons
-                name="create-outline"
-                size={18}
-                color={Colors.neutralAction.text}
-                style={styles.buttonIcon}
+                name="checkmark-circle-outline"
+                size={20}
+                color={Colors.white}
               />
-              <Text style={styles.customizeButtonText}>
-                {t("generateLifting.customizeButton")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
+            }
+            onPress={handleSaveWorkout}
+            disabled={saving}
+          />
+
+          <TouchableOpacity
+            testID="customize-generated-lifting-button"
+            accessibilityRole="button"
+            accessibilityLabel={t("generateLifting.customizeButton")}
+            style={styles.customizeButton}
+            activeOpacity={0.85}
+            onPress={handleCustomizeWorkout}
+          >
+            <Ionicons
+              name="create-outline"
+              size={18}
+              color={Colors.neutralAction.text}
+              style={styles.buttonIcon}
+            />
+            <Text style={styles.customizeButtonText}>
+              {t("generateLifting.customizeButton")}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -377,14 +401,16 @@ export default function GenerateLiftingWorkoutScreen({
         onBack={handleBack}
       />
 
-      <ScrollView
-        testID="generate-lifting-scroll"
-        style={styles.container}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xl },
-        ]}
-      >
+      <View style={styles.scrollWrapper}>
+        <ScrollView
+          testID="generate-lifting-scroll"
+          style={styles.container}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Spacing.xl },
+          ]}
+          {...questionnaireScrollShadow.scrollProps}
+        >
         <Text style={styles.description}>
           {t("generateLifting.description")}
         </Text>
@@ -477,17 +503,35 @@ export default function GenerateLiftingWorkoutScreen({
             );
           })}
         </View>
+        </ScrollView>
+        <ScrollShadow
+          edge="top"
+          visible={questionnaireScrollShadow.showTopShadow}
+          testID="generate-lifting-header-shadow"
+        />
+        <ScrollShadow
+          edge="bottom"
+          visible={questionnaireScrollShadow.showBottomShadow}
+          testID="generate-lifting-footer-shadow"
+        />
+      </View>
 
-        {/* Generate CTA */}
+      {/* Bottom-Anchored Generate CTA Footer */}
+      <View
+        testID="generate-lifting-footer"
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
         <PrimaryButton
           testID="generate-lifting-button"
           variant="ai"
           title={t("generateLifting.generateButton")}
           icon={<Ionicons name="sparkles" size={18} color={Colors.white} />}
           onPress={handleGenerate}
-          style={styles.generateButtonContainer}
         />
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -496,6 +540,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
+  },
+  scrollWrapper: {
+    flex: 1,
+    position: "relative",
   },
   container: {
     flex: 1,
@@ -535,9 +583,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
-  },
-  generateButtonContainer: {
-    marginTop: Spacing.md,
   },
   buttonIcon: {
     marginRight: Spacing.sm,
@@ -642,9 +687,12 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: RADIUS.full,
   },
-  previewActions: {
-    marginHorizontal: Spacing.screen,
-    marginTop: Spacing.md,
+  footer: {
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.sm,
+    backgroundColor: Colors.surface.screen,
+  },
+  previewFooter: {
     gap: Spacing.sm,
   },
   customizeButton: {

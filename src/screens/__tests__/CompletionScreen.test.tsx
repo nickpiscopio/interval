@@ -842,4 +842,281 @@ describe("CompletionScreen", () => {
     expect(stats.routineCyclesCompletedById?.rt_hiit_1).toBe(1);
     expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
   });
+
+  it("uses Design System Tokens exclusively with zero hardcoded hex colors", async () => {
+    const fs = require("fs");
+    const path = require("path");
+    const source = fs.readFileSync(
+      path.join(__dirname, "..", "CompletionScreen.tsx"),
+      "utf8"
+    );
+    expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+
+    const { getByTestId } = render(
+      <CompletionScreen
+        navigation={{} as any}
+        route={{ params: { timer: mockTimer } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("completion-celebration-banner")).toBeTruthy();
+    });
+
+    const banner = getByTestId("completion-celebration-banner");
+    expect(banner.props.colors).toEqual(Colors.celebration.gradient);
+  });
+
+  it("renders unified Weight Lifting completion with amber banner, lifting stats, streak, time range, Awards button, audio, close X, and 2-action Share+Rate pill (no Restart)", async () => {
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+      replace: jest.fn(),
+    };
+    const startMs = new Date(2026, 11, 3, 9, 0, 0).getTime();
+    const endMs = new Date(2026, 11, 3, 9, 42, 0).getTime();
+    const liftingWorkout = {
+      id: "lift_upper_1",
+      name: "Upper Strength",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" as const },
+            { id: "s2", reps: 8, weightLbs: 145, resistanceType: "weight" as const },
+          ],
+        },
+      ],
+    };
+    const liftingSession = {
+      id: "lsess_1",
+      workoutId: "lift_upper_1",
+      workoutName: "Upper Strength",
+      startedAt: startMs,
+      completedAt: endMs,
+      durationSeconds: 42 * 60,
+      totalVolumeLbs: 2240,
+      exercises: [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" as const, completed: true },
+            { id: "s2", reps: 8, weightLbs: 145, resistanceType: "weight" as const, completed: true },
+          ],
+        },
+      ],
+    };
+    const unlockedBadge = BADGE_CATALOG.find((b) => b.id === "lifting_1")!;
+    const statsWithStreak = {
+      ...DEFAULT_USER_STATS,
+      totalWorkouts: 3,
+      totalLiftingWorkouts: 1,
+      currentStreak: 4,
+      longestStreak: 4,
+      unlockedBadgeIds: ["lifting_1"],
+    };
+
+    const recordTimerSpy = jest.spyOn(badgeService, "recordWorkoutCompletion");
+
+    try {
+      const { getByTestId, getByText, queryByTestId } = render(
+        <CompletionScreen
+          navigation={mockNavigation}
+          route={{
+            params: {
+              mode: "lifting",
+              liftingSession,
+              liftingWorkout,
+              unlockedBadges: [unlockedBadge],
+              userStats: statsWithStreak,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByText("Workout Complete! ⚡️")).toBeTruthy();
+        expect(getByText("Upper Strength")).toBeTruthy();
+      });
+
+      // Must NOT call HIIT timer recordWorkoutCompletion
+      expect(recordTimerSpy).not.toHaveBeenCalled();
+
+      // Amber celebration banner & beep_3 audio
+      expect(getByTestId("completion-celebration-banner").props.colors).toEqual(
+        Colors.celebration.gradient
+      );
+      expect(createAudioPlayer).toHaveBeenCalled();
+
+      // Lifting stats card: Total Volume, Completed Sets, Exercises Logged, Current Streak, Time Range
+      expect(getByText("2240 lbs")).toBeTruthy();
+      expect(getByText("Total Volume")).toBeTruthy();
+      expect(getByText("2")).toBeTruthy();
+      expect(getByText("Completed Sets")).toBeTruthy();
+      expect(getByText("1")).toBeTruthy();
+      expect(getByText("Exercises")).toBeTruthy();
+      expect(getByText("🔥 4d")).toBeTruthy();
+
+      const timeSummaryText = String(
+        getByTestId("lifting-completion-time-summary").props.children
+      );
+      expect(timeSummaryText).toContain("→");
+      expect(timeSummaryText).toContain("42m");
+
+      // Unlocked badge list + modal auto-opened
+      expect(getByTestId("completion-modal-content")).toBeTruthy();
+      fireEvent.press(getByTestId("completion-modal-continue-btn"));
+
+      // Awards navigation button always accessible
+      fireEvent.press(getByTestId("btn-completion-achievements"));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("Awards");
+
+      // 2-action floating bottom pill: Share + Rate, NO Restart
+      expect(queryByTestId("btn-restart-workout")).toBeNull();
+      expect(getByTestId("btn-share-workout")).toBeTruthy();
+      expect(getByTestId("btn-rate-app")).toBeTruthy();
+
+      // Upper-right X close button pops to top
+      fireEvent.press(getByTestId("btn-close-completion"));
+      expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    } finally {
+      recordTimerSpy.mockRestore();
+    }
+  });
+
+  it("shares completed Weight Lifting Workout with localized summary (name, sets, total volume) and credits recordShare()", async () => {
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.sharedAction,
+      activityType: "com.apple.UIKit.activity.Message",
+    });
+    const recordShareSpy = jest.spyOn(badgeService, "recordShare");
+
+    const liftingWorkout = {
+      id: "lift_upper_1",
+      name: "Upper Strength",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" as const },
+            { id: "s2", reps: 8, weightLbs: 145, resistanceType: "weight" as const },
+          ],
+        },
+      ],
+    };
+    const liftingSession = {
+      id: "lsess_1",
+      workoutId: "lift_upper_1",
+      workoutName: "Upper Strength",
+      startedAt: 1700000000000,
+      completedAt: 1700001800000,
+      durationSeconds: 1800,
+      totalVolumeLbs: 2240,
+      exercises: [
+        {
+          id: "ex_bench",
+          name: "Barbell Bench Press",
+          sets: [
+            { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" as const, completed: true },
+            { id: "s2", reps: 8, weightLbs: 145, resistanceType: "weight" as const, completed: true },
+          ],
+        },
+      ],
+    };
+
+    try {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              mode: "lifting",
+              liftingSession,
+              liftingWorkout,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-share-workout")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-workout"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+        expect(recordShareSpy).toHaveBeenCalledWith(
+          "com.apple.UIKit.activity.Message",
+          { suppressImmediateAlert: true }
+        );
+      });
+
+      const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
+      expect(payload.title).toBe("Share Workout: Upper Strength");
+      expect("url" in payload).toBe(false);
+
+      const message = payload.message as string;
+      expect(message).toContain("Upper Strength");
+      expect(message).toContain("2 sets");
+      expect(message).toContain("2240 lbs");
+      expect(message).toContain("interval://import?lifting=");
+      expect(message).toContain(
+        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      );
+      expect(message).not.toContain("[missing");
+      expect(message).not.toContain("apps.apple.com");
+
+      const statsAfter = await getUserStats();
+      expect(statsAfter.totalShares).toBe(1);
+      expect(statsAfter.unlockedBadgeIds).toContain("megaphone_maestro");
+    } finally {
+      shareSpy.mockRestore();
+      recordShareSpy.mockRestore();
+    }
+  });
+
+  it("forwards startedAt and completedAt timestamps from route params to recordWorkoutCompletion", async () => {
+    const recordSpy = jest.spyOn(badgeService, "recordWorkoutCompletion");
+    const startedAt = new Date(2026, 10, 10, 8, 0, 0).getTime();
+    const completedAt = new Date(2026, 10, 10, 8, 5, 0).getTime();
+
+    try {
+      render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{
+            params: {
+              timer: mockTimer,
+              performedSeconds: 80,
+              completedIntervals: 3,
+              qualifiesForCredit: true,
+              startedAt,
+              completedAt,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(recordSpy).toHaveBeenCalledWith(
+          mockTimer,
+          80,
+          expect.objectContaining({
+            startedAt,
+            completedAt,
+          })
+        );
+      });
+    } finally {
+      recordSpy.mockRestore();
+    }
+  });
 });

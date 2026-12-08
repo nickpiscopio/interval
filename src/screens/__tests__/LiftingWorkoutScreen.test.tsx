@@ -1,5 +1,6 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { Keyboard, Platform, StyleSheet } from "react-native";
+import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -17,6 +18,7 @@ import {
   saveLiftingWorkouts,
 } from "../../services/liftingService";
 import { setWorkoutLayoutPreference } from "../../services/preferencesService";
+import * as badgeService from "../../services/badgeService";
 import { getUserStats } from "../../services/badgeService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
@@ -107,6 +109,8 @@ function renderScreen(
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
+    replace: jest.fn(),
+    popToTop: jest.fn(),
   };
 
   const utils = render(
@@ -248,15 +252,32 @@ describe("LiftingWorkoutScreen", () => {
       expect(queryByText("No Completed Sets")).toBeNull();
 
       await waitFor(() => {
-        expect(getByText("Workout Logged!")).toBeTruthy();
-        expect(getByTestId("lifting-completion-time-summary")).toBeTruthy();
+        expect(mockNavigation.replace).toHaveBeenCalledWith(
+          "Completion",
+          expect.objectContaining({
+            mode: "lifting",
+            liftingWorkout: workout,
+            routineId: "routine_ppl",
+            routineSlotId: "slot_1",
+            liftingSession: expect.objectContaining({
+              startedAt: startMs,
+              completedAt: endMs,
+              durationSeconds: 42 * 60,
+              totalVolumeLbs: 2240,
+            }),
+            unlockedBadges: expect.arrayContaining([
+              expect.objectContaining({ id: "lifting_1" }),
+            ]),
+            userStats: expect.objectContaining({
+              totalLiftingWorkouts: 1,
+              totalWorkouts: 1,
+            }),
+          })
+        );
       });
 
-      const timeSummaryText = String(
-        getByTestId("lifting-completion-time-summary").props.children
-      );
-      expect(timeSummaryText).toContain("→");
-      expect(timeSummaryText).toContain("42m");
+      // Legacy separate inline completion layout is no longer rendered
+      expect(queryByText("Workout Logged!")).toBeNull();
 
       // Session guard released
       expect(isWorkoutSessionActive()).toBe(false);
@@ -292,10 +313,6 @@ describe("LiftingWorkoutScreen", () => {
           from_routine: true,
         })
       );
-
-      // Tap Done navigates back
-      fireEvent.press(getByTestId("lifting-completion-done-btn"));
-      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
     } finally {
       dateNowSpy.mockRestore();
     }
@@ -305,7 +322,7 @@ describe("LiftingWorkoutScreen", () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, getByText, toJSON } = renderScreen(workout);
+    const { getByTestId, toJSON, mockNavigation } = renderScreen(workout);
 
     // Expand exercise inline
     fireEvent.press(getByTestId("session-exercise-row-0"));
@@ -350,7 +367,10 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({ mode: "lifting" })
+      );
     });
 
     // Total volume = only weighted set 1: 140 * 10 = 1400 lbs (band sets store weightLbs: 0)
@@ -479,7 +499,7 @@ describe("LiftingWorkoutScreen", () => {
     await saveLiftingWorkouts([workout]);
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
 
-    const { getByTestId, getByText } = renderScreen(workout);
+    const { getByTestId, getByText, mockNavigation } = renderScreen(workout);
 
     // Expand exercise to inspect live weights & baseline hints
     fireEvent.press(getByTestId("session-exercise-row-0"));
@@ -525,12 +545,19 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
     });
 
-    // Frictionless finish -> credits Comeback Deload Recovery
+    // Frictionless finish -> credits Comeback Deload Recovery and navigates to unified Completion screen
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
-      expect(getByTestId("lifting-unlocked-badge-comeback_1")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "comeback_1" }),
+          ]),
+        })
+      );
     });
 
     const stats = await getUserStats();
@@ -603,7 +630,7 @@ describe("LiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([deloadedWorkout]);
 
-    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+    const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
 
     fireEvent.press(getByTestId("session-exercise-row-0"));
     fireEvent.changeText(getByTestId("session-reps-input-0-0"), "0");
@@ -611,7 +638,13 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: [],
+        })
+      );
     });
 
     const sessions = await getLiftingSessions();
@@ -651,7 +684,7 @@ describe("LiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([deloadedWorkout]);
 
-    const { getByTestId, getByText } = renderScreen(deloadedWorkout);
+    const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
     fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Manual step-up: 90% -> 95%
@@ -663,7 +696,10 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByText("Workout Logged!")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({ mode: "lifting" })
+      );
     });
 
     // Should remain at 95%, NOT bumped a second time to 100%
@@ -672,30 +708,24 @@ describe("LiftingWorkoutScreen", () => {
     expect(persisted?.exercises[0].sets[0].weightLbs).toBe(125);
   });
 
-  it("allows inspecting newly unlocked badges in the interactive modal overlay", async () => {
+  it("passes newly unlocked badges to unified Completion screen on finish", async () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, queryByTestId } = renderScreen(workout);
+    const { getByTestId, mockNavigation } = renderScreen(workout);
 
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
-    // Modal auto-opens for the first unlocked badge
     await waitFor(() => {
-      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
-      expect(getByTestId("lifting-badge-modal-share-btn")).toBeTruthy();
-    });
-
-    // Close modal
-    fireEvent.press(getByTestId("lifting-badge-modal-close-btn"));
-    await waitFor(() => {
-      expect(queryByTestId("lifting-badge-modal-content")).toBeNull();
-    });
-
-    // Tap badge item to re-open modal
-    fireEvent.press(getByTestId("lifting-unlocked-badge-lifting_1"));
-    await waitFor(() => {
-      expect(getByTestId("lifting-badge-modal-content")).toBeTruthy();
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "lifting_1" }),
+          ]),
+        })
+      );
     });
   });
 
@@ -804,7 +834,7 @@ describe("LiftingWorkoutScreen", () => {
       },
     ]);
 
-    const { getByTestId, getAllByText } = renderScreen(workout, {
+    const { getByTestId, mockNavigation } = renderScreen(workout, {
       routineId: "rt_lift_1",
       routineSlotId: "slot_lift_1",
     });
@@ -812,13 +842,176 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
-      expect(getByTestId("badge-medal-routine_full_circle")).toBeTruthy();
-      expect(getAllByText("Full Circle").length).toBeGreaterThan(0);
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.objectContaining({
+          mode: "lifting",
+          routineId: "rt_lift_1",
+          routineSlotId: "slot_lift_1",
+          unlockedBadges: expect.arrayContaining([
+            expect.objectContaining({ id: "routine_full_circle" }),
+          ]),
+        })
+      );
     });
 
     const stats = await getUserStats();
     expect(stats.totalRoutineCyclesCompleted).toBe(1);
     expect(stats.routineCyclesCompletedById?.rt_lift_1).toBe(1);
     expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
+  });
+
+  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = renderScreen(makeSampleWorkout());
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("active-lifting-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 300 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("active-lifting-keyboard-viewport").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = renderScreen(makeSampleWorkout());
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("active-lifting-keyboard-viewport").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
+  });
+
+  it("animates exercise accordion body and chevron rotation in Compact mode while preserving multi-open behavior and 16px Add Set styling", () => {
+    const workout = makeMultiSummaryWorkout();
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    // Initially collapsed: chevrons at 0deg, bodies not mounted
+    const chevron0Collapsed = StyleSheet.flatten(
+      getByTestId("session-exercise-chevron-0").props.style
+    );
+    expect(chevron0Collapsed.transform).toEqual([{ rotate: "0deg" }]);
+    expect(queryByTestId("session-exercise-body-0")).toBeNull();
+    expect(queryByTestId("session-exercise-body-1")).toBeNull();
+
+    // Expand exercise 0
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    const chevron0Expanded = StyleSheet.flatten(
+      getByTestId("session-exercise-chevron-0").props.style
+    );
+    expect(chevron0Expanded.transform).toEqual([{ rotate: "180deg" }]);
+    const body0Style = StyleSheet.flatten(
+      getByTestId("session-exercise-body-0").props.style
+    );
+    expect(body0Style.opacity).toBe(1);
+
+    // Verify Add Set button uses 16px corners, consistent touch-target height, and balanced alignment
+    const addSetStyle = StyleSheet.flatten(
+      getByTestId("session-add-set-0").props.style
+    );
+    expect(addSetStyle.borderRadius).toBe(16);
+    expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
+    expect(addSetStyle.alignSelf).toBe("stretch");
+
+    // Expand exercise 1 while exercise 0 stays open (multi-open preserved)
+    fireEvent.press(getByTestId("session-exercise-row-1"));
+    expect(getByTestId("session-exercise-body-0")).toBeTruthy();
+    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+    expect(
+      StyleSheet.flatten(getByTestId("session-exercise-chevron-1").props.style)
+        .transform
+    ).toEqual([{ rotate: "180deg" }]);
+
+    // Collapse exercise 0: chevron returns to 0deg, body 0 unmounts, exercise 1 stays open
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    expect(
+      StyleSheet.flatten(getByTestId("session-exercise-chevron-0").props.style)
+        .transform
+    ).toEqual([{ rotate: "0deg" }]);
+    expect(queryByTestId("session-exercise-body-0")).toBeNull();
+    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+  });
+
+  it("passes accurate startedAt and completedAt timestamps to recordLiftingWorkoutCompletion on finish", async () => {
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+    const recordSpy = jest.spyOn(badgeService, "recordLiftingWorkoutCompletion");
+
+    const startMs = new Date(2026, 10, 10, 9, 0, 0).getTime();
+    const endMs = new Date(2026, 10, 10, 10, 5, 0).getTime();
+    const dateNowSpy = jest
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(startMs)
+      .mockReturnValue(endMs);
+
+    try {
+      const { getByTestId } = renderScreen(workout, {
+        routineId: "routine_ppl",
+        routineSlotId: "slot_1",
+      });
+
+      fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+      await waitFor(() => {
+        expect(recordSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            startedAt: startMs,
+            completedAt: endMs,
+            durationSeconds: 65 * 60,
+            routineId: "routine_ppl",
+            routineSlotId: "slot_1",
+          })
+        );
+      });
+    } finally {
+      dateNowSpy.mockRestore();
+      recordSpy.mockRestore();
+    }
   });
 });

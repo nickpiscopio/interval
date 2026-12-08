@@ -23,7 +23,7 @@ import {
   getExerciseEquipment,
 } from "../../constants/exerciseCatalog";
 import Colors from "../../constants/Colors";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 const mockDownload = download as jest.Mock;
 const mockCreateLLMChatSession = createLLMChatSession as jest.Mock;
@@ -32,6 +32,7 @@ async function renderScreen() {
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
+    popToTop: jest.fn(),
   };
 
   const utils = render(
@@ -213,7 +214,8 @@ describe("GenerateLiftingWorkoutScreen", () => {
 
     const raw = await AsyncStorage.getItem(LIFTING_WORKOUTS_STORAGE_KEY);
     expect(raw).not.toBeNull();
-    expect(mockNavigation.navigate).toHaveBeenCalledWith("Root");
+    expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.navigate).not.toHaveBeenCalledWith("Root");
   });
 
   it("falls back cleanly at 2000ms when on-device LLM download stalls during generation", async () => {
@@ -343,5 +345,152 @@ describe("GenerateLiftingWorkoutScreen", () => {
     // Back from questionnaire pops screen
     fireEvent.press(getByTestId("header-back-button"));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("anchors the questionnaire Generate CTA to a bottom footer with safe-area padding and dynamic top/bottom scroll shadows", async () => {
+    const { getByTestId, queryByTestId } = await renderScreen();
+
+    const footer = getByTestId("generate-lifting-footer");
+    const footerStyle = StyleSheet.flatten(footer.props.style);
+    expect(footerStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+
+    // Generate button lives inside the docked footer, not inside the ScrollView
+    const button = getByTestId("generate-lifting-button");
+    let current = button.parent;
+    let foundFooter = false;
+    let foundScroll = false;
+    while (current) {
+      if (current.props?.testID === "generate-lifting-footer") foundFooter = true;
+      if (current.props?.testID === "generate-lifting-scroll") foundScroll = true;
+      current = current.parent;
+    }
+    expect(foundFooter).toBe(true);
+    expect(foundScroll).toBe(false);
+
+    const scroll = getByTestId("generate-lifting-scroll");
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(Spacing.xl);
+
+    expect(queryByTestId("generate-lifting-header-shadow")).toBeNull();
+    expect(queryByTestId("generate-lifting-footer-shadow")).toBeNull();
+
+    // Overflow below at top -> bottom shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("generate-lifting-header-shadow")).toBeNull();
+    expect(
+      StyleSheet.flatten(getByTestId("generate-lifting-footer-shadow").props.style)
+        .height
+    ).toBe(12);
+
+    // Mid-scroll -> both top and bottom shadows
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(
+      StyleSheet.flatten(getByTestId("generate-lifting-header-shadow").props.style)
+        .height
+    ).toBe(12);
+    expect(getByTestId("generate-lifting-footer-shadow")).toBeTruthy();
+
+    // Scrolled to bottom -> top shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 700 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(getByTestId("generate-lifting-header-shadow")).toBeTruthy();
+    expect(queryByTestId("generate-lifting-footer-shadow")).toBeNull();
+  });
+
+  it("anchors the preview Save and Customize CTAs to a bottom footer with safe-area padding and dynamic top/bottom scroll shadows", async () => {
+    jest.useFakeTimers();
+    const { getByTestId, queryByTestId } = await renderScreen();
+
+    fireEvent.press(getByTestId("generate-lifting-button"));
+    await finishGenerationTimer();
+
+    const footer = getByTestId("generate-lifting-preview-footer");
+    const footerStyle = StyleSheet.flatten(footer.props.style);
+    expect(footerStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+
+    // Both Save and Customize buttons live inside the docked preview footer, not inside the ScrollView
+    for (const btnId of [
+      "save-generated-lifting-button",
+      "customize-generated-lifting-button",
+    ]) {
+      const btn = getByTestId(btnId);
+      let current = btn.parent;
+      let foundFooter = false;
+      let foundScroll = false;
+      while (current) {
+        if (current.props?.testID === "generate-lifting-preview-footer")
+          foundFooter = true;
+        if (current.props?.testID === "generate-lifting-preview-scroll")
+          foundScroll = true;
+        current = current.parent;
+      }
+      expect(foundFooter).toBe(true);
+      expect(foundScroll).toBe(false);
+    }
+
+    const scroll = getByTestId("generate-lifting-preview-scroll");
+    const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(Spacing.xl);
+
+    expect(queryByTestId("generate-lifting-preview-header-shadow")).toBeNull();
+    expect(queryByTestId("generate-lifting-preview-footer-shadow")).toBeNull();
+
+    // Overflow below at top -> bottom shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("generate-lifting-preview-header-shadow")).toBeNull();
+    expect(
+      StyleSheet.flatten(
+        getByTestId("generate-lifting-preview-footer-shadow").props.style
+      ).height
+    ).toBe(12);
+
+    // Mid-scroll -> both top and bottom shadows
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 120 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(
+      StyleSheet.flatten(
+        getByTestId("generate-lifting-preview-header-shadow").props.style
+      ).height
+    ).toBe(12);
+    expect(getByTestId("generate-lifting-preview-footer-shadow")).toBeTruthy();
+
+    // Scrolled to bottom -> top shadow only
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 700 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(getByTestId("generate-lifting-preview-header-shadow")).toBeTruthy();
+    expect(queryByTestId("generate-lifting-preview-footer-shadow")).toBeNull();
   });
 });

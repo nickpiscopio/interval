@@ -1,6 +1,6 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { Keyboard, Platform, StyleSheet } from "react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -10,12 +10,14 @@ import { AlertProvider } from "../../context/AlertContext";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
-import { saveLiftingWorkouts } from "../../services/liftingService";
+import { getLiftingWorkouts, saveLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
+import { DecodedSharedRoutine } from "../../utils/timerSharing";
 import { getUserStats } from "../../services/badgeService";
 import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
+import Colors from "../../constants/Colors";
 import { SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
@@ -147,7 +149,11 @@ describe("CreateRoutineScreen", () => {
     };
     await upsertRoutine(existing);
 
-    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+    const mockNav: any = {
+      goBack: jest.fn(),
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+    };
     const { getByTestId, getByText } = renderScreen({
       navigation: mockNav,
       route: { params: { routine: existing } },
@@ -172,14 +178,16 @@ describe("CreateRoutineScreen", () => {
     expect(afterSave[0].slots.map((s) => s.slotId)).toEqual(["slot_b"]);
 
     // Delete routine
+    mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-delete-routine"));
     await waitFor(() => expect(getByText("Delete")).toBeTruthy());
     fireEvent.press(getByText("Delete"));
 
     await waitFor(async () => {
       expect(await getRoutines()).toEqual([]);
-      expect(mockNav.navigate).toHaveBeenCalledWith("Root");
+      expect(mockNav.popToTop).toHaveBeenCalledTimes(1);
     });
+    expect(mockNav.navigate).not.toHaveBeenCalledWith("Root");
   });
 
   it("renders unified left-aligned ScreenHeader with arrow-back", () => {
@@ -339,7 +347,11 @@ describe("CreateRoutineScreen", () => {
       };
       await upsertRoutine(existing);
 
-      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const mockNav: any = {
+        goBack: jest.fn(),
+        navigate: jest.fn(),
+        popToTop: jest.fn(),
+      };
       const { getByTestId, getByText } = renderScreen({
         navigation: mockNav,
         route: { params: { routine: existing } },
@@ -682,5 +694,371 @@ describe("CreateRoutineScreen", () => {
 
     expect(queryByTestId("routine-picker-scroll-wrapper")).toBeNull();
     expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
+  });
+
+  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: undefined },
+      });
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("create-routine-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 300 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("create-routine-keyboard-viewport").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: undefined },
+      });
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("create-routine-keyboard-viewport").props
+            .style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
+  });
+
+  describe("unsaved-changes back guard", () => {
+    function createGuardNav() {
+      const beforeRemoveListeners = new Set<(e: any) => void>();
+      const navigation: any = {
+        goBack: jest.fn(),
+        navigate: jest.fn(),
+        popToTop: jest.fn(),
+        dispatch: jest.fn(),
+        addListener: jest.fn((event: string, cb: (e: any) => void) => {
+          if (event === "beforeRemove") {
+            beforeRemoveListeners.add(cb);
+          }
+          return () => {
+            beforeRemoveListeners.delete(cb);
+          };
+        }),
+      };
+
+      function emitBeforeRemove(action: any = { type: "GO_BACK" }) {
+        const preventDefault = jest.fn();
+        act(() => {
+          beforeRemoveListeners.forEach((cb) => {
+            cb({
+              preventDefault,
+              data: { action },
+            });
+          });
+        });
+        return { preventDefault, action };
+      }
+
+      return { navigation, emitBeforeRemove };
+    }
+
+    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+      const createGuard = createGuardNav();
+      const createView = renderScreen({
+        navigation: createGuard.navigation,
+        route: { params: undefined },
+      });
+      const createEvt = createGuard.emitBeforeRemove({ type: "GO_BACK" });
+      expect(createEvt.preventDefault).not.toHaveBeenCalled();
+      expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      createView.unmount();
+
+      const existing: Routine = {
+        id: "r_clean",
+        name: "Clean Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const editGuard = createGuardNav();
+      const editView = renderScreen({
+        navigation: editGuard.navigation,
+        route: { params: { routine: existing } },
+      });
+      await waitFor(() => {
+        expect(editView.getByTestId("routine-slot-row-slot_1")).toBeTruthy();
+      });
+
+      const editEvt = editGuard.emitBeforeRemove({ type: "POP" });
+      expect(editEvt.preventDefault).not.toHaveBeenCalled();
+      expect(editView.queryByText("Unsaved Changes")).toBeNull();
+    });
+
+    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId, getByText, queryByText } = renderScreen({
+        navigation,
+        route: { params: undefined },
+      });
+
+      fireEvent.changeText(getByTestId("input-routine-name"), "Dirty Split");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+      const alertButtons = within(getByTestId("custom-alert-buttons"));
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Discard").props.style)
+          .backgroundColor
+      ).toBe(Colors.destructive);
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Save").props.style)
+          .backgroundColor
+      ).toBe(Colors.primary);
+
+      // X dismisses and stays with edits intact
+      fireEvent.press(getByTestId("custom-alert-close-button"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+      expect(getByTestId("input-routine-name").props.value).toBe("Dirty Split");
+
+      // Backdrop dismisses and stays
+      const evt2 = emitBeforeRemove(action);
+      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByTestId("custom-alert-backdrop"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+
+      // Discard leaves without saving
+      const evt3 = emitBeforeRemove(action);
+      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Discard")
+      );
+      expect(navigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getRoutines()).toHaveLength(0);
+    });
+
+    it("saves changes directly and exits when tapping Save from the unsaved-changes alert", async () => {
+      const existing: Routine = {
+        id: "r_direct_save",
+        name: "Old Routine",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId } = renderScreen({
+        navigation,
+        route: { params: { routine: existing } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_1")).toBeTruthy();
+      });
+
+      fireEvent.changeText(
+        getByTestId("input-routine-name"),
+        "Updated Routine"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Save")
+      );
+
+      await waitFor(() => {
+        expect(navigation.dispatch).toHaveBeenCalledWith(action);
+      });
+
+      const saved = await getRoutines();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].id).toBe("r_direct_save");
+      expect(saved[0].name).toBe("Updated Routine");
+    });
+
+    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+      const { navigation, emitBeforeRemove } = createGuardNav();
+      const { getByTestId, getByText, queryByText } = renderScreen({
+        navigation,
+        route: { params: undefined },
+      });
+
+      // Dirty name with zero slots -> validation fails
+      fireEvent.changeText(getByTestId("input-routine-name"), "Empty Routine");
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(
+        within(getByTestId("custom-alert-buttons")).getByText("Save")
+      );
+
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+        expect(
+          getByText("Please add at least one workout to your routine.")
+        ).toBeTruthy();
+      });
+      expect(navigation.dispatch).not.toHaveBeenCalled();
+      expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("shared Routine import preview", () => {
+    it("displays import banner and bundled slots, persists bundled workouts non-destructively with deduplication, remaps slot IDs, and sets headIndex to 0", async () => {
+      // User already has sampleTimer ("HIIT Blast", id "timer_1") and sampleLifting ("Push Day", id "lift_1")
+      const importedRoutine: DecodedSharedRoutine = {
+        name: "Shared Hybrid Split",
+        slots: [
+          { slotId: "imp_slot_1", workoutType: "lifting", refIndex: 0 },
+          { slotId: "imp_slot_2", workoutType: "timer", refIndex: 0 },
+          { slotId: "imp_slot_3", workoutType: "lifting", refIndex: 0 },
+        ],
+        bundledTimers: [
+          {
+            id: "ai_shared_t1",
+            name: "HIIT Blast",
+            rounds: 5,
+            createdAt: 0,
+            intervals: [
+              { id: "imp_i1", name: "Burpees", duration: 40, color: "#1ACC6C" },
+            ],
+          },
+        ],
+        bundledLiftingWorkouts: [
+          {
+            id: "shared_lift_l1",
+            name: "Push Day",
+            createdAt: 0,
+            updatedAt: 0,
+            exercises: [
+              {
+                id: "imp_ex1",
+                name: "Incline Dumbbell Press",
+                sets: [{ id: "imp_s1", reps: 10, weightLbs: 65, resistanceType: "weight" }],
+              },
+            ],
+          },
+        ],
+      };
+
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId, getByText, getAllByText } = renderScreen({
+        navigation: mockNav,
+        route: { params: { importedRoutine } },
+      });
+
+      expect(getByTestId("routine-import-banner")).toBeTruthy();
+      expect(getByText("Review & Import Shared Routine")).toBeTruthy();
+      expect(getByTestId("input-routine-name").props.value).toBe(
+        "Shared Hybrid Split"
+      );
+      expect(getAllByText("Push Day")).toHaveLength(2);
+      expect(getByText("HIIT Blast")).toBeTruthy();
+
+      fireEvent.press(getByTestId("primary-button-surface"));
+
+      await waitFor(() => {
+        expect(mockNav.navigate).toHaveBeenCalledWith("Root");
+      });
+
+      // Verify existing user workouts were NOT overwritten and bundled workouts were persisted as NEW records
+      const storedTimersRaw = await AsyncStorage.getItem("@hiit_timers");
+      const storedTimers: Timer[] = storedTimersRaw ? JSON.parse(storedTimersRaw) : [];
+      expect(storedTimers).toHaveLength(2);
+      const originalTimer = storedTimers.find((item) => item.id === "timer_1");
+      const importedTimer = storedTimers.find((item) => item.id !== "timer_1");
+      expect(originalTimer?.rounds).toBe(3);
+      expect(importedTimer).toBeDefined();
+      expect(importedTimer!.rounds).toBe(5);
+      expect(importedTimer!.createdAt).toBeGreaterThan(0);
+
+      const storedLifting = await getLiftingWorkouts();
+      expect(storedLifting).toHaveLength(2);
+      const originalLifting = storedLifting.find((item) => item.id === "lift_1");
+      const importedLifting = storedLifting.find((item) => item.id !== "lift_1");
+      expect(originalLifting?.exercises[0].name).toBe("Bench Press");
+      expect(importedLifting).toBeDefined();
+      expect(importedLifting!.exercises[0].name).toBe("Incline Dumbbell Press");
+      expect(importedLifting!.createdAt).toBeGreaterThan(0);
+
+      // Verify saved Routine has headIndex: 0 and remapped slot workoutIds pointing to the newly saved records
+      const storedRoutines = await getRoutines();
+      expect(storedRoutines).toHaveLength(1);
+      const savedRoutine = storedRoutines[0];
+      expect(savedRoutine.name).toBe("Shared Hybrid Split");
+      expect(savedRoutine.headIndex).toBe(0);
+      expect(savedRoutine.lastPerformedAt).toBeUndefined();
+      expect(savedRoutine.slots).toHaveLength(3);
+      expect(savedRoutine.slots[0].workoutType).toBe("lifting");
+      expect(savedRoutine.slots[0].workoutId).toBe(importedLifting!.id);
+      expect(savedRoutine.slots[1].workoutType).toBe("timer");
+      expect(savedRoutine.slots[1].workoutId).toBe(importedTimer!.id);
+      // Repeated refIndex 0 reuses the same newly persisted lifting workout ID
+      expect(savedRoutine.slots[2].workoutType).toBe("lifting");
+      expect(savedRoutine.slots[2].workoutId).toBe(importedLifting!.id);
+    });
   });
 });

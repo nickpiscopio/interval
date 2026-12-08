@@ -28,6 +28,10 @@ export interface RoutinesTabViewProps {
   onPressRoutine: (routine: Routine) => void;
   onStartNextSlot: (routine: Routine, nextSlot: ResolvedRoutineSlot) => void;
   onScrollChange?: (isScrolled: boolean) => void;
+  isSelectionActive?: boolean;
+  selectedRoutineIds?: string[];
+  onLongPressRoutine?: (routineId: string) => void;
+  onToggleSelectRoutine?: (routineId: string) => void;
 }
 
 function formatLastPerformed(timestamp?: number): string {
@@ -50,6 +54,10 @@ export function RoutinesTabView({
   onPressRoutine,
   onStartNextSlot,
   onScrollChange,
+  isSelectionActive = false,
+  selectedRoutineIds = [],
+  onLongPressRoutine,
+  onToggleSelectRoutine,
 }: RoutinesTabViewProps) {
   const sortedRoutines = useMemo(() => sortRoutines(routines), [routines]);
 
@@ -94,6 +102,8 @@ export function RoutinesTabView({
             : nextSlot.liftingWorkout?.name
           : undefined;
         const slotCount = resolvedSlots.length;
+        const isSelected =
+          isSelectionActive && selectedRoutineIds.includes(routine.id);
 
         return (
           <TouchableOpacity
@@ -101,14 +111,48 @@ export function RoutinesTabView({
             testID={`routine-card-${routine.id}`}
             accessibilityRole="button"
             accessibilityLabel={routine.name}
+            accessibilityState={
+              isSelectionActive ? { selected: isSelected } : undefined
+            }
+            accessibilityHint={
+              !isSelectionActive
+                ? t("accessibility.longPressToSelectRoutinesHint")
+                : undefined
+            }
             style={styles.card}
             activeOpacity={0.8}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onPressRoutine(routine);
+              if (isSelectionActive) {
+                onToggleSelectRoutine?.(routine.id);
+              } else {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onPressRoutine(routine);
+              }
             }}
+            onLongPress={() => {
+              if (!isSelectionActive) {
+                onLongPressRoutine?.(routine.id);
+              }
+            }}
+            delayLongPress={250}
           >
+            {isSelected && (
+              <View
+                testID="card-selected-border"
+                style={styles.cardSelectedBorder}
+                pointerEvents="none"
+              />
+            )}
             <View style={styles.cardRow}>
+              {isSelectionActive && (
+                <View style={styles.selectIndicator}>
+                  <Ionicons
+                    name={isSelected ? "checkmark-circle" : "ellipse-outline"}
+                    size={24}
+                    color={isSelected ? Colors.primary : Colors.textScale.muted}
+                  />
+                </View>
+              )}
               <View style={styles.cardMeta}>
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   {routine.name}
@@ -165,7 +209,7 @@ export function RoutinesTabView({
                 </View>
               </View>
 
-              {nextSlot && (
+              {!isSelectionActive && nextSlot && (
                 <TouchableOpacity
                   testID={`btn-play-routine-${routine.id}`}
                   accessibilityRole="button"
@@ -207,6 +251,18 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.cardGap,
     padding: Spacing.md,
     ...SHADOWS.card,
+  },
+  cardSelectedBorder: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: RADIUS.md,
+    borderWidth: 2,
+    borderColor: Colors.primary,
+    zIndex: 1,
+  },
+  selectIndicator: {
+    marginRight: Spacing.xs,
+    justifyContent: "center",
+    alignItems: "center",
   },
   cardRow: {
     flexDirection: "row",

@@ -158,7 +158,10 @@ describe("i18n Localization Test Suite", () => {
     for (const dict of [en, es, fr]) {
       const shareTemplates = [
         dict.selectTimer.shareMessage,
+        dict.selectTimer.shareLiftingMessage,
+        dict.selectTimer.shareRoutineMessage,
         dict.completion.shareMessage,
+        dict.completion.shareLiftingMessage,
         dict.completion.shareBadgeMessage,
         dict.awards.shareAppMessage,
       ];
@@ -173,6 +176,17 @@ describe("i18n Localization Test Suite", () => {
       expect(dict.common.roundPlural).toContain("%{count}");
       expect(dict.completion.shareBadgeStreakSuffix).toContain("%{streak}");
     }
+
+    // Hype Machine description reflects workouts, Timers, Routines, and badges across EN/ES/FR
+    expect(en.badges.hype_machine.description).toContain("Timers");
+    expect(en.badges.hype_machine.description).toContain("Routines");
+    expect(en.badges.hype_machine.description).toContain("badges");
+    expect(es.badges.hype_machine.description).toContain("Temporizadores");
+    expect(es.badges.hype_machine.description).toContain("Rutinas");
+    expect(es.badges.hype_machine.description).toContain("insignias");
+    expect(fr.badges.hype_machine.description).toContain("Minuteurs");
+    expect(fr.badges.hype_machine.description).toContain("Routines");
+    expect(fr.badges.hype_machine.description).toContain("badges");
   });
 
   it("provides localized Interval Reorder Mode keys across EN, ES, and FR", () => {
@@ -185,18 +199,41 @@ describe("i18n Localization Test Suite", () => {
     expect(fr.createTimer.doneReorder).toBe("Terminé");
   });
 
-  it("uses MM-DD-YYYY body weight date format copy and deload recommended badge across EN, ES, and FR", () => {
-    expect(en.analytics.dateInputLabel).toContain("MM-DD-YYYY");
-    expect(en.analytics.datePlaceholder).toBe("MM-DD-YYYY");
-    expect(en.analytics.invalidDateError).toContain("MM-DD-YYYY");
+  it("provides localized body weight inline calendar keys and deload recommended badge across EN, ES, and FR", () => {
+    expect(en.analytics.dateInputLabel).toBe("Date");
+    expect(es.analytics.dateInputLabel).toBe("Fecha");
+    expect(fr.analytics.dateInputLabel).toBe("Date");
 
-    expect(es.analytics.dateInputLabel).toContain("MM-DD-AAAA");
-    expect(es.analytics.datePlaceholder).toBe("MM-DD-AAAA");
-    expect(es.analytics.invalidDateError).toContain("MM-DD-AAAA");
+    const monthKeys = [
+      "jan",
+      "feb",
+      "mar",
+      "apr",
+      "may",
+      "jun",
+      "jul",
+      "aug",
+      "sep",
+      "oct",
+      "nov",
+      "dec",
+    ];
+    const weekdayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-    expect(fr.analytics.dateInputLabel).toContain("MM-JJ-AAAA");
-    expect(fr.analytics.datePlaceholder).toBe("MM-JJ-AAAA");
-    expect(fr.analytics.invalidDateError).toContain("MM-JJ-AAAA");
+    for (const dict of [en, es, fr]) {
+      expect(dict.analytics.datePlaceholder).toBeUndefined();
+      expect(dict.analytics.invalidDateError).toBeTruthy();
+      expect(dict.analytics.invalidDateError).not.toContain("MM-DD-");
+      expect(dict.analytics.invalidDateError).not.toContain("MM-JJ-");
+      expect(dict.analytics.calendarPrevMonth).toBeTruthy();
+      expect(dict.analytics.calendarNextMonth).toBeTruthy();
+      for (const m of monthKeys) {
+        expect(dict.analytics.calendarMonths[m]).toBeTruthy();
+      }
+      for (const w of weekdayKeys) {
+        expect(dict.analytics.calendarWeekdays[w]).toBeTruthy();
+      }
+    }
 
     expect(en.deload.recommendedBadge).toBe("Recommended");
     expect(es.deload.recommendedBadge).toBe("Recomendado");
@@ -218,5 +255,31 @@ describe("i18n Localization Test Suite", () => {
     expect(es.common.saveAsNew).toBe("Guardar como Nuevo");
     expect(fr.common.overwrite).toBe("Remplacer");
     expect(fr.common.saveAsNew).toBe("Enregistrer comme Nouveau");
+  });
+
+  it("preserves workweek_warrior badge ID while renaming display copy to 5-Day Streak across EN, ES, FR and fallback catalog", () => {
+    const catalogEntry = BADGE_CATALOG.find((b) => b.id === "workweek_warrior");
+    expect(catalogEntry).toBeDefined();
+    expect(catalogEntry?.name).toBe("5-Day Streak");
+    expect(catalogEntry?.tagline).toBe("Five days straight — unstoppable!");
+    expect(catalogEntry?.description).toBe("Achieved a 5-day workout streak.");
+
+    expect(en.badges.workweek_warrior).toEqual({
+      name: "5-Day Streak",
+      tagline: "Five days straight — unstoppable!",
+      description: "Achieved a 5-day workout streak.",
+    });
+
+    expect(es.badges.workweek_warrior.name).toBe("Racha de 5 Días");
+    expect(es.badges.workweek_warrior.tagline).toBeTruthy();
+    expect(es.badges.workweek_warrior.description).toBeTruthy();
+    expect(es.badges.workweek_warrior.tagline.toLowerCase()).not.toContain("lunes");
+    expect(es.badges.workweek_warrior.description.toLowerCase()).not.toContain("laboral");
+
+    expect(fr.badges.workweek_warrior.name).toBe("Série de 5 Jours");
+    expect(fr.badges.workweek_warrior.tagline).toBeTruthy();
+    expect(fr.badges.workweek_warrior.description).toBeTruthy();
+    expect(fr.badges.workweek_warrior.tagline.toLowerCase()).not.toContain("lundi");
+    expect(fr.badges.workweek_warrior.description.toLowerCase()).not.toContain("travail");
   });
 });

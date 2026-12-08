@@ -8,6 +8,7 @@
     "done": "Listo",
     "close": "Cerrar",
     "share": "Compartir",
+    "duplicate": "Duplicar",
     "rounds": "Rondas",
     "round": "Ronda",
     "days": "Días",
@@ -27,7 +28,10 @@
     "roundPlural": "%{count} rondas",
     "saveChangesTitle": "¿Guardar Cambios?",
     "overwrite": "Sobrescribir",
-    "saveAsNew": "Guardar como Nuevo"
+    "saveAsNew": "Guardar como Nuevo",
+    "unsavedChangesTitle": "Cambios Sin Guardar",
+    "unsavedChangesMessage": "Tienes cambios sin guardar. ¿Quieres guardarlos antes de salir?",
+    "discard": "Descartar"
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
@@ -38,6 +42,10 @@
     "generateAi": "Generar con IA",
     "shareTimerTitle": "Compartir Temporizador: %{name}",
     "shareMessage": "🔥 ¡Prueba mi rutina personalizada de HIIT \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{roundsLabel}, %{duration} tiempo total.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el temporizador:\n%{deepLink}",
+    "shareLiftingTitle": "Compartir Entrenamiento: %{name}",
+    "shareLiftingMessage": "🏋️ ¡Prueba mi entrenamiento de pesas \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{exerciseLabel}, %{setLabel}.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el entrenamiento:\n%{deepLink}",
+    "shareRoutineTitle": "Compartir Rutina: %{name}",
+    "shareRoutineMessage": "📅 ¡Prueba mi rutina de entrenamiento \"%{name}\" en Interval!\n\nDetalles de la rutina: %{workoutCountLabel}.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar la rutina:\n%{deepLink}",
     "routinesTab": "Rutinas",
     "workoutsTab": "Entrenamientos",
     "analyticsTab": "Estadísticas",
@@ -238,6 +246,7 @@
     "shareBadge": "Compartir Insignia",
     "shareWorkoutTitle": "Compartir Entrenamiento: %{name}",
     "shareMessage": "¡Acabo de completar mi entrenamiento en Interval! ⚡️\n\nTemporizador: \"%{name}\" (%{roundsLabel}, %{duration} de duración)%{streakText}%{badgeText}\n\n1. Descarga la app:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar la rutina:\n%{deepLink}",
+    "shareLiftingMessage": "¡Acabo de completar mi entrenamiento de fuerza en Interval! ⚡️\n\nEntrenamiento: \"%{name}\" (%{setLabel}, %{volume} de volumen total)%{streakText}%{badgeText}\n\n1. Descarga la app:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el entrenamiento:\n%{deepLink}",
     "shareStreakText": "\nRacha: 🔥 Racha de %{streak} Días",
     "shareBadgeStreakSuffix": " (🔥 ¡Racha de %{streak} Días!)",
     "shareBadgeText": "\nDesbloqueado: 🏆 %{badges}",
@@ -1860,9 +1869,9 @@
       "description": "Completaste una racha de 3 días. Tus piernas serán pasta, ¡pero tu espíritu es de hierro!"
     },
     "workweek_warrior": {
-      "name": "Guerrero Semanal",
-      "tagline": "¡De lunes a viernes superado!",
-      "description": "Alcanzaste una racha de 5 días. ¡Conquistaste toda la semana laboral con sudor!"
+      "name": "Racha de 5 Días",
+      "tagline": "¡Cinco días seguidos — imparable!",
+      "description": "Alcanzaste una racha de 5 días de entrenamiento."
     },
     "sweat_monster": {
       "name": "Monstruo del Sudor",
@@ -2002,7 +2011,7 @@
     "hype_machine": {
       "name": "Máquina de Motivación",
       "tagline": "¡Energía contagiosa!",
-      "description": "Compartiste 5 entrenamientos, insignias o temporizadores con amigos."
+      "description": "Compartiste 5 entrenamientos, Temporizadores, Rutinas o insignias con amigos."
     },
     "sweat_influencer": {
       "name": "Influencer Fitness",
@@ -2223,6 +2232,8 @@
   },
   "lifting": {
     "createTitle": "Crear Entrenamiento de Pesas",
+    "importTitle": "Importar Entrenamiento de Pesas",
+    "importBanner": "Revisar e Importar Entrenamiento Compartido",
     "editTitle": "Editar Entrenamiento de Pesas",
     "workoutNameLabel": "Nombre del Entrenamiento",
     "workoutNamePlaceholder": "Empuje Tren Superior",
@@ -2304,16 +2315,40 @@
     "editWeightTitle": "Editar Peso Corporal",
     "weightInputLabel": "Peso (%{unit})",
     "weightPlaceholder": "175",
-    "dateInputLabel": "Fecha (MM-DD-AAAA)",
-    "datePlaceholder": "MM-DD-AAAA",
+    "dateInputLabel": "Fecha",
     "today": "Hoy",
+    "calendarPrevMonth": "Mes anterior",
+    "calendarNextMonth": "Mes siguiente",
+    "calendarMonths": {
+      "jan": "Enero",
+      "feb": "Febrero",
+      "mar": "Marzo",
+      "apr": "Abril",
+      "may": "Mayo",
+      "jun": "Junio",
+      "jul": "Julio",
+      "aug": "Agosto",
+      "sep": "Septiembre",
+      "oct": "Octubre",
+      "nov": "Noviembre",
+      "dec": "Diciembre"
+    },
+    "calendarWeekdays": {
+      "sun": "Do",
+      "mon": "Lu",
+      "tue": "Ma",
+      "wed": "Mi",
+      "thu": "Ju",
+      "fri": "Vi",
+      "sat": "Sá"
+    },
     "saveEntry": "Guardar Peso",
     "updateEntry": "Actualizar Peso",
     "recentEntries": "Registros Recientes",
     "deleteEntryTitle": "Eliminar Registro",
     "deleteEntryMessage": "¿Eliminar el registro de peso corporal del %{date}?",
     "invalidWeightError": "Ingresa un peso mayor a 0.",
-    "invalidDateError": "Ingresa una fecha válida en formato MM-DD-AAAA.",
+    "invalidDateError": "Selecciona una fecha válida.",
     "emptyVolumeTitle": "Comienza tu Historia de Fuerza",
     "emptyVolumeSubtitle": "Completa un entrenamiento de pesas para ver crecer tu volumen total levantado.",
     "emptyExerciseTitle": "Sin Ejercicios Registrados",
@@ -2345,6 +2380,8 @@
   },
   "routines": {
     "createTitle": "Crear Rutina",
+    "importTitle": "Importar Rutina",
+    "importBanner": "Revisar e Importar Rutina Compartida",
     "editTitle": "Editar Rutina",
     "nameLabel": "Nombre de la Rutina",
     "namePlaceholder": "ej. Empuje / Tirón / Pierna",
@@ -2355,6 +2392,8 @@
     "deleteRoutine": "Eliminar Rutina",
     "deleteConfirmTitle": "Eliminar Rutina",
     "deleteConfirmMessage": "¿Seguro que quieres eliminar \"%{name}\"?",
+    "deleteSelectedConfirmTitle": "Eliminar Rutinas",
+    "deleteSelectedConfirmMessage": "¿Seguro que quieres eliminar la(s) rutina(s) seleccionada(s)?",
     "validationTitle": "Falta Información",
     "validationNameRequired": "Por favor ingresa un nombre para tu rutina.",
     "validationSlotsRequired": "Por favor añade al menos un entrenamiento a tu rutina.",
@@ -2387,6 +2426,7 @@
   },
   "accessibility": {
     "longPressToSelectHint": "Mantén presionado para seleccionar varios entrenamientos",
+    "longPressToSelectRoutinesHint": "Mantén presionado para seleccionar varias rutinas",
     "longPressToReorderHint": "Mantén presionado para reordenar intervalos",
     "dragToReorderHint": "Presiona y arrastra para cambiar el orden",
     "reorderItemLabel": "Reordenar %{name}",

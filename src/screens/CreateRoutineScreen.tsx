@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -12,7 +10,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
+import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,15 +31,24 @@ import {
   getRotatedSlots,
   upsertRoutine,
 } from "../services/routineService";
-import { getLiftingWorkouts } from "../services/liftingService";
+import {
+  getLiftingWorkouts,
+  saveLiftingWorkouts,
+} from "../services/liftingService";
+import {
+  cloneLiftingWorkoutAsNew,
+  cloneTimerAsNew,
+} from "../utils/workoutCopyHelpers";
+import type { DecodedSharedRoutine } from "../utils/timerSharing";
 import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import ReorderableList, {
+  ReorderableListRef,
   ReorderableListRenderItemParams,
-  ReorderableListScrollState,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -53,16 +62,58 @@ import Spacing, {
 } from "../constants/Spacing";
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
-const SCROLL_SHADOW_COLORS = [
-  "rgba(0, 0, 0, 0.15)",
-  "rgba(0, 0, 0, 0.05)",
-  "transparent",
-] as const;
-const SCROLL_SHADOW_HEIGHT = 12;
 const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
+  bundledRefIndex?: number;
+}
+
+function buildImportedDraftSlots(
+  importedRoutine?: DecodedSharedRoutine
+): DraftRoutineSlot[] {
+  if (!importedRoutine) return [];
+  const draft: DraftRoutineSlot[] = [];
+  for (const slot of importedRoutine.slots) {
+    if (slot.workoutType === "timer") {
+      const bundled = importedRoutine.bundledTimers[slot.refIndex];
+      if (bundled) {
+        draft.push({
+          slotId: slot.slotId,
+          workoutType: "timer",
+          workoutId: bundled.id,
+          workoutName: bundled.name,
+          bundledRefIndex: slot.refIndex,
+        });
+      }
+    } else {
+      const bundled = importedRoutine.bundledLiftingWorkouts[slot.refIndex];
+      if (bundled) {
+        draft.push({
+          slotId: slot.slotId,
+          workoutType: "lifting",
+          workoutId: bundled.id,
+          workoutName: bundled.name,
+          bundledRefIndex: slot.refIndex,
+        });
+      }
+    }
+  }
+  return draft;
+}
+
+function serializeRoutineDraft(
+  name: string,
+  slots: DraftRoutineSlot[]
+): string {
+  return JSON.stringify({
+    name,
+    slots: slots.map((s) => ({
+      slotId: s.slotId,
+      workoutType: s.workoutType,
+      workoutId: s.workoutId,
+    })),
+  });
 }
 
 export default function CreateRoutineScreen({
@@ -72,41 +123,47 @@ export default function CreateRoutineScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const existingRoutine = route.params?.routine;
+  const importedRoutine = route.params?.importedRoutine;
   const returnTo = route.params?.returnTo;
-  const isEditing = Boolean(existingRoutine);
+  const isImportMode = Boolean(importedRoutine);
+  const isEditing = Boolean(existingRoutine) && !isImportMode;
 
-  const [name, setName] = useState<string>(existingRoutine?.name ?? "");
+  const initialImportedSlots = useMemo(
+    () => buildImportedDraftSlots(importedRoutine),
+    [importedRoutine]
+  );
+
+  const [name, setName] = useState<string>(
+    importedRoutine?.name ?? existingRoutine?.name ?? ""
+  );
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
-  const [slots, setSlots] = useState<DraftRoutineSlot[]>([]);
-  const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
-  const [isPickerScrolled, setIsPickerScrolled] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isListScrolled, setIsListScrolled] = useState<boolean>(false);
-  const [hasMoreBelow, setHasMoreBelow] = useState<boolean>(false);
-
-  const handleListScrollState = useCallback(
-    (state: ReorderableListScrollState) => {
-      setIsListScrolled((prev) =>
-        prev !== state.isScrolled ? state.isScrolled : prev
-      );
-      setHasMoreBelow((prev) =>
-        prev !== state.hasMoreBelow ? state.hasMoreBelow : prev
-      );
-    },
-    []
+  const [slots, setSlots] = useState<DraftRoutineSlot[]>(() =>
+    isImportMode ? initialImportedSlots : []
   );
+  const [initialSnapshot, setInitialSnapshot] = useState<string | null>(() =>
+    isImportMode
+      ? serializeRoutineDraft(importedRoutine?.name ?? "", initialImportedSlots)
+      : existingRoutine
+        ? null
+        : serializeRoutineDraft("", [])
+  );
+  const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const listScrollShadow = useScrollShadow();
+  const pickerScrollShadow = useScrollShadow();
+  const listRef = useRef<ReorderableListRef>(null);
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsPickerScrolled(false);
+    pickerScrollShadow.reset();
     setIsPickerVisible(true);
-  }, []);
+  }, [pickerScrollShadow]);
 
   const handleClosePicker = useCallback(() => {
-    setIsPickerScrolled(false);
+    pickerScrollShadow.reset();
     setIsPickerVisible(false);
-  }, []);
+  }, [pickerScrollShadow]);
 
   useEffect(() => {
     let mounted = true;
@@ -130,7 +187,7 @@ export default function CreateRoutineScreen({
       setTimers(loadedTimers);
       setLiftingWorkouts(loadedLifting);
 
-      if (existingRoutine) {
+      if (existingRoutine && !isImportMode) {
         const timerMap = new Map(loadedTimers.map((item) => [item.id, item]));
         const liftingMap = new Map(
           loadedLifting.map((item) => [item.id, item])
@@ -157,6 +214,9 @@ export default function CreateRoutineScreen({
           }
         }
         setSlots(initialDraftSlots);
+        setInitialSnapshot(
+          serializeRoutineDraft(existingRoutine.name, initialDraftSlots)
+        );
       }
     }
     void loadAvailableWorkouts();
@@ -166,6 +226,9 @@ export default function CreateRoutineScreen({
   }, [existingRoutine]);
 
   const hasAvailableWorkouts = timers.length > 0 || liftingWorkouts.length > 0;
+  const hasUnsavedChanges =
+    initialSnapshot !== null &&
+    serializeRoutineDraft(name, slots) !== initialSnapshot;
 
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
@@ -190,8 +253,10 @@ export default function CreateRoutineScreen({
     setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
   }
 
-  async function handleSave() {
-    if (isSaving) return;
+  async function handleSave(options?: {
+    skipNavigate?: boolean;
+  }): Promise<boolean> {
+    if (isSaving) return false;
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -201,7 +266,7 @@ export default function CreateRoutineScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     if (slots.length === 0) {
@@ -211,22 +276,92 @@ export default function CreateRoutineScreen({
         icon: "warning",
         buttons: [{ text: t("common.ok") }],
       });
-      return;
+      return false;
     }
 
     setIsSaving(true);
     try {
-      const persistedSlots: RoutineSlot[] = slots.map((s) => ({
-        slotId: s.slotId,
-        workoutType: s.workoutType,
-        workoutId: s.workoutId,
-      }));
+      let persistedSlots: RoutineSlot[];
+
+      if (isImportMode && importedRoutine) {
+        const now = Date.now();
+        const remappedTimerIds = new Map<number, string>();
+        const remappedLiftingIds = new Map<number, string>();
+        const newTimersToSave: Timer[] = [];
+        const newLiftingToSave: LiftingWorkout[] = [];
+
+        for (const slot of slots) {
+          if (slot.bundledRefIndex === undefined) continue;
+          if (slot.workoutType === "timer") {
+            if (!remappedTimerIds.has(slot.bundledRefIndex)) {
+              const sourceTimer =
+                importedRoutine.bundledTimers[slot.bundledRefIndex];
+              if (sourceTimer) {
+                const cloned = cloneTimerAsNew(sourceTimer, {
+                  name: sourceTimer.name,
+                  now: now + newTimersToSave.length,
+                });
+                remappedTimerIds.set(slot.bundledRefIndex, cloned.id);
+                newTimersToSave.push(cloned);
+              }
+            }
+          } else if (!remappedLiftingIds.has(slot.bundledRefIndex)) {
+            const sourceLifting =
+              importedRoutine.bundledLiftingWorkouts[slot.bundledRefIndex];
+            if (sourceLifting) {
+              const cloned = cloneLiftingWorkoutAsNew(sourceLifting, {
+                name: sourceLifting.name,
+                now: now + newLiftingToSave.length,
+              });
+              remappedLiftingIds.set(slot.bundledRefIndex, cloned.id);
+              newLiftingToSave.push(cloned);
+            }
+          }
+        }
+
+        if (newTimersToSave.length > 0) {
+          const existingRaw = await AsyncStorage.getItem(TIMERS_STORAGE_KEY);
+          const existingTimers: Timer[] = existingRaw
+            ? JSON.parse(existingRaw)
+            : [];
+          await AsyncStorage.setItem(
+            TIMERS_STORAGE_KEY,
+            JSON.stringify([...existingTimers, ...newTimersToSave])
+          );
+        }
+
+        if (newLiftingToSave.length > 0) {
+          const existingLifting = await getLiftingWorkouts();
+          await saveLiftingWorkouts([...existingLifting, ...newLiftingToSave]);
+        }
+
+        persistedSlots = slots.map((s) => {
+          let resolvedWorkoutId = s.workoutId;
+          if (s.bundledRefIndex !== undefined) {
+            resolvedWorkoutId =
+              s.workoutType === "timer"
+                ? (remappedTimerIds.get(s.bundledRefIndex) ?? s.workoutId)
+                : (remappedLiftingIds.get(s.bundledRefIndex) ?? s.workoutId);
+          }
+          return {
+            slotId: s.slotId,
+            workoutType: s.workoutType,
+            workoutId: resolvedWorkoutId,
+          };
+        });
+      } else {
+        persistedSlots = slots.map((s) => ({
+          slotId: s.slotId,
+          workoutType: s.workoutType,
+          workoutId: s.workoutId,
+        }));
+      }
 
       const routineToSave: Routine = {
-        id: existingRoutine?.id ?? generateRoutineId(),
+        id: isEditing && existingRoutine ? existingRoutine.id : generateRoutineId(),
         name: trimmedName,
-        createdAt: existingRoutine?.createdAt ?? Date.now(),
-        lastPerformedAt: existingRoutine?.lastPerformedAt,
+        createdAt: isEditing && existingRoutine ? existingRoutine.createdAt : Date.now(),
+        lastPerformedAt: isEditing && existingRoutine ? existingRoutine.lastPerformedAt : undefined,
         headIndex: 0,
         slots: persistedSlots,
       };
@@ -249,15 +384,25 @@ export default function CreateRoutineScreen({
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (isEditing && returnTo === "RoutineDetail") {
-        navigation.goBack();
-      } else {
-        navigation.navigate("Root");
+      if (!options?.skipNavigate) {
+        allowNextExit();
+        if (isEditing && returnTo === "RoutineDetail") {
+          navigation.goBack();
+        } else {
+          navigation.navigate("Root");
+        }
       }
+      return true;
     } finally {
       setIsSaving(false);
     }
   }
+
+  const { allowNextExit } = useUnsavedChangesGuard({
+    navigation,
+    hasUnsavedChanges,
+    onSave: () => handleSave({ skipNavigate: true }),
+  });
 
   function handleDelete() {
     if (!existingRoutine) return;
@@ -278,7 +423,8 @@ export default function CreateRoutineScreen({
               slot_count: existingRoutine.slots.length,
             });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            navigation.navigate("Root");
+            allowNextExit();
+            navigation.popToTop();
           },
         },
       ],
@@ -443,8 +589,20 @@ export default function CreateRoutineScreen({
       <StatusBar style="dark" />
 
       <ScreenHeader
-        title={isEditing ? t("routines.editTitle") : t("routines.createTitle")}
-        onBack={() => navigation.goBack()}
+        title={
+          isImportMode
+            ? t("routines.importTitle")
+            : isEditing
+              ? t("routines.editTitle")
+              : t("routines.createTitle")
+        }
+        onBack={() => {
+          if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+            navigation.navigate("Root");
+          } else {
+            navigation.goBack();
+          }
+        }}
         backTestID="btn-back-create-routine"
         testID="routine-editor-header"
         rightAction={
@@ -473,33 +631,47 @@ export default function CreateRoutineScreen({
         }
       />
 
-      <KeyboardAvoidingView
+      {isImportMode && (
+        <View testID="routine-import-banner" style={styles.importBanner}>
+          <Ionicons name="download-outline" size={16} color={Colors.white} />
+          <Text style={styles.importBannerText}>{t("routines.importBanner")}</Text>
+        </View>
+      )}
+
+      <KeyboardViewport
+        testID="create-routine-keyboard-viewport"
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        scrollTargetRef={listRef}
+        extraScrollHeight={96}
       >
-        <ReorderableList
-          testID="routine-slots-reorderable-list"
-          data={slots}
-          keyExtractor={(item) => item.slotId}
-          animationConfig={REORDER_SPRING_CONFIG}
-          activeScale={1.03}
-          onDragEnd={({ data }) => setSlots(data)}
-          onScrollStateChange={handleListScrollState}
-          renderItem={renderSlotItem}
-          ListHeaderComponent={listHeader}
-          ListFooterComponent={listFooter}
-          contentContainerStyle={{
-            paddingBottom: Spacing.xl,
-          }}
-        />
-        {isListScrolled && (
-          <LinearGradient
-            testID="routine-editor-header-shadow"
-            colors={SCROLL_SHADOW_COLORS}
-            style={styles.headerShadow}
-            pointerEvents="none"
+        <View style={styles.flex}>
+          <ReorderableList
+            ref={listRef}
+            testID="routine-slots-reorderable-list"
+            data={slots}
+            keyExtractor={(item) => item.slotId}
+            animationConfig={REORDER_SPRING_CONFIG}
+            activeScale={1.03}
+            onDragEnd={({ data }) => setSlots(data)}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
+            renderItem={renderSlotItem}
+            ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
+            contentContainerStyle={{
+              paddingBottom: Spacing.xl,
+            }}
           />
-        )}
+          <ScrollShadow
+            edge="top"
+            visible={listScrollShadow.showTopShadow}
+            testID="routine-editor-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={listScrollShadow.showBottomShadow}
+            testID="routine-editor-footer-shadow"
+          />
+        </View>
 
         <View
           testID="routine-editor-footer"
@@ -508,22 +680,16 @@ export default function CreateRoutineScreen({
             { paddingBottom: Math.max(insets.bottom, Spacing.md) },
           ]}
         >
-          {hasMoreBelow && (
-            <LinearGradient
-              testID="routine-editor-footer-shadow"
-              colors={["transparent", "rgba(0, 0, 0, 0.05)", "rgba(0, 0, 0, 0.15)"]}
-              style={styles.footerShadow}
-              pointerEvents="none"
-            />
-          )}
           <View testID="btn-save-routine">
             <PrimaryButton
               title={t("routines.saveRoutine")}
-              onPress={handleSave}
+              onPress={() => {
+                void handleSave();
+              }}
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
 
       <BottomSheetFrame
         visible={isPickerVisible}
@@ -558,29 +724,18 @@ export default function CreateRoutineScreen({
             testID="routine-picker-scroll-wrapper"
             style={styles.pickerScrollWrapper}
           >
-            {isPickerScrolled && (
-              <LinearGradient
-                testID="routine-picker-scroll-shadow"
-                colors={[
-                  "rgba(0, 0, 0, 0.15)",
-                  "rgba(0, 0, 0, 0.05)",
-                  "transparent",
-                ]}
-                style={styles.pickerScrollShadow}
-                pointerEvents="none"
-              />
-            )}
+            <ScrollShadow
+              edge="top"
+              visible={pickerScrollShadow.showTopShadow}
+              style={styles.pickerScrollShadow}
+              testID="routine-picker-scroll-shadow"
+            />
             <BottomSheetScrollView
               testID="routine-picker-scroll-view"
               style={styles.pickerScroll}
               contentContainerStyle={styles.pickerScrollContent}
               showsVerticalScrollIndicator={false}
-              onScroll={(e) => {
-                const nextScrolled = e.nativeEvent.contentOffset.y > 0;
-                setIsPickerScrolled((prev) =>
-                  prev !== nextScrolled ? nextScrolled : prev
-                );
-              }}
+              {...pickerScrollShadow.scrollProps}
             >
               {liftingWorkouts.length > 0 && (
                 <View style={styles.pickerSection}>
@@ -667,6 +822,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
+  },
+  importBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  importBannerText: {
+    fontFamily: FontSize.fontFamily.bold,
+    fontSize: FontSize.sm,
+    color: Colors.white,
   },
   flex: {
     flex: 1,
@@ -810,22 +979,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerShadow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    // Pinned to the top of the content area, i.e. directly beneath the header.
-    top: 0,
-    height: SCROLL_SHADOW_HEIGHT,
-    zIndex: 9,
-  },
-  footerShadow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: -SCROLL_SHADOW_HEIGHT,
-    height: SCROLL_SHADOW_HEIGHT,
-  },
   bottomBar: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
@@ -864,12 +1017,8 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   pickerScrollShadow: {
-    position: "absolute",
-    top: 0,
     left: -Spacing.md,
     right: -Spacing.md,
-    height: 12,
-    zIndex: 9,
   },
   pickerScroll: {
     flex: 1,

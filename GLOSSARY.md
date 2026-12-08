@@ -69,8 +69,8 @@ An intelligent post-workout motivation generator that dynamically evaluates work
 _Avoid_: Static Victory Message, Generic Congratulations
 
 **Contextual Selection & Reorder Header Mode**:
-A clean list interaction with no permanent drag handles. On the Timer list, long-pressing any Timer activates a contextual header bar for sharing, dedicated drag-and-drop reordering, and batch deletion. On the Timer editor, long-pressing an Interval enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar.
-_Avoid_: Permanent Drag Handles, Inline Delete Swipe Clutter
+A clean browse-list interaction with no permanent drag handles on everyday browsing screens. On the Workouts tab, long-pressing any Timer or Weight Lifting Workout activates a contextual header bar for sharing, one-tap duplicating (single selection, creating `"<Name> (Copy)"`), dedicated drag-and-drop reordering, and batch deletion. On the Routines tab, long-pressing any Routine activates a matching contextual header bar with Close, selection counter, sharing (single selection), one-tap duplicating (single selection, referencing the same existing workouts with fresh `slotId`s and `headIndex` reset to `0`), and single or batch deletion—omitting manual reordering because Routines auto-sort by `lastPerformedAt` descending. On the Timer editor, long-pressing an Interval enters dedicated drag-and-drop Reorder Mode directly (when a Timer has at least two Intervals) with a contextual reorder header bar. By contrast, structured template editors (Routine editor and Weight Lifting Workout editor) display permanent `drag-indicator` grab bars (`onPressIn` immediate drag) directly on each card so users can reorganize ordered sequences without discovering a hidden gesture (see ADR 0062, amending ADR 0044).
+_Avoid_: Permanent Drag Handles on Browse Lists, Hidden-Only Reordering in Template Editors, Inline Delete Swipe Clutter
 
 **Snappy Reorder Physics & Continuous Shadow Interpolation**:
 High-stiffness, overshoot-clamped spring physics (`REORDER_SPRING_CONFIG`) and real-time Reanimated shadow interpolation (`useOnCellActiveAnimation`), ensuring dragged items settle crisply in ~120ms to persist immediately while shadows smoothly glide between resting (`SHADOWS.card`) and floating states without sudden snapping or delay.
@@ -93,8 +93,8 @@ The display preservation mechanism that keeps the device screen illuminated and 
 _Avoid_: Always-On Display, Screen Sleeplessness, Screen Saver Disable
 
 **Multi-Session Daily Streaks (Two-a-Day & Three-a-Day)**:
-Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) on the same calendar day across both HIIT Timers and Weight Lifting Workouts with each counted session spaced at least 1 hour apart, tracked independently across 2-day and 3-day consecutive streaks.
-_Avoid_: Combined 2+ Multi-Day Streak, Unspaced Back-to-Back Daily Count
+Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) within the same local calendar day (`YYYY-MM-DD`) across both HIIT Timers and Weight Lifting Workouts, requiring at least 1 hour of rest between the previous workout's completion and the next workout's start (`nextStartedAt - prevCompletedAt >= 1 hour`), tracked independently across 2-day and 3-day consecutive streaks.
+_Avoid_: Combined 2+ Multi-Day Streak, Unspaced Back-to-Back Daily Count, Completion-to-Completion Spacing
 
 **Interval Timeline**:
 The docked scrollable list of all flattened Intervals across every Round shown during an active Timer run, allowing the user to see past, current, and upcoming Intervals and tap any row to jump to or restart it.

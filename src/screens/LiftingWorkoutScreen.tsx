@@ -1,17 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
+  LayoutChangeEvent,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -21,21 +23,20 @@ import { RootStackScreenProps } from "../types";
 import {
   BandColor,
   DeloadState,
-  LiftingSessionLog,
   LiftingWorkout,
   LoggedLiftingExercise,
   normalizeBandColors,
 } from "../model/LiftingWorkout";
-import { Badge } from "../model/Badge";
+import { Badge, UserStats } from "../model/Badge";
 import { getLocalizedBadge } from "../constants/badges";
 import {
   completeLiftingSession,
   upsertLiftingWorkout,
 } from "../services/liftingService";
 import {
+  getUserStats,
   recordDeloadRecovery,
   recordLiftingWorkoutCompletion,
-  recordShare,
 } from "../services/badgeService";
 import {
   DeloadPercent,
@@ -58,7 +59,6 @@ import {
   toCanonicalLbs,
   WeightUnit,
 } from "../utils/weightUnits";
-import { buildBadgeShareMessage } from "../utils/timerSharing";
 import {
   EditableLiftingSet,
   appendEditableSet,
@@ -72,10 +72,13 @@ import {
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
-import BadgeMedal from "../components/BadgeMedal";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import { KeyboardViewport } from "../components/KeyboardViewport";
+import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -238,26 +241,149 @@ function formatCompactExerciseSummary(
   return setsLabel;
 }
 
-function formatClockTime(timestampMs: number): string {
-  return new Date(timestampMs).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+interface ExerciseAccordionCardProps {
+  exIndex: number;
+  exerciseName: string;
+  compactSummary: string;
+  isExpanded: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
 }
 
-function formatElapsedDuration(durationSeconds: number): string {
-  const safeSeconds = Math.max(1, Math.round(durationSeconds));
-  if (safeSeconds < 60) {
-    return t("lifting.durationSecondsShort", { seconds: safeSeconds });
+const ACCORDION_EXPAND_DURATION_MS = 220;
+const ACCORDION_COLLAPSE_DURATION_MS = 180;
+
+function ExerciseAccordionCard({
+  exIndex,
+  exerciseName,
+  compactSummary,
+  isExpanded,
+  onToggle,
+  children,
+}: ExerciseAccordionCardProps) {
+  const [isClosing, setIsClosing] = useState(false);
+  const progress = useSharedValue(isExpanded ? 1 : 0);
+  const measuredHeight = useSharedValue(0);
+  const prevExpandedRef = useRef(isExpanded);
+
+  useEffect(() => {
+    const wasExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = isExpanded;
+    if (wasExpanded === isExpanded) {
+      return;
+    }
+
+    if (isExpanded) {
+      setIsClosing(false);
+      progress.value = withTiming(1, {
+        duration: ACCORDION_EXPAND_DURATION_MS,
+      });
+    } else {
+      setIsClosing(true);
+      progress.value = withTiming(
+        0,
+        { duration: ACCORDION_COLLAPSE_DURATION_MS },
+        (finished) => {
+          if (finished) {
+            runOnJS(setIsClosing)(false);
+          }
+        }
+      );
+    }
+  }, [isExpanded, progress]);
+
+  function handleHeaderPress() {
+    if (isExpanded) {
+      setIsClosing(true);
+    }
+    onToggle();
   }
-  if (safeSeconds < 3600) {
-    return t("lifting.durationMinutesShort", {
-      minutes: Math.round(safeSeconds / 60),
-    });
+
+  function handleBodyLayout(event: LayoutChangeEvent) {
+    const nextHeight = event.nativeEvent.layout.height;
+    if (nextHeight > 0 && isExpanded) {
+      measuredHeight.value = nextHeight;
+    }
   }
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.round((safeSeconds % 3600) / 60);
-  return t("lifting.durationHoursMinutesShort", { hours, minutes });
+
+  const chevronAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${progress.value * 180}deg` }],
+  }));
+
+  const bodyAnimatedStyle = useAnimatedStyle(() => {
+    const p = progress.value;
+    const h = measuredHeight.value;
+    if (h > 0 && p < 1) {
+      return {
+        maxHeight: h * p,
+        opacity: p,
+        overflow: "hidden" as const,
+        transform: [{ translateY: (1 - p) * -6 }],
+      };
+    }
+    return {
+      opacity: p,
+      overflow: "visible" as const,
+      transform: [{ translateY: (1 - p) * -6 }],
+    };
+  });
+
+  const isBodyMounted = isExpanded || isClosing;
+
+  return (
+    <View
+      testID={`session-exercise-card-${exIndex}`}
+      style={[styles.card, !isExpanded && styles.cardCompact]}
+    >
+      <TouchableOpacity
+        testID={`session-exercise-row-${exIndex}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${exerciseName}, ${compactSummary}`}
+        accessibilityHint={
+          isExpanded
+            ? t("lifting.collapseExerciseHint")
+            : t("lifting.expandExerciseHint")
+        }
+        accessibilityState={{ expanded: isExpanded }}
+        activeOpacity={0.7}
+        style={styles.accordionHeader}
+        onPress={handleHeaderPress}
+      >
+        <View style={styles.accordionHeaderText}>
+          <Text style={styles.exerciseTitle} numberOfLines={1}>
+            {exerciseName}
+          </Text>
+          <Text
+            testID={`session-exercise-summary-${exIndex}`}
+            style={styles.compactSummaryText}
+            numberOfLines={1}
+          >
+            {compactSummary}
+          </Text>
+        </View>
+        <Animated.View
+          testID={`session-exercise-chevron-${exIndex}`}
+          style={chevronAnimatedStyle}
+        >
+          <Ionicons
+            name="chevron-down"
+            size={20}
+            color={Colors.textScale.secondary}
+          />
+        </Animated.View>
+      </TouchableOpacity>
+
+      {isBodyMounted && (
+        <Animated.View
+          testID={`session-exercise-body-${exIndex}`}
+          style={[styles.accordionBody, bodyAnimatedStyle]}
+          onLayout={handleBodyLayout}
+        >
+          {children}
+        </Animated.View>
+      )}
+    </View>
+  );
 }
 
 export default function LiftingWorkoutScreen({
@@ -273,6 +399,16 @@ export default function LiftingWorkoutScreen({
   const [isSessionActive, setIsSessionActive] = useState(true);
   useWorkoutSessionGuard(isSessionActive);
 
+  const scrollShadow = useScrollShadow();
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollOffsetRef = useRef(0);
+  const scrollTargetRef = useRef<KeyboardScrollTarget>({
+    scrollToOffset: ({ offset, animated = true }) => {
+      scrollViewRef.current?.scrollTo({ y: Math.max(0, offset), animated });
+    },
+    getScrollOffset: () => scrollOffsetRef.current,
+  });
+
   const startedAtRef = useRef<number>(Date.now());
   const [exercises, setExercises] = useState<ActiveExercise[]>(() =>
     buildInitialActiveExercises(workout, weightUnit)
@@ -280,13 +416,6 @@ export default function LiftingWorkoutScreen({
   const [expandedExerciseIds, setExpandedExerciseIds] = useState<
     Record<string, boolean>
   >(() => buildInitialExpandedMap(workout, workoutLayout));
-  const [completedSession, setCompletedSession] =
-    useState<LiftingSessionLog | null>(null);
-  const [unlockedBadges, setUnlockedBadges] = useState<Badge[]>([]);
-  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(null);
-  const [currentStreak, setCurrentStreak] = useState<number | undefined>(
-    undefined
-  );
   const [isSaving, setIsSaving] = useState(false);
   const [activeDeloadState, setActiveDeloadState] = useState<
     DeloadState | undefined
@@ -407,7 +536,7 @@ export default function LiftingWorkoutScreen({
   }
 
   function handleBackPress() {
-    if (completedSession || !hasUserEditedRef.current) {
+    if (!hasUserEditedRef.current) {
       navigation.goBack();
       return;
     }
@@ -577,16 +706,18 @@ export default function LiftingWorkoutScreen({
 
       let newlyUnlocked: Badge[] = [];
       let comebackUnlocked: Badge[] = [];
+      let latestStats: UserStats | undefined;
 
       if (loggedSetCount > 0) {
         const completionResult = await recordLiftingWorkoutCompletion({
           durationSeconds,
+          startedAt,
           completedAt,
           routineId,
           routineSlotId,
         });
         newlyUnlocked = completionResult.newlyUnlocked;
-        setCurrentStreak(completionResult.stats.currentStreak);
+        latestStats = completionResult.stats;
 
         if (activeDeloadState) {
           const resolution = await resolveDeloadAfterSession(
@@ -600,11 +731,14 @@ export default function LiftingWorkoutScreen({
           if (resolution.recovered) {
             const recoveryResult = await recordDeloadRecovery();
             comebackUnlocked = recoveryResult.newlyUnlocked;
+            latestStats = recoveryResult.stats;
             setActiveDeloadState(undefined);
           } else if (resolution.updatedWorkout?.deloadState) {
             setActiveDeloadState(resolution.updatedWorkout.deloadState);
           }
         }
+      } else {
+        latestStats = await getUserStats();
       }
 
       const deferred = consumeDeferredBadgeUnlocks();
@@ -617,11 +751,6 @@ export default function LiftingWorkoutScreen({
       const mergedBadges = Array.from(mergedMap.values());
 
       setIsSessionActive(false);
-      setUnlockedBadges(mergedBadges);
-      if (mergedBadges.length > 0) {
-        setActiveModalBadge(mergedBadges[0]);
-      }
-      setCompletedSession(session);
 
       void logEvent("lifting_session_completed", {
         workout_id: workout.id,
@@ -634,267 +763,23 @@ export default function LiftingWorkoutScreen({
 
       onComplete?.(session);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      navigation.replace("Completion", {
+        mode: "lifting",
+        liftingSession: session,
+        liftingWorkout: workout,
+        unlockedBadges: mergedBadges,
+        userStats: latestStats,
+        routineId,
+        routineSlotId,
+      });
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function handleShareBadge(badge: Badge) {
-    try {
-      const message = buildBadgeShareMessage({
-        name: badge.name,
-        description: badge.description,
-        currentStreak,
-      });
-
-      const result = await Share.share({
-        message,
-        title: badge.name,
-      });
-
-      if (result.action === Share.sharedAction) {
-        void logEvent("badge_shared", {
-          badge_id: badge.id,
-          category: badge.category,
-        });
-        const { newlyUnlocked, stats } = await recordShare(
-          result.activityType,
-          {
-            suppressImmediateAlert: true,
-          }
-        );
-        setCurrentStreak(stats.currentStreak);
-        if (newlyUnlocked.length > 0) {
-          const localizedList = newlyUnlocked.map(getLocalizedBadge);
-          setUnlockedBadges((prev) => {
-            const seen = new Set(prev.map((b) => b.id));
-            const next = [...prev];
-            for (const item of localizedList) {
-              if (!seen.has(item.id)) {
-                seen.add(item.id);
-                next.push(item);
-              }
-            }
-            return next;
-          });
-          setActiveModalBadge(localizedList[0]);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }
-      }
-    } catch {
-      // Ignore share cancellation or platform errors
-    }
-  }
-
   function handleFinishPress() {
     void finalizeSession();
-  }
-
-  if (completedSession) {
-    const completedSetsCount = completedSession.exercises.reduce(
-      (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
-      0
-    );
-    const sessionStartedAt =
-      completedSession.startedAt ??
-      completedSession.completedAt - completedSession.durationSeconds * 1000;
-    const timeRangeSummary = t("lifting.sessionTimeSummary", {
-      start: formatClockTime(sessionStartedAt),
-      end: formatClockTime(completedSession.completedAt),
-      duration: formatElapsedDuration(completedSession.durationSeconds),
-    });
-
-    return (
-      <View style={styles.screen}>
-        <StatusBar style="dark" />
-        <ScrollView
-          contentContainerStyle={[
-            styles.completionScroll,
-            {
-              paddingTop: Math.max(insets.top, 24) + Spacing.lg,
-              paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xl,
-            },
-          ]}
-        >
-          <View style={styles.completionIconCircle}>
-            <Ionicons name="checkmark-sharp" size={40} color={Colors.white} />
-          </View>
-
-          <Text accessibilityRole="header" style={styles.completionTitle}>
-            {t("lifting.completedTitle")}
-          </Text>
-          <Text style={styles.completionSubtitle}>
-            {t("lifting.completedSubtitle")}
-          </Text>
-
-          <View style={styles.timeRangePill}>
-            <Ionicons
-              name="time-outline"
-              size={16}
-              color={Colors.textScale.secondary}
-            />
-            <Text
-              testID="lifting-completion-time-summary"
-              style={styles.timeRangeText}
-            >
-              {timeRangeSummary}
-            </Text>
-          </View>
-
-          <View style={styles.statsCard}>
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>
-                {formatWeight(completedSession.totalVolumeLbs, weightUnit, 0)}
-              </Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.totalVolumeLabel")}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>{completedSetsCount}</Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.completedSetsLabel")}
-              </Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statColumn}>
-              <Text style={styles.statValue}>
-                {completedSession.exercises.length}
-              </Text>
-              <Text style={styles.statLabel}>
-                {t("lifting.exercisesLoggedLabel")}
-              </Text>
-            </View>
-          </View>
-
-          {unlockedBadges.length > 0 && (
-            <View style={styles.badgesCard} testID="lifting-unlocked-badges">
-              <Text style={styles.badgesHeading}>
-                {t("lifting.newlyUnlockedTitle")}
-              </Text>
-              <View style={styles.badgesList}>
-                {unlockedBadges.map((badge) => (
-                  <TouchableOpacity
-                    key={badge.id}
-                    testID={`lifting-unlocked-badge-${badge.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={badge.name}
-                    activeOpacity={0.8}
-                    style={styles.badgeItem}
-                    onPress={() => {
-                      void logEvent("completion_badge_inspected", {
-                        badge_id: badge.id,
-                        category: badge.category,
-                      });
-                      setActiveModalBadge(badge);
-                    }}
-                  >
-                    <BadgeMedal badge={badge} size={56} locked={false} />
-                    <View style={styles.badgeMeta}>
-                      <Text style={styles.badgeName}>{badge.name}</Text>
-                      <Text style={styles.badgeTagline}>{badge.tagline}</Text>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={Colors.textScale.muted}
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          <PrimaryButton
-            testID="lifting-completion-done-btn"
-            title={t("lifting.doneButton")}
-            style={styles.completionDoneWrap}
-            onPress={() => navigation.goBack()}
-          />
-        </ScrollView>
-
-        {activeModalBadge && (
-          <Modal
-            visible={Boolean(activeModalBadge)}
-            transparent
-            animationType="fade"
-            statusBarTranslucent
-            onRequestClose={() => setActiveModalBadge(null)}
-          >
-            <Pressable
-              testID="lifting-badge-modal-overlay"
-              style={[
-                styles.modalOverlay,
-                {
-                  paddingTop: insets.top + Spacing.lg,
-                  paddingBottom: insets.bottom + Spacing.lg,
-                  paddingLeft: insets.left + Spacing.lg,
-                  paddingRight: insets.right + Spacing.lg,
-                },
-              ]}
-              onPress={() => setActiveModalBadge(null)}
-            >
-              <Pressable
-                testID="lifting-badge-modal-content"
-                style={styles.modalContent}
-                onPress={(e) => e.stopPropagation()}
-              >
-                <View style={styles.modalBadgeHeaderPill}>
-                  <Ionicons name="sparkles" size={14} color={Colors.primary} />
-                  <Text style={styles.modalBadgeHeaderText}>
-                    {t("completion.newAchievementUnlocked").toUpperCase()}
-                  </Text>
-                </View>
-
-                <View style={styles.modalMedalWrap}>
-                  <BadgeMedal
-                    badge={activeModalBadge}
-                    size={96}
-                    locked={false}
-                    testID={`lifting-modal-badge-medal-${activeModalBadge.id}`}
-                  />
-                </View>
-
-                <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                  {activeModalBadge.name}
-                </Text>
-                <Text style={styles.modalBadgeTagline}>
-                  {activeModalBadge.tagline}
-                </Text>
-                <Text
-                  testID="lifting-badge-modal-desc"
-                  style={styles.modalBadgeDesc}
-                >
-                  {activeModalBadge.description}
-                </Text>
-
-                <PrimaryButton
-                  testID="lifting-badge-modal-share-btn"
-                  title={t("completion.shareBadge")}
-                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
-                  onPress={() => {
-                    void handleShareBadge(activeModalBadge);
-                  }}
-                  style={styles.modalShareBtnWrap}
-                />
-
-                <TouchableOpacity
-                  testID="lifting-badge-modal-close-btn"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.ok")}
-                  style={styles.modalContinueBtn}
-                  activeOpacity={0.8}
-                  onPress={() => setActiveModalBadge(null)}
-                >
-                  <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
-                </TouchableOpacity>
-              </Pressable>
-            </Pressable>
-          </Modal>
-        )}
-      </View>
-    );
   }
 
   return (
@@ -925,19 +810,31 @@ export default function LiftingWorkoutScreen({
         }
       />
 
-      <KeyboardAvoidingView
+      <KeyboardViewport
+        testID="active-lifting-keyboard-viewport"
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        scrollTargetRef={scrollTargetRef}
+        extraScrollHeight={96}
       >
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-        >
+        <View style={styles.scrollContainer}>
+          <ScrollView
+            testID="lifting-session-scroll-view"
+            ref={scrollViewRef}
+            style={styles.flex}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
+            ]}
+            onScroll={(event) => {
+              scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+              scrollShadow.onScroll(event);
+            }}
+            onContentSizeChange={scrollShadow.onContentSizeChange}
+            onLayout={scrollShadow.onLayout}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
           {activeDeloadState && (
             <View testID="deload-comeback-banner" style={styles.deloadBanner}>
               <View style={styles.deloadBannerHeader}>
@@ -1016,175 +913,152 @@ export default function LiftingWorkoutScreen({
             );
 
             return (
-              <View
+              <ExerciseAccordionCard
                 key={exercise.id}
-                testID={`session-exercise-card-${exIndex}`}
-                style={[styles.card, !isExpanded && styles.cardCompact]}
+                exIndex={exIndex}
+                exerciseName={exercise.name}
+                compactSummary={compactSummary}
+                isExpanded={isExpanded}
+                onToggle={() => handleToggleExerciseExpanded(exercise.id)}
               >
+                {/* Set Header */}
+                <View style={styles.setHeaderRow}>
+                  <Text style={[styles.setHeaderText, styles.setColIndex]}>
+                    {t("lifting.setHeader")}
+                  </Text>
+                  <Text style={[styles.setHeaderText, styles.setColReps]}>
+                    {t("lifting.repsHeader")}
+                  </Text>
+                  <View style={styles.setColModeSpacer} />
+                  <Text style={[styles.setHeaderText, styles.setColWeight]}>
+                    {t("lifting.weightHeader", { unit: weightUnit })}
+                  </Text>
+                  <View style={styles.setColActionSpacer} />
+                </View>
+
+                {exercise.sets.map((set, setIndex) => {
+                  const baselineWeightLbs =
+                    activeDeloadState?.baselineWeightsLbs[exercise.id]?.[
+                      setIndex
+                    ];
+                  const showBaselineHint =
+                    set.resistanceType !== "band" &&
+                    typeof baselineWeightLbs === "number" &&
+                    baselineWeightLbs > 0;
+
+                  return (
+                    <View key={set.id} style={styles.setRowWrapper}>
+                      <SetResistanceRow
+                        setNumber={setIndex + 1}
+                        resistanceType={set.resistanceType}
+                        weightText={set.weightText}
+                        bandColors={set.bandColors}
+                        repsText={set.repsText}
+                        weightUnit={weightUnit}
+                        canRemove={exercise.sets.length > 1}
+                        onToggleResistanceType={() =>
+                          handleToggleSetResistanceType(exIndex, setIndex)
+                        }
+                        onChangeWeight={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "weightText",
+                            text
+                          )
+                        }
+                        onToggleBandColor={(color) =>
+                          handleToggleSetBandColor(exIndex, setIndex, color)
+                        }
+                        onChangeReps={(text) =>
+                          handleUpdateSetField(
+                            exIndex,
+                            setIndex,
+                            "repsText",
+                            text
+                          )
+                        }
+                        onRemove={() => handleRemoveSet(exIndex, setIndex)}
+                        weightInputTestID={`session-weight-input-${exIndex}-${setIndex}`}
+                        repsInputTestID={`session-reps-input-${exIndex}-${setIndex}`}
+                        modeToggleTestID={`session-resistance-toggle-${exIndex}-${setIndex}`}
+                        bandPillTestID={`session-band-pill-${exIndex}-${setIndex}`}
+                        bandPickerTestID={`session-band-picker-${exIndex}-${setIndex}`}
+                        bandColorTestIDPrefix={`session-band-color-${exIndex}-${setIndex}`}
+                        removeButtonTestID={`session-remove-set-${exIndex}-${setIndex}`}
+                      />
+                      {showBaselineHint && (
+                        <Text
+                          testID={`session-baseline-hint-${exIndex}-${setIndex}`}
+                          style={styles.baselineHintText}
+                        >
+                          {t("deload.baselineHint", {
+                            weight: formatWeight(
+                              baselineWeightLbs,
+                              weightUnit,
+                              1
+                            ),
+                          })}
+                        </Text>
+                      )}
+                    </View>
+                  );
+                })}
+
                 <TouchableOpacity
-                  testID={`session-exercise-row-${exIndex}`}
+                  testID={`session-add-set-${exIndex}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${exercise.name}, ${compactSummary}`}
-                  accessibilityHint={
-                    isExpanded
-                      ? t("lifting.collapseExerciseHint")
-                      : t("lifting.expandExerciseHint")
-                  }
-                  accessibilityState={{ expanded: isExpanded }}
-                  activeOpacity={0.7}
-                  style={styles.accordionHeader}
-                  onPress={() => handleToggleExerciseExpanded(exercise.id)}
+                  accessibilityLabel={t("lifting.addSet")}
+                  style={styles.addSetBtn}
+                  onPress={() => handleAddSet(exIndex)}
                 >
-                  <View style={styles.accordionHeaderText}>
-                    <Text style={styles.exerciseTitle} numberOfLines={1}>
-                      {exercise.name}
-                    </Text>
-                    <Text
-                      testID={`session-exercise-summary-${exIndex}`}
-                      style={styles.compactSummaryText}
-                      numberOfLines={1}
-                    >
-                      {compactSummary}
-                    </Text>
-                  </View>
                   <Ionicons
-                    name={isExpanded ? "chevron-up" : "chevron-down"}
-                    size={20}
-                    color={Colors.textScale.secondary}
+                    name="add-circle-outline"
+                    size={18}
+                    color={Colors.primary}
                   />
+                  <Text style={styles.addSetText}>
+                    {t("lifting.addSet")}
+                  </Text>
                 </TouchableOpacity>
 
-                {isExpanded && (
-                  <View style={styles.accordionBody}>
-                    {/* Set Header */}
-                    <View style={styles.setHeaderRow}>
-                      <Text style={[styles.setHeaderText, styles.setColIndex]}>
-                        {t("lifting.setHeader")}
-                      </Text>
-                      <Text style={[styles.setHeaderText, styles.setColReps]}>
-                        {t("lifting.repsHeader")}
-                      </Text>
-                      <View style={styles.setColModeSpacer} />
-                      <Text style={[styles.setHeaderText, styles.setColWeight]}>
-                        {t("lifting.weightHeader", { unit: weightUnit })}
-                      </Text>
-                      <View style={styles.setColActionSpacer} />
-                    </View>
-
-                    {exercise.sets.map((set, setIndex) => {
-                      const baselineWeightLbs =
-                        activeDeloadState?.baselineWeightsLbs[exercise.id]?.[
-                          setIndex
-                        ];
-                      const showBaselineHint =
-                        set.resistanceType !== "band" &&
-                        typeof baselineWeightLbs === "number" &&
-                        baselineWeightLbs > 0;
-
-                      return (
-                        <View key={set.id} style={styles.setRowWrapper}>
-                          <SetResistanceRow
-                            setNumber={setIndex + 1}
-                            resistanceType={set.resistanceType}
-                            weightText={set.weightText}
-                            bandColors={set.bandColors}
-                            repsText={set.repsText}
-                            weightUnit={weightUnit}
-                            canRemove={exercise.sets.length > 1}
-                            onToggleResistanceType={() =>
-                              handleToggleSetResistanceType(exIndex, setIndex)
-                            }
-                            onChangeWeight={(text) =>
-                              handleUpdateSetField(
-                                exIndex,
-                                setIndex,
-                                "weightText",
-                                text
-                              )
-                            }
-                            onToggleBandColor={(color) =>
-                              handleToggleSetBandColor(exIndex, setIndex, color)
-                            }
-                            onChangeReps={(text) =>
-                              handleUpdateSetField(
-                                exIndex,
-                                setIndex,
-                                "repsText",
-                                text
-                              )
-                            }
-                            onRemove={() => handleRemoveSet(exIndex, setIndex)}
-                            weightInputTestID={`session-weight-input-${exIndex}-${setIndex}`}
-                            repsInputTestID={`session-reps-input-${exIndex}-${setIndex}`}
-                            modeToggleTestID={`session-resistance-toggle-${exIndex}-${setIndex}`}
-                            bandPillTestID={`session-band-pill-${exIndex}-${setIndex}`}
-                            bandPickerTestID={`session-band-picker-${exIndex}-${setIndex}`}
-                            bandColorTestIDPrefix={`session-band-color-${exIndex}-${setIndex}`}
-                            removeButtonTestID={`session-remove-set-${exIndex}-${setIndex}`}
-                          />
-                          {showBaselineHint && (
-                            <Text
-                              testID={`session-baseline-hint-${exIndex}-${setIndex}`}
-                              style={styles.baselineHintText}
-                            >
-                              {t("deload.baselineHint", {
-                                weight: formatWeight(
-                                  baselineWeightLbs,
-                                  weightUnit,
-                                  1
-                                ),
-                              })}
-                            </Text>
-                          )}
-                        </View>
-                      );
-                    })}
-
-                    <TouchableOpacity
-                      testID={`session-add-set-${exIndex}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("lifting.addSet")}
-                      style={styles.addSetBtn}
-                      onPress={() => handleAddSet(exIndex)}
-                    >
-                      <Ionicons
-                        name="add-circle-outline"
-                        size={18}
-                        color={Colors.primary}
-                      />
-                      <Text style={styles.addSetText}>
-                        {t("lifting.addSet")}
-                      </Text>
-                    </TouchableOpacity>
-
-                    {/* Live Exercise Notes */}
-                    <View style={styles.notesBlock}>
-                      <Text style={styles.inputLabel}>
-                        {t("lifting.notesLabel")}
-                      </Text>
-                      <TextInput
-                        testID={`session-notes-input-${exIndex}`}
-                        accessibilityLabel={t("lifting.notesLabel")}
-                        style={styles.notesInput}
-                        placeholder={t("lifting.notesPlaceholder")}
-                        placeholderTextColor={Colors.textScale.muted}
-                        multiline
-                        scrollEnabled={false}
-                        value={exercise.notes}
-                        onChangeText={(text) =>
-                          updateExercise(exIndex, (ex) => ({
-                            ...ex,
-                            notes: text,
-                          }))
-                        }
-                      />
-                    </View>
-                  </View>
-                )}
-              </View>
+                {/* Live Exercise Notes */}
+                <View style={styles.notesBlock}>
+                  <Text style={styles.inputLabel}>
+                    {t("lifting.notesLabel")}
+                  </Text>
+                  <TextInput
+                    testID={`session-notes-input-${exIndex}`}
+                    accessibilityLabel={t("lifting.notesLabel")}
+                    style={styles.notesInput}
+                    placeholder={t("lifting.notesPlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    multiline
+                    scrollEnabled={false}
+                    value={exercise.notes}
+                    onChangeText={(text) =>
+                      updateExercise(exIndex, (ex) => ({
+                        ...ex,
+                        notes: text,
+                      }))
+                    }
+                  />
+                </View>
+              </ExerciseAccordionCard>
             );
           })}
-        </ScrollView>
+          </ScrollView>
+          <ScrollShadow
+            edge="top"
+            visible={scrollShadow.showTopShadow}
+            testID="lifting-session-header-shadow"
+          />
+          <ScrollShadow
+            edge="bottom"
+            visible={scrollShadow.showBottomShadow}
+            testID="lifting-session-footer-shadow"
+          />
+        </View>
 
         <View
           style={[
@@ -1199,7 +1073,7 @@ export default function LiftingWorkoutScreen({
             onPress={handleFinishPress}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
 
       <DeloadPromptModal
         visible={showManualDeloadModal}
@@ -1221,6 +1095,10 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  scrollContainer: {
+    flex: 1,
+    position: "relative",
   },
   deloadHeaderBtn: {
     flexDirection: "row",
@@ -1390,10 +1268,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    alignSelf: "stretch",
     gap: Spacing.xs,
     paddingVertical: Spacing.sm,
-    minHeight: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.md,
+    minHeight: TOUCH_TARGET.min,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.tintActive,
     marginTop: Spacing.xs,
     marginBottom: Spacing.md,
@@ -1402,6 +1282,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   notesBlock: {
     marginBottom: Spacing.xs,
@@ -1429,195 +1311,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  completionScroll: {
-    paddingHorizontal: Spacing.screen,
-    alignItems: "center",
-  },
-  completionIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.accentDark,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  completionTitle: {
-    fontSize: FontSize["2xl"],
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-    marginBottom: Spacing.xs,
-  },
-  completionSubtitle: {
-    fontSize: FontSize.sm,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-    marginBottom: Spacing.md,
-  },
-  timeRangePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  timeRangeText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.primary,
-  },
-  statsCard: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  statLabel: {
-    fontSize: FontSize.xs,
-    color: Colors.textScale.secondary,
-    marginTop: 2,
-    textAlign: "center",
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: Colors.borderDefault,
-  },
-  badgesCard: {
-    width: "100%",
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.lg,
-    ...SHADOWS.card,
-  },
-  badgesHeading: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginBottom: Spacing.md,
-  },
-  badgesList: {
-    gap: Spacing.md,
-  },
-  badgeItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  badgeMeta: {
-    flex: 1,
-  },
-  badgeName: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  badgeTagline: {
-    fontSize: FontSize.xs,
-    color: Colors.textScale.secondary,
-  },
-  completionDoneWrap: {
-    width: "100%",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: Colors.surface.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalContent: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    alignItems: "center",
-    ...SHADOWS.modal,
-  },
-  modalBadgeHeaderPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    backgroundColor: Colors.surface.tintActive,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: RADIUS.sm,
-    marginBottom: Spacing.md,
-  },
-  modalBadgeHeaderText: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    letterSpacing: 1,
-  },
-  modalMedalWrap: {
-    marginBottom: Spacing.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalBadgeName: {
-    fontSize: FontSize.xl,
-    lineHeight: FontSize.lineHeight.xl,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    textAlign: "center",
-  },
-  modalBadgeTagline: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  modalBadgeDesc: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalShareBtnWrap: {
-    width: "100%",
-    marginBottom: Spacing.sm,
-  },
-  modalContinueBtn: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.min,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.neutralAction.surface,
-  },
-  modalContinueText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
   },
 });

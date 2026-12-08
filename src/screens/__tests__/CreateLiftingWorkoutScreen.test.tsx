@@ -1,10 +1,11 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { Keyboard, Platform, StyleSheet } from "react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import Spacing from "../../constants/Spacing";
+import Colors from "../../constants/Colors";
 import CreateLiftingWorkoutScreen from "../CreateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -12,13 +13,38 @@ import { getLiftingWorkouts, saveLiftingWorkouts } from "../../services/liftingS
 import { setWeightUnitPreference } from "../../services/preferencesService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
+import * as SetResistanceRowModule from "../../components/SetResistanceRow";
 
-function renderScreen(workout?: LiftingWorkout) {
+function renderScreen(workout?: LiftingWorkout, isImportPreview?: boolean) {
+  const beforeRemoveListeners = new Set<(e: any) => void>();
   const mockNavigation: any = {
     navigate: jest.fn(),
     goBack: jest.fn(),
     popToTop: jest.fn(),
+    canGoBack: jest.fn(() => true),
+    dispatch: jest.fn(),
+    addListener: jest.fn((event: string, cb: (e: any) => void) => {
+      if (event === "beforeRemove") {
+        beforeRemoveListeners.add(cb);
+      }
+      return () => {
+        beforeRemoveListeners.delete(cb);
+      };
+    }),
   };
+
+  function emitBeforeRemove(action: any = { type: "GO_BACK" }) {
+    const preventDefault = jest.fn();
+    act(() => {
+      beforeRemoveListeners.forEach((cb) => {
+        cb({
+          preventDefault,
+          data: { action },
+        });
+      });
+    });
+    return { preventDefault, action };
+  }
 
   const utils = render(
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -30,7 +56,9 @@ function renderScreen(workout?: LiftingWorkout) {
               {
                 key: "CreateLiftingWorkout",
                 name: "CreateLiftingWorkout",
-                params: workout ? { workout } : undefined,
+                params: workout
+                  ? { workout, isImportPreview }
+                  : undefined,
               } as any
             }
           />
@@ -39,7 +67,7 @@ function renderScreen(workout?: LiftingWorkout) {
     </GestureHandlerRootView>
   );
 
-  return { ...utils, mockNavigation };
+  return { ...utils, mockNavigation, emitBeforeRemove };
 }
 
 describe("CreateLiftingWorkoutScreen", () => {
@@ -238,7 +266,8 @@ describe("CreateLiftingWorkoutScreen", () => {
     };
     await saveLiftingWorkouts([existing]);
 
-    const { getByTestId, getByText, mockNavigation } = renderScreen(existing);
+    const { getByTestId, getByText, getByLabelText, mockNavigation } =
+      renderScreen(existing);
 
     expect(getByTestId("lifting-workout-name-input").props.value).toBe("Pull Day");
     fireEvent.changeText(
@@ -253,6 +282,16 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByText("Save Changes?")).toBeTruthy();
       expect(getByText("Overwrite")).toBeTruthy();
     });
+
+    const overwriteBtn = getByLabelText("Overwrite");
+    expect(StyleSheet.flatten(overwriteBtn.props.style).backgroundColor).toBe(
+      Colors.destructive
+    );
+    const saveAsNewBtn = getByLabelText("Save as New");
+    expect(StyleSheet.flatten(saveAsNewBtn.props.style).backgroundColor).toBe(
+      Colors.primary
+    );
+
     fireEvent.press(getByText("Overwrite"));
 
     await waitFor(async () => {
@@ -569,6 +608,460 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       const saved = await getLiftingWorkouts();
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
+
+    it("renders a visible permanent drag-indicator grab bar on each exercise card that initiates drag immediately on pressIn", async () => {
+      await saveLiftingWorkouts([twoExerciseWorkout]);
+      const { getByTestId, getAllByTestId, getByText, mockNavigation } = renderScreen(twoExerciseWorkout);
+
+      const handle0 = getByTestId("drag-handle-exercise-0");
+      const handle1 = getByTestId("drag-handle-exercise-1");
+      expect(handle0).toBeTruthy();
+      expect(handle1).toBeTruthy();
+      expect(handle0.props.accessibilityRole).toBe("button");
+      expect(handle0.props.accessibilityLabel).toBe("Reorder Squat");
+      expect(handle0.props.accessibilityHint).toBe("Press and drag to change order");
+      expect(getAllByTestId("icon-drag-indicator")).toHaveLength(2);
+
+      for (let i = 0; i < 2; i++) {
+        fireEvent(getByTestId(`reorderable-item-${i}`), "layout", {
+          nativeEvent: { layout: { x: 0, y: i * 300, width: 343, height: 290 } },
+        });
+      }
+
+      // Immediate pressIn on grab bar initiates drag without waiting for longPress
+      fireEvent(handle0, "pressIn");
+      act(() => {
+        fireGestureHandler(
+          getByGestureTestId("lifting-exercises-reorderable-list-pan"),
+          [
+            { state: State.BEGAN, translationY: 0 },
+            { state: State.ACTIVE, translationY: 0 },
+            { translationY: 320 },
+            { state: State.END, translationY: 320 },
+          ]
+        );
+      });
+
+      await waitFor(() =>
+        expect(getByTestId("exercise-name-input-0").props.value).toBe("Deadlift")
+      );
+      expect(getByTestId("exercise-name-input-1").props.value).toBe("Squat");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+      await waitFor(() => expect(getByText("Overwrite")).toBeTruthy());
+      fireEvent.press(getByText("Overwrite"));
+      await waitFor(() => expect(mockNavigation.popToTop).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
+
+    it("memoizes exercise cards so starting a drag or editing one exercise does not re-render unaffected sibling cards", async () => {
+      const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
+      const { getByTestId } = renderScreen(twoExerciseWorkout);
+
+      await waitFor(() => {
+        expect(getByTestId("drag-handle-exercise-0")).toBeTruthy();
+      });
+
+      // Clear initial mount + preference hydration renders
+      setRowSpy.mockClear();
+
+      // Press-in on exercise 0's grab bar -> only exercise 0's isActive changes; exercise 1 must not re-render
+      fireEvent(getByTestId("drag-handle-exercise-0"), "pressIn");
+      expect(setRowSpy).toHaveBeenCalledTimes(1);
+      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
+
+      // Editing exercise 0's name -> only exercise 0 re-renders; exercise 1 must not re-render
+      setRowSpy.mockClear();
+      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Front Squat");
+      expect(setRowSpy).toHaveBeenCalledTimes(1);
+      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
+
+      setRowSpy.mockRestore();
+    });
+
+    it("shows a dynamic 12px top scroll shadow under the header and bottom scroll shadow above the docked Save footer when content overflows", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      expect(getByTestId("lifting-editor-footer")).toBeTruthy();
+      expect(queryByTestId("lifting-editor-header-shadow")).toBeNull();
+      expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
+
+      const list = getByTestId("lifting-exercises-reorderable-list");
+
+      // At top with overflow below -> bottom shadow visible, top shadow hidden
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(queryByTestId("lifting-editor-header-shadow")).toBeNull();
+      const bottomShadow = getByTestId("lifting-editor-footer-shadow");
+      expect(StyleSheet.flatten(bottomShadow.props.style).height).toBe(12);
+
+      // Scrolled mid-way -> both top and bottom shadows visible
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      const topShadow = getByTestId("lifting-editor-header-shadow");
+      expect(StyleSheet.flatten(topShadow.props.style).height).toBe(12);
+      expect(getByTestId("lifting-editor-footer-shadow")).toBeTruthy();
+
+      // Scrolled to bottom -> top shadow visible, bottom shadow hidden
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 700 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-editor-header-shadow")).toBeTruthy();
+      expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
+    });
+
+    it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+      const originalOS = Platform.OS;
+      const listeners: Record<string, ((e: any) => void)[]> = {};
+      const addListenerSpy = jest
+        .spyOn(Keyboard, "addListener")
+        .mockImplementation((eventName: string, cb: (e: any) => void) => {
+          listeners[eventName] = listeners[eventName] ?? [];
+          listeners[eventName].push(cb);
+          return {
+            remove: jest.fn(() => {
+              listeners[eventName] = (listeners[eventName] ?? []).filter(
+                (fn) => fn !== cb
+              );
+            }),
+          } as unknown as ReturnType<typeof Keyboard.addListener>;
+        });
+
+      try {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+        const iosView = renderScreen();
+        act(() => {
+          (listeners.keyboardWillShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 310, screenY: 534 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 310 });
+        act(() => {
+          (listeners.keyboardWillHide ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 0, screenY: 844 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        iosView.unmount();
+
+        Object.defineProperty(Platform, "OS", {
+          configurable: true,
+          value: "android",
+        });
+        const androidView = renderScreen();
+        act(() => {
+          (listeners.keyboardDidShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 290, screenY: 554 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props
+              .style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        androidView.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", {
+          configurable: true,
+          value: originalOS,
+        });
+        addListenerSpy.mockRestore();
+      }
+    });
+  });
+
+  describe("unsaved-changes back guard", () => {
+    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+      const createView = renderScreen();
+      const createEvt = createView.emitBeforeRemove({ type: "GO_BACK" });
+      expect(createEvt.preventDefault).not.toHaveBeenCalled();
+      expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      createView.unmount();
+
+      const existing: LiftingWorkout = {
+        id: "lift_clean",
+        name: "Leg Day",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_clean",
+            name: "Squat",
+            usedBand: false,
+            sets: [{ id: "s1", reps: 5, weightLbs: 225 }],
+          },
+        ],
+      };
+      const editView = renderScreen(existing);
+      const editEvt = editView.emitBeforeRemove({ type: "POP" });
+      expect(editEvt.preventDefault).not.toHaveBeenCalled();
+      expect(editView.queryByText("Unsaved Changes")).toBeNull();
+    });
+
+    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {
+      const {
+        getByTestId,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen();
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Dirty Push Day"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      expect(getByText("Unsaved Changes")).toBeTruthy();
+      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
+      const alertButtons = within(getByTestId("custom-alert-buttons"));
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Discard").props.style)
+          .backgroundColor
+      ).toBe(Colors.destructive);
+      expect(
+        StyleSheet.flatten(alertButtons.getByLabelText("Save").props.style)
+          .backgroundColor
+      ).toBe(Colors.primary);
+
+      // X dismisses and stays with edits intact
+      fireEvent.press(getByTestId("custom-alert-close-button"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Dirty Push Day"
+      );
+
+      // Backdrop dismisses and stays
+      const evt2 = emitBeforeRemove(action);
+      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(getByTestId("custom-alert-backdrop"));
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+      // Discard leaves without saving
+      const evt3 = emitBeforeRemove(action);
+      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Discard"));
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+
+    it("directly overwrites an existing workout and exits when tapping Save from the unsaved-changes alert", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_direct_overwrite",
+        name: "Pull Base",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex1",
+            name: "Barbell Row",
+            usedBand: false,
+            sets: [{ id: "s1", reps: 8, weightLbs: 135 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const {
+        getByTestId,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existing);
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Pull Base Updated"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Save"));
+
+      await waitFor(() => {
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      });
+      expect(queryByText("Save Changes?")).toBeNull();
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].id).toBe("lift_direct_overwrite");
+      expect(saved[0].name).toBe("Pull Base Updated");
+    });
+
+    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+      const {
+        getByTestId,
+        getByText,
+        queryByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen();
+
+      // Dirty with a name but no exercises -> validation error
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Empty Exercises"
+      );
+
+      const action = { type: "GO_BACK" };
+      const evt = emitBeforeRemove(action);
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      fireEvent.press(within(getByTestId("custom-alert-buttons")).getByText("Save"));
+
+      await waitFor(() => {
+        expect(queryByText("Unsaved Changes")).toBeNull();
+        expect(getByText("Missing Information")).toBeTruthy();
+        expect(
+          getByText("Please add at least one exercise with a name.")
+        ).toBeTruthy();
+      });
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("shared Weight Lifting Workout import preview", () => {
+    it("renders import preview banner and saves as a brand new workout without overwriting existing workouts", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_existing_1",
+        name: "Shared Push Day",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_existing",
+            name: "Incline Press",
+            sets: [{ id: "s_ex", reps: 10, weightLbs: 135, resistanceType: "weight" }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const importedWorkout: LiftingWorkout = {
+        id: "shared_lift_abc",
+        name: "Shared Push Day",
+        createdAt: 0,
+        updatedAt: 0,
+        exercises: [
+          {
+            id: "lex_imp_1",
+            name: "Bench Press",
+            notes: "Control the eccentric",
+            sets: [{ id: "lset_imp_1", reps: 8, weightLbs: 185, resistanceType: "weight" }],
+          },
+        ],
+      };
+
+      const { getByTestId, getByText, queryByText, mockNavigation } = renderScreen(
+        importedWorkout,
+        true
+      );
+
+      expect(getByTestId("lifting-import-banner")).toBeTruthy();
+      expect(getByText("Review & Import Shared Workout")).toBeTruthy();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Shared Push Day"
+      );
+      expect(getByTestId("exercise-name-input-0").props.value).toBe("Bench Press");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+
+      await waitFor(() => {
+        expect(mockNavigation.popToTop).toHaveBeenCalled();
+      });
+      // Must NOT prompt Overwrite
+      expect(queryByText("Save Changes?")).toBeNull();
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(2);
+      const original = saved.find((w) => w.id === "lift_existing_1");
+      const newlyImported = saved.find((w) => w.id !== "lift_existing_1");
+      expect(original?.exercises[0].name).toBe("Incline Press");
+      expect(newlyImported).toBeDefined();
+      expect(newlyImported!.id).not.toBe("shared_lift_abc");
+      expect(newlyImported!.name).toBe("Shared Push Day");
+      expect(newlyImported!.exercises[0].name).toBe("Bench Press");
+      expect(newlyImported!.createdAt).toBeGreaterThan(0);
+    });
+  });
+
+  describe("set-row polish, corner radii, and header alignment", () => {
+    it("uses 16px corners on set-row controls, centers headers and input values, and aligns Add Set cleanly", () => {
+      const { getByTestId, getByText } = renderScreen();
+      fireEvent.press(getByTestId("btn-add-custom-exercise"));
+
+      // Centered column headers
+      for (const label of ["Set", "Reps", "Weight (lbs)"]) {
+        const headerStyle = StyleSheet.flatten(getByText(label).props.style);
+        expect(headerStyle.textAlign).toBe("center");
+      }
+
+      // 16px corner radius and centered values on reps & weight inputs
+      for (const id of ["set-reps-input-0-0", "set-weight-input-0-0"]) {
+        const inputStyle = StyleSheet.flatten(getByTestId(id).props.style);
+        expect(inputStyle.borderRadius).toBe(16);
+        expect(inputStyle.textAlign).toBe("center");
+        expect(inputStyle.textAlignVertical).toBe("center");
+        expect(inputStyle.includeFontPadding).toBe(false);
+        expect(inputStyle.paddingHorizontal).toBe(Spacing.sm);
+      }
+
+      // 16px corner radius on resistance mode toggle
+      const modeToggle = getByTestId("set-mode-toggle-0-0");
+      expect(StyleSheet.flatten(modeToggle.props.style).borderRadius).toBe(16);
+
+      // 16px corner radius on band pill when toggled to band mode
+      fireEvent.press(modeToggle);
+      const bandPill = getByTestId("set-band-pill-0-0");
+      expect(StyleSheet.flatten(bandPill.props.style).borderRadius).toBe(16);
+
+      // 16px corner radius, consistent touch-target height, and balanced alignment on Add Set
+      const addSetStyle = StyleSheet.flatten(
+        getByTestId("btn-add-set-0").props.style
+      );
+      expect(addSetStyle.borderRadius).toBe(16);
+      expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
+      expect(addSetStyle.alignSelf).toBe("stretch");
     });
   });
 });
