@@ -2401,7 +2401,7 @@
     "pickerEmpty": "Aucun Minuteur ni Entraînement de Musculation disponible. Créez-en un d'abord.",
     "timersSection": "Minuteurs HIIT",
     "liftingSection": "Entraînements de Musculation",
-    "emptySlotsHint": "+ Ajouter un entraînement pour créer votre programme avec des Minuteurs, de la Musculation ou les deux.",
+    "emptySlotsHint": "Appuyez sur Ajouter un Entraînement ci-dessous pour créer votre programme avec des Minuteurs, de la Musculation ou les deux.",
     "upNextLabel": "À Suivre",
     "nextUpPrefix": "Suivant : %{name}",
     "noAvailableWorkouts": "Aucun entraînement assigné",

@@ -18,7 +18,7 @@ import { AchievementAlertProvider } from "../../context/AchievementAlertContext"
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
 import Colors from "../../constants/Colors";
-import { SHADOWS } from "../../constants/Spacing";
+import Spacing, { SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
   id: "timer_1",
@@ -93,8 +93,8 @@ describe("CreateRoutineScreen", () => {
 
     fireEvent.changeText(getByTestId("input-routine-name"), "Push HIIT Push");
 
-    // Add Push Day (1st time) via tappable empty card
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    // Add Push Day (1st time) via Add Workout button
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
     fireEvent.press(getByTestId("pick-lifting-lift_1"));
 
@@ -203,27 +203,38 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
   });
 
-  it("renders tappable empty card and hides Add Workout button when empty, then reveals compact Add Workout button once a slot is added", async () => {
+  it("renders plain non-tappable empty hint text with always-visible vertically centered Add Workout button in empty and populated states", async () => {
     const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
     const { getByTestId, queryByTestId, getByText } = renderScreen({
       navigation: mockNav,
       route: { params: undefined },
     });
 
-    const emptyCard = getByTestId("empty-routine-slots");
-    expect(emptyCard.props.accessibilityRole).toBe("button");
+    const emptyHint = getByTestId("empty-routine-slots");
+    expect(emptyHint.props.accessibilityRole).toBeUndefined();
+    expect(emptyHint.props.onPress).toBeUndefined();
+    const emptyHintStyle = StyleSheet.flatten(emptyHint.props.style);
+    expect(emptyHintStyle.backgroundColor).toBeUndefined();
+    expect(emptyHintStyle.shadowOpacity).toBeUndefined();
+    expect(queryByTestId("icon-add-circle")).toBeNull();
     expect(
       getByText(
-        "+ Add workout to build your split with Timers, Weight Lifting Workouts, or both."
+        "Tap Add Workout below to build your split with Timers, Weight Lifting Workouts, or both."
       )
     ).toBeTruthy();
-    expect(queryByTestId("btn-add-routine-slot")).toBeNull();
 
-    // Tapping the empty card opens the workout picker sheet
-    fireEvent.press(emptyCard);
+    const addButton = getByTestId("btn-add-routine-slot");
+    expect(addButton).toBeTruthy();
+    const addButtonText = within(addButton).getByText("Add Workout");
+    const addButtonTextStyle = StyleSheet.flatten(addButtonText.props.style);
+    expect(addButtonTextStyle.includeFontPadding).toBe(false);
+    expect(addButtonTextStyle.textAlignVertical).toBe("center");
+
+    // Tapping Add Workout opens the workout picker sheet
+    fireEvent.press(addButton);
     await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
 
-    // Selecting a workout hides the empty card and shows the Add Workout button below the list
+    // Selecting a workout hides the empty hint while keeping the Add Workout button visible
     fireEvent.press(getByTestId("pick-lifting-lift_1"));
     expect(queryByTestId("empty-routine-slots")).toBeNull();
     expect(getByTestId("btn-add-routine-slot")).toBeTruthy();
@@ -236,7 +247,7 @@ describe("CreateRoutineScreen", () => {
       route: { params: undefined },
     });
 
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     await waitFor(() =>
       expect(getByTestId("routine-picker-scroll-view")).toBeTruthy()
     );
@@ -281,7 +292,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(getByTestId("btn-close-workout-picker"));
     expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
 
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     await waitFor(() =>
       expect(getByTestId("routine-picker-scroll-view")).toBeTruthy()
     );
@@ -435,7 +446,7 @@ describe("CreateRoutineScreen", () => {
     );
 
     fireEvent.changeText(getByTestId("input-routine-name"), "First Routine");
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     fireEvent.press(await findByTestId("pick-lifting-lift_1"));
     fireEvent.press(getByTestId("primary-button-surface"));
 
@@ -552,6 +563,25 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
   });
 
+  it("clips scroll content above the footer with Spacing.md bottom padding and keeps the keyboard open on drag", () => {
+    const { getByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: undefined },
+    });
+
+    const listContainer = getByTestId("routine-editor-list-container");
+    const listContainerStyle = StyleSheet.flatten(listContainer.props.style);
+    expect(listContainerStyle.flex).toBe(1);
+    expect(listContainerStyle.overflow).toBe("hidden");
+
+    const list = getByTestId("routine-slots-reorderable-list");
+    expect(list.props.keyboardDismissMode).toBe("none");
+    expect(list.props.keyboardShouldPersistTaps).toBe("handled");
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBe(
+      Spacing.md
+    );
+  });
+
   it("keeps slot grab bar and remove button touch targets at least 44px with tightened spacing", async () => {
     const existing: Routine = {
       id: "r_layout",
@@ -581,7 +611,7 @@ describe("CreateRoutineScreen", () => {
       route: { params: undefined },
     });
     fireEvent.changeText(getByTestId("input-routine-name"), "New One");
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     fireEvent.press(await waitFor(() => getByTestId("pick-lifting-lift_1")));
     fireEvent.press(getByTestId("primary-button-surface"));
     await waitFor(() => expect(mockNav.navigate).toHaveBeenCalledWith("Root"));
@@ -632,7 +662,7 @@ describe("CreateRoutineScreen", () => {
       route: { params: undefined },
     });
 
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     await waitFor(() => expect(getByTestId("pick-timer-timer_29")).toBeTruthy());
 
     // Sheet mounts in explicit-snap-point full-height mode rather than dynamic-sizing BottomSheetView
@@ -674,7 +704,7 @@ describe("CreateRoutineScreen", () => {
       route: { params: undefined },
     });
 
-    fireEvent.press(getByTestId("empty-routine-slots"));
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
     await waitFor(() =>
       expect(
         getByText(
