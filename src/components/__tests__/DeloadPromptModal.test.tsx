@@ -192,4 +192,40 @@ describe("DeloadPromptModal", () => {
       (global as any).__DEV__ = originalDev;
     }
   });
+
+  it("centers percentage option labels and recommended badge vertically without altering horizontal layout", () => {
+    const { getByTestId, getByText } = render(
+      <DeloadPromptModal
+        visible={true}
+        mode="inactivity"
+        daysInactive={8}
+        weightUnit="lbs"
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const opt10 = getByTestId("deload-option-10");
+    const optRowStyle = StyleSheet.flatten(opt10.props.style);
+    expect(optRowStyle.flexDirection).toBe("row");
+    expect(optRowStyle.alignItems).toBe("center");
+    expect(optRowStyle.justifyContent).toBe("space-between");
+
+    const percentText = getByText("-10%");
+    const percentStyle = StyleSheet.flatten(percentText.props.style);
+    expect(percentStyle.includeFontPadding).toBe(false);
+    expect(percentStyle.textAlignVertical).toBe("center");
+    expect(typeof percentStyle.lineHeight).toBe("number");
+
+    const recommendedPill = getByTestId("deload-recommended-pill");
+    const pillStyle = StyleSheet.flatten(recommendedPill.props.style);
+    expect(pillStyle.alignItems).toBe("center");
+    expect(pillStyle.justifyContent).toBe("center");
+
+    const recommendedText = within(recommendedPill).getByText("Recommended");
+    const recommendedTextStyle = StyleSheet.flatten(recommendedText.props.style);
+    expect(recommendedTextStyle.includeFontPadding).toBe(false);
+    expect(recommendedTextStyle.textAlignVertical).toBe("center");
+    expect(typeof recommendedTextStyle.lineHeight).toBe("number");
+  });
 });

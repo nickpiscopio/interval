@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   modeToggleBtn: {
     width: SET_ROW_COL_MODE_WIDTH,
     minHeight: TOUCH_TARGET.min,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.borderInput,
     backgroundColor: Colors.neutralAction.surface,
@@ -311,13 +311,15 @@ const styles = StyleSheet.create({
   setInput: {
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.primary,
     textAlign: "center",
+    textAlignVertical: "center",
+    includeFontPadding: false,
     minHeight: TOUCH_TARGET.min,
   },
   bandPill: {
@@ -327,7 +329,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     borderWidth: 1,
     borderColor: Colors.borderInput,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.surface.card,
@@ -371,7 +373,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.xs,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     backgroundColor: Colors.neutralAction.surface,
   },
   colorDotTouch: {

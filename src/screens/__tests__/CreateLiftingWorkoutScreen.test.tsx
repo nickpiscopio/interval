@@ -1024,4 +1024,44 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(newlyImported!.createdAt).toBeGreaterThan(0);
     });
   });
+
+  describe("set-row polish, corner radii, and header alignment", () => {
+    it("uses 16px corners on set-row controls, centers headers and input values, and aligns Add Set cleanly", () => {
+      const { getByTestId, getByText } = renderScreen();
+      fireEvent.press(getByTestId("btn-add-custom-exercise"));
+
+      // Centered column headers
+      for (const label of ["Set", "Reps", "Weight (lbs)"]) {
+        const headerStyle = StyleSheet.flatten(getByText(label).props.style);
+        expect(headerStyle.textAlign).toBe("center");
+      }
+
+      // 16px corner radius and centered values on reps & weight inputs
+      for (const id of ["set-reps-input-0-0", "set-weight-input-0-0"]) {
+        const inputStyle = StyleSheet.flatten(getByTestId(id).props.style);
+        expect(inputStyle.borderRadius).toBe(16);
+        expect(inputStyle.textAlign).toBe("center");
+        expect(inputStyle.textAlignVertical).toBe("center");
+        expect(inputStyle.includeFontPadding).toBe(false);
+        expect(inputStyle.paddingHorizontal).toBe(Spacing.sm);
+      }
+
+      // 16px corner radius on resistance mode toggle
+      const modeToggle = getByTestId("set-mode-toggle-0-0");
+      expect(StyleSheet.flatten(modeToggle.props.style).borderRadius).toBe(16);
+
+      // 16px corner radius on band pill when toggled to band mode
+      fireEvent.press(modeToggle);
+      const bandPill = getByTestId("set-band-pill-0-0");
+      expect(StyleSheet.flatten(bandPill.props.style).borderRadius).toBe(16);
+
+      // 16px corner radius, consistent touch-target height, and balanced alignment on Add Set
+      const addSetStyle = StyleSheet.flatten(
+        getByTestId("btn-add-set-0").props.style
+      );
+      expect(addSetStyle.borderRadius).toBe(16);
+      expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
+      expect(addSetStyle.alignSelf).toBe("stretch");
+    });
+  });
 });
