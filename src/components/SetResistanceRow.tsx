@@ -26,7 +26,6 @@ import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 export const SET_ROW_COL_INDEX_WIDTH = 24;
 export const SET_ROW_COL_MODE_WIDTH = TOUCH_TARGET.icon;
 export const SET_ROW_COL_ACTION_WIDTH = TOUCH_TARGET.icon;
-export const SET_ROW_WEIGHT_OFFSET = SET_ROW_COL_INDEX_WIDTH + Spacing.xs;
 
 export interface SetResistanceRowProps {
   setNumber: number;
