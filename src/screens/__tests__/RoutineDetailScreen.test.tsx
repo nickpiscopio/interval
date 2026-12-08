@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -101,11 +101,17 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
-    // Unified ScreenHeader with arrow-back and left-aligned title
+    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit button
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Hybrid Weekly");
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
+    const editButton = getByTestId("btn-edit-routine");
+    const editIcon = within(editButton).getByTestId("icon-mode-edit");
+    expect(editIcon.props.children).toBe("mode-edit");
+    expect(editIcon.props.size).toBe(24);
+    expect(editIcon.props.color).toBe(Colors.textScale.primary);
+    expect(queryByTestId("icon-create-outline")).toBeNull();
 
     // Redundant "Start next workout" button is removed; card tap & Play icon remain
     expect(queryByTestId("btn-start-next-workout")).toBeNull();
