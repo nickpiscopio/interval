@@ -577,20 +577,28 @@ describe("CreateLiftingWorkoutScreen", () => {
       ],
     };
 
-    it("trims bottom whitespace below the add buttons to Spacing.md above the docked footer", () => {
+    it("trims bottom whitespace below the add buttons to Spacing.md, clips scroll container, and keeps Save Workout inside KeyboardViewport", () => {
       const { getByTestId } = renderScreen();
       const content = StyleSheet.flatten(
         getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
       );
       expect(content.paddingBottom).toBe(Spacing.md);
+
+      const listContainerStyle = StyleSheet.flatten(
+        getByTestId("lifting-editor-list-container").props.style
+      );
+      expect(listContainerStyle.overflow).toBe("hidden");
+
+      const keyboardViewport = getByTestId("create-lifting-keyboard-viewport");
+      expect(within(keyboardViewport).getByTestId("save-lifting-workout-btn")).toBeTruthy();
     });
 
-    it("disables inner scrolling on multiline notes inputs so vertical drags scroll the screen", () => {
+    it("disables inner scrolling on multiline notes inputs and keeps keyboard open on scroll", () => {
       const { getByTestId } = renderScreen(twoExerciseWorkout);
       expect(getByTestId("exercise-notes-input-0").props.scrollEnabled).toBe(false);
       const list = getByTestId("lifting-exercises-reorderable-list");
       expect(list.props.keyboardShouldPersistTaps).toBe("handled");
-      expect(list.props.keyboardDismissMode).toBe("on-drag");
+      expect(list.props.keyboardDismissMode).toBe("none");
     });
 
     it("reorders exercise cards by long-pressing a card and persists the new order", async () => {
