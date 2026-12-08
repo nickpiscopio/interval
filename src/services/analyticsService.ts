@@ -83,6 +83,23 @@ export interface AnalyticsEventMap {
     rounds: number;
     total_seconds: number;
   };
+  lifting_workout_shared: {
+    method: "link" | "completion_card";
+    exercise_count: number;
+  };
+  lifting_workout_imported: {
+    exercise_count: number;
+    total_sets: number;
+  };
+  routine_shared: {
+    method: "link";
+    slot_count: number;
+  };
+  routine_imported: {
+    slot_count: number;
+    timer_count: number;
+    lifting_count: number;
+  };
   timer_generated: {
     goal: string;
     area: string;

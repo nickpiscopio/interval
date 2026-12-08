@@ -7,6 +7,7 @@ import { StackScreenProps } from "@react-navigation/stack";
 import { Timer } from "./model/Timer";
 import { LiftingSessionLog, LiftingWorkout } from "./model/LiftingWorkout";
 import { Routine } from "./model/Routine";
+import type { DecodedSharedRoutine } from "./utils/timerSharing";
 
 declare global {
   namespace ReactNavigation {
@@ -18,7 +19,9 @@ export type RootStackParamList = {
   Root: undefined;
   AddWorkoutChooser: undefined;
   CreateTimer: { timer?: Timer } | undefined;
-  CreateLiftingWorkout: { workout?: LiftingWorkout } | undefined;
+  CreateLiftingWorkout:
+    | { workout?: LiftingWorkout; isImportPreview?: boolean }
+    | undefined;
   LiftingWorkout: {
     workout: LiftingWorkout;
     routineId?: string;
@@ -26,7 +29,11 @@ export type RootStackParamList = {
     onComplete?: (session: LiftingSessionLog) => void;
   };
   CreateRoutine:
-    | { routine?: Routine; returnTo?: "RoutineDetail" | "Home" }
+    | {
+        routine?: Routine;
+        importedRoutine?: DecodedSharedRoutine;
+        returnTo?: "RoutineDetail" | "Home";
+      }
     | undefined;
   RoutineDetail: { routineId: string };
   Timer: {

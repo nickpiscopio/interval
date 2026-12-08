@@ -42,6 +42,10 @@
     "generateAi": "Generar con IA",
     "shareTimerTitle": "Compartir Temporizador: %{name}",
     "shareMessage": "🔥 ¡Prueba mi rutina personalizada de HIIT \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{roundsLabel}, %{duration} tiempo total.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el temporizador:\n%{deepLink}",
+    "shareLiftingTitle": "Compartir Entrenamiento: %{name}",
+    "shareLiftingMessage": "🏋️ ¡Prueba mi entrenamiento de pesas \"%{name}\" en Interval!\n\nDetalles del entrenamiento: %{exerciseLabel}, %{setLabel}.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar el entrenamiento:\n%{deepLink}",
+    "shareRoutineTitle": "Compartir Rutina: %{name}",
+    "shareRoutineMessage": "📅 ¡Prueba mi rutina de entrenamiento \"%{name}\" en Interval!\n\nDetalles de la rutina: %{workoutCountLabel}.\n\n1. Descarga Interval:\nPlay Store: %{playStoreLink}\n\n2. Abre este enlace para cargar la rutina:\n%{deepLink}",
     "routinesTab": "Rutinas",
     "workoutsTab": "Entrenamientos",
     "analyticsTab": "Estadísticas",
@@ -2006,7 +2010,7 @@
     "hype_machine": {
       "name": "Máquina de Motivación",
       "tagline": "¡Energía contagiosa!",
-      "description": "Compartiste 5 entrenamientos, insignias o temporizadores con amigos."
+      "description": "Compartiste 5 entrenamientos, Temporizadores, Rutinas o insignias con amigos."
     },
     "sweat_influencer": {
       "name": "Influencer Fitness",
@@ -2227,6 +2231,8 @@
   },
   "lifting": {
     "createTitle": "Crear Entrenamiento de Pesas",
+    "importTitle": "Importar Entrenamiento de Pesas",
+    "importBanner": "Revisar e Importar Entrenamiento Compartido",
     "editTitle": "Editar Entrenamiento de Pesas",
     "workoutNameLabel": "Nombre del Entrenamiento",
     "workoutNamePlaceholder": "Empuje Tren Superior",
@@ -2373,6 +2379,8 @@
   },
   "routines": {
     "createTitle": "Crear Rutina",
+    "importTitle": "Importar Rutina",
+    "importBanner": "Revisar e Importar Rutina Compartida",
     "editTitle": "Editar Rutina",
     "nameLabel": "Nombre de la Rutina",
     "namePlaceholder": "ej. Empuje / Tirón / Pierna",

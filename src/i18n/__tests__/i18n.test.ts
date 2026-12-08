@@ -158,6 +158,8 @@ describe("i18n Localization Test Suite", () => {
     for (const dict of [en, es, fr]) {
       const shareTemplates = [
         dict.selectTimer.shareMessage,
+        dict.selectTimer.shareLiftingMessage,
+        dict.selectTimer.shareRoutineMessage,
         dict.completion.shareMessage,
         dict.completion.shareBadgeMessage,
         dict.awards.shareAppMessage,
@@ -173,6 +175,17 @@ describe("i18n Localization Test Suite", () => {
       expect(dict.common.roundPlural).toContain("%{count}");
       expect(dict.completion.shareBadgeStreakSuffix).toContain("%{streak}");
     }
+
+    // Hype Machine description reflects workouts, Timers, Routines, and badges across EN/ES/FR
+    expect(en.badges.hype_machine.description).toContain("Timers");
+    expect(en.badges.hype_machine.description).toContain("Routines");
+    expect(en.badges.hype_machine.description).toContain("badges");
+    expect(es.badges.hype_machine.description).toContain("Temporizadores");
+    expect(es.badges.hype_machine.description).toContain("Rutinas");
+    expect(es.badges.hype_machine.description).toContain("insignias");
+    expect(fr.badges.hype_machine.description).toContain("Minuteurs");
+    expect(fr.badges.hype_machine.description).toContain("Routines");
+    expect(fr.badges.hype_machine.description).toContain("badges");
   });
 
   it("provides localized Interval Reorder Mode keys across EN, ES, and FR", () => {

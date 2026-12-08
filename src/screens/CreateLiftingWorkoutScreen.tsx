@@ -307,7 +307,14 @@ export default function CreateLiftingWorkoutScreen({
   const { weightUnit } = usePreferences();
 
   const editWorkout = route.params?.workout;
-  const isEditMode = Boolean(editWorkout);
+  const isImportMode = Boolean(
+    route.params?.isImportPreview ||
+      (editWorkout &&
+        typeof editWorkout.id === "string" &&
+        editWorkout.id.startsWith("shared_lift_") &&
+        !editWorkout.createdAt)
+  );
+  const isEditMode = Boolean(editWorkout) && !isImportMode;
 
   const [workoutName, setWorkoutName] = useState(editWorkout?.name ?? "");
   const [exercises, setExercises] = useState<DraftExercise[]>(() =>
@@ -473,7 +480,11 @@ export default function CreateLiftingWorkoutScreen({
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (!skipNavigate) {
       allowNextExit();
-      navigation.popToTop();
+      if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+        navigation.navigate("Root");
+      } else {
+        navigation.popToTop();
+      }
     }
     return true;
   }
@@ -520,20 +531,31 @@ export default function CreateLiftingWorkoutScreen({
     }
 
     const now = Date.now();
-    const workoutToSave: LiftingWorkout = {
-      id: editWorkout?.id ?? generateLiftingId("lift"),
-      name: trimmedName,
-      createdAt: editWorkout?.createdAt ?? now,
-      updatedAt: now,
-      lastPerformedAt: editWorkout?.lastPerformedAt,
-      isAiGenerated: editWorkout?.isAiGenerated ?? false,
-      deloadState: editWorkout?.deloadState,
-      exercises: validExercises,
-    };
+    const workoutToSave: LiftingWorkout = isImportMode
+      ? {
+          id: generateLiftingId("lift"),
+          name: trimmedName,
+          createdAt: now,
+          updatedAt: now,
+          isAiGenerated: editWorkout?.isAiGenerated ?? false,
+          exercises: validExercises,
+        }
+      : {
+          id: editWorkout?.id ?? generateLiftingId("lift"),
+          name: trimmedName,
+          createdAt: editWorkout?.createdAt ?? now,
+          updatedAt: now,
+          lastPerformedAt: editWorkout?.lastPerformedAt,
+          isAiGenerated: editWorkout?.isAiGenerated ?? false,
+          deloadState: editWorkout?.deloadState,
+          exercises: validExercises,
+        };
 
     const existingWorkouts = await getLiftingWorkouts();
     const isExistingSaved = Boolean(
-      editWorkout && existingWorkouts.some((w) => w.id === editWorkout.id)
+      !isImportMode &&
+        editWorkout &&
+        existingWorkouts.some((w) => w.id === editWorkout.id)
     );
 
     if (isExistingSaved && editWorkout && !options?.directOverwrite) {
@@ -717,9 +739,28 @@ export default function CreateLiftingWorkoutScreen({
       <StatusBar style="dark" />
 
       <ScreenHeader
-        title={isEditMode ? t("lifting.editTitle") : t("lifting.createTitle")}
-        onBack={() => navigation.goBack()}
+        title={
+          isImportMode
+            ? t("lifting.importTitle")
+            : isEditMode
+              ? t("lifting.editTitle")
+              : t("lifting.createTitle")
+        }
+        onBack={() => {
+          if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+            navigation.navigate("Root");
+          } else {
+            navigation.goBack();
+          }
+        }}
       />
+
+      {isImportMode && (
+        <View testID="lifting-import-banner" style={styles.importBanner}>
+          <Ionicons name="download-outline" size={16} color={Colors.white} />
+          <Text style={styles.importBannerText}>{t("lifting.importBanner")}</Text>
+        </View>
+      )}
 
       <KeyboardViewport
         testID="create-lifting-keyboard-viewport"
@@ -796,6 +837,20 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
+  },
+  importBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  importBannerText: {
+    fontFamily: "Poppins-SemiBold",
+    fontSize: FontSize.sm,
+    color: Colors.white,
   },
   flex: {
     flex: 1,

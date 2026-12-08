@@ -31,7 +31,15 @@ import {
   getRotatedSlots,
   upsertRoutine,
 } from "../services/routineService";
-import { getLiftingWorkouts } from "../services/liftingService";
+import {
+  getLiftingWorkouts,
+  saveLiftingWorkouts,
+} from "../services/liftingService";
+import {
+  cloneLiftingWorkoutAsNew,
+  cloneTimerAsNew,
+} from "../utils/workoutCopyHelpers";
+import type { DecodedSharedRoutine } from "../utils/timerSharing";
 import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
@@ -58,6 +66,40 @@ const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
+  bundledRefIndex?: number;
+}
+
+function buildImportedDraftSlots(
+  importedRoutine?: DecodedSharedRoutine
+): DraftRoutineSlot[] {
+  if (!importedRoutine) return [];
+  const draft: DraftRoutineSlot[] = [];
+  for (const slot of importedRoutine.slots) {
+    if (slot.workoutType === "timer") {
+      const bundled = importedRoutine.bundledTimers[slot.refIndex];
+      if (bundled) {
+        draft.push({
+          slotId: slot.slotId,
+          workoutType: "timer",
+          workoutId: bundled.id,
+          workoutName: bundled.name,
+          bundledRefIndex: slot.refIndex,
+        });
+      }
+    } else {
+      const bundled = importedRoutine.bundledLiftingWorkouts[slot.refIndex];
+      if (bundled) {
+        draft.push({
+          slotId: slot.slotId,
+          workoutType: "lifting",
+          workoutId: bundled.id,
+          workoutName: bundled.name,
+          bundledRefIndex: slot.refIndex,
+        });
+      }
+    }
+  }
+  return draft;
 }
 
 function serializeRoutineDraft(
@@ -81,15 +123,30 @@ export default function CreateRoutineScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const existingRoutine = route.params?.routine;
+  const importedRoutine = route.params?.importedRoutine;
   const returnTo = route.params?.returnTo;
-  const isEditing = Boolean(existingRoutine);
+  const isImportMode = Boolean(importedRoutine);
+  const isEditing = Boolean(existingRoutine) && !isImportMode;
 
-  const [name, setName] = useState<string>(existingRoutine?.name ?? "");
+  const initialImportedSlots = useMemo(
+    () => buildImportedDraftSlots(importedRoutine),
+    [importedRoutine]
+  );
+
+  const [name, setName] = useState<string>(
+    importedRoutine?.name ?? existingRoutine?.name ?? ""
+  );
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
-  const [slots, setSlots] = useState<DraftRoutineSlot[]>([]);
+  const [slots, setSlots] = useState<DraftRoutineSlot[]>(() =>
+    isImportMode ? initialImportedSlots : []
+  );
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(() =>
-    existingRoutine ? null : serializeRoutineDraft("", [])
+    isImportMode
+      ? serializeRoutineDraft(importedRoutine?.name ?? "", initialImportedSlots)
+      : existingRoutine
+        ? null
+        : serializeRoutineDraft("", [])
   );
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -130,7 +187,7 @@ export default function CreateRoutineScreen({
       setTimers(loadedTimers);
       setLiftingWorkouts(loadedLifting);
 
-      if (existingRoutine) {
+      if (existingRoutine && !isImportMode) {
         const timerMap = new Map(loadedTimers.map((item) => [item.id, item]));
         const liftingMap = new Map(
           loadedLifting.map((item) => [item.id, item])
@@ -224,17 +281,87 @@ export default function CreateRoutineScreen({
 
     setIsSaving(true);
     try {
-      const persistedSlots: RoutineSlot[] = slots.map((s) => ({
-        slotId: s.slotId,
-        workoutType: s.workoutType,
-        workoutId: s.workoutId,
-      }));
+      let persistedSlots: RoutineSlot[];
+
+      if (isImportMode && importedRoutine) {
+        const now = Date.now();
+        const remappedTimerIds = new Map<number, string>();
+        const remappedLiftingIds = new Map<number, string>();
+        const newTimersToSave: Timer[] = [];
+        const newLiftingToSave: LiftingWorkout[] = [];
+
+        for (const slot of slots) {
+          if (slot.bundledRefIndex === undefined) continue;
+          if (slot.workoutType === "timer") {
+            if (!remappedTimerIds.has(slot.bundledRefIndex)) {
+              const sourceTimer =
+                importedRoutine.bundledTimers[slot.bundledRefIndex];
+              if (sourceTimer) {
+                const cloned = cloneTimerAsNew(sourceTimer, {
+                  name: sourceTimer.name,
+                  now: now + newTimersToSave.length,
+                });
+                remappedTimerIds.set(slot.bundledRefIndex, cloned.id);
+                newTimersToSave.push(cloned);
+              }
+            }
+          } else if (!remappedLiftingIds.has(slot.bundledRefIndex)) {
+            const sourceLifting =
+              importedRoutine.bundledLiftingWorkouts[slot.bundledRefIndex];
+            if (sourceLifting) {
+              const cloned = cloneLiftingWorkoutAsNew(sourceLifting, {
+                name: sourceLifting.name,
+                now: now + newLiftingToSave.length,
+              });
+              remappedLiftingIds.set(slot.bundledRefIndex, cloned.id);
+              newLiftingToSave.push(cloned);
+            }
+          }
+        }
+
+        if (newTimersToSave.length > 0) {
+          const existingRaw = await AsyncStorage.getItem(TIMERS_STORAGE_KEY);
+          const existingTimers: Timer[] = existingRaw
+            ? JSON.parse(existingRaw)
+            : [];
+          await AsyncStorage.setItem(
+            TIMERS_STORAGE_KEY,
+            JSON.stringify([...existingTimers, ...newTimersToSave])
+          );
+        }
+
+        if (newLiftingToSave.length > 0) {
+          const existingLifting = await getLiftingWorkouts();
+          await saveLiftingWorkouts([...existingLifting, ...newLiftingToSave]);
+        }
+
+        persistedSlots = slots.map((s) => {
+          let resolvedWorkoutId = s.workoutId;
+          if (s.bundledRefIndex !== undefined) {
+            resolvedWorkoutId =
+              s.workoutType === "timer"
+                ? (remappedTimerIds.get(s.bundledRefIndex) ?? s.workoutId)
+                : (remappedLiftingIds.get(s.bundledRefIndex) ?? s.workoutId);
+          }
+          return {
+            slotId: s.slotId,
+            workoutType: s.workoutType,
+            workoutId: resolvedWorkoutId,
+          };
+        });
+      } else {
+        persistedSlots = slots.map((s) => ({
+          slotId: s.slotId,
+          workoutType: s.workoutType,
+          workoutId: s.workoutId,
+        }));
+      }
 
       const routineToSave: Routine = {
-        id: existingRoutine?.id ?? generateRoutineId(),
+        id: isEditing && existingRoutine ? existingRoutine.id : generateRoutineId(),
         name: trimmedName,
-        createdAt: existingRoutine?.createdAt ?? Date.now(),
-        lastPerformedAt: existingRoutine?.lastPerformedAt,
+        createdAt: isEditing && existingRoutine ? existingRoutine.createdAt : Date.now(),
+        lastPerformedAt: isEditing && existingRoutine ? existingRoutine.lastPerformedAt : undefined,
         headIndex: 0,
         slots: persistedSlots,
       };
@@ -462,8 +589,20 @@ export default function CreateRoutineScreen({
       <StatusBar style="dark" />
 
       <ScreenHeader
-        title={isEditing ? t("routines.editTitle") : t("routines.createTitle")}
-        onBack={() => navigation.goBack()}
+        title={
+          isImportMode
+            ? t("routines.importTitle")
+            : isEditing
+              ? t("routines.editTitle")
+              : t("routines.createTitle")
+        }
+        onBack={() => {
+          if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+            navigation.navigate("Root");
+          } else {
+            navigation.goBack();
+          }
+        }}
         backTestID="btn-back-create-routine"
         testID="routine-editor-header"
         rightAction={
@@ -491,6 +630,13 @@ export default function CreateRoutineScreen({
           ) : undefined
         }
       />
+
+      {isImportMode && (
+        <View testID="routine-import-banner" style={styles.importBanner}>
+          <Ionicons name="download-outline" size={16} color={Colors.white} />
+          <Text style={styles.importBannerText}>{t("routines.importBanner")}</Text>
+        </View>
+      )}
 
       <KeyboardViewport
         testID="create-routine-keyboard-viewport"
@@ -676,6 +822,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
+  },
+  importBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  importBannerText: {
+    fontFamily: "Poppins-SemiBold",
+    fontSize: FontSize.sm,
+    color: Colors.white,
   },
   flex: {
     flex: 1,

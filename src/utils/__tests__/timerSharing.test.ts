@@ -1,20 +1,32 @@
 import { PLAY_STORE_LINK } from "../../constants/storeLinks";
 import { getLocale, setLocale } from "../../i18n";
 import { INTERVAL_COLORS } from "../../model/Interval";
+import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 import { encodeBase64 } from "../base64";
 import {
   buildAppShareMessage,
   buildBadgeShareMessage,
+  buildLiftingWorkoutShareDeepLink,
+  buildLiftingWorkoutShareMessage,
   buildPostWorkoutShareMessage,
   buildPreWorkoutShareMessage,
+  buildRoutineShareDeepLink,
+  buildRoutineShareMessage,
   buildTimerShareDeepLink,
   calculateTimerTotalSeconds,
+  decodeSharedLiftingWorkout,
+  decodeSharedRoutine,
   decodeSharedTimer,
   formatBadgeShareStreakSuffix,
   formatShareDuration,
   formatShareRounds,
+  parseSharedLiftingWorkoutDeepLink,
+  parseSharedRoutineDeepLink,
   parseSharedTimerDeepLink,
+  serializeLiftingWorkoutForShare,
+  serializeRoutineForShare,
   serializeTimerForShare,
 } from "../timerSharing";
 
@@ -298,6 +310,254 @@ describe("timerSharing utility", () => {
         expect(badgeMsg).toContain("Iron Streak");
         expect(badgeMsg).toContain("7 consecutive days");
         expect(badgeMsg).toContain(formatBadgeShareStreakSuffix(7));
+      }
+    );
+  });
+
+  describe("Weight Lifting Workout sharing & URL-safe base64 round-trip", () => {
+    const sampleLiftingWorkout: LiftingWorkout = {
+      id: "lift_orig_1",
+      name: "Upper Push >>>???+++///",
+      createdAt: 1700000000000,
+      updatedAt: 1700000500000,
+      lastPerformedAt: 1700000900000,
+      isAiGenerated: true,
+      deloadState: {
+        deloadPercent: 20,
+        currentStepPercent: 10,
+        startedAt: 1700000100000,
+        baselineWeightsLbs: { lex_1: [185, 185] },
+      },
+      exercises: [
+        {
+          id: "lex_1",
+          exerciseId: "bench_press",
+          name: "Bench Press",
+          notes: "Pause 1s at chest",
+          sets: [
+            { id: "set_1", reps: 8, weightLbs: 185, resistanceType: "weight" },
+            { id: "set_2", reps: 6, weightLbs: 205, resistanceType: "weight" },
+          ],
+        },
+        {
+          id: "lex_2",
+          name: "Band Pull-Aparts",
+          sets: [
+            {
+              id: "set_3",
+              reps: 15,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "red",
+              bandColors: ["red", "black"],
+            },
+          ],
+        },
+      ],
+    };
+
+    it("serializes a Weight Lifting Workout stripping ephemeral IDs, timestamps, and deloadState", () => {
+      const payload = serializeLiftingWorkoutForShare(sampleLiftingWorkout);
+      expect(payload).toEqual({
+        v: 1,
+        name: "Upper Push >>>???+++///",
+        isAiGenerated: true,
+        exercises: [
+          {
+            name: "Bench Press",
+            exerciseId: "bench_press",
+            notes: "Pause 1s at chest",
+            sets: [
+              { reps: 8, weightLbs: 185, resistanceType: "weight" },
+              { reps: 6, weightLbs: 205, resistanceType: "weight" },
+            ],
+          },
+          {
+            name: "Band Pull-Aparts",
+            sets: [
+              {
+                reps: 15,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "red",
+                bandColors: ["red", "black"],
+              },
+            ],
+          },
+        ],
+      });
+      expect((payload as any).id).toBeUndefined();
+      expect((payload as any).deloadState).toBeUndefined();
+      expect((payload as any).lastPerformedAt).toBeUndefined();
+    });
+
+    it("encodes a URL-safe base64 interval://import?lifting=... deep link and round-trips cleanly", () => {
+      const deepLink = buildLiftingWorkoutShareDeepLink(sampleLiftingWorkout);
+      expect(deepLink.startsWith("interval://import?lifting=")).toBe(true);
+      const queryValue = deepLink.slice("interval://import?lifting=".length);
+      expect(queryValue).not.toContain("+");
+      expect(queryValue).not.toContain("/");
+      expect(queryValue).not.toContain("=");
+      expect(queryValue).not.toContain("%");
+
+      const decoded = parseSharedLiftingWorkoutDeepLink(deepLink);
+      expect(decoded).toBeDefined();
+      expect(decoded!.id.startsWith("shared_lift_")).toBe(true);
+      expect(decoded!.id).not.toBe(sampleLiftingWorkout.id);
+      expect(decoded!.createdAt).toBe(0);
+      expect(decoded!.updatedAt).toBe(0);
+      expect(decoded!.deloadState).toBeUndefined();
+      expect(decoded!.lastPerformedAt).toBeUndefined();
+      expect(decoded!.name).toBe(sampleLiftingWorkout.name);
+      expect(decoded!.isAiGenerated).toBe(true);
+      expect(decoded!.exercises).toHaveLength(2);
+      expect(decoded!.exercises[0]).toMatchObject({
+        name: "Bench Press",
+        exerciseId: "bench_press",
+        notes: "Pause 1s at chest",
+      });
+      expect(decoded!.exercises[0].id).not.toBe("lex_1");
+      expect(decoded!.exercises[0].sets[0]).toMatchObject({
+        reps: 8,
+        weightLbs: 185,
+        resistanceType: "weight",
+      });
+      expect(decoded!.exercises[1].sets[0]).toMatchObject({
+        reps: 15,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "red",
+        bandColors: ["red", "black"],
+      });
+    });
+
+    it("returns undefined for malformed Weight Lifting Workout payloads without throwing", () => {
+      expect(decodeSharedLiftingWorkout("!!!bad!!!")).toBeUndefined();
+      expect(decodeSharedLiftingWorkout(encodeBase64("{}"))).toBeUndefined();
+      expect(parseSharedLiftingWorkoutDeepLink("interval://import")).toBeUndefined();
+    });
+
+    it.each(["en", "es", "fr"] as const)(
+      "builds localized Weight Lifting Workout share messages in %s with Play Store link and deep link",
+      (locale) => {
+        const originalLocale = getLocale();
+        setLocale(locale);
+        try {
+          const msg = buildLiftingWorkoutShareMessage(sampleLiftingWorkout);
+          expect(msg).not.toContain("[missing");
+          expect(msg).not.toContain("App Store");
+          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain("interval://import?lifting=");
+          expect(msg).toContain(sampleLiftingWorkout.name);
+        } finally {
+          setLocale(originalLocale);
+        }
+      }
+    );
+  });
+
+  describe("Self-contained Routine sharing & URL-safe base64 round-trip", () => {
+    const sampleLifting: LiftingWorkout = {
+      id: "lift_push_1",
+      name: "Push Day",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Overhead Press",
+          sets: [{ id: "s_1", reps: 10, weightLbs: 95, resistanceType: "weight" }],
+        },
+      ],
+    };
+
+    const sampleRoutine: Routine = {
+      id: "routine_orig_1",
+      name: "Hybrid Weekly Split",
+      createdAt: 1700000000000,
+      lastPerformedAt: 1700000900000,
+      headIndex: 2,
+      slots: [
+        { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_push_1" },
+        { slotId: "slot_2", workoutType: "timer", workoutId: "timer_123" },
+        { slotId: "slot_3", workoutType: "lifting", workoutId: "lift_push_1" },
+        { slotId: "slot_4", workoutType: "timer", workoutId: "deleted_missing_timer" },
+      ],
+    };
+
+    it("bundles Routine metadata, slot order, and deduplicated snapshots of referenced Timers & Lifting Workouts", () => {
+      const payload = serializeRoutineForShare(
+        sampleRoutine,
+        [sampleTimer],
+        [sampleLifting]
+      );
+      expect(payload.v).toBe(1);
+      expect(payload.name).toBe("Hybrid Weekly Split");
+      // Orphaned slot_4 is skipped; lift_push_1 referenced twice is bundled once
+      expect(payload.timers).toHaveLength(1);
+      expect(payload.lifting).toHaveLength(1);
+      expect(payload.slots).toEqual([
+        { workoutType: "lifting", refIndex: 0 },
+        { workoutType: "timer", refIndex: 0 },
+        { workoutType: "lifting", refIndex: 0 },
+      ]);
+    });
+
+    it("encodes a URL-safe base64 interval://import?routine=... deep link and round-trips all bundled workouts", () => {
+      const deepLink = buildRoutineShareDeepLink(
+        sampleRoutine,
+        [sampleTimer],
+        [sampleLifting]
+      );
+      expect(deepLink.startsWith("interval://import?routine=")).toBe(true);
+      const queryValue = deepLink.slice("interval://import?routine=".length);
+      expect(queryValue).not.toContain("+");
+      expect(queryValue).not.toContain("/");
+      expect(queryValue).not.toContain("=");
+      expect(queryValue).not.toContain("%");
+
+      const decoded = parseSharedRoutineDeepLink(deepLink);
+      expect(decoded).toBeDefined();
+      expect(decoded!.name).toBe("Hybrid Weekly Split");
+      expect(decoded!.bundledTimers).toHaveLength(1);
+      expect(decoded!.bundledTimers[0].name).toBe(sampleTimer.name);
+      expect(decoded!.bundledTimers[0].id).not.toBe(sampleTimer.id);
+      expect(decoded!.bundledLiftingWorkouts).toHaveLength(1);
+      expect(decoded!.bundledLiftingWorkouts[0].name).toBe("Push Day");
+      expect(decoded!.bundledLiftingWorkouts[0].id).not.toBe(sampleLifting.id);
+      expect(decoded!.slots).toHaveLength(3);
+      expect(decoded!.slots.map((s) => ({ workoutType: s.workoutType, refIndex: s.refIndex }))).toEqual([
+        { workoutType: "lifting", refIndex: 0 },
+        { workoutType: "timer", refIndex: 0 },
+        { workoutType: "lifting", refIndex: 0 },
+      ]);
+    });
+
+    it("returns undefined for malformed Routine payloads without throwing", () => {
+      expect(decodeSharedRoutine("not-valid")).toBeUndefined();
+      expect(decodeSharedRoutine(encodeBase64("{}"))).toBeUndefined();
+      expect(parseSharedRoutineDeepLink("interval://import")).toBeUndefined();
+    });
+
+    it.each(["en", "es", "fr"] as const)(
+      "builds localized Routine share messages in %s with Play Store link and deep link",
+      (locale) => {
+        const originalLocale = getLocale();
+        setLocale(locale);
+        try {
+          const msg = buildRoutineShareMessage(
+            sampleRoutine,
+            [sampleTimer],
+            [sampleLifting]
+          );
+          expect(msg).not.toContain("[missing");
+          expect(msg).not.toContain("App Store");
+          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain("interval://import?routine=");
+          expect(msg).toContain(sampleRoutine.name);
+        } finally {
+          setLocale(originalLocale);
+        }
       }
     );
   });

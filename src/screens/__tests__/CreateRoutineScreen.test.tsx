@@ -10,8 +10,9 @@ import { AlertProvider } from "../../context/AlertContext";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
-import { saveLiftingWorkouts } from "../../services/liftingService";
+import { getLiftingWorkouts, saveLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
+import { DecodedSharedRoutine } from "../../utils/timerSharing";
 import { getUserStats } from "../../services/badgeService";
 import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
@@ -962,6 +963,102 @@ describe("CreateRoutineScreen", () => {
       });
       expect(navigation.dispatch).not.toHaveBeenCalled();
       expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("shared Routine import preview", () => {
+    it("displays import banner and bundled slots, persists bundled workouts non-destructively with deduplication, remaps slot IDs, and sets headIndex to 0", async () => {
+      // User already has sampleTimer ("HIIT Blast", id "timer_1") and sampleLifting ("Push Day", id "lift_1")
+      const importedRoutine: DecodedSharedRoutine = {
+        name: "Shared Hybrid Split",
+        slots: [
+          { slotId: "imp_slot_1", workoutType: "lifting", refIndex: 0 },
+          { slotId: "imp_slot_2", workoutType: "timer", refIndex: 0 },
+          { slotId: "imp_slot_3", workoutType: "lifting", refIndex: 0 },
+        ],
+        bundledTimers: [
+          {
+            id: "ai_shared_t1",
+            name: "HIIT Blast",
+            rounds: 5,
+            createdAt: 0,
+            intervals: [
+              { id: "imp_i1", name: "Burpees", duration: 40, color: "#1ACC6C" },
+            ],
+          },
+        ],
+        bundledLiftingWorkouts: [
+          {
+            id: "shared_lift_l1",
+            name: "Push Day",
+            createdAt: 0,
+            updatedAt: 0,
+            exercises: [
+              {
+                id: "imp_ex1",
+                name: "Incline Dumbbell Press",
+                sets: [{ id: "imp_s1", reps: 10, weightLbs: 65, resistanceType: "weight" }],
+              },
+            ],
+          },
+        ],
+      };
+
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId, getByText, getAllByText } = renderScreen({
+        navigation: mockNav,
+        route: { params: { importedRoutine } },
+      });
+
+      expect(getByTestId("routine-import-banner")).toBeTruthy();
+      expect(getByText("Review & Import Shared Routine")).toBeTruthy();
+      expect(getByTestId("input-routine-name").props.value).toBe(
+        "Shared Hybrid Split"
+      );
+      expect(getAllByText("Push Day")).toHaveLength(2);
+      expect(getByText("HIIT Blast")).toBeTruthy();
+
+      fireEvent.press(getByTestId("primary-button-surface"));
+
+      await waitFor(() => {
+        expect(mockNav.navigate).toHaveBeenCalledWith("Root");
+      });
+
+      // Verify existing user workouts were NOT overwritten and bundled workouts were persisted as NEW records
+      const storedTimersRaw = await AsyncStorage.getItem("@hiit_timers");
+      const storedTimers: Timer[] = storedTimersRaw ? JSON.parse(storedTimersRaw) : [];
+      expect(storedTimers).toHaveLength(2);
+      const originalTimer = storedTimers.find((item) => item.id === "timer_1");
+      const importedTimer = storedTimers.find((item) => item.id !== "timer_1");
+      expect(originalTimer?.rounds).toBe(3);
+      expect(importedTimer).toBeDefined();
+      expect(importedTimer!.rounds).toBe(5);
+      expect(importedTimer!.createdAt).toBeGreaterThan(0);
+
+      const storedLifting = await getLiftingWorkouts();
+      expect(storedLifting).toHaveLength(2);
+      const originalLifting = storedLifting.find((item) => item.id === "lift_1");
+      const importedLifting = storedLifting.find((item) => item.id !== "lift_1");
+      expect(originalLifting?.exercises[0].name).toBe("Bench Press");
+      expect(importedLifting).toBeDefined();
+      expect(importedLifting!.exercises[0].name).toBe("Incline Dumbbell Press");
+      expect(importedLifting!.createdAt).toBeGreaterThan(0);
+
+      // Verify saved Routine has headIndex: 0 and remapped slot workoutIds pointing to the newly saved records
+      const storedRoutines = await getRoutines();
+      expect(storedRoutines).toHaveLength(1);
+      const savedRoutine = storedRoutines[0];
+      expect(savedRoutine.name).toBe("Shared Hybrid Split");
+      expect(savedRoutine.headIndex).toBe(0);
+      expect(savedRoutine.lastPerformedAt).toBeUndefined();
+      expect(savedRoutine.slots).toHaveLength(3);
+      expect(savedRoutine.slots[0].workoutType).toBe("lifting");
+      expect(savedRoutine.slots[0].workoutId).toBe(importedLifting!.id);
+      expect(savedRoutine.slots[1].workoutType).toBe("timer");
+      expect(savedRoutine.slots[1].workoutId).toBe(importedTimer!.id);
+      // Repeated refIndex 0 reuses the same newly persisted lifting workout ID
+      expect(savedRoutine.slots[2].workoutType).toBe("lifting");
+      expect(savedRoutine.slots[2].workoutId).toBe(importedLifting!.id);
     });
   });
 });
