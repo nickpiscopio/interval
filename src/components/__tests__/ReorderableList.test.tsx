@@ -890,5 +890,120 @@ describe("ReorderableList component", () => {
 
       jest.useRealTimers();
     });
+
+    it("commits reordered data in a single render pass with isActive already false and zeroed transforms (no double-render)", () => {
+      const renderSnapshots: Array<{ order: string; activeFlags: boolean[] }> = [];
+
+      function ControlledList() {
+        const [items, setItems] = useState(sampleItems);
+        const currentRenderActiveFlags: boolean[] = [];
+        const currentOrder = items.map((i) => i.id).join(",");
+
+        return (
+          <ReorderableList
+            testID="reorder-list"
+            data={items}
+            keyExtractor={(item) => item.id}
+            onDragEnd={({ data }) => setItems(data)}
+            renderItem={({ item, index, drag, isActive }) => {
+              currentRenderActiveFlags.push(isActive);
+              if (index === items.length - 1) {
+                renderSnapshots.push({
+                  order: currentOrder,
+                  activeFlags: [...currentRenderActiveFlags],
+                });
+              }
+              return (
+                <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+                  <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+                </TouchableOpacity>
+              );
+            }}
+          />
+        );
+      }
+
+      const { getByTestId } = renderWithRoot(<ControlledList />);
+      measureRows(getByTestId, sampleItems.length);
+
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      renderSnapshots.length = 0;
+
+      act(() => {
+        fireGestureHandler(getByGestureTestId("reorder-list-pan"), [
+          { state: State.BEGAN, translationY: 0 },
+          { state: State.ACTIVE, translationY: 0 },
+          { translationY: 150 },
+          { state: State.END, translationY: 150 },
+        ]);
+      });
+
+      // The reordered order ("2,3,1") must render exactly ONCE with all rows idle (no synchronous setActiveKey(null) double-render)
+      const reorderedRenders = renderSnapshots.filter((s) => s.order === "2,3,1");
+      expect(reorderedRenders).toHaveLength(1);
+      expect(reorderedRenders[0].activeFlags).toEqual([false, false, false]);
+
+      // Every row has neutral transforms immediately on commit
+      for (let i = 0; i < sampleItems.length; i++) {
+        const style = StyleSheet.flatten(
+          getByTestId(`reorderable-item-${i}`).props.style
+        );
+        expect(style.transform).toEqual([{ translateY: 0 }, { scale: 1 }]);
+        expect(style.zIndex).toBe(0);
+        expect(style.elevation).toBe(0);
+        expect(style.shadowOpacity).toBe(0);
+      }
+      expect(getByTestId("reorder-list").props.scrollEnabled).toBe(true);
+    });
+
+    it("provides stable drag callbacks so memoized sibling rows do not re-render when dragging another item", () => {
+      const renderCounts: Record<string, number> = { "1": 0, "2": 0, "3": 0 };
+
+      const MemoRow = React.memo(function MemoRow({
+        item,
+        drag,
+        isActive,
+      }: {
+        item: TestItem;
+        drag: () => void;
+        isActive: boolean;
+      }) {
+        renderCounts[item.id] += 1;
+        return (
+          <TouchableOpacity testID={`handle-${item.id}`} onPressIn={drag}>
+            <Text>{`${item.label}:${isActive ? "active" : "idle"}`}</Text>
+          </TouchableOpacity>
+        );
+      });
+
+      const renderItem = ({
+        item,
+        drag,
+        isActive,
+      }: {
+        item: TestItem;
+        drag: () => void;
+        isActive: boolean;
+      }) => <MemoRow item={item} drag={drag} isActive={isActive} />;
+
+      const { getByTestId } = renderWithRoot(
+        <ReorderableList
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragEnd={jest.fn()}
+          renderItem={renderItem}
+        />
+      );
+      measureRows(getByTestId, sampleItems.length);
+
+      expect(renderCounts).toEqual({ "1": 1, "2": 1, "3": 1 });
+
+      // Start drag on item 1 -> only item 1's isActive changes; siblings 2 and 3 must not re-render
+      fireEvent(getByTestId("handle-1"), "pressIn");
+      expect(renderCounts["1"]).toBe(2);
+      expect(renderCounts["2"]).toBe(1);
+      expect(renderCounts["3"]).toBe(1);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -91,6 +91,190 @@ function workoutToDraftExercises(
   }));
 }
 
+interface ExerciseCardProps {
+  exercise: DraftExercise;
+  exIndex: number;
+  weightUnit: WeightUnit;
+  isActive: boolean;
+  drag: () => void;
+  onChangeName: (exIndex: number, text: string) => void;
+  onChangeNotes: (exIndex: number, text: string) => void;
+  onRemoveExercise: (exIndex: number) => void;
+  onAddSet: (exIndex: number) => void;
+  onRemoveSet: (exIndex: number, setIndex: number) => void;
+  onUpdateSetField: (
+    exIndex: number,
+    setIndex: number,
+    field: "weightText" | "repsText",
+    value: string
+  ) => void;
+  onToggleSetResistanceType: (exIndex: number, setIndex: number) => void;
+  onToggleSetBandColor: (
+    exIndex: number,
+    setIndex: number,
+    color: BandColor
+  ) => void;
+}
+
+const ExerciseCard = React.memo(function ExerciseCard({
+  exercise,
+  exIndex,
+  weightUnit,
+  isActive,
+  drag,
+  onChangeName,
+  onChangeNotes,
+  onRemoveExercise,
+  onAddSet,
+  onRemoveSet,
+  onUpdateSetField,
+  onToggleSetResistanceType,
+  onToggleSetBandColor,
+}: ExerciseCardProps) {
+  return (
+    <Pressable
+      testID={`exercise-card-${exIndex}`}
+      style={styles.card}
+      delayLongPress={250}
+      onLongPress={drag}
+      accessibilityHint={t("lifting.reorderHint")}
+    >
+      <View style={styles.exerciseCardHeader}>
+        <TouchableOpacity
+          testID={`drag-handle-exercise-${exIndex}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("accessibility.reorderItemLabel", {
+            name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
+          })}
+          accessibilityHint={t("accessibility.dragToReorderHint")}
+          onPressIn={drag}
+          style={styles.dragHandle}
+          hitSlop={{
+            top: Spacing.sm,
+            bottom: Spacing.sm,
+            left: Spacing.sm,
+            right: Spacing.sm,
+          }}
+        >
+          <MaterialIcons
+            name="drag-indicator"
+            size={22}
+            color={isActive ? Colors.primary : Colors.textScale.muted}
+          />
+        </TouchableOpacity>
+        <View style={styles.flex}>
+          <Text style={styles.inputLabel}>
+            {t("lifting.exerciseNameLabel")}
+          </Text>
+          <TextInput
+            testID={`exercise-name-input-${exIndex}`}
+            accessibilityLabel={t("lifting.exerciseNameLabel")}
+            style={styles.textInput}
+            placeholder={t("lifting.exerciseNamePlaceholder")}
+            placeholderTextColor={Colors.textScale.muted}
+            value={exercise.name}
+            onChangeText={(text) => onChangeName(exIndex, text)}
+          />
+        </View>
+        <TouchableOpacity
+          testID={`remove-exercise-btn-${exIndex}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("lifting.removeExercise")}
+          style={styles.removeExerciseBtn}
+          onPress={() => onRemoveExercise(exIndex)}
+        >
+          <Ionicons
+            name="trash-outline"
+            size={20}
+            color={Colors.destructive}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Set Table Header */}
+      <View style={styles.setHeaderRow}>
+        <Text style={[styles.setHeaderText, styles.setColIndex]}>
+          {t("lifting.setHeader")}
+        </Text>
+        <Text style={[styles.setHeaderText, styles.setColReps]}>
+          {t("lifting.repsHeader")}
+        </Text>
+        <View style={styles.setColMode} />
+        <Text style={[styles.setHeaderText, styles.setColWeight]}>
+          {t("lifting.weightHeader", { unit: weightUnit })}
+        </Text>
+        <View style={styles.setColAction} />
+      </View>
+
+      {exercise.sets.map((set, setIndex) => (
+        <SetResistanceRow
+          key={set.id}
+          setNumber={setIndex + 1}
+          resistanceType={set.resistanceType}
+          weightText={set.weightText}
+          bandColors={set.bandColors}
+          repsText={set.repsText}
+          weightUnit={weightUnit}
+          canRemove={exercise.sets.length > 1}
+          onToggleResistanceType={() =>
+            onToggleSetResistanceType(exIndex, setIndex)
+          }
+          onChangeWeight={(text) =>
+            onUpdateSetField(exIndex, setIndex, "weightText", text)
+          }
+          onToggleBandColor={(color) =>
+            onToggleSetBandColor(exIndex, setIndex, color)
+          }
+          onChangeReps={(text) =>
+            onUpdateSetField(exIndex, setIndex, "repsText", text)
+          }
+          onRemove={() => onRemoveSet(exIndex, setIndex)}
+          weightInputTestID={`set-weight-input-${exIndex}-${setIndex}`}
+          repsInputTestID={`set-reps-input-${exIndex}-${setIndex}`}
+          modeToggleTestID={`set-mode-toggle-${exIndex}-${setIndex}`}
+          bandPillTestID={`set-band-pill-${exIndex}-${setIndex}`}
+          bandPickerTestID={`set-band-picker-${exIndex}-${setIndex}`}
+          bandColorTestIDPrefix={`set-band-color-${exIndex}-${setIndex}`}
+          removeButtonTestID={`remove-set-btn-${exIndex}-${setIndex}`}
+        />
+      ))}
+
+      <TouchableOpacity
+        testID={`btn-add-set-${exIndex}`}
+        accessibilityRole="button"
+        accessibilityLabel={t("lifting.addSet")}
+        style={styles.addSetBtn}
+        onPress={() => onAddSet(exIndex)}
+      >
+        <Ionicons
+          name="add-circle-outline"
+          size={18}
+          color={Colors.primary}
+        />
+        <Text style={styles.addSetText}>{t("lifting.addSet")}</Text>
+      </TouchableOpacity>
+
+      {/* Exercise Notes */}
+      <View style={styles.notesBlock}>
+        <Text style={styles.inputLabel}>
+          {t("lifting.notesLabel")}
+        </Text>
+        <TextInput
+          testID={`exercise-notes-input-${exIndex}`}
+          accessibilityLabel={t("lifting.notesLabel")}
+          style={[styles.textInput, styles.notesInput]}
+          placeholder={t("lifting.notesPlaceholder")}
+          placeholderTextColor={Colors.textScale.muted}
+          multiline
+          scrollEnabled={false}
+          value={exercise.notes}
+          onChangeText={(text) => onChangeNotes(exIndex, text)}
+        />
+      </View>
+    </Pressable>
+  );
+});
+
 export default function CreateLiftingWorkoutScreen({
   route,
   navigation,
@@ -150,65 +334,90 @@ export default function CreateLiftingWorkoutScreen({
     setShowExercisePicker(false);
   }
 
-  function handleRemoveExercise(exIndex: number) {
+  const handleRemoveExercise = useCallback((exIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setExercises((prev) => prev.filter((_, idx) => idx !== exIndex));
-  }
+  }, []);
 
-  function updateExercise(
-    exIndex: number,
-    updater: (ex: DraftExercise) => DraftExercise
-  ) {
-    setExercises((prev) =>
-      prev.map((ex, idx) => (idx === exIndex ? updater(ex) : ex))
-    );
-  }
+  const updateExercise = useCallback(
+    (exIndex: number, updater: (ex: DraftExercise) => DraftExercise) => {
+      setExercises((prev) =>
+        prev.map((ex, idx) => (idx === exIndex ? updater(ex) : ex))
+      );
+    },
+    []
+  );
 
-  function handleAddSet(exIndex: number) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => ({
-      ...ex,
-      sets: appendEditableSet(ex.sets),
-    }));
-  }
+  const handleChangeExerciseName = useCallback(
+    (exIndex: number, text: string) => {
+      updateExercise(exIndex, (ex) => ({ ...ex, name: text }));
+    },
+    [updateExercise]
+  );
 
-  function handleRemoveSet(exIndex: number, setIndex: number) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateExercise(exIndex, (ex) => ({
-      ...ex,
-      sets: removeEditableSet(ex.sets, setIndex),
-    }));
-  }
+  const handleChangeExerciseNotes = useCallback(
+    (exIndex: number, text: string) => {
+      updateExercise(exIndex, (ex) => ({ ...ex, notes: text }));
+    },
+    [updateExercise]
+  );
 
-  function handleUpdateSetField(
-    exIndex: number,
-    setIndex: number,
-    field: "weightText" | "repsText",
-    value: string
-  ) {
-    updateExercise(exIndex, (ex) => ({
-      ...ex,
-      sets: updateEditableSetField(ex.sets, setIndex, field, value),
-    }));
-  }
+  const handleAddSet = useCallback(
+    (exIndex: number) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      updateExercise(exIndex, (ex) => ({
+        ...ex,
+        sets: appendEditableSet(ex.sets),
+      }));
+    },
+    [updateExercise]
+  );
 
-  function handleToggleSetResistanceType(exIndex: number, setIndex: number) {
-    updateExercise(exIndex, (ex) => ({
-      ...ex,
-      sets: toggleEditableSetResistanceType(ex.sets, setIndex),
-    }));
-  }
+  const handleRemoveSet = useCallback(
+    (exIndex: number, setIndex: number) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      updateExercise(exIndex, (ex) => ({
+        ...ex,
+        sets: removeEditableSet(ex.sets, setIndex),
+      }));
+    },
+    [updateExercise]
+  );
 
-  function handleToggleSetBandColor(
-    exIndex: number,
-    setIndex: number,
-    color: BandColor
-  ) {
-    updateExercise(exIndex, (ex) => ({
-      ...ex,
-      sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
-    }));
-  }
+  const handleUpdateSetField = useCallback(
+    (
+      exIndex: number,
+      setIndex: number,
+      field: "weightText" | "repsText",
+      value: string
+    ) => {
+      updateExercise(exIndex, (ex) => ({
+        ...ex,
+        sets: updateEditableSetField(ex.sets, setIndex, field, value),
+      }));
+    },
+    [updateExercise]
+  );
+
+  const handleToggleSetResistanceType = useCallback(
+    (exIndex: number, setIndex: number) => {
+      updateExercise(exIndex, (ex) => ({
+        ...ex,
+        sets: toggleEditableSetResistanceType(ex.sets, setIndex),
+      }));
+    },
+    [updateExercise]
+  );
+
+  const handleToggleSetBandColor = useCallback(
+    (exIndex: number, setIndex: number, color: BandColor) => {
+      updateExercise(exIndex, (ex) => ({
+        ...ex,
+        sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
+      }));
+    },
+    [updateExercise]
+  );
 
   async function persistWorkout(
     workoutToSave: LiftingWorkout,
@@ -326,143 +535,46 @@ export default function CreateLiftingWorkoutScreen({
     await persistWorkout(workoutToSave, "create");
   }
 
-  const renderExerciseCard = ({
-    item: exercise,
-    index: exIndex,
-    drag,
-  }: ReorderableListRenderItemParams<DraftExercise>) => (
-    <Pressable
-      testID={`exercise-card-${exIndex}`}
-      style={styles.card}
-      delayLongPress={250}
-      onLongPress={drag}
-      accessibilityHint={t("lifting.reorderHint")}
-    >
-                <View style={styles.exerciseCardHeader}>
-                  <View style={styles.flex}>
-                    <Text style={styles.inputLabel}>
-                      {t("lifting.exerciseNameLabel")}
-                    </Text>
-                    <TextInput
-                      testID={`exercise-name-input-${exIndex}`}
-                      accessibilityLabel={t("lifting.exerciseNameLabel")}
-                      style={styles.textInput}
-                      placeholder={t("lifting.exerciseNamePlaceholder")}
-                      placeholderTextColor={Colors.textScale.muted}
-                      value={exercise.name}
-                      onChangeText={(text) =>
-                        updateExercise(exIndex, (ex) => ({ ...ex, name: text }))
-                      }
-                    />
-                  </View>
-                  <TouchableOpacity
-                    testID={`remove-exercise-btn-${exIndex}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("lifting.removeExercise")}
-                    style={styles.removeExerciseBtn}
-                    onPress={() => handleRemoveExercise(exIndex)}
-                  >
-                    <Ionicons
-                      name="trash-outline"
-                      size={20}
-                      color={Colors.destructive}
-                    />
-                  </TouchableOpacity>
-                </View>
+  const renderExerciseCard = useCallback(
+    ({
+      item: exercise,
+      index: exIndex,
+      drag,
+      isActive,
+    }: ReorderableListRenderItemParams<DraftExercise>) => (
+      <ExerciseCard
+        exercise={exercise}
+        exIndex={exIndex}
+        weightUnit={weightUnit}
+        isActive={isActive}
+        drag={drag}
+        onChangeName={handleChangeExerciseName}
+        onChangeNotes={handleChangeExerciseNotes}
+        onRemoveExercise={handleRemoveExercise}
+        onAddSet={handleAddSet}
+        onRemoveSet={handleRemoveSet}
+        onUpdateSetField={handleUpdateSetField}
+        onToggleSetResistanceType={handleToggleSetResistanceType}
+        onToggleSetBandColor={handleToggleSetBandColor}
+      />
+    ),
+    [
+      weightUnit,
+      handleChangeExerciseName,
+      handleChangeExerciseNotes,
+      handleRemoveExercise,
+      handleAddSet,
+      handleRemoveSet,
+      handleUpdateSetField,
+      handleToggleSetResistanceType,
+      handleToggleSetBandColor,
+    ]
+  );
 
-                {/* Set Table Header */}
-                <View style={styles.setHeaderRow}>
-                  <Text style={[styles.setHeaderText, styles.setColIndex]}>
-                    {t("lifting.setHeader")}
-                  </Text>
-                  <Text style={[styles.setHeaderText, styles.setColReps]}>
-                    {t("lifting.repsHeader")}
-                  </Text>
-                  <View style={styles.setColMode} />
-                  <Text style={[styles.setHeaderText, styles.setColWeight]}>
-                    {t("lifting.weightHeader", { unit: weightUnit })}
-                  </Text>
-                  <View style={styles.setColAction} />
-                </View>
-
-                {exercise.sets.map((set, setIndex) => (
-                  <SetResistanceRow
-                    key={set.id}
-                    setNumber={setIndex + 1}
-                    resistanceType={set.resistanceType}
-                    weightText={set.weightText}
-                    bandColors={set.bandColors}
-                    repsText={set.repsText}
-                    weightUnit={weightUnit}
-                    canRemove={exercise.sets.length > 1}
-                    onToggleResistanceType={() =>
-                      handleToggleSetResistanceType(exIndex, setIndex)
-                    }
-                    onChangeWeight={(text) =>
-                      handleUpdateSetField(
-                        exIndex,
-                        setIndex,
-                        "weightText",
-                        text
-                      )
-                    }
-                    onToggleBandColor={(color) =>
-                      handleToggleSetBandColor(exIndex, setIndex, color)
-                    }
-                    onChangeReps={(text) =>
-                      handleUpdateSetField(
-                        exIndex,
-                        setIndex,
-                        "repsText",
-                        text
-                      )
-                    }
-                    onRemove={() => handleRemoveSet(exIndex, setIndex)}
-                    weightInputTestID={`set-weight-input-${exIndex}-${setIndex}`}
-                    repsInputTestID={`set-reps-input-${exIndex}-${setIndex}`}
-                    modeToggleTestID={`set-mode-toggle-${exIndex}-${setIndex}`}
-                    bandPillTestID={`set-band-pill-${exIndex}-${setIndex}`}
-                    bandPickerTestID={`set-band-picker-${exIndex}-${setIndex}`}
-                    bandColorTestIDPrefix={`set-band-color-${exIndex}-${setIndex}`}
-                    removeButtonTestID={`remove-set-btn-${exIndex}-${setIndex}`}
-                  />
-                ))}
-
-                <TouchableOpacity
-                  testID={`btn-add-set-${exIndex}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("lifting.addSet")}
-                  style={styles.addSetBtn}
-                  onPress={() => handleAddSet(exIndex)}
-                >
-                  <Ionicons
-                    name="add-circle-outline"
-                    size={18}
-                    color={Colors.primary}
-                  />
-                  <Text style={styles.addSetText}>{t("lifting.addSet")}</Text>
-                </TouchableOpacity>
-
-                {/* Exercise Notes */}
-                <View style={styles.notesBlock}>
-                  <Text style={styles.inputLabel}>
-                    {t("lifting.notesLabel")}
-                  </Text>
-                  <TextInput
-                    testID={`exercise-notes-input-${exIndex}`}
-                    accessibilityLabel={t("lifting.notesLabel")}
-                    style={[styles.textInput, styles.notesInput]}
-                    placeholder={t("lifting.notesPlaceholder")}
-                    placeholderTextColor={Colors.textScale.muted}
-                    multiline
-                    scrollEnabled={false}
-                    value={exercise.notes}
-                    onChangeText={(text) =>
-                      updateExercise(exIndex, (ex) => ({ ...ex, notes: text }))
-                    }
-                  />
-                </View>
-    </Pressable>
+  const keyExtractor = useCallback((item: DraftExercise) => item.id, []);
+  const handleReorderExercises = useCallback(
+    ({ data }: { data: DraftExercise[] }) => setExercises(data),
+    []
   );
 
   const listHeader = (
@@ -564,10 +676,10 @@ export default function CreateLiftingWorkoutScreen({
           <ReorderableList
             testID="lifting-exercises-reorderable-list"
             data={exercises}
-            keyExtractor={(item) => item.id}
+            keyExtractor={keyExtractor}
             animationConfig={REORDER_SPRING_CONFIG}
             activeScale={1.03}
-            onDragEnd={({ data }) => setExercises(data)}
+            onDragEnd={handleReorderExercises}
             onScrollStateChange={listScrollShadow.onScrollStateChange}
             renderItem={renderExerciseCard}
             ListHeaderComponent={listHeader}
@@ -690,6 +802,13 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: Spacing.sm,
     marginBottom: Spacing.md,
+  },
+  dragHandle: {
+    width: 28,
+    height: TOUCH_TARGET.icon,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -Spacing.xs,
   },
   removeExerciseBtn: {
     width: TOUCH_TARGET.icon,

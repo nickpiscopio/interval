@@ -12,6 +12,7 @@ import { getLiftingWorkouts, saveLiftingWorkouts } from "../../services/liftingS
 import { setWeightUnitPreference } from "../../services/preferencesService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
+import * as SetResistanceRowModule from "../../components/SetResistanceRow";
 
 function renderScreen(workout?: LiftingWorkout) {
   const mockNavigation: any = {
@@ -569,6 +570,78 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       const saved = await getLiftingWorkouts();
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
+
+    it("renders a visible permanent drag-indicator grab bar on each exercise card that initiates drag immediately on pressIn", async () => {
+      await saveLiftingWorkouts([twoExerciseWorkout]);
+      const { getByTestId, getAllByTestId, getByText, mockNavigation } = renderScreen(twoExerciseWorkout);
+
+      const handle0 = getByTestId("drag-handle-exercise-0");
+      const handle1 = getByTestId("drag-handle-exercise-1");
+      expect(handle0).toBeTruthy();
+      expect(handle1).toBeTruthy();
+      expect(handle0.props.accessibilityRole).toBe("button");
+      expect(handle0.props.accessibilityLabel).toBe("Reorder Squat");
+      expect(handle0.props.accessibilityHint).toBe("Press and drag to change order");
+      expect(getAllByTestId("icon-drag-indicator")).toHaveLength(2);
+
+      for (let i = 0; i < 2; i++) {
+        fireEvent(getByTestId(`reorderable-item-${i}`), "layout", {
+          nativeEvent: { layout: { x: 0, y: i * 300, width: 343, height: 290 } },
+        });
+      }
+
+      // Immediate pressIn on grab bar initiates drag without waiting for longPress
+      fireEvent(handle0, "pressIn");
+      act(() => {
+        fireGestureHandler(
+          getByGestureTestId("lifting-exercises-reorderable-list-pan"),
+          [
+            { state: State.BEGAN, translationY: 0 },
+            { state: State.ACTIVE, translationY: 0 },
+            { translationY: 320 },
+            { state: State.END, translationY: 320 },
+          ]
+        );
+      });
+
+      await waitFor(() =>
+        expect(getByTestId("exercise-name-input-0").props.value).toBe("Deadlift")
+      );
+      expect(getByTestId("exercise-name-input-1").props.value).toBe("Squat");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+      await waitFor(() => expect(getByText("Overwrite")).toBeTruthy());
+      fireEvent.press(getByText("Overwrite"));
+      await waitFor(() => expect(mockNavigation.popToTop).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
+
+    it("memoizes exercise cards so starting a drag or editing one exercise does not re-render unaffected sibling cards", async () => {
+      const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
+      const { getByTestId } = renderScreen(twoExerciseWorkout);
+
+      await waitFor(() => {
+        expect(getByTestId("drag-handle-exercise-0")).toBeTruthy();
+      });
+
+      // Clear initial mount + preference hydration renders
+      setRowSpy.mockClear();
+
+      // Press-in on exercise 0's grab bar -> only exercise 0's isActive changes; exercise 1 must not re-render
+      fireEvent(getByTestId("drag-handle-exercise-0"), "pressIn");
+      expect(setRowSpy).toHaveBeenCalledTimes(1);
+      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
+
+      // Editing exercise 0's name -> only exercise 0 re-renders; exercise 1 must not re-render
+      setRowSpy.mockClear();
+      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Front Squat");
+      expect(setRowSpy).toHaveBeenCalledTimes(1);
+      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
+
+      setRowSpy.mockRestore();
     });
 
     it("shows a dynamic 12px top scroll shadow under the header and bottom scroll shadow above the docked Save footer when content overflows", () => {
