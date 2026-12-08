@@ -2,9 +2,11 @@ import {
   resolveSaveAsNewName,
   cloneTimerAsNew,
   cloneLiftingWorkoutAsNew,
+  cloneRoutineAsNew,
 } from "../workoutCopyHelpers";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
+import { Routine } from "../../model/Routine";
 
 describe("workoutCopyHelpers", () => {
   describe("resolveSaveAsNewName", () => {
@@ -201,6 +203,55 @@ describe("workoutCopyHelpers", () => {
       expect((clonedSets[1] as Record<string, unknown>).bandColors).not.toBe(
         bandColorsArray
       );
+    });
+  });
+
+  describe("cloneRoutineAsNew", () => {
+    it("clones a Routine with a fresh ID, fresh slotIds, identical workout references, headIndex reset to 0, and cleared lastPerformedAt", () => {
+      const original: Routine = {
+        id: "rt_orig_1",
+        name: "Push Pull Legs",
+        createdAt: 1700000000000,
+        lastPerformedAt: 1700000500000,
+        headIndex: 2,
+        slots: [
+          { slotId: "slot_1", workoutType: "lifting", workoutId: "lift_push" },
+          { slotId: "slot_2", workoutType: "timer", workoutId: "timer_hiit" },
+          { slotId: "slot_3", workoutType: "lifting", workoutId: "lift_push" },
+        ],
+      };
+
+      const cloned = cloneRoutineAsNew(original, {
+        name: "Push Pull Legs (Copy)",
+        now: 1700002000000,
+      });
+
+      expect(cloned.id).not.toBe(original.id);
+      expect(cloned.name).toBe("Push Pull Legs (Copy)");
+      expect(cloned.createdAt).toBe(1700002000000);
+      expect(cloned.lastPerformedAt).toBeUndefined();
+      expect(cloned.headIndex).toBe(0);
+      expect(cloned.slots).toHaveLength(3);
+
+      // Same workout references in the same order
+      expect(
+        cloned.slots.map((s) => ({
+          workoutType: s.workoutType,
+          workoutId: s.workoutId,
+        }))
+      ).toEqual([
+        { workoutType: "lifting", workoutId: "lift_push" },
+        { workoutType: "timer", workoutId: "timer_hiit" },
+        { workoutType: "lifting", workoutId: "lift_push" },
+      ]);
+
+      // Fresh, distinct slotIds
+      const originalSlotIds = new Set(original.slots.map((s) => s.slotId));
+      const clonedSlotIds = cloned.slots.map((s) => s.slotId);
+      for (const slotId of clonedSlotIds) {
+        expect(originalSlotIds.has(slotId)).toBe(false);
+      }
+      expect(new Set(clonedSlotIds).size).toBe(3);
     });
   });
 });

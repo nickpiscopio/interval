@@ -40,8 +40,16 @@ import {
 } from "../services/liftingService";
 import {
   cleanupDeletedWorkoutsFromRoutines,
+  deleteRoutines,
   getRoutines,
+  upsertRoutine,
 } from "../services/routineService";
+import {
+  cloneLiftingWorkoutAsNew,
+  cloneRoutineAsNew,
+  cloneTimerAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import { DEFAULT_AI_TIMERS } from "../constants/defaultTimers";
 import { buildPreWorkoutShareMessage } from "../utils/timerSharing";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
@@ -125,14 +133,33 @@ export default function SelectTimerScreen({
   }>({ visible: false, daysInactive: 7 });
   const [legalAcceptedDate, setLegalAcceptedDate] = useState<string | null>(null);
   const [selectedWorkoutKeys, setSelectedWorkoutKeys] = useState<string[]>([]);
+  const [selectedRoutineIds, setSelectedRoutineIds] = useState<string[]>([]);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
   const [tabSlotWidth, setTabSlotWidth] = useState(0);
-  const isSelectionActive = !isReorderMode && selectedWorkoutKeys.length > 0;
-  const selectedSingleTimer =
-    selectedWorkoutKeys.length === 1 &&
-    selectedWorkoutKeys[0].startsWith("timer:")
-      ? timers.find((item) => `timer:${item.id}` === selectedWorkoutKeys[0])
+  const isSelectionActive =
+    activeTab === "workouts" && !isReorderMode && selectedWorkoutKeys.length > 0;
+  const isRoutineSelectionActive =
+    activeTab === "routines" && selectedRoutineIds.length > 0;
+  const isContextualHeaderActive =
+    isSelectionActive ||
+    isRoutineSelectionActive ||
+    (activeTab === "workouts" && isReorderMode);
+  const selectedSingleWorkout =
+    selectedWorkoutKeys.length === 1
+      ? unifiedWorkouts.find((item) => item.key === selectedWorkoutKeys[0])
       : undefined;
+  const selectedSingleTimer =
+    selectedSingleWorkout?.kind === "timer"
+      ? selectedSingleWorkout.timer
+      : undefined;
+  const selectedSingleRoutine =
+    selectedRoutineIds.length === 1
+      ? routines.find((item) => item.id === selectedRoutineIds[0])
+      : undefined;
+  const canDuplicateSelected =
+    !isReorderMode &&
+    ((isSelectionActive && Boolean(selectedSingleWorkout)) ||
+      (isRoutineSelectionActive && Boolean(selectedSingleRoutine)));
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const hasLoadedRef = React.useRef(false);
@@ -148,7 +175,7 @@ export default function SelectTimerScreen({
     userSelectedTabRef.current = true;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (activeTab !== tab) {
-      if (activeTab === "workouts" && (isSelectionActive || isReorderMode)) {
+      if (isSelectionActive || isRoutineSelectionActive || isReorderMode) {
         exitSelectionMode();
       }
       activeTabProgress.value = withSpring(
@@ -418,8 +445,25 @@ export default function SelectTimerScreen({
     );
   }
 
+  function handleLongPressRoutine(routineId: string) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (!selectedRoutineIds.includes(routineId)) {
+      setSelectedRoutineIds((prev) => [...prev, routineId]);
+    }
+  }
+
+  function toggleSelectRoutine(routineId: string) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedRoutineIds((prev) =>
+      prev.includes(routineId)
+        ? prev.filter((item) => item !== routineId)
+        : [...prev, routineId]
+    );
+  }
+
   function exitSelectionMode() {
     setSelectedWorkoutKeys([]);
+    setSelectedRoutineIds([]);
     setIsReorderMode(false);
   }
 
@@ -427,6 +471,153 @@ export default function SelectTimerScreen({
     if (selectedSingleTimer) {
       handleShareTimer(selectedSingleTimer);
     }
+  }
+
+  async function handleDuplicateSelected() {
+    if (isRoutineSelectionActive && selectedSingleRoutine) {
+      const copyName = resolveSaveAsNewName(
+        selectedSingleRoutine.name,
+        selectedSingleRoutine.name,
+        routines.map((item) => item.name),
+        t("createTimer.copySuffix")
+      );
+      const duplicated = cloneRoutineAsNew(selectedSingleRoutine, {
+        name: copyName,
+      });
+      try {
+        const updatedRoutines = await upsertRoutine(duplicated);
+        setRoutines(updatedRoutines);
+        void logEvent("routine_duplicated", {
+          slot_count: duplicated.slots.length,
+        });
+      } catch (e) {
+        recordNonFatalError(e, "storage.duplicateRoutine");
+      }
+      exitSelectionMode();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      return;
+    }
+
+    if (isSelectionActive && selectedSingleWorkout) {
+      const sourceIndex = unifiedWorkouts.findIndex(
+        (item) => item.key === selectedSingleWorkout.key
+      );
+      const insertAt = sourceIndex >= 0 ? sourceIndex + 1 : unifiedWorkouts.length;
+
+      if (selectedSingleWorkout.kind === "timer") {
+        const source = selectedSingleWorkout.timer;
+        const copyName = resolveSaveAsNewName(
+          source.name,
+          source.name,
+          timers.map((item) => item.name),
+          t("createTimer.copySuffix")
+        );
+        const duplicated = cloneTimerAsNew(source, { name: copyName });
+        const updatedTimers = [...timers, duplicated];
+        const duplicatedItem: UnifiedWorkoutItem = {
+          kind: "timer",
+          id: duplicated.id,
+          key: `timer:${duplicated.id}`,
+          timer: duplicated,
+        };
+        const updatedUnified = [
+          ...unifiedWorkouts.slice(0, insertAt),
+          duplicatedItem,
+          ...unifiedWorkouts.slice(insertAt),
+        ];
+
+        setTimers(updatedTimers);
+        setUnifiedWorkouts(updatedUnified);
+
+        try {
+          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedTimers));
+          await saveUnifiedWorkoutOrder(
+            updatedUnified.map((item) => ({ type: item.kind, id: item.id }))
+          );
+          void logEvent("timer_duplicated", {
+            interval_count: duplicated.intervals.length,
+          });
+        } catch (e) {
+          recordNonFatalError(e, "storage.duplicateTimer");
+        }
+      } else {
+        const source = selectedSingleWorkout.workout;
+        const copyName = resolveSaveAsNewName(
+          source.name,
+          source.name,
+          liftingWorkouts.map((item) => item.name),
+          t("createTimer.copySuffix")
+        );
+        const duplicated = cloneLiftingWorkoutAsNew(source, { name: copyName });
+        const updatedLifting = [...liftingWorkouts, duplicated];
+        const duplicatedItem: UnifiedWorkoutItem = {
+          kind: "lifting",
+          id: duplicated.id,
+          key: `lifting:${duplicated.id}`,
+          workout: duplicated,
+        };
+        const updatedUnified = [
+          ...unifiedWorkouts.slice(0, insertAt),
+          duplicatedItem,
+          ...unifiedWorkouts.slice(insertAt),
+        ];
+
+        setLiftingWorkouts(updatedLifting);
+        setUnifiedWorkouts(updatedUnified);
+
+        try {
+          await saveLiftingWorkouts(updatedLifting);
+          await saveUnifiedWorkoutOrder(
+            updatedUnified.map((item) => ({ type: item.kind, id: item.id }))
+          );
+          void logEvent("lifting_workout_duplicated", {
+            exercise_count: duplicated.exercises.length,
+          });
+        } catch (e) {
+          recordNonFatalError(e, "storage.duplicateLiftingWorkout");
+        }
+      }
+
+      exitSelectionMode();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  }
+
+  function handleDeleteSelectedRoutines() {
+    showAlert({
+      title: t("routines.deleteSelectedConfirmTitle"),
+      message: t("routines.deleteSelectedConfirmMessage"),
+      icon: "trash",
+      buttons: [
+        {
+          text: t("common.cancel"),
+          style: "cancel",
+        },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: async () => {
+            const idsToDelete = [...selectedRoutineIds];
+            const deletedRoutines = routines.filter((r) =>
+              idsToDelete.includes(r.id)
+            );
+            try {
+              const remaining = await deleteRoutines(idsToDelete);
+              setRoutines(remaining);
+              for (const deleted of deletedRoutines) {
+                void logEvent("routine_deleted", {
+                  slot_count: deleted.slots.length,
+                });
+              }
+            } catch (e) {
+              recordNonFatalError(e, "storage.deleteRoutines");
+            }
+            exitSelectionMode();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          },
+        },
+      ],
+    });
   }
 
   function handleDeleteSelected() {
@@ -803,6 +994,10 @@ export default function SelectTimerScreen({
           }
           onStartNextSlot={handleStartNextRoutineSlot}
           onScrollChange={scrollShadow.setTopShadowVisible}
+          isSelectionActive={isRoutineSelectionActive}
+          selectedRoutineIds={selectedRoutineIds}
+          onLongPressRoutine={handleLongPressRoutine}
+          onToggleSelectRoutine={toggleSelectRoutine}
         />
       ) : activeTab === "workouts" ? (
         loading ? (
@@ -894,7 +1089,7 @@ export default function SelectTimerScreen({
           { paddingTop: Math.max(insets.top, 20) + Spacing.sm },
         ]}
       >
-        {isSelectionActive || isReorderMode ? (
+        {isContextualHeaderActive ? (
           <View style={styles.headerSelectionRow}>
             <TouchableOpacity
               testID="btn-close-selection"
@@ -915,11 +1110,15 @@ export default function SelectTimerScreen({
             >
               {isReorderMode
                 ? t("selectTimer.reorderTitle")
-                : t("selectTimer.selectedCount", { count: selectedWorkoutKeys.length })}
+                : t("selectTimer.selectedCount", {
+                    count: isRoutineSelectionActive
+                      ? selectedRoutineIds.length
+                      : selectedWorkoutKeys.length,
+                  })}
             </Text>
 
             <View style={styles.selectionActionsRow}>
-              {!isReorderMode && Boolean(selectedSingleTimer) && (
+              {isSelectionActive && Boolean(selectedSingleTimer) && (
                 <TouchableOpacity
                   testID="btn-header-share"
                   accessibilityRole="button"
@@ -933,7 +1132,23 @@ export default function SelectTimerScreen({
                 </TouchableOpacity>
               )}
 
-              {!isReorderMode && (
+              {canDuplicateSelected && (
+                <TouchableOpacity
+                  testID="btn-header-duplicate"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.duplicate")}
+                  style={styles.headerIconButton}
+                  activeOpacity={0.6}
+                  onPress={() => {
+                    void handleDuplicateSelected();
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons name="copy-outline" size={22} color={Colors.textScale.primary} />
+                </TouchableOpacity>
+              )}
+
+              {isSelectionActive && (
                 <TouchableOpacity
                   testID="btn-header-reorder"
                   accessibilityRole="button"
@@ -951,14 +1166,18 @@ export default function SelectTimerScreen({
                 </TouchableOpacity>
               )}
 
-              {!isReorderMode && (
+              {(isSelectionActive || isRoutineSelectionActive) && (
                 <TouchableOpacity
                   testID="btn-header-delete"
                   accessibilityRole="button"
                   accessibilityLabel={t("common.delete")}
                   style={styles.headerIconButton}
                   activeOpacity={0.6}
-                  onPress={handleDeleteSelected}
+                  onPress={
+                    isRoutineSelectionActive
+                      ? handleDeleteSelectedRoutines
+                      : handleDeleteSelected
+                  }
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
                   <Ionicons name="trash" size={22} color={Colors.textScale.primary} />
