@@ -97,7 +97,7 @@ describe("AnalyticsTabView", () => {
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and create-outline 20px edit icon", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and mode-edit 20px edit icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const today = new Date();
     const targetDate = new Date(
@@ -151,13 +151,15 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe(targetDateKey);
 
-    // Recent entry displays formatted date and uses standardized create-outline icon at 20px
+    // Recent entry displays formatted date and uses standardized mode-edit icon at 20px
     const entryId = savedLogs[0].id;
     const entryRow = getByTestId(`body-weight-entry-${entryId}`);
     expect(within(entryRow).getByText(targetDisplayDate)).toBeTruthy();
     const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
-    expect(editIcon.props.children).toBe("create-outline");
+    expect(editIcon.props.children).toBe("mode-edit");
     expect(editIcon.props.size).toBe(20);
+    expect(editIcon.props.color).toBe(Colors.textScale.secondary);
+    expect(queryByTestId("icon-create-outline")).toBeNull();
 
     // Chart selected-point badge displays formatted date
     fireEvent.press(getByTestId("analytics-body-weight-chart-point-0"));

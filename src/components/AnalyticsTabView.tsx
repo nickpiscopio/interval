@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
@@ -682,9 +682,9 @@ export function AnalyticsTabView({
                       style={styles.entryIconButton}
                       onPress={() => openEditBodyWeightForm(entry)}
                     >
-                      <Ionicons
+                      <MaterialIcons
                         testID={`icon-edit-body-weight-${entry.id}`}
-                        name="create-outline"
+                        name="mode-edit"
                         size={20}
                         color={Colors.textScale.secondary}
                       />
