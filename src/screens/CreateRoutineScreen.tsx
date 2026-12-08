@@ -538,50 +538,34 @@ export default function CreateRoutineScreen({
         </View>
 
         {slots.length === 0 && (
-          <TouchableOpacity
-            testID="empty-routine-slots"
-            accessibilityRole="button"
-            accessibilityLabel={t("routines.addWorkout")}
-            style={styles.emptySlotsCard}
-            activeOpacity={0.8}
-            onPress={handleOpenPicker}
-          >
-            <Ionicons
-              name="add-circle"
-              size={32}
-              color={Colors.primary}
-            />
-            <Text style={styles.emptySlotsText}>
-              {t("routines.emptySlotsHint")}
-            </Text>
-          </TouchableOpacity>
+          <Text testID="empty-routine-slots" style={styles.emptySlotsHint}>
+            {t("routines.emptySlotsHint")}
+          </Text>
         )}
       </View>
     ),
-    [name, slots.length, handleOpenPicker]
+    [name, slots.length]
   );
 
   const listFooter = useMemo(
     () => (
       <View style={styles.formFooterSection}>
-        {slots.length > 0 && (
-          <TouchableOpacity
-            testID="btn-add-routine-slot"
-            accessibilityRole="button"
-            accessibilityLabel={t("routines.addWorkout")}
-            style={styles.addWorkoutButton}
-            activeOpacity={0.8}
-            onPress={handleOpenPicker}
-          >
-            <Ionicons name="add" size={18} color={Colors.primary} />
-            <Text style={styles.addWorkoutButtonText}>
-              {t("routines.addWorkout")}
-            </Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          testID="btn-add-routine-slot"
+          accessibilityRole="button"
+          accessibilityLabel={t("routines.addWorkout")}
+          style={styles.addWorkoutButton}
+          activeOpacity={0.8}
+          onPress={handleOpenPicker}
+        >
+          <Ionicons name="add" size={18} color={Colors.primary} />
+          <Text style={styles.addWorkoutButtonText}>
+            {t("routines.addWorkout")}
+          </Text>
+        </TouchableOpacity>
       </View>
     ),
-    [slots.length, handleOpenPicker]
+    [handleOpenPicker]
   );
 
   return (
@@ -644,7 +628,10 @@ export default function CreateRoutineScreen({
         scrollTargetRef={listRef}
         extraScrollHeight={96}
       >
-        <View style={styles.flex}>
+        <View
+          testID="routine-editor-list-container"
+          style={styles.listContainer}
+        >
           <ReorderableList
             ref={listRef}
             testID="routine-slots-reorderable-list"
@@ -657,8 +644,10 @@ export default function CreateRoutineScreen({
             renderItem={renderSlotItem}
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="none"
             contentContainerStyle={{
-              paddingBottom: Spacing.xl,
+              paddingBottom: Spacing.md,
             }}
           />
           <ScrollShadow
@@ -840,6 +829,11 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  listContainer: {
+    flex: 1,
+    position: "relative",
+    overflow: "hidden",
+  },
   formHeaderSection: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
@@ -871,21 +865,12 @@ const styles = StyleSheet.create({
     color: Colors.textScale.muted,
     marginTop: 2,
   },
-  emptySlotsCard: {
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.lg,
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
-    ...SHADOWS.card,
-  },
-  emptySlotsText: {
+  emptySlotsHint: {
     fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.heading,
-    textAlign: "center",
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
     lineHeight: FontSize.lineHeight.sm,
+    marginBottom: Spacing.sm,
   },
   slotCard: {
     flexDirection: "row",
@@ -971,6 +956,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   headerDeleteButton: {
     width: TOUCH_TARGET.icon,
