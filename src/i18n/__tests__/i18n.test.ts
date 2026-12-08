@@ -256,4 +256,30 @@ describe("i18n Localization Test Suite", () => {
     expect(fr.common.overwrite).toBe("Remplacer");
     expect(fr.common.saveAsNew).toBe("Enregistrer comme Nouveau");
   });
+
+  it("preserves workweek_warrior badge ID while renaming display copy to 5-Day Streak across EN, ES, FR and fallback catalog", () => {
+    const catalogEntry = BADGE_CATALOG.find((b) => b.id === "workweek_warrior");
+    expect(catalogEntry).toBeDefined();
+    expect(catalogEntry?.name).toBe("5-Day Streak");
+    expect(catalogEntry?.tagline).toBe("Five days straight — unstoppable!");
+    expect(catalogEntry?.description).toBe("Achieved a 5-day workout streak.");
+
+    expect(en.badges.workweek_warrior).toEqual({
+      name: "5-Day Streak",
+      tagline: "Five days straight — unstoppable!",
+      description: "Achieved a 5-day workout streak.",
+    });
+
+    expect(es.badges.workweek_warrior.name).toBe("Racha de 5 Días");
+    expect(es.badges.workweek_warrior.tagline).toBeTruthy();
+    expect(es.badges.workweek_warrior.description).toBeTruthy();
+    expect(es.badges.workweek_warrior.tagline.toLowerCase()).not.toContain("lunes");
+    expect(es.badges.workweek_warrior.description.toLowerCase()).not.toContain("laboral");
+
+    expect(fr.badges.workweek_warrior.name).toBe("Série de 5 Jours");
+    expect(fr.badges.workweek_warrior.tagline).toBeTruthy();
+    expect(fr.badges.workweek_warrior.description).toBeTruthy();
+    expect(fr.badges.workweek_warrior.tagline.toLowerCase()).not.toContain("lundi");
+    expect(fr.badges.workweek_warrior.description.toLowerCase()).not.toContain("travail");
+  });
 });

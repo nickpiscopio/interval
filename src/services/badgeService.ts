@@ -19,6 +19,7 @@ export interface RoutineCompletionContext {
 
 export interface WorkoutCompletionOptions extends BadgeRecordOptions {
   routineContext?: RoutineCompletionContext;
+  startedAt?: number;
   completedAt?: number;
 }
 
@@ -241,10 +242,15 @@ interface StreakAndTimingUpdate {
 function computeStreakAndTimingUpdate(
   stats: UserStats,
   now: Date,
-  workoutSeconds: number
+  workoutSeconds: number,
+  startedAt?: number
 ): StreakAndTimingUpdate {
   const completionTimestamp = now.getTime();
-  const startTimestamp = completionTimestamp - Math.max(0, workoutSeconds) * 1000;
+  const derivedStartTimestamp = completionTimestamp - Math.max(0, workoutSeconds) * 1000;
+  const startTimestamp =
+    startedAt !== undefined && Number.isFinite(startedAt)
+      ? Math.min(startedAt, completionTimestamp)
+      : derivedStartTimestamp;
   const today = getFormattedDate(now);
   const yesterday = getYesterdayFormattedDate(now);
   const dayOfWeek = now.getDay(); // 0 = Sun, 6 = Sat
@@ -261,14 +267,26 @@ function computeStreakAndTimingUpdate(
     consecutiveQuickRepeatCount = (stats.consecutiveQuickRepeatCount || 1) + 1;
   }
 
-  // Same-day 1-hour spaced workout & multi-day Two-a-Day / Three-a-Day streak tracking
+  // Same-day 1-hour rest-gap spaced workout & multi-day Two-a-Day / Three-a-Day streak tracking
   const ONE_HOUR_MS = 60 * 60 * 1000;
   const todaySpacedWorkoutTimestamps =
     stats.todayDate === today ? [...(stats.todaySpacedWorkoutTimestamps || [])] : [];
+  const lastSpacedCompletionTimestamp =
+    todaySpacedWorkoutTimestamps.length > 0
+      ? todaySpacedWorkoutTimestamps[todaySpacedWorkoutTimestamps.length - 1]
+      : undefined;
+  const prevCompletedAt =
+    lastSpacedCompletionTimestamp !== undefined
+      ? Math.max(
+          lastSpacedCompletionTimestamp,
+          stats.todayDate === today && stats.lastWorkoutCompletionTimestamp !== undefined
+            ? stats.lastWorkoutCompletionTimestamp
+            : lastSpacedCompletionTimestamp
+        )
+      : undefined;
   if (
-    todaySpacedWorkoutTimestamps.length === 0 ||
-    completionTimestamp - todaySpacedWorkoutTimestamps[todaySpacedWorkoutTimestamps.length - 1] >=
-      ONE_HOUR_MS
+    prevCompletedAt === undefined ||
+    startTimestamp - prevCompletedAt >= ONE_HOUR_MS
   ) {
     todaySpacedWorkoutTimestamps.push(completionTimestamp);
   }
@@ -380,7 +398,12 @@ export async function recordWorkoutCompletion(
   const stats = await getUserStats();
   const timestamps = await getBadgeTimestamps();
   const now = options?.completedAt !== undefined ? new Date(options.completedAt) : new Date();
-  const streakUpdate = computeStreakAndTimingUpdate(stats, now, workoutSeconds);
+  const streakUpdate = computeStreakAndTimingUpdate(
+    stats,
+    now,
+    workoutSeconds,
+    options?.startedAt
+  );
   const routineUpdate =
     options?.routineContext?.routineId && options?.routineContext?.routineSlotId
       ? await computeRoutineProgressUpdate(stats, options.routineContext, now)
@@ -508,6 +531,7 @@ export async function recordWorkoutCompletion(
 
 export interface LiftingWorkoutCompletionInput {
   durationSeconds?: number;
+  startedAt?: number;
   completedAt?: number;
   routineId?: string;
   routineSlotId?: string;
@@ -522,7 +546,12 @@ export async function recordLiftingWorkoutCompletion(
   const timestamps = await getBadgeTimestamps();
   const workoutSeconds = Math.max(0, input.durationSeconds ?? 0);
   const now = input.completedAt !== undefined ? new Date(input.completedAt) : new Date();
-  const streakUpdate = computeStreakAndTimingUpdate(stats, now, workoutSeconds);
+  const streakUpdate = computeStreakAndTimingUpdate(
+    stats,
+    now,
+    workoutSeconds,
+    input.startedAt
+  );
   const routineUpdate =
     input.routineId && input.routineSlotId
       ? await computeRoutineProgressUpdate(

@@ -1082,4 +1082,41 @@ describe("CompletionScreen", () => {
       recordShareSpy.mockRestore();
     }
   });
+
+  it("forwards startedAt and completedAt timestamps from route params to recordWorkoutCompletion", async () => {
+    const recordSpy = jest.spyOn(badgeService, "recordWorkoutCompletion");
+    const startedAt = new Date(2026, 10, 10, 8, 0, 0).getTime();
+    const completedAt = new Date(2026, 10, 10, 8, 5, 0).getTime();
+
+    try {
+      render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{
+            params: {
+              timer: mockTimer,
+              performedSeconds: 80,
+              completedIntervals: 3,
+              qualifiesForCredit: true,
+              startedAt,
+              completedAt,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(recordSpy).toHaveBeenCalledWith(
+          mockTimer,
+          80,
+          expect.objectContaining({
+            startedAt,
+            completedAt,
+          })
+        );
+      });
+    } finally {
+      recordSpy.mockRestore();
+    }
+  });
 });

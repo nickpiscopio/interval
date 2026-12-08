@@ -1869,9 +1869,9 @@
       "description": "Completaste una racha de 3 días. Tus piernas serán pasta, ¡pero tu espíritu es de hierro!"
     },
     "workweek_warrior": {
-      "name": "Guerrero Semanal",
-      "tagline": "¡De lunes a viernes superado!",
-      "description": "Alcanzaste una racha de 5 días. ¡Conquistaste toda la semana laboral con sudor!"
+      "name": "Racha de 5 Días",
+      "tagline": "¡Cinco días seguidos — imparable!",
+      "description": "Alcanzaste una racha de 5 días de entrenamiento."
     },
     "sweat_monster": {
       "name": "Monstruo del Sudor",

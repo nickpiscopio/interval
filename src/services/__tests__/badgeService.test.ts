@@ -14,7 +14,7 @@ import {
 } from "../badgeService";
 import { saveRoutines } from "../routineService";
 import { subscribeBadgeUnlocks, setWorkoutSessionActive } from "../achievementAlertBus";
-import { BADGE_CATALOG } from "../../constants/badges";
+import { BADGE_CATALOG, getLocalizedBadge } from "../../constants/badges";
 import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 
@@ -355,21 +355,21 @@ describe("badgeService", () => {
       expect(r1.stats.todaySpacedWorkoutTimestamps?.length).toBe(1);
       expect(r1.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
 
-      // Quick repeat 30 mins later at 08:30:00 -> should NOT count toward 1-hour spaced workouts
+      // Quick repeat finishing 30 mins later at 08:30:00 (started 08:25, only 25m rest) -> should NOT count
       jest.setSystemTime(new Date("2026-11-02T08:30:00"));
       const rQuick = await recordWorkoutCompletion(mockTimer, 300);
       expect(rQuick.stats.todaySpacedWorkoutTimestamps?.length).toBe(1);
       expect(rQuick.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
 
-      // Second spaced workout at 09:00:00 (1 hour after 08:00:00) -> unlocks Two-a-Day
-      jest.setSystemTime(new Date("2026-11-02T09:00:00"));
+      // Second spaced workout finishing at 09:35:00 (5m workout started at 09:30, 1h rest after 08:30) -> unlocks Two-a-Day
+      jest.setSystemTime(new Date("2026-11-02T09:35:00"));
       const r2 = await recordWorkoutCompletion(mockTimer, 300);
       expect(r2.stats.todaySpacedWorkoutTimestamps?.length).toBe(2);
       expect(r2.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(true);
       expect(r2.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(false);
 
-      // Third spaced workout at 10:30:00 (1.5 hours after 09:00:00) -> unlocks Three-a-Day
-      jest.setSystemTime(new Date("2026-11-02T10:30:00"));
+      // Third spaced workout finishing at 11:05:00 (started at 11:00, 1h25m rest after 09:35) -> unlocks Three-a-Day
+      jest.setSystemTime(new Date("2026-11-02T11:05:00"));
       const r3 = await recordWorkoutCompletion(mockTimer, 300);
       expect(r3.stats.todaySpacedWorkoutTimestamps?.length).toBe(3);
       expect(r3.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(true);
@@ -709,25 +709,25 @@ describe("badgeService", () => {
       jest.setSystemTime(new Date(2026, 10, 10, 8, 0, 0));
       await recordWorkoutCompletion(mockTimer, 300);
 
-      // Day 1: 08:30 Lifting (only 30 min later -> NOT spaced 1 hour apart)
+      // Day 1: 08:30 Lifting (20m workout started 08:10 -> only 10 min rest after 08:00)
       jest.setSystemTime(new Date(2026, 10, 10, 8, 30, 0));
       const tooSoon = await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
       expect(tooSoon.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
       expect(tooSoon.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
 
-      // Day 1: 09:05 Lifting (65 min after 08:00 -> unlocks Two-a-Day!)
-      jest.setSystemTime(new Date(2026, 10, 10, 9, 5, 0));
+      // Day 1: 09:50 Lifting (20m workout started 09:30 -> exact 1h rest after 08:30 -> unlocks Two-a-Day!)
+      jest.setSystemTime(new Date(2026, 10, 10, 9, 50, 0));
       const secondSpaced = await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
       expect(secondSpaced.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(true);
       expect(secondSpaced.stats.todaySpacedWorkoutTimestamps).toHaveLength(2);
 
-      // Day 1: 10:10 HIIT (65 min after 09:05 -> unlocks Three-a-Day!)
-      jest.setSystemTime(new Date(2026, 10, 10, 10, 10, 0));
+      // Day 1: 11:00 HIIT (5m workout started 10:55 -> 65 min rest after 09:50 -> unlocks Three-a-Day!)
+      jest.setSystemTime(new Date(2026, 10, 10, 11, 0, 0));
       const thirdSpaced = await recordWorkoutCompletion(mockTimer, 300);
       expect(thirdSpaced.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(true);
       expect(thirdSpaced.stats.todaySpacedWorkoutTimestamps).toHaveLength(3);
 
-      // Day 2: 08:00 Lifting + 09:15 HIIT -> unlocks two_a_day_streak_2
+      // Day 2: 08:00 Lifting + 09:15 HIIT (5m workout started 09:10 -> 70 min rest after 08:00 -> unlocks two_a_day_streak_2)
       jest.setSystemTime(new Date(2026, 10, 11, 8, 0, 0));
       await recordLiftingWorkoutCompletion({ durationSeconds: 1200 });
 
@@ -1067,6 +1067,149 @@ describe("badgeService", () => {
       });
       expect(afterGap.stats.consecutiveRoutineWeeks).toBe(1);
       expect(afterGap.stats.longestRoutineWeeks).toBe(8);
+    });
+  });
+
+  describe("Two-a-Day & Three-a-Day rest-gap enforcement, 5-Day Streak rename, and Hype Machine", () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("does NOT unlock Two-a-Day for back-to-back workouts with < 1 hour rest even when the second workout lasts 60+ minutes", async () => {
+      // Workout 1: 08:00 - 08:30 (30 min HIIT)
+      const w1Start = new Date(2026, 10, 10, 8, 0, 0).getTime();
+      const w1End = new Date(2026, 10, 10, 8, 30, 0).getTime();
+      const r1 = await recordWorkoutCompletion(mockTimer, 1800, {
+        startedAt: w1Start,
+        completedAt: w1End,
+      });
+      expect(r1.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+      expect(r1.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
+
+      // Workout 2: 08:35 - 09:40 (65 min Weight Lifting; only 5 min rest after 08:30!)
+      // Completion-to-completion is 70 min >= 60 min, but rest gap is 5 min < 60 min.
+      const w2Start = new Date(2026, 10, 10, 8, 35, 0).getTime();
+      const w2End = new Date(2026, 10, 10, 9, 40, 0).getTime();
+      const r2 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 3900,
+        startedAt: w2Start,
+        completedAt: w2End,
+      });
+      expect(r2.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+      expect(r2.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
+
+      // Also verify 59m59s rest followed by 65m workout still does NOT unlock Two-a-Day
+      const w3Start = new Date(2026, 10, 10, 10, 39, 59).getTime();
+      const w3End = new Date(2026, 10, 10, 11, 45, 0).getTime();
+      const r3 = await recordWorkoutCompletion(mockTimer, 3901, {
+        startedAt: w3Start,
+        completedAt: w3End,
+      });
+      expect(r3.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+      expect(r3.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
+    });
+
+    it("unlocks Two-a-Day and Three-a-Day when rest gap between previous completion and next start is >= 1 hour on the same local calendar day", async () => {
+      // Workout 1: 08:00 - 08:20 (HIIT)
+      await recordWorkoutCompletion(mockTimer, 1200, {
+        startedAt: new Date(2026, 10, 10, 8, 0, 0).getTime(),
+        completedAt: new Date(2026, 10, 10, 8, 20, 0).getTime(),
+      });
+
+      // Workout 2: 09:20 - 10:00 (Lifting, exact 1h rest after 08:20) -> unlocks Two-a-Day
+      const r2 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 2400,
+        startedAt: new Date(2026, 10, 10, 9, 20, 0).getTime(),
+        completedAt: new Date(2026, 10, 10, 10, 0, 0).getTime(),
+      });
+      expect(r2.stats.todaySpacedWorkoutTimestamps).toHaveLength(2);
+      expect(r2.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(true);
+      expect(r2.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(false);
+
+      // Workout 3: 10:50 - 11:30 (only 50 min rest after 10:00) -> does NOT unlock Three-a-Day
+      const r3TooSoon = await recordWorkoutCompletion(mockTimer, 2400, {
+        startedAt: new Date(2026, 10, 10, 10, 50, 0).getTime(),
+        completedAt: new Date(2026, 10, 10, 11, 30, 0).getTime(),
+      });
+      expect(r3TooSoon.stats.todaySpacedWorkoutTimestamps).toHaveLength(2);
+      expect(r3TooSoon.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(false);
+
+      // Workout 4: 12:30 - 13:00 (exact 1h rest after 11:30) -> unlocks Three-a-Day
+      const r4 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 1800,
+        startedAt: new Date(2026, 10, 10, 12, 30, 0).getTime(),
+        completedAt: new Date(2026, 10, 10, 13, 0, 0).getTime(),
+      });
+      expect(r4.stats.todaySpacedWorkoutTimestamps).toHaveLength(3);
+      expect(r4.newlyUnlocked.some((b) => b.id === "three_a_day")).toBe(true);
+    });
+
+    it("does NOT credit Two-a-Day across a local midnight boundary even with >= 1 hour rest", async () => {
+      // Day 1: 23:00 - 23:30
+      const r1 = await recordWorkoutCompletion(mockTimer, 1800, {
+        startedAt: new Date(2026, 10, 10, 23, 0, 0).getTime(),
+        completedAt: new Date(2026, 10, 10, 23, 30, 0).getTime(),
+      });
+      expect(r1.stats.todayDate).toBe("2026-11-10");
+      expect(r1.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+
+      // Day 2: 00:45 - 01:05 (75 min rest, but new local calendar day 2026-11-11)
+      const r2 = await recordLiftingWorkoutCompletion({
+        durationSeconds: 1200,
+        startedAt: new Date(2026, 10, 11, 0, 45, 0).getTime(),
+        completedAt: new Date(2026, 10, 11, 1, 5, 0).getTime(),
+      });
+      expect(r2.stats.todayDate).toBe("2026-11-11");
+      expect(r2.stats.todaySpacedWorkoutTimestamps).toHaveLength(1);
+      expect(r2.newlyUnlocked.some((b) => b.id === "two_a_day")).toBe(false);
+    });
+
+    it("unlocks workweek_warrior (5-Day Streak) on any 5 consecutive days including ending on Sunday while preserving ID", async () => {
+      // Wed Nov 11 -> Sun Nov 15, 2026 (5 consecutive days ending on Sunday)
+      const dates = [
+        new Date(2026, 10, 11, 10, 0, 0),
+        new Date(2026, 10, 12, 10, 0, 0),
+        new Date(2026, 10, 13, 10, 0, 0),
+        new Date(2026, 10, 14, 10, 0, 0),
+        new Date(2026, 10, 15, 10, 0, 0), // Sunday
+      ];
+      let lastResult = await recordWorkoutCompletion(mockTimer, 300, {
+        completedAt: dates[0].getTime(),
+      });
+      for (let i = 1; i < dates.length; i++) {
+        lastResult = await recordWorkoutCompletion(mockTimer, 300, {
+          completedAt: dates[i].getTime(),
+        });
+      }
+      expect(lastResult.stats.currentStreak).toBe(5);
+      const badge = lastResult.newlyUnlocked.find((b) => b.id === "workweek_warrior");
+      expect(badge).toBeDefined();
+      const localized = getLocalizedBadge(badge!);
+      expect(localized.id).toBe("workweek_warrior");
+      expect(localized.name).toBe("5-Day Streak");
+      expect(localized.tagline).toBe("Five days straight — unstoppable!");
+      expect(localized.description).toBe("Achieved a 5-day workout streak.");
+    });
+
+    it("unlocks Hype Machine at 5 total shares across mixed share surfaces", async () => {
+      // Simulate shares from Timer, Lifting, Routine, Badge, and App Invite surfaces
+      const activityTypes = [
+        "com.apple.UIKit.activity.Message", // 1: Timer share
+        null, // 2: Lifting workout share (Android / generic)
+        "com.apple.UIKit.activity.CopyToPasteboard", // 3: Routine share
+        undefined, // 4: Badge share
+        "com.apple.UIKit.activity.Mail", // 5: App invite share
+      ];
+
+      for (let i = 0; i < 4; i++) {
+        const res = await recordShare(activityTypes[i]);
+        expect(res.stats.totalShares).toBe(i + 1);
+        expect(res.newlyUnlocked.some((b) => b.id === "hype_machine")).toBe(false);
+      }
+
+      const fifth = await recordShare(activityTypes[4]);
+      expect(fifth.stats.totalShares).toBe(5);
+      expect(fifth.newlyUnlocked.some((b) => b.id === "hype_machine")).toBe(true);
     });
   });
 });

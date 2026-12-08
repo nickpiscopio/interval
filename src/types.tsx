@@ -17,6 +17,8 @@ export type CompletionRouteParams =
       performedSeconds?: number;
       completedIntervals?: number;
       qualifiesForCredit?: boolean;
+      startedAt?: number;
+      completedAt?: number;
       routineId?: string;
       routineSlotId?: string;
     }

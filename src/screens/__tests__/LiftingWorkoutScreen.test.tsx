@@ -18,6 +18,7 @@ import {
   saveLiftingWorkouts,
 } from "../../services/liftingService";
 import { setWorkoutLayoutPreference } from "../../services/preferencesService";
+import * as badgeService from "../../services/badgeService";
 import { getUserStats } from "../../services/badgeService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
@@ -975,5 +976,42 @@ describe("LiftingWorkoutScreen", () => {
     ).toEqual([{ rotate: "0deg" }]);
     expect(queryByTestId("session-exercise-body-0")).toBeNull();
     expect(getByTestId("session-exercise-body-1")).toBeTruthy();
+  });
+
+  it("passes accurate startedAt and completedAt timestamps to recordLiftingWorkoutCompletion on finish", async () => {
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+    const recordSpy = jest.spyOn(badgeService, "recordLiftingWorkoutCompletion");
+
+    const startMs = new Date(2026, 10, 10, 9, 0, 0).getTime();
+    const endMs = new Date(2026, 10, 10, 10, 5, 0).getTime();
+    const dateNowSpy = jest
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(startMs)
+      .mockReturnValue(endMs);
+
+    try {
+      const { getByTestId } = renderScreen(workout, {
+        routineId: "routine_ppl",
+        routineSlotId: "slot_1",
+      });
+
+      fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+      await waitFor(() => {
+        expect(recordSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            startedAt: startMs,
+            completedAt: endMs,
+            durationSeconds: 65 * 60,
+            routineId: "routine_ppl",
+            routineSlotId: "slot_1",
+          })
+        );
+      });
+    } finally {
+      dateNowSpy.mockRestore();
+      recordSpy.mockRestore();
+    }
   });
 });

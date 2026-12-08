@@ -84,6 +84,8 @@ export default function CompletionScreen({
   const liftingWorkout = isLiftingMode ? params.liftingWorkout : undefined;
   const performedSeconds = isLiftingMode ? undefined : params.performedSeconds;
   const completedIntervals = isLiftingMode ? undefined : params.completedIntervals;
+  const startedAt = isLiftingMode ? undefined : params.startedAt;
+  const completedAt = isLiftingMode ? undefined : params.completedAt;
   const qualifiesForCredit = isLiftingMode
     ? true
     : (params.qualifiesForCredit ?? true);
@@ -223,10 +225,19 @@ export default function CompletionScreen({
           updatedRoutine = await recordRoutineSlotCompletion(routineId, routineSlotId);
         }
 
-        const completionOptions =
-          routineId && routineSlotId
-            ? { routineContext: { routineId, routineSlotId, routine: updatedRoutine } }
-            : undefined;
+        const hasCompletionOptions =
+          Boolean(routineId && routineSlotId) ||
+          startedAt !== undefined ||
+          completedAt !== undefined;
+        const completionOptions = hasCompletionOptions
+          ? {
+              ...(routineId && routineSlotId
+                ? { routineContext: { routineId, routineSlotId, routine: updatedRoutine } }
+                : {}),
+              ...(startedAt !== undefined ? { startedAt } : {}),
+              ...(completedAt !== undefined ? { completedAt } : {}),
+            }
+          : undefined;
         const { newlyUnlocked, stats } = await runWithSuppressedInstantAlerts(() =>
           completionOptions
             ? recordWorkoutCompletion(activeTimer, displaySeconds, completionOptions)

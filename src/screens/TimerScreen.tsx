@@ -66,6 +66,7 @@ export default function TimerScreen({
   const durationLeftRef = useRef(0);
   const isPausedRef = useRef(false);
   const creditedMsRef = useRef<number[]>([]);
+  const startedAtRef = useRef<number>(Date.now());
   const stopVoiceControlRef = useRef<() => void>(() => {});
   const activeAlertRef = useRef<"none" | "paused" | "blocking">("none");
   const isVoiceEnabledRef = useRef(false);
@@ -208,6 +209,7 @@ export default function TimerScreen({
     }
     flatIntervalsRef.current = list;
     creditedMsRef.current = list.map(() => 0);
+    startedAtRef.current = Date.now();
     setFlatIntervals(list);
 
     isPausedRef.current = false;
@@ -292,11 +294,14 @@ export default function TimerScreen({
             totalCreditedMs / (totalTimeSeconds * 1000) >=
               COMPLETION_INTEGRITY_THRESHOLD;
 
+          const completedAt = Date.now();
           navigation.replace("Completion", {
             timer,
             performedSeconds,
             completedIntervals,
             qualifiesForCredit,
+            startedAt: startedAtRef.current,
+            completedAt,
             ...(routineId ? { routineId } : {}),
             ...(routineSlotId ? { routineSlotId } : {}),
           });

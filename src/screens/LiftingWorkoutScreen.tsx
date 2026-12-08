@@ -709,6 +709,7 @@ export default function LiftingWorkoutScreen({
       if (loggedSetCount > 0) {
         const completionResult = await recordLiftingWorkoutCompletion({
           durationSeconds,
+          startedAt,
           completedAt,
           routineId,
           routineSlotId,

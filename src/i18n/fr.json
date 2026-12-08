@@ -1869,9 +1869,9 @@
       "description": "3 jours d'entraînement d'affilée. Vos jambes sont en compote, mais votre mental est d'acier !"
     },
     "workweek_warrior": {
-      "name": "Guerrier de la Semaine",
-      "tagline": "Du lundi au vendredi validé !",
-      "description": "5 jours d'entraînement consécutifs. Toute la semaine de travail conquise par l'effort !"
+      "name": "Série de 5 Jours",
+      "tagline": "Cinq jours de suite — inarrêtable !",
+      "description": "Vous avez atteint une série de 5 jours d'entraînement."
     },
     "sweat_monster": {
       "name": "Monstre de la Transpiration",

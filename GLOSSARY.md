@@ -93,8 +93,8 @@ The display preservation mechanism that keeps the device screen illuminated and 
 _Avoid_: Always-On Display, Screen Sleeplessness, Screen Saver Disable
 
 **Multi-Session Daily Streaks (Two-a-Day & Three-a-Day)**:
-Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) on the same calendar day across both HIIT Timers and Weight Lifting Workouts with each counted session spaced at least 1 hour apart, tracked independently across 2-day and 3-day consecutive streaks.
-_Avoid_: Combined 2+ Multi-Day Streak, Unspaced Back-to-Back Daily Count
+Distinct daily and multi-day achievement progressions for completing 2 workouts (Two-a-Day) or 3 workouts (Three-a-Day) within the same local calendar day (`YYYY-MM-DD`) across both HIIT Timers and Weight Lifting Workouts, requiring at least 1 hour of rest between the previous workout's completion and the next workout's start (`nextStartedAt - prevCompletedAt >= 1 hour`), tracked independently across 2-day and 3-day consecutive streaks.
+_Avoid_: Combined 2+ Multi-Day Streak, Unspaced Back-to-Back Daily Count, Completion-to-Completion Spacing
 
 **Interval Timeline**:
 The docked scrollable list of all flattened Intervals across every Round shown during an active Timer run, allowing the user to see past, current, and upcoming Intervals and tap any row to jump to or restart it.
