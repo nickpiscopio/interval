@@ -5,8 +5,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +27,7 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
@@ -627,10 +626,10 @@ export default function CreateTimerScreen({
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <KeyboardViewport
+      testID="create-timer-keyboard-viewport"
       style={styles.container}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+      scrollTargetRef={listRef}
     >
       {/* Header Container */}
       <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
@@ -853,7 +852,7 @@ export default function CreateTimerScreen({
         onDuplicate={duplicateSelectedInterval}
         onSelectExercise={handlePickExercise}
       />
-    </KeyboardAvoidingView>
+    </KeyboardViewport>
   );
 }
 

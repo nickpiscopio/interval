@@ -1,5 +1,5 @@
 import React from "react";
-import { FlatList, StyleSheet } from "react-native";
+import { FlatList, Keyboard, Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -1391,5 +1391,72 @@ describe("CreateTimerScreen", () => {
     expect(stored[1].id).not.toBe("timer_rename_clone");
     expect(stored[1].name).toBe("Evening HIIT");
     expect(stored[1].intervals[0].id).not.toBe("orig_i1");
+  });
+
+  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = renderCreateTimerScreen();
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("create-timer-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 300 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("create-timer-keyboard-viewport").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = renderCreateTimerScreen();
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("create-timer-keyboard-viewport").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
   });
 });

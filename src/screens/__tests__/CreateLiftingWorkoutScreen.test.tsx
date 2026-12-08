@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Keyboard, Platform, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
@@ -687,6 +687,74 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(getByTestId("lifting-editor-header-shadow")).toBeTruthy();
       expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
+    });
+
+    it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+      const originalOS = Platform.OS;
+      const listeners: Record<string, ((e: any) => void)[]> = {};
+      const addListenerSpy = jest
+        .spyOn(Keyboard, "addListener")
+        .mockImplementation((eventName: string, cb: (e: any) => void) => {
+          listeners[eventName] = listeners[eventName] ?? [];
+          listeners[eventName].push(cb);
+          return {
+            remove: jest.fn(() => {
+              listeners[eventName] = (listeners[eventName] ?? []).filter(
+                (fn) => fn !== cb
+              );
+            }),
+          } as unknown as ReturnType<typeof Keyboard.addListener>;
+        });
+
+      try {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+        const iosView = renderScreen();
+        act(() => {
+          (listeners.keyboardWillShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 310, screenY: 534 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 310 });
+        act(() => {
+          (listeners.keyboardWillHide ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 0, screenY: 844 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        iosView.unmount();
+
+        Object.defineProperty(Platform, "OS", {
+          configurable: true,
+          value: "android",
+        });
+        const androidView = renderScreen();
+        act(() => {
+          (listeners.keyboardDidShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 290, screenY: 554 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props
+              .style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        androidView.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", {
+          configurable: true,
+          value: originalOS,
+        });
+        addListenerSpy.mockRestore();
+      }
     });
   });
 });

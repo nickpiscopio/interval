@@ -1,8 +1,6 @@
 import React from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,6 +14,7 @@ import FontSize, { FONT_FAMILY } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import { t } from "../i18n";
 import { WeightUnit } from "../utils/weightUnits";
+import { KeyboardViewport } from "./KeyboardViewport";
 import { PrimaryButton } from "./PrimaryButton";
 
 export interface BodyWeightModalProps {
@@ -66,8 +65,8 @@ export function BodyWeightModal({
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      <KeyboardViewport
+        mode="modal"
         style={styles.overlay}
         testID="body-weight-modal"
       >
@@ -172,7 +171,7 @@ export function BodyWeightModal({
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
     </Modal>
   );
 }

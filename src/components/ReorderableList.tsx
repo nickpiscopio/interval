@@ -53,6 +53,7 @@ export interface ReorderableListRef {
   scrollToEnd: (options?: { animated?: boolean }) => void;
   scrollToIndex: (params: { index: number; animated?: boolean; viewOffset?: number }) => void;
   scrollToOffset: (params: { offset: number; animated?: boolean }) => void;
+  getScrollOffset: () => number;
 }
 
 export interface ReorderableListProps<T> {
@@ -522,6 +523,7 @@ function ReorderableListInner<T>(
       scrollToOffset: ({ offset, animated = true }) => {
         scrollViewRef.current?.scrollTo({ y: Math.max(0, offset), animated });
       },
+      getScrollOffset: () => scrollOffsetRef.current,
       scrollToIndex: ({ index, animated = true, viewOffset = 0 }) => {
         const layout = itemLayoutsRef.current[index];
         if (layout) {

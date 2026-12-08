@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -74,6 +72,8 @@ import {
 } from "../utils/liftingSetHelpers";
 import BadgeMedal from "../components/BadgeMedal";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import { KeyboardViewport } from "../components/KeyboardViewport";
+import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import {
@@ -272,6 +272,15 @@ export default function LiftingWorkoutScreen({
 
   const [isSessionActive, setIsSessionActive] = useState(true);
   useWorkoutSessionGuard(isSessionActive);
+
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollOffsetRef = useRef(0);
+  const scrollTargetRef = useRef<KeyboardScrollTarget>({
+    scrollToOffset: ({ offset, animated = true }) => {
+      scrollViewRef.current?.scrollTo({ y: Math.max(0, offset), animated });
+    },
+    getScrollOffset: () => scrollOffsetRef.current,
+  });
 
   const startedAtRef = useRef<number>(Date.now());
   const [exercises, setExercises] = useState<ActiveExercise[]>(() =>
@@ -925,16 +934,23 @@ export default function LiftingWorkoutScreen({
         }
       />
 
-      <KeyboardAvoidingView
+      <KeyboardViewport
+        testID="active-lifting-keyboard-viewport"
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        scrollTargetRef={scrollTargetRef}
+        extraScrollHeight={96}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={styles.flex}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: Math.max(insets.bottom, Spacing.md) + 100 },
           ]}
+          onScroll={(event) => {
+            scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
@@ -1199,7 +1215,7 @@ export default function LiftingWorkoutScreen({
             onPress={handleFinishPress}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
 
       <DeloadPromptModal
         visible={showManualDeloadModal}
