@@ -151,8 +151,12 @@ export default function CompletionScreen({
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   }
 
-  // Play completion triple beep on mount
+  // Play completion triple beep on mount for HIIT Timer completions only
   useEffect(() => {
+    if (isLiftingMode) {
+      return;
+    }
+
     let player: ReturnType<typeof createAudioPlayer> | null = null;
     const source = resolveSoundSource("beep_3");
     if (source) {
@@ -177,7 +181,7 @@ export default function CompletionScreen({
         }
       }
     };
-  }, []);
+  }, [isLiftingMode]);
 
   // Record workout completion and check for new badges (HIIT mode) or hydrate stats (Lifting mode)
   useEffect(() => {
