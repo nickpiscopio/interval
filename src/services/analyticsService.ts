@@ -195,6 +195,15 @@ export interface AnalyticsEventMap {
   routine_deleted: {
     slot_count: number;
   };
+  routine_duplicated: {
+    slot_count: number;
+  };
+  timer_duplicated: {
+    interval_count: number;
+  };
+  lifting_workout_duplicated: {
+    exercise_count: number;
+  };
   lifting_session_started: {
     is_ai_generated: boolean;
     exercise_count: number;

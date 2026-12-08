@@ -6,6 +6,7 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Timer } from "../model/Timer";
+import { Routine, generateRoutineId, generateSlotId } from "../model/Routine";
 
 let timerIdCounter = 0;
 
@@ -119,4 +120,28 @@ export function cloneLiftingWorkoutAsNew(
     exercises: source.exercises.map(cloneLiftingExerciseAsNew),
   };
   return cloned;
+}
+
+/**
+ * Clones a Routine with a fresh routine ID and fresh `slotId`s while keeping references
+ * to the exact same underlying Timer and Weight Lifting Workout IDs, clearing
+ * `lastPerformedAt`, and resetting `headIndex` to `0`.
+ */
+export function cloneRoutineAsNew(
+  source: Routine,
+  options: CloneEntityOptions
+): Routine {
+  const now = options.now ?? Date.now();
+  return {
+    id: generateRoutineId(),
+    name: options.name,
+    createdAt: now,
+    lastPerformedAt: undefined,
+    headIndex: 0,
+    slots: source.slots.map((slot) => ({
+      slotId: generateSlotId(),
+      workoutType: slot.workoutType,
+      workoutId: slot.workoutId,
+    })),
+  };
 }
