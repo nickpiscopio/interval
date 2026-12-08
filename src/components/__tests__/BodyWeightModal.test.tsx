@@ -1,6 +1,6 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent } from "@testing-library/react-native";
+import { Keyboard, Platform, StyleSheet } from "react-native";
+import { act, render, fireEvent } from "@testing-library/react-native";
 import { BodyWeightModal } from "../BodyWeightModal";
 
 describe("BodyWeightModal", () => {
@@ -88,5 +88,81 @@ describe("BodyWeightModal", () => {
     expect(getByTestId("body-weight-form-error").props.children).toBe(
       "Enter a valid date in MM-DD-YYYY format."
     );
+  });
+
+  it("applies modal keyboard viewport padding on both iOS and Android and restores on hide", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      // iOS
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = render(<BodyWeightModal {...baseProps} />);
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 290, screenY: 554 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+      ).toMatchObject({ paddingBottom: 290 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+          .paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      // Android modal still adjusts so centered card stays above keyboard
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = render(<BodyWeightModal {...baseProps} />);
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 270, screenY: 574 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        )
+      ).toMatchObject({ paddingBottom: 270 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
   });
 });

@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -37,9 +35,11 @@ import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
 import ReorderableList, {
+  ReorderableListRef,
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -77,6 +77,7 @@ export default function CreateRoutineScreen({
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const listScrollShadow = useScrollShadow();
   const pickerScrollShadow = useScrollShadow();
+  const listRef = useRef<ReorderableListRef>(null);
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -454,12 +455,15 @@ export default function CreateRoutineScreen({
         }
       />
 
-      <KeyboardAvoidingView
+      <KeyboardViewport
+        testID="create-routine-keyboard-viewport"
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        scrollTargetRef={listRef}
+        extraScrollHeight={96}
       >
         <View style={styles.flex}>
           <ReorderableList
+            ref={listRef}
             testID="routine-slots-reorderable-list"
             data={slots}
             keyExtractor={(item) => item.slotId}
@@ -500,7 +504,7 @@ export default function CreateRoutineScreen({
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
 
       <BottomSheetFrame
         visible={isPickerVisible}

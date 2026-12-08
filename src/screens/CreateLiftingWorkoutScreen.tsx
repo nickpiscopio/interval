@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -46,10 +44,12 @@ import {
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
 import ReorderableList, {
+  ReorderableListRef,
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -292,6 +292,7 @@ export default function CreateLiftingWorkoutScreen({
   );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const listScrollShadow = useScrollShadow();
+  const listRef = useRef<ReorderableListRef>(null);
 
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
@@ -668,12 +669,15 @@ export default function CreateLiftingWorkoutScreen({
         onBack={() => navigation.goBack()}
       />
 
-      <KeyboardAvoidingView
+      <KeyboardViewport
+        testID="create-lifting-keyboard-viewport"
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        scrollTargetRef={listRef}
+        extraScrollHeight={96}
       >
         <View style={styles.listContainer}>
           <ReorderableList
+            ref={listRef}
             testID="lifting-exercises-reorderable-list"
             data={exercises}
             keyExtractor={keyExtractor}
@@ -714,7 +718,7 @@ export default function CreateLiftingWorkoutScreen({
             onPress={handleSave}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardViewport>
 
       {/* Exercise Library Picker Sheet */}
       <BottomSheetFrame
