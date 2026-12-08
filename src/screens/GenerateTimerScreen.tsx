@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import {
@@ -16,7 +17,9 @@ import {
 import { logEvent } from "../services/analyticsService";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { ScrollShadow } from "../components/ScrollShadow";
 import { SelectableChip } from "../components/SelectableChip";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Spacing from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
@@ -27,6 +30,8 @@ const MIN_LOADING_DURATION_MS = 2000;
 export default function GenerateTimerScreen({
   navigation,
 }: RootStackScreenProps<"GenerateTimer">) {
+  const insets = useSafeAreaInsets();
+  const scrollShadow = useScrollShadow();
   const isMountedRef = useRef(true);
   const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Survey Selections
@@ -100,7 +105,13 @@ export default function GenerateTimerScreen({
         onBack={() => navigation.goBack()}
       />
 
-      <ScrollView testID="generate-timer-scroll" style={styles.container} contentContainerStyle={styles.content}>
+      <View style={styles.scrollWrapper}>
+        <ScrollView
+          testID="generate-timer-scroll"
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          {...scrollShadow.scrollProps}
+        >
       <Text style={styles.description}>
         {t("generateTimer.description")}
       </Text>
@@ -179,17 +190,35 @@ export default function GenerateTimerScreen({
           onPress={() => setExperience("advanced")}
         />
       </View>
+        </ScrollView>
+        <ScrollShadow
+          edge="top"
+          visible={scrollShadow.showTopShadow}
+          testID="generate-timer-header-shadow"
+        />
+        <ScrollShadow
+          edge="bottom"
+          visible={scrollShadow.showBottomShadow}
+          testID="generate-timer-footer-shadow"
+        />
+      </View>
 
-      {/* Generate Action Button */}
-      <PrimaryButton
-        testID="generate-timer-button"
-        variant="ai"
-        title={t("generateTimer.generateButton")}
-        icon={<Ionicons name="sparkles" size={18} color={Colors.white} />}
-        onPress={handleGenerate}
-        style={styles.generateButtonContainer}
-      />
-    </ScrollView>
+      {/* Bottom-Anchored Generate Action Footer */}
+      <View
+        testID="generate-timer-footer"
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <PrimaryButton
+          testID="generate-timer-button"
+          variant="ai"
+          title={t("generateTimer.generateButton")}
+          icon={<Ionicons name="sparkles" size={18} color={Colors.white} />}
+          onPress={handleGenerate}
+        />
+      </View>
     </View>
   );
 }
@@ -198,6 +227,10 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
+  },
+  scrollWrapper: {
+    flex: 1,
+    position: "relative",
   },
   container: {
     flex: 1,
@@ -228,8 +261,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginBottom: Spacing.lg,
   },
-  generateButtonContainer: {
-    marginTop: Spacing.md,
+  footer: {
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.sm,
+    backgroundColor: Colors.surface.screen,
   },
   loadingContainer: {
     flex: 1,

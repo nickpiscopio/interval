@@ -385,4 +385,49 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(titleStyle.fontSize).toBe(FontSize.lg);
     expect(titleStyle.fontFamily).toBe(FontSize.fontFamily.bold);
   });
+
+  it("displays a dynamic 12px top scroll shadow under the header when the slot list scrolls", async () => {
+    const routine: Routine = {
+      id: "r_scroll",
+      name: "Scrollable Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "slot_2", workoutType: "lifting", workoutId: "l_upper" },
+        { slotId: "slot_3", workoutType: "lifting", workoutId: "l_lower" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId, queryByTestId } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_scroll" } } as any}
+      />
+    );
+
+    const list = await waitFor(() => getByTestId("routine-detail-list"));
+    expect(queryByTestId("routine-detail-header-shadow")).toBeNull();
+
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const topShadow = getByTestId("routine-detail-header-shadow");
+    expect(StyleSheet.flatten(topShadow.props.style).height).toBe(12);
+
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("routine-detail-header-shadow")).toBeNull();
+  });
 });
