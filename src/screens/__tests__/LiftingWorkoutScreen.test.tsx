@@ -23,6 +23,11 @@ import * as badgeService from "../../services/badgeService";
 import { getUserStats } from "../../services/badgeService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
+import Spacing from "../../constants/Spacing";
+import {
+  SET_ROW_COL_ACTION_WIDTH,
+  SET_ROW_COL_MODE_WIDTH,
+} from "../../components/SetResistanceRow";
 
 function makeSampleWorkout(): LiftingWorkout {
   return {
@@ -323,12 +328,13 @@ describe("LiftingWorkoutScreen", () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
-    const { getByTestId, toJSON, mockNavigation } = renderScreen(workout);
+    const { getByTestId, getByText, toJSON, mockNavigation } =
+      renderScreen(workout);
 
     // Expand exercise inline
     fireEvent.press(getByTestId("session-exercise-row-0"));
 
-    // Verify flipped set header order: Set | Reps | Weight (lbs)
+    // Verify set header order aligns with Set | Reps | Weight / Band | Mode Toggle | Remove
     const serialized = JSON.stringify(toJSON());
     const idxSetHeader = serialized.indexOf('"Set"');
     const idxRepsHeader = serialized.indexOf('"Reps"');
@@ -336,6 +342,25 @@ describe("LiftingWorkoutScreen", () => {
     expect(idxSetHeader).toBeGreaterThan(-1);
     expect(idxRepsHeader).toBeGreaterThan(idxSetHeader);
     expect(idxWeightHeader).toBeGreaterThan(idxRepsHeader);
+
+    let headerRow = getByText("Set").parent;
+    while (headerRow && headerRow.type !== "View") {
+      headerRow = headerRow.parent;
+    }
+    expect(headerRow).toBeTruthy();
+    const headerColumns = headerRow!.children.filter(
+      (child) => typeof child !== "string"
+    );
+    expect(headerColumns).toHaveLength(5);
+    expect(headerColumns[0].props.children).toBe("Set");
+    expect(headerColumns[1].props.children).toBe("Reps");
+    expect(headerColumns[2].props.children).toBe("Weight (lbs)");
+    expect(StyleSheet.flatten(headerColumns[3].props.style).width).toBe(
+      SET_ROW_COL_MODE_WIDTH
+    );
+    expect(StyleSheet.flatten(headerColumns[4].props.style).width).toBe(
+      SET_ROW_COL_ACTION_WIDTH
+    );
 
     // Edit set 1 weight & reps
     fireEvent.changeText(getByTestId("session-weight-input-0-0"), "140");
@@ -518,8 +543,12 @@ describe("LiftingWorkoutScreen", () => {
       expect(getByTestId("session-weight-input-0-1").props.value).toBe("130");
     });
 
-    // Baseline indicator shown alongside current target
-    expect(getByTestId("session-baseline-hint-0-0")).toBeTruthy();
+    // Baseline indicator shown alongside current target and aligned under Weight column
+    const baselineHint = getByTestId("session-baseline-hint-0-0");
+    expect(baselineHint).toBeTruthy();
+    expect(StyleSheet.flatten(baselineHint.props.style).marginRight).toBe(
+      SET_ROW_COL_MODE_WIDTH + Spacing.xs + SET_ROW_COL_ACTION_WIDTH + Spacing.xs
+    );
     expect(getByText(/Baseline: 135 lbs/)).toBeTruthy();
 
     expect(logEventSpy).toHaveBeenCalledWith(
