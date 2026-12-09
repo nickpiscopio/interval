@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BackHandler,
   Pressable,
   StyleSheet,
   Text,
@@ -229,7 +230,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
           >
             <Ionicons
               name="trash-outline"
-              size={20}
+              size={22}
               color={Colors.destructive}
             />
           </TouchableOpacity>
@@ -300,7 +301,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
       </TouchableOpacity>
 
       {/* Exercise Notes */}
-      <View style={styles.notesBlock}>
+      <View>
         <Text style={styles.inputLabel}>
           {t("lifting.notesLabel")}
         </Text>
@@ -363,7 +364,10 @@ export default function CreateLiftingWorkoutScreen({
       initialColor
     )
   );
-  const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [addSheetMode, setAddSheetMode] = useState<"chooser" | "library">(
+    "chooser"
+  );
   const listScrollShadow = useScrollShadow();
   const listRef = useRef<ReorderableListRef>(null);
 
@@ -383,6 +387,29 @@ export default function CreateLiftingWorkoutScreen({
       );
     }
   }, [editWorkout, weightUnit]);
+
+  useEffect(() => {
+    if (!addSheetVisible) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (addSheetMode === "library") {
+        setAddSheetMode("chooser");
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [addSheetVisible, addSheetMode]);
+
+  function openAddSheet() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAddSheetMode("chooser");
+    setAddSheetVisible(true);
+  }
+
+  function closeAddSheet() {
+    setAddSheetVisible(false);
+    setAddSheetMode("chooser");
+  }
 
   const hasUnsavedChanges =
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
@@ -417,7 +444,7 @@ export default function CreateLiftingWorkoutScreen({
         ],
       },
     ]);
-    setShowExercisePicker(false);
+    closeAddSheet();
   }
 
   const handleRemoveExercise = useCallback((exIndex: number) => {
@@ -738,63 +765,26 @@ export default function CreateLiftingWorkoutScreen({
     </>
   );
 
-  const listFooter = (
-    <>
-      {exercises.length === 0 && (
-            <View style={styles.emptyCard}>
-              <Ionicons
-                name="barbell-outline"
-                size={36}
-                color={Colors.textScale.muted}
-              />
-              <Text style={styles.emptyHint}>
-                {t("lifting.emptyExercisesHint")}
-              </Text>
-            </View>
-      )}
-          {/* Add Exercise Action Buttons */}
-          <View style={styles.addActionsContainer}>
-            <TouchableOpacity
-              testID="btn-add-from-library"
-              accessibilityRole="button"
-              accessibilityLabel={t("lifting.addFromLibrary")}
-              style={styles.secondaryActionBtn}
-              activeOpacity={0.8}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowExercisePicker(true);
-              }}
-            >
-              <Ionicons
-                name="book-outline"
-                size={20}
-                color={Colors.primary}
-              />
-              <Text style={styles.secondaryActionText}>
-                {t("lifting.addFromLibrary")}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              testID="btn-add-custom-exercise"
-              accessibilityRole="button"
-              accessibilityLabel={t("lifting.addCustomExercise")}
-              style={styles.secondaryActionBtn}
-              activeOpacity={0.8}
-              onPress={handleAddCustomExercise}
-            >
-              <Ionicons
-                name="add-outline"
-                size={20}
-                color={Colors.primary}
-              />
-              <Text style={styles.secondaryActionText}>
-                {t("lifting.addCustomExercise")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-    </>
-  );
+  const listFooter =
+    exercises.length === 0 ? (
+      <TouchableOpacity
+        testID="empty-exercises-card"
+        accessibilityRole="button"
+        accessibilityLabel={t("lifting.addExercise")}
+        style={styles.emptyCard}
+        activeOpacity={0.75}
+        onPress={openAddSheet}
+      >
+        <Ionicons
+          name="barbell-outline"
+          size={36}
+          color={Colors.textScale.muted}
+        />
+        <Text style={styles.emptyHint}>
+          {t("lifting.emptyExercisesHint")}
+        </Text>
+      </TouchableOpacity>
+    ) : null;
 
   return (
     <View style={styles.screen}>
@@ -815,6 +805,17 @@ export default function CreateLiftingWorkoutScreen({
             navigation.goBack();
           }
         }}
+        rightAction={
+          <TouchableOpacity
+            testID="header-add-exercise-btn"
+            accessibilityRole="button"
+            accessibilityLabel={t("lifting.addExercise")}
+            onPress={openAddSheet}
+            style={styles.headerAddButton}
+          >
+            <Ionicons name="add" size={28} color={Colors.textScale.primary} />
+          </TouchableOpacity>
+        }
       />
 
       {isImportMode && (
@@ -882,19 +883,99 @@ export default function CreateLiftingWorkoutScreen({
         />
       </View>
 
-      {/* Exercise Library Picker Sheet */}
+      {/* Single-Overlay Add Exercise Bottom Sheet (Chooser <-> Library Picker) */}
       <BottomSheetFrame
-        visible={showExercisePicker}
-        onClose={() => setShowExercisePicker(false)}
-        noPadding
-        snapPoints={["90%"]}
+        visible={addSheetVisible}
+        onClose={closeAddSheet}
+        noPadding={addSheetMode === "library"}
+        snapPoints={addSheetMode === "library" ? ["90%"] : undefined}
       >
-        {showExercisePicker && (
-          <ExercisePickerView
-            onBack={() => setShowExercisePicker(false)}
-            onSelect={handleSelectLibraryExercise}
-          />
-        )}
+        {addSheetVisible &&
+          (addSheetMode === "library" ? (
+            <ExercisePickerView
+              onBack={() => setAddSheetMode("chooser")}
+              onSelect={handleSelectLibraryExercise}
+            />
+          ) : (
+            <View testID="add-exercise-chooser-sheet">
+              <View style={styles.sheetHeader}>
+                <Text accessibilityRole="header" style={styles.sheetTitle}>
+                  {t("lifting.addExercise")}
+                </Text>
+                <TouchableOpacity
+                  testID="btn-close-add-exercise-sheet"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.close")}
+                  style={styles.sheetCloseButton}
+                  onPress={closeAddSheet}
+                >
+                  <Ionicons
+                    name="close"
+                    size={24}
+                    color={Colors.textScale.primary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.chooserOptions}>
+                <TouchableOpacity
+                  testID="btn-add-from-library"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("lifting.addFromLibrary")}
+                  style={styles.chooserOptionRow}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setAddSheetMode("library");
+                  }}
+                >
+                  <View style={styles.chooserOptionIconWrap}>
+                    <Ionicons
+                      name="book-outline"
+                      size={20}
+                      color={Colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.chooserOptionText}>
+                    {t("lifting.addFromLibrary")}
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={Colors.textScale.muted}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="btn-add-custom-exercise"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("lifting.addCustomExercise")}
+                  style={styles.chooserOptionRow}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    closeAddSheet();
+                    handleAddCustomExercise();
+                  }}
+                >
+                  <View style={styles.chooserOptionIconWrap}>
+                    <Ionicons
+                      name="add-outline"
+                      size={22}
+                      color={Colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.chooserOptionText}>
+                    {t("lifting.addCustomExercise")}
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={Colors.textScale.muted}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
       </BottomSheetFrame>
     </View>
   );
@@ -1014,7 +1095,9 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: Colors.destructive,
     backgroundColor: Colors.destructiveSurface,
   },
   setHeaderRow: {
@@ -1069,31 +1152,61 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     textAlignVertical: "center",
   },
-  notesBlock: {
-    marginBottom: Spacing.md,
-  },
   notesInput: {
     minHeight: 56,
     textAlignVertical: "top",
   },
-  addActionsContainer: {
-    marginHorizontal: Spacing.screen,
-    gap: Spacing.sm,
-  },
-  secondaryActionBtn: {
-    flexDirection: "row",
+  headerAddButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.surface.card,
-    ...SHADOWS.card,
   },
-  secondaryActionText: {
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: Spacing.sm,
+  },
+  sheetTitle: {
+    fontSize: FontSize.lg,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+  },
+  sheetCloseButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chooserOptions: {
+    gap: Spacing.sm,
+  },
+  chooserOptionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    minHeight: TOUCH_TARGET.cta,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.surface.screen,
+  },
+  chooserOptionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: Colors.surface.tintActive,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chooserOptionText: {
+    flex: 1,
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
+    color: Colors.textScale.primary,
   },
   footer: {
     paddingHorizontal: Spacing.screen,

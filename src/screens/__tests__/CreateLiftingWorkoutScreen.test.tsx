@@ -1,10 +1,10 @@
 import React from "react";
-import { Keyboard, Platform, StyleSheet } from "react-native";
+import { BackHandler, Keyboard, Platform, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
-import Spacing from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import CreateLiftingWorkoutScreen from "../CreateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
@@ -98,6 +98,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       getByTestId("lifting-workout-name-input"),
       "Upper Push A"
     );
+    fireEvent.press(getByTestId("header-add-exercise-btn"));
     fireEvent.press(getByTestId("btn-add-custom-exercise"));
 
     // Exercise-level "Used Fitness Band" toggle is removed
@@ -228,6 +229,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
 
     fireEvent.changeText(getByTestId("lifting-workout-name-input"), "Metric Leg Day");
+    fireEvent.press(getByTestId("header-add-exercise-btn"));
     fireEvent.press(getByTestId("btn-add-custom-exercise"));
 
     await waitFor(() => {
@@ -252,6 +254,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     const { getByTestId, getByText } = renderScreen();
 
     fireEvent.changeText(getByTestId("lifting-workout-name-input"), "Library Workout");
+    fireEvent.press(getByTestId("header-add-exercise-btn"));
     fireEvent.press(getByTestId("btn-add-from-library"));
 
     await waitFor(() => {
@@ -577,7 +580,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       ],
     };
 
-    it("keeps total scrolled-bottom whitespace between Add Custom Exercise and Save Workout equal to Spacing.screen (16px), clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
+    it("keeps total scrolled-bottom whitespace above Save Workout equal to Spacing.screen (16px), clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
       const { getByTestId } = renderScreen();
       const content = StyleSheet.flatten(
         getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
@@ -585,13 +588,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       const footerStyle = StyleSheet.flatten(
         getByTestId("lifting-editor-footer").props.style
       );
-      const addCustomStyle = StyleSheet.flatten(
-        getByTestId("btn-add-custom-exercise").props.style
-      );
       const totalBottomGap =
         (typeof content.paddingBottom === "number" ? content.paddingBottom : 0) +
-        (typeof footerStyle.paddingTop === "number" ? footerStyle.paddingTop : 0) +
-        (typeof addCustomStyle.marginBottom === "number" ? addCustomStyle.marginBottom : 0);
+        (typeof footerStyle.paddingTop === "number" ? footerStyle.paddingTop : 0);
       expect(totalBottomGap).toBe(Spacing.screen);
       expect(totalBottomGap).toBe(16);
 
@@ -1190,6 +1189,7 @@ describe("CreateLiftingWorkoutScreen", () => {
   describe("set-row polish, corner radii, and header alignment", () => {
     it("uses 16px corners on set-row controls, centers headers and input values, and aligns Add Set cleanly", () => {
       const { getByTestId, getByText } = renderScreen();
+      fireEvent.press(getByTestId("header-add-exercise-btn"));
       fireEvent.press(getByTestId("btn-add-custom-exercise"));
 
       // Centered column headers
@@ -1225,6 +1225,43 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
       expect(addSetStyle.alignSelf).toBe("stretch");
     });
+
+    it("styles each Exercise card delete button to match HIIT Timer delete button and removes redundant bottom margin under Exercise notes", () => {
+      const existing: LiftingWorkout = {
+        id: "lift_polish_1",
+        name: "Polish Workout",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            notes: "Pause at chest",
+            sets: [{ id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" }],
+          },
+        ],
+      };
+      const { getByTestId } = renderScreen(existing);
+
+      const removeBtn = getByTestId("remove-exercise-btn-0");
+      const removeBtnStyle = StyleSheet.flatten(removeBtn.props.style);
+      expect(removeBtnStyle.width).toBe(TOUCH_TARGET.icon);
+      expect(removeBtnStyle.height).toBe(TOUCH_TARGET.icon);
+      expect(removeBtnStyle.borderRadius).toBe(RADIUS.md);
+      expect(removeBtnStyle.borderWidth).toBe(1);
+      expect(removeBtnStyle.borderColor).toBe(Colors.destructive);
+      expect(removeBtnStyle.backgroundColor).toBe(Colors.destructiveSurface);
+
+      const trashIcon = within(removeBtn).getByTestId("icon-trash-outline");
+      expect(trashIcon.props.size).toBe(22);
+
+      const notesWrapper = getByTestId("exercise-notes-input-0").parent;
+      const notesWrapperStyle = StyleSheet.flatten(notesWrapper?.props.style);
+      expect(notesWrapperStyle?.marginBottom ?? 0).toBe(0);
+
+      fireEvent.press(removeBtn);
+      expect(getByTestId("empty-exercises-card")).toBeTruthy();
+    });
   });
 
   describe("Workout Color dropdown", () => {
@@ -1249,6 +1286,7 @@ describe("CreateLiftingWorkoutScreen", () => {
         getByTestId("lifting-workout-name-input"),
         "Orange Push"
       );
+      fireEvent.press(getByTestId("header-add-exercise-btn"));
       fireEvent.press(getByTestId("btn-add-custom-exercise"));
       fireEvent.changeText(getByTestId("exercise-name-input-0"), "Bench Press");
 
@@ -1335,6 +1373,123 @@ describe("CreateLiftingWorkoutScreen", () => {
       );
       expect(triggerStyle.backgroundColor).toBeUndefined();
       expect(triggerStyle.borderWidth).toBeUndefined();
+    });
+  });
+
+  describe("Add Exercise header button and single-overlay bottom sheet", () => {
+    it("removes inline footer add buttons and renders an optically right-aligned header + button", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      expect(queryByTestId("btn-add-from-library")).toBeNull();
+      expect(queryByTestId("btn-add-custom-exercise")).toBeNull();
+
+      const headerAddBtn = getByTestId("header-add-exercise-btn");
+      expect(headerAddBtn.props.accessibilityRole).toBe("button");
+      expect(headerAddBtn.props.accessibilityLabel).toBe("Add Exercise");
+      const btnStyle = StyleSheet.flatten(headerAddBtn.props.style);
+      expect(btnStyle.width).toBe(TOUCH_TARGET.icon);
+      expect(btnStyle.height).toBe(TOUCH_TARGET.icon);
+      expect(btnStyle.marginRight).toBe(-10);
+    });
+
+    it("opens the chooser sheet from header +, transitions in-place to library mode with back arrow and hardware back support, and closes on close button or selection", async () => {
+      const backListeners: (() => boolean)[] = [];
+      const backSpy = jest
+        .spyOn(BackHandler, "addEventListener")
+        .mockImplementation((_eventName, handler) => {
+          backListeners.push(handler as () => boolean);
+          return {
+            remove: jest.fn(() => {
+              const idx = backListeners.indexOf(handler as () => boolean);
+              if (idx >= 0) backListeners.splice(idx, 1);
+            }),
+          } as unknown as ReturnType<typeof BackHandler.addEventListener>;
+        });
+
+      const fireHardwareBack = () => {
+        for (let i = backListeners.length - 1; i >= 0; i--) {
+          if (backListeners[i]()) break;
+        }
+      };
+
+      try {
+        const { getByTestId, getAllByTestId, queryByTestId, getByText } =
+          renderScreen();
+
+        // Open chooser sheet
+        fireEvent.press(getByTestId("header-add-exercise-btn"));
+        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
+        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+        expect(getByText("Add Exercise")).toBeTruthy();
+        expect(getByTestId("btn-add-from-library")).toBeTruthy();
+        expect(getByTestId("btn-add-custom-exercise")).toBeTruthy();
+
+        const closeBtn = getByTestId("btn-close-add-exercise-sheet");
+        const closeBtnStyle = StyleSheet.flatten(closeBtn.props.style);
+        expect(closeBtnStyle.width).toBe(TOUCH_TARGET.icon);
+        expect(closeBtnStyle.height).toBe(TOUCH_TARGET.icon);
+        expect(closeBtnStyle.marginRight).toBe(-10);
+
+        // Transition in-place to Exercise Library picker inside the same single sheet
+        fireEvent.press(getByTestId("btn-add-from-library"));
+        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
+        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+        expect(getByTestId("exercise-picker-back-btn")).toBeTruthy();
+
+        // Back arrow returns to chooser mode without closing the sheet
+        fireEvent.press(getByTestId("exercise-picker-back-btn"));
+        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
+        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+
+        // Enter library again and press Android hardware back -> returns to chooser
+        fireEvent.press(getByTestId("btn-add-from-library"));
+        expect(getByTestId("exercise-picker-back-btn")).toBeTruthy();
+        act(() => {
+          fireHardwareBack();
+        });
+        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+
+        // Hardware back in chooser mode closes the sheet
+        act(() => {
+          fireHardwareBack();
+        });
+        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+
+        // Reopen and close via close button
+        fireEvent.press(getByTestId("header-add-exercise-btn"));
+        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+        fireEvent.press(getByTestId("btn-close-add-exercise-sheet"));
+        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+      } finally {
+        backSpy.mockRestore();
+      }
+    });
+
+    it("closes the chooser sheet immediately and appends a custom exercise when Add Custom Exercise is pressed", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      fireEvent.press(getByTestId("header-add-exercise-btn"));
+      expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+
+      fireEvent.press(getByTestId("btn-add-custom-exercise"));
+      expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+      expect(getByTestId("exercise-card-0")).toBeTruthy();
+      expect(queryByTestId("empty-exercises-card")).toBeNull();
+    });
+
+    it("shows updated + hint copy on the empty-exercises card and opens the chooser sheet when tapped", () => {
+      const { getByTestId, getByText } = renderScreen();
+
+      const emptyCard = getByTestId("empty-exercises-card");
+      expect(emptyCard.props.accessibilityRole).toBe("button");
+      expect(
+        getByText(
+          "No exercises yet. Tap + to add from the Exercise Library or create a custom exercise."
+        )
+      ).toBeTruthy();
+
+      fireEvent.press(emptyCard);
+      expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
     });
   });
 });
