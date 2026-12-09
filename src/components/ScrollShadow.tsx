@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleProp, StyleSheet, ViewStyle } from "react-native";
+import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Colors from "../constants/Colors";
 import { SCROLL_SHADOW_HEIGHT } from "../constants/Spacing";
@@ -15,7 +15,7 @@ export interface ScrollShadowProps {
   offset?: number;
   /** Optional style overrides applied after the default shadow positioning. */
   style?: StyleProp<ViewStyle>;
-  /** Optional testID passed through to the gradient overlay. */
+  /** Optional testID passed through to the indicator overlay. */
   testID?: string;
 }
 
@@ -30,16 +30,21 @@ export function ScrollShadow({
     return null;
   }
 
-  const colors =
-    edge === "top" ? Colors.scrollShadowTop : Colors.scrollShadowBottom;
-  const edgePosition: ViewStyle =
-    edge === "top" ? { top: offset } : { bottom: offset };
+  if (edge === "bottom") {
+    return (
+      <View
+        testID={testID}
+        pointerEvents="none"
+        style={[styles.bottomDivider, { bottom: offset }, style]}
+      />
+    );
+  }
 
   return (
     <LinearGradient
       testID={testID}
-      colors={colors}
-      style={[styles.shadow, edgePosition, style]}
+      colors={Colors.scrollShadowTop}
+      style={[styles.shadow, { top: offset }, style]}
       pointerEvents="none"
     />
   );
@@ -51,6 +56,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: SCROLL_SHADOW_HEIGHT,
+    zIndex: 9,
+  },
+  bottomDivider: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: Colors.borderDefault,
     zIndex: 9,
   },
 });

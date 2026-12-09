@@ -395,7 +395,7 @@ describe("GenerateLiftingWorkoutScreen", () => {
     expect(
       StyleSheet.flatten(getByTestId("generate-lifting-footer-shadow").props.style)
         .height
-    ).toBe(12);
+    ).toBe(1);
 
     // Mid-scroll -> both top and bottom shadows
     fireEvent.scroll(scroll, {
@@ -474,7 +474,7 @@ describe("GenerateLiftingWorkoutScreen", () => {
       StyleSheet.flatten(
         getByTestId("generate-lifting-preview-footer-shadow").props.style
       ).height
-    ).toBe(12);
+    ).toBe(1);
 
     // Mid-scroll -> both top and bottom shadows
     fireEvent.scroll(scroll, {

@@ -842,7 +842,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(queryByTestId("lifting-editor-header-shadow")).toBeNull();
       const bottomShadow = getByTestId("lifting-editor-footer-shadow");
-      expect(StyleSheet.flatten(bottomShadow.props.style).height).toBe(12);
+      expect(StyleSheet.flatten(bottomShadow.props.style).height).toBe(1);
 
       // Scrolled mid-way -> both top and bottom shadows visible
       fireEvent.scroll(list, {
