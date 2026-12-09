@@ -2442,9 +2442,5 @@
     "workoutColorTriggerHint": "Mostrar u ocultar opciones de color del entrenamiento",
     "workoutColorOption": "Seleccionar color del entrenamiento %{color}",
     "workoutColorNoneOption": "Sin color de entrenamiento"
-  },
-  "workoutColor": {
-    "label": "Color del entrenamiento",
-    "none": "Ninguno"
   }
 }

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -49,7 +48,11 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+} from "../components/KeyboardViewport";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -456,10 +459,7 @@ export default function CreateRoutineScreen({
           testID={`routine-slot-row-${item.slotId}`}
           style={[
             styles.slotCard,
-            item.workoutColor && {
-              borderLeftWidth: 6,
-              borderLeftColor: item.workoutColor,
-            },
+            getWorkoutColorAccentStyle(item.workoutColor),
           ]}
         >
           <TouchableOpacity
@@ -537,7 +537,7 @@ export default function CreateRoutineScreen({
     () => (
       <View style={styles.formHeaderSection}>
         <Text style={styles.inputLabel}>{t("routines.nameLabel")}</Text>
-        <TextInput
+        <KeyboardViewportTextInput
           testID="input-routine-name"
           accessibilityLabel={t("routines.nameLabel")}
           style={styles.textInput}
@@ -762,10 +762,7 @@ export default function CreateRoutineScreen({
                       accessibilityLabel={workout.name}
                       style={[
                         styles.pickerRow,
-                        workout.color && {
-                          borderLeftWidth: 6,
-                          borderLeftColor: workout.color,
-                        },
+                        getWorkoutColorAccentStyle(workout.color),
                       ]}
                       activeOpacity={0.75}
                       onPress={() =>
@@ -810,10 +807,7 @@ export default function CreateRoutineScreen({
                       accessibilityLabel={timer.name}
                       style={[
                         styles.pickerRow,
-                        timer.color && {
-                          borderLeftWidth: 6,
-                          borderLeftColor: timer.color,
-                        },
+                        getWorkoutColorAccentStyle(timer.color),
                       ]}
                       activeOpacity={0.75}
                       onPress={() =>

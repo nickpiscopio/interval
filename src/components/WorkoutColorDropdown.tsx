@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   StyleProp,
   StyleSheet,
@@ -14,6 +14,12 @@ import {
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
+
+export function getWorkoutColorAccentStyle(
+  color?: string
+): ViewStyle | undefined {
+  return color ? { borderLeftWidth: 6, borderLeftColor: color } : undefined;
+}
 
 export interface WorkoutColorTriggerProps {
   color?: string;
@@ -103,7 +109,12 @@ export function WorkoutColorTray({
             styles.noneSwatchOption,
             isNoneSelected && styles.noneSwatchOptionSelected,
           ]}
-          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          hitSlop={{
+            top: Spacing.sm,
+            bottom: Spacing.sm,
+            left: Spacing.sm,
+            right: Spacing.sm,
+          }}
           activeOpacity={0.8}
         >
           <View
@@ -130,7 +141,12 @@ export function WorkoutColorTray({
                 styles.colorSwatchOption,
                 { backgroundColor: paletteColor },
               ]}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              hitSlop={{
+            top: Spacing.sm,
+            bottom: Spacing.sm,
+            left: Spacing.sm,
+            right: Spacing.sm,
+          }}
               activeOpacity={0.8}
             >
               {isSelected && (
@@ -149,52 +165,10 @@ export function WorkoutColorTray({
   );
 }
 
-export interface WorkoutColorDropdownProps {
-  color?: string;
-  onChangeColor: (color: string | undefined) => void;
-  triggerTestID?: string;
-  trayTestID?: string;
-  triggerStyle?: StyleProp<ViewStyle>;
-  trayStyle?: StyleProp<ViewStyle>;
-}
-
-export function WorkoutColorDropdown({
-  color,
-  onChangeColor,
-  triggerTestID,
-  trayTestID,
-  triggerStyle,
-  trayStyle,
-}: WorkoutColorDropdownProps) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <View>
-      <WorkoutColorTrigger
-        color={color}
-        isOpen={isOpen}
-        onToggle={() => setIsOpen((prev) => !prev)}
-        testID={triggerTestID}
-        style={triggerStyle}
-      />
-      <WorkoutColorTray
-        color={color}
-        isOpen={isOpen}
-        onSelect={(nextColor) => {
-          onChangeColor(nextColor);
-          setIsOpen(false);
-        }}
-        testID={trayTestID}
-        style={trayStyle}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   trigger: {
     height: TOUCH_TARGET.icon,
-    minWidth: TOUCH_TARGET.icon + 12,
+    minWidth: TOUCH_TARGET.icon + Spacing.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -208,12 +182,12 @@ const styles = StyleSheet.create({
   triggerSwatch: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: RADIUS.full,
   },
   triggerNoneCircle: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: RADIUS.full,
     borderWidth: 1.5,
     borderColor: Colors.textScale.muted,
     alignItems: "center",
@@ -244,7 +218,7 @@ const styles = StyleSheet.create({
   noneSwatchOption: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: RADIUS.full,
     borderWidth: 1.5,
     borderColor: Colors.textScale.muted,
     backgroundColor: Colors.surface.card,
@@ -268,10 +242,8 @@ const styles = StyleSheet.create({
   colorSwatchOption: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
   },
 });
-
-export default WorkoutColorDropdown;

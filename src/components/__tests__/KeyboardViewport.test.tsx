@@ -10,6 +10,7 @@ import {
 import { act, fireEvent, render } from "@testing-library/react-native";
 import {
   KeyboardViewport,
+  KeyboardViewportTextInput,
   useKeyboardViewportFocus,
 } from "../KeyboardViewport";
 import {
@@ -280,6 +281,47 @@ describe("KeyboardViewport", () => {
       getByTestId("kv-android-screen").props.style
     );
     expect(restoredStyle.paddingBottom ?? 0).toBe(0);
+  });
+
+  it("subtracts safe-area bottom inset on Android screen mode when verticalOffset is 0, without double-subtracting when verticalOffset > 0", () => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "android",
+    });
+
+    // jest.setup.js provides safe-area insets.bottom = 34
+    const defaultOffsetView = render(
+      <KeyboardViewport testID="kv-android-default-inset" style={{ flex: 1 }}>
+        <View />
+      </KeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardDidShow", { height: 280, screenY: 564 });
+    expect(
+      StyleSheet.flatten(
+        defaultOffsetView.getByTestId("kv-android-default-inset").props.style
+      ).paddingBottom
+    ).toBe(246);
+    defaultOffsetView.unmount();
+
+    // Explicit verticalOffset > 0 (e.g. measured footer that already absorbs insets.bottom) is used directly
+    const explicitOffsetView = render(
+      <KeyboardViewport
+        testID="kv-android-explicit-offset"
+        style={{ flex: 1 }}
+        verticalOffset={80}
+      >
+        <View />
+      </KeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardDidShow", { height: 280, screenY: 564 });
+    expect(
+      StyleSheet.flatten(
+        explicitOffsetView.getByTestId("kv-android-explicit-offset").props.style
+      ).paddingBottom
+    ).toBe(200);
+    explicitOffsetView.unmount();
   });
 
   it("applies bottom padding on Android when mode is modal and restores on hide", () => {
@@ -572,6 +614,46 @@ describe("KeyboardViewport", () => {
     flushAnimationFrames();
     expect(scrollToOffset).toHaveBeenCalledWith({
       offset: 120,
+      animated: true,
+    });
+  });
+
+  it("KeyboardViewportTextInput notifies keyboard focus and forwards user onFocus", () => {
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
+    const scrollToOffset = jest.fn();
+    const onFocusSpy = jest.fn();
+    const scrollTargetRef = createRef<KeyboardScrollTarget>();
+    (scrollTargetRef as { current: KeyboardScrollTarget | null }).current = {
+      scrollToOffset,
+      getScrollOffset: () => 10,
+    };
+
+    TextInput.State.currentlyFocusedInput = jest.fn(() => ({
+      measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => {
+        // bottom = 600 + 44 = 644; overlap = (644 + 24) - 544 = 124; nextOffset = 10 + 124 = 134
+        cb(16, 600, 358, 44);
+      },
+    })) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+    const { getByTestId } = render(
+      <KeyboardViewport
+        testID="kv-wrapped-input"
+        scrollTargetRef={scrollTargetRef}
+        extraScrollHeight={24}
+      >
+        <KeyboardViewportTextInput testID="wrapped-input" onFocus={onFocusSpy} />
+      </KeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardDidShow", { height: 300, screenY: 544 });
+    flushAnimationFrames();
+    scrollToOffset.mockClear();
+
+    fireEvent(getByTestId("wrapped-input"), "focus", { nativeEvent: {} });
+    expect(onFocusSpy).toHaveBeenCalledTimes(1);
+    flushAnimationFrames();
+    expect(scrollToOffset).toHaveBeenCalledWith({
+      offset: 134,
       animated: true,
     });
   });

@@ -13,6 +13,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { ScrollShadow } from "../components/ScrollShadow";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import Animated, {
   useAnimatedStyle,
@@ -781,10 +782,7 @@ export default function SelectTimerScreen({
             style={[
               styles.card,
               { marginBottom: Spacing.cardGap },
-              workout.color && {
-                borderLeftWidth: 6,
-                borderLeftColor: workout.color,
-              },
+              getWorkoutColorAccentStyle(workout.color),
             ]}
             activeOpacity={0.8}
             onPress={() => {
@@ -929,10 +927,7 @@ export default function SelectTimerScreen({
           style={[
             styles.card,
             { marginBottom: Spacing.cardGap },
-            timer.color && {
-              borderLeftWidth: 6,
-              borderLeftColor: timer.color,
-            },
+            getWorkoutColorAccentStyle(timer.color),
           ]}
           activeOpacity={0.8}
           onPress={() => {

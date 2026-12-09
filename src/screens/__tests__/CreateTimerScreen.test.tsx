@@ -638,7 +638,7 @@ describe("CreateTimerScreen", () => {
       expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
 
       expect(capturedProps.ListHeaderComponent).toBeUndefined();
-      expect(capturedProps.onScrollOffsetChange).toEqual(expect.any(Function));
+      expect(capturedProps.onScrollStateChange).toEqual(expect.any(Function));
       expect(capturedProps.onScroll).toBeUndefined();
 
       const header = getByTestId("interval-list-header");
@@ -648,12 +648,20 @@ describe("CreateTimerScreen", () => {
       expect(queryByTestId("icon-swap-vert")).toBeNull();
       expect(getByTestId("btn-add-interval")).toBeTruthy();
 
-      // Scroll offset change toggles scrolled state cleanly
+      // Scroll state change toggles scrolled state cleanly
       act(() => {
-        capturedProps.onScrollOffsetChange(24);
+        capturedProps.onScrollStateChange({
+          offsetY: 24,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
       });
       act(() => {
-        capturedProps.onScrollOffsetChange(0);
+        capturedProps.onScrollStateChange({
+          offsetY: 0,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
       });
     } finally {
       renderSpy.mockRestore();
@@ -1494,7 +1502,7 @@ describe("CreateTimerScreen", () => {
         StyleSheet.flatten(
           androidView.getByTestId("create-timer-keyboard-viewport").props.style
         )
-      ).toMatchObject({ paddingBottom: 280 });
+      ).toMatchObject({ paddingBottom: 246 });
       act(() => {
         (listeners.keyboardDidHide ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 0, screenY: 844 } })
@@ -1666,34 +1674,34 @@ describe("CreateTimerScreen", () => {
       const list = getByTestId("interval-list");
 
       // At top with overflow below -> bottom shadow visible, top shadow hidden
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 0,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
       expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
 
       // Scrolled mid-way -> both shadows visible
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 120,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
       expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
 
       // Scrolled to bottom -> top shadow visible, bottom shadow hidden
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 500,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 500 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
       expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
