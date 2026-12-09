@@ -8,6 +8,7 @@
     "web": "expo start --web",
     "deploy-android": "eas build --platform android --profile production --auto-submit",
     "deploy-android-local": "node scripts/build-android-local.js",
+    "bump-version": "node scripts/bump-version.js",
     "eject": "expo eject",
     "test": "jest --watchAll=false",
     "test:watch": "jest --watchAll",
