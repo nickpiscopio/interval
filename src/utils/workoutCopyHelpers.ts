@@ -1,4 +1,4 @@
-import { generateIntervalId } from "../model/Interval";
+import { generateIntervalId, normalizeWorkoutColor } from "../model/Interval";
 import {
   LiftingExercise,
   LiftingSet,
@@ -71,8 +71,11 @@ export function cloneTimerAsNew(
   options: CloneEntityOptions
 ): Timer {
   const now = options.now ?? Date.now();
+  const normalizedColor = normalizeWorkoutColor(source.color);
+  const { color: _ignoredColor, ...rest } = source;
   return {
-    ...source,
+    ...rest,
+    ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
     id: generateTimerId(),
     name: options.name,
     createdAt: now,
@@ -109,8 +112,11 @@ export function cloneLiftingWorkoutAsNew(
   options: CloneEntityOptions
 ): LiftingWorkout {
   const now = options.now ?? Date.now();
+  const normalizedColor = normalizeWorkoutColor(source.color);
+  const { color: _ignoredColor, ...rest } = source;
   const cloned: LiftingWorkout = {
-    ...source,
+    ...rest,
+    ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
     id: generateLiftingId("lift"),
     name: options.name,
     createdAt: now,

@@ -1,6 +1,6 @@
 import { PLAY_STORE_LINK } from "../constants/storeLinks";
 import { t } from "../i18n";
-import { normalizeInterval } from "../model/Interval";
+import { normalizeInterval, normalizeWorkoutColor } from "../model/Interval";
 import {
   BandColor,
   LiftingExercise,
@@ -38,6 +38,7 @@ export interface SharedTimerPayload {
   rounds: number;
   intervals: SharedIntervalPayload[];
   isAiGenerated?: boolean;
+  color?: string;
 }
 
 const SHARED_TIMER_DEEP_LINK_BASE = "interval://import?timer=";
@@ -64,6 +65,11 @@ export function serializeTimerForShare(timer: Timer): SharedTimerPayload {
 
   if (timer.isAiGenerated !== undefined) {
     payload.isAiGenerated = timer.isAiGenerated;
+  }
+
+  const normalizedColor = normalizeWorkoutColor(timer.color);
+  if (normalizedColor !== undefined) {
+    payload.color = normalizedColor;
   }
 
   return payload;
@@ -116,6 +122,8 @@ export function decodeSharedTimer(encodedData: string): Timer | undefined {
         )
     );
 
+    const normalizedColor = normalizeWorkoutColor(parsed.color);
+
     return {
       id: `ai_shared_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       name: typeof parsed.name === "string" ? parsed.name : "",
@@ -124,6 +132,7 @@ export function decodeSharedTimer(encodedData: string): Timer | undefined {
       createdAt: 0,
       isAiGenerated:
         typeof parsed.isAiGenerated === "boolean" ? parsed.isAiGenerated : undefined,
+      ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
     };
   } catch {
     return undefined;
@@ -318,6 +327,7 @@ export interface SharedLiftingWorkoutPayload {
   v: 1;
   name: string;
   isAiGenerated?: boolean;
+  color?: string;
   exercises: SharedLiftingExercisePayload[];
 }
 
@@ -392,6 +402,11 @@ export function serializeLiftingWorkoutForShare(
 
   if (workout.isAiGenerated !== undefined) {
     payload.isAiGenerated = workout.isAiGenerated;
+  }
+
+  const normalizedColor = normalizeWorkoutColor(workout.color);
+  if (normalizedColor !== undefined) {
+    payload.color = normalizedColor;
   }
 
   return payload;
@@ -475,6 +490,8 @@ function hydrateSharedLiftingPayload(
       };
     });
 
+  const normalizedColor = normalizeWorkoutColor(record.color);
+
   return {
     id: generateLiftingId("shared_lift"),
     name: typeof record.name === "string" ? record.name : "",
@@ -484,6 +501,7 @@ function hydrateSharedLiftingPayload(
       typeof record.isAiGenerated === "boolean"
         ? record.isAiGenerated
         : undefined,
+    ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
     exercises,
   };
 }
@@ -701,6 +719,8 @@ function hydrateSharedTimerPayload(parsed: unknown): Timer | undefined {
     )
   );
 
+  const normalizedColor = normalizeWorkoutColor(record.color);
+
   return {
     id: `ai_shared_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     name: typeof record.name === "string" ? record.name : "",
@@ -711,6 +731,7 @@ function hydrateSharedTimerPayload(parsed: unknown): Timer | undefined {
       typeof record.isAiGenerated === "boolean"
         ? record.isAiGenerated
         : undefined,
+    ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
   };
 }
 

@@ -659,11 +659,15 @@ export function AnalyticsTabView({
               <Text style={styles.entriesHeading}>
                 {t("analytics.recentEntries")}
               </Text>
-              {recentBodyWeightEntries.map((entry) => (
+              {recentBodyWeightEntries.map((entry, index) => (
                 <View
                   key={entry.id}
                   testID={`body-weight-entry-${entry.id}`}
-                  style={styles.entryRow}
+                  style={[
+                    styles.entryRow,
+                    index === recentBodyWeightEntries.length - 1 &&
+                      styles.entryRowLast,
+                  ]}
                 >
                   <View style={styles.entryInfo}>
                     <Text style={styles.entryWeight}>
@@ -684,7 +688,7 @@ export function AnalyticsTabView({
                     >
                       <MaterialIcons
                         testID={`icon-edit-body-weight-${entry.id}`}
-                        name="mode-edit"
+                        name="mode-edit-outline"
                         size={20}
                         color={Colors.textScale.secondary}
                       />
@@ -947,6 +951,8 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
     color: Colors.textScale.inverse,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   entriesSection: {
     marginTop: Spacing.md,
@@ -967,6 +973,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.borderDefault,
+  },
+  entryRowLast: {
+    borderBottomWidth: 0,
   },
   entryInfo: {
     flex: 1,
