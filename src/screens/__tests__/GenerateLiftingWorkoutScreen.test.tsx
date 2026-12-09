@@ -299,10 +299,11 @@ describe("GenerateLiftingWorkoutScreen", () => {
     await finishGenerationTimer();
 
     const customizeButton = getByTestId("customize-generated-lifting-button");
-    const editIcon = within(customizeButton).getByTestId("icon-mode-edit");
-    expect(editIcon.props.children).toBe("mode-edit");
+    const editIcon = within(customizeButton).getByTestId("icon-mode-edit-outline");
+    expect(editIcon.props.children).toBe("mode-edit-outline");
     expect(editIcon.props.size).toBe(18);
     expect(editIcon.props.color).toBe(Colors.neutralAction.text);
+    expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
     fireEvent.press(customizeButton);

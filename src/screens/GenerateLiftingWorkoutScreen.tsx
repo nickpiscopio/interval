@@ -378,7 +378,7 @@ export default function GenerateLiftingWorkoutScreen({
             onPress={handleCustomizeWorkout}
           >
             <MaterialIcons
-              name="mode-edit"
+              name="mode-edit-outline"
               size={18}
               color={Colors.neutralAction.text}
               style={styles.buttonIcon}

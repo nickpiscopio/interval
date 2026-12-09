@@ -101,16 +101,17 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
-    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit button
+    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit-outline button
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Hybrid Weekly");
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
     const editButton = getByTestId("btn-edit-routine");
-    const editIcon = within(editButton).getByTestId("icon-mode-edit");
-    expect(editIcon.props.children).toBe("mode-edit");
+    const editIcon = within(editButton).getByTestId("icon-mode-edit-outline");
+    expect(editIcon.props.children).toBe("mode-edit-outline");
     expect(editIcon.props.size).toBe(24);
     expect(editIcon.props.color).toBe(Colors.textScale.primary);
+    expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
     // Redundant "Start next workout" button is removed; card tap & Play icon remain
