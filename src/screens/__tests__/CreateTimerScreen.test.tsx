@@ -1196,6 +1196,20 @@ describe("CreateTimerScreen", () => {
     expect(badgeStyle.borderRadius).toBe(8);
   });
 
+  it("uses 8px horizontal gap between Name and Rounds columns while preserving flex proportions and Workout Color row gap", () => {
+    const { getByTestId } = renderCreateTimerScreen();
+
+    const editorInputRow = getByTestId("timer-details-input-row");
+    const nameGroup = getByTestId("timer-name-group");
+    const roundsGroup = getByTestId("timer-rounds-group");
+    const timerNameRow = getByTestId("timer-name-row");
+
+    expect(StyleSheet.flatten(editorInputRow.props.style).gap).toBe(8);
+    expect(StyleSheet.flatten(nameGroup.props.style).flex).toBe(1);
+    expect(StyleSheet.flatten(roundsGroup.props.style).flex).toBe(0.55);
+    expect(StyleSheet.flatten(timerNameRow.props.style).gap).toBe(8);
+  });
+
   it("renders unified left-aligned ScreenHeader and shifts the Add Interval + icon upward by 1px", () => {
     const { getByRole, getByTestId } = renderCreateTimerScreen();
 
@@ -1665,7 +1679,7 @@ describe("CreateTimerScreen", () => {
   });
 
   describe("scroll shadows", () => {
-    it("renders dynamic top and bottom ScrollShadows driven by ReorderableList scroll state", () => {
+    it("renders only the dynamic top ScrollShadow and never renders a bottom ScrollShadow in create mode", () => {
       const { getByTestId, queryByTestId } = renderCreateTimerScreen();
 
       expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
@@ -1673,7 +1687,7 @@ describe("CreateTimerScreen", () => {
 
       const list = getByTestId("interval-list");
 
-      // At top with overflow below -> bottom shadow visible, top shadow hidden
+      // At top with overflow below -> top shadow hidden, no bottom shadow
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 0 },
@@ -1682,9 +1696,9 @@ describe("CreateTimerScreen", () => {
         },
       });
       expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
-      expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
+      expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
 
-      // Scrolled mid-way -> both shadows visible
+      // Scrolled mid-way -> top shadow visible, no bottom shadow
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 120 },
@@ -1693,9 +1707,9 @@ describe("CreateTimerScreen", () => {
         },
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
-      expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
+      expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
 
-      // Scrolled to bottom -> top shadow visible, bottom shadow hidden
+      // Scrolled to bottom -> top shadow visible, no bottom shadow
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 500 },
@@ -1705,6 +1719,81 @@ describe("CreateTimerScreen", () => {
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
       expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+    });
+
+    it("renders no bottom ScrollShadow while keeping top ScrollShadow in edit, import, and reorder modes", () => {
+      const baseIntervals = [
+        { id: "i1", name: "High Interval", duration: 30, color: "#1ACC6C" },
+        { id: "i2", name: "Low Interval", duration: 15, color: "#3B82F6" },
+      ];
+
+      const scrollAndAssertNoBottomShadow = (
+        getByTestId: (id: string) => any,
+        queryByTestId: (id: string) => any
+      ) => {
+        const list = getByTestId("interval-list");
+        fireEvent.scroll(list, {
+          nativeEvent: {
+            contentOffset: { x: 0, y: 0 },
+            contentSize: { width: 375, height: 900 },
+            layoutMeasurement: { width: 375, height: 400 },
+          },
+        });
+        expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
+        expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+
+        fireEvent.scroll(list, {
+          nativeEvent: {
+            contentOffset: { x: 0, y: 120 },
+            contentSize: { width: 375, height: 900 },
+            layoutMeasurement: { width: 375, height: 400 },
+          },
+        });
+        expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
+        expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+      };
+
+      // Edit mode
+      const editScreen = renderCreateTimerScreen({
+        timer: {
+          id: "timer_edit_1",
+          name: "Edit HIIT",
+          rounds: 3,
+          createdAt: 1700000000000,
+          intervals: baseIntervals,
+        },
+      });
+      scrollAndAssertNoBottomShadow(
+        editScreen.getByTestId,
+        editScreen.queryByTestId
+      );
+      editScreen.unmount();
+
+      // Import mode (id starts with "ai_" and no createdAt)
+      const importScreen = renderCreateTimerScreen({
+        timer: {
+          id: "ai_import_1",
+          name: "Imported HIIT",
+          rounds: 3,
+          createdAt: 0,
+          intervals: baseIntervals,
+        },
+      });
+      scrollAndAssertNoBottomShadow(
+        importScreen.getByTestId,
+        importScreen.queryByTestId
+      );
+      importScreen.unmount();
+
+      // Reorder mode
+      const reorderScreen = renderCreateTimerScreen();
+      fireEvent(reorderScreen.getByText("High Interval"), "longPress");
+      expect(reorderScreen.getByText("Reorder Intervals")).toBeTruthy();
+      scrollAndAssertNoBottomShadow(
+        reorderScreen.getByTestId,
+        reorderScreen.queryByTestId
+      );
+      reorderScreen.unmount();
     });
   });
 

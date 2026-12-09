@@ -812,12 +812,6 @@ export default function CreateTimerScreen({
           visible={scrollShadow.showTopShadow}
           testID="timer-editor-header-shadow"
         />
-        <ScrollShadow
-          edge="bottom"
-          visible={scrollShadow.showBottomShadow}
-          offset={!isReorderMode ? RADIUS.md : 0}
-          testID="timer-editor-footer-shadow"
-        />
       </View>
 
       {/* Bottom Docked Timer Details Card */}
@@ -841,14 +835,15 @@ export default function CreateTimerScreen({
           </View>
 
           <View
+            testID="timer-details-input-row"
             style={[
               styles.editorInputRow,
               isColorTrayOpen && styles.editorInputRowTrayOpen,
             ]}
           >
-            <View style={styles.inputGroup}>
+            <View testID="timer-name-group" style={styles.inputGroup}>
               <Text style={styles.inputLabel}>{t("createTimer.timerNameLabel")}</Text>
-              <View style={styles.timerNameRow}>
+              <View testID="timer-name-row" style={styles.timerNameRow}>
                 <WorkoutColorTrigger
                   color={workoutColor}
                   isOpen={isColorTrayOpen}
@@ -865,7 +860,7 @@ export default function CreateTimerScreen({
               </View>
             </View>
 
-            <View style={[styles.inputGroup, { flex: 0.55 }]}>
+            <View testID="timer-rounds-group" style={[styles.inputGroup, { flex: 0.55 }]}>
               <Text style={styles.inputLabel}>{t("createTimer.rounds")}</Text>
               <View testID="timer-rounds-control" style={styles.roundsControl}>
                 <TouchableOpacity
@@ -1143,7 +1138,7 @@ const styles = StyleSheet.create({
   },
   editorInputRow: {
     flexDirection: "row",
-    gap: Spacing.md,
+    gap: Spacing.sm,
     marginBottom: Spacing.md,
   },
   editorInputRowTrayOpen: {
