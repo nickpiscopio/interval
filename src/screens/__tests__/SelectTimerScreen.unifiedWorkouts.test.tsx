@@ -1,6 +1,6 @@
 import React from "react";
 import { Share, StyleSheet } from "react-native";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -744,5 +744,52 @@ describe("SelectTimerScreen unified Workouts list", () => {
     );
     expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
     expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
+  });
+
+  it("unifies Workouts tab Weight Lifting play button, type tag, and HIIT duration badge to Colors.primary on Colors.surface.tintActive", async () => {
+    const { getByTestId } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("timer-card-timer_hiit_1")).toBeTruthy();
+        expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    // Play buttons use unified Colors.primary
+    expect(
+      StyleSheet.flatten(getByTestId("btn-play-lifting-lift_push_1").props.style)
+        .backgroundColor
+    ).toBe(Colors.primary);
+    expect(
+      StyleSheet.flatten(getByTestId("btn-play-timer-timer_hiit_1").props.style)
+        .backgroundColor
+    ).toBe(Colors.primary);
+
+    // Weight Lifting type tag uses Colors.primary foreground on Colors.surface.tintActive
+    const liftingBadge = getByTestId("lifting-type-badge-lift_push_1");
+    expect(StyleSheet.flatten(liftingBadge.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+    expect(within(liftingBadge).getByTestId("icon-barbell").props.color).toBe(
+      Colors.primary
+    );
+    expect(
+      StyleSheet.flatten(within(liftingBadge).getByText("Weight Lifting").props.style)
+        .color
+    ).toBe(Colors.primary);
+
+    // HIIT Timer duration badge uses Colors.primary foreground on Colors.surface.tintActive (no hardcoded #1D4ED8)
+    const durationBadge = getByTestId("timer-duration-badge-timer_hiit_1");
+    expect(StyleSheet.flatten(durationBadge.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+    expect(within(durationBadge).getByTestId("icon-time-outline").props.color).toBe(
+      Colors.primary
+    );
+    expect(
+      StyleSheet.flatten(within(durationBadge).getByText("1m 20s").props.style).color
+    ).toBe(Colors.primary);
   });
 });

@@ -449,7 +449,6 @@ export default function CreateRoutineScreen({
   const renderSlotItem = useCallback(
     ({
       item,
-      index,
       drag,
       isActive,
     }: ReorderableListRenderItemParams<DraftRoutineSlot>) => {
@@ -485,12 +484,6 @@ export default function CreateRoutineScreen({
             />
           </TouchableOpacity>
 
-          <View style={styles.slotOrderBadge}>
-            <Text maxFontSizeMultiplier={1.3} style={styles.slotOrderText}>
-              {index + 1}
-            </Text>
-          </View>
-
           <View style={styles.slotInfo}>
             <Text style={styles.slotName} numberOfLines={1}>
               {item.workoutName}
@@ -499,14 +492,9 @@ export default function CreateRoutineScreen({
               <Ionicons
                 name={isLifting ? "barbell" : "timer-outline"}
                 size={12}
-                color={isLifting ? Colors.primaryDark : Colors.primary}
+                color={Colors.primary}
               />
-              <Text
-                style={[
-                  styles.slotTypeText,
-                  isLifting && styles.slotTypeLiftingText,
-                ]}
-              >
+              <Text style={styles.slotTypeText}>
                 {isLifting
                   ? t("selectTimer.liftingTypeBadge")
                   : t("selectTimer.timerTypeBadge")}
@@ -774,11 +762,11 @@ export default function CreateRoutineScreen({
                         )
                       }
                     >
-                      <View style={[styles.pickerIconWrap, styles.liftingIconWrap]}>
+                      <View style={styles.pickerIconWrap}>
                         <Ionicons
                           name="barbell"
                           size={18}
-                          color={Colors.primaryDark}
+                          color={Colors.primary}
                         />
                       </View>
                       <Text style={styles.pickerRowTitle} numberOfLines={1}>
@@ -927,19 +915,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  slotOrderBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.surface.tintActive,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  slotOrderText: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-  },
   slotInfo: {
     flex: 1,
   },
@@ -958,9 +933,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
-  },
-  slotTypeLiftingText: {
-    color: Colors.primaryDark,
   },
   removeSlotButton: {
     width: TOUCH_TARGET.icon,
@@ -1075,9 +1047,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.tintActive,
     alignItems: "center",
     justifyContent: "center",
-  },
-  liftingIconWrap: {
-    backgroundColor: Colors.surface.tintActive,
   },
   pickerRowTitle: {
     flex: 1,

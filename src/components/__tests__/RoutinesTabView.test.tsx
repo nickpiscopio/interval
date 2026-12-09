@@ -124,7 +124,7 @@ describe("RoutinesTabView", () => {
     expect(onLongPressRoutine).not.toHaveBeenCalled();
   });
 
-  it("tints the Next up indicator dot with the next workout's Workout Color when set and falls back to workout-type color when unset", () => {
+  it("tints the Next up indicator dot with the next workout's Workout Color when set and uses unified Colors.primary for fallback dots and play buttons", () => {
     const coloredTimer: Timer = {
       ...SAMPLE_TIMER,
       id: "timer_colored",
@@ -173,6 +173,14 @@ describe("RoutinesTabView", () => {
 
     expect(
       StyleSheet.flatten(getByTestId("routine-next-up-dot-rt_b").props.style)
-    ).toMatchObject({ backgroundColor: Colors.primaryDark });
+    ).toMatchObject({ backgroundColor: Colors.primary });
+
+    expect(
+      StyleSheet.flatten(getByTestId("btn-play-routine-rt_a").props.style)
+    ).toMatchObject({ backgroundColor: Colors.primary });
+
+    expect(
+      StyleSheet.flatten(getByTestId("btn-play-routine-rt_b").props.style)
+    ).toMatchObject({ backgroundColor: Colors.primary });
   });
 });
