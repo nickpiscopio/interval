@@ -305,6 +305,7 @@ export default function CreateLiftingWorkoutScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { weightUnit } = usePreferences();
+  const [footerHeight, setFooterHeight] = useState(0);
 
   const editWorkout = route.params?.workout;
   const isImportMode = Boolean(
@@ -770,6 +771,7 @@ export default function CreateLiftingWorkoutScreen({
         testID="create-lifting-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
+        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View testID="lifting-editor-list-container" style={styles.listContainer}>
@@ -800,24 +802,28 @@ export default function CreateLiftingWorkoutScreen({
             testID="lifting-editor-footer-shadow"
           />
         </View>
-
-        {/* Bottom Save CTA */}
-        <View
-          testID="lifting-editor-footer"
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <PrimaryButton
-            testID="save-lifting-workout-btn"
-            title={t("lifting.saveWorkout")}
-            onPress={() => {
-              void handleSave();
-            }}
-          />
-        </View>
       </KeyboardViewport>
+
+      {/* Bottom Save CTA (stays beneath keyboard while typing) */}
+      <View
+        testID="lifting-editor-footer"
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
+        }}
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <PrimaryButton
+          testID="save-lifting-workout-btn"
+          title={t("lifting.saveWorkout")}
+          onPress={() => {
+            void handleSave();
+          }}
+        />
+      </View>
 
       {/* Exercise Library Picker Sheet */}
       <BottomSheetFrame

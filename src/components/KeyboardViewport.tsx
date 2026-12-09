@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import {
   KeyboardScrollTarget,
@@ -6,9 +6,17 @@ import {
   useKeyboardViewport,
 } from "../hooks/useKeyboardViewport";
 
+const noop = () => {};
+
+const KeyboardViewportFocusContext = createContext<() => void>(noop);
+
+export function useKeyboardViewportFocus(): () => void {
+  return useContext(KeyboardViewportFocusContext);
+}
+
 export interface KeyboardViewportProps {
   children: React.ReactNode;
-  /** "screen" (default) avoids Android double-adjustment; "modal" pads on both iOS and Android. */
+  /** "screen" (default) applies keyboard clearance on iOS and Android; "modal" pads centered modals. */
   mode?: KeyboardViewportMode;
   /** Optional vertical offset subtracted from keyboardHeight when computing padding. */
   verticalOffset?: number;
@@ -52,9 +60,15 @@ export function KeyboardViewport({
       : null;
 
   return (
-    <View testID={testID} style={[styles.container, style, adjustedStyle]}>
-      {children}
-    </View>
+    <KeyboardViewportFocusContext.Provider value={state.notifyInputFocus}>
+      <View
+        testID={testID}
+        style={[styles.container, style, adjustedStyle]}
+        onTouchEnd={state.checkFocusTransition}
+      >
+        {children}
+      </View>
+    </KeyboardViewportFocusContext.Provider>
   );
 }
 

@@ -1425,7 +1425,7 @@ describe("CreateTimerScreen", () => {
     expect(stored[1].intervals[0].id).not.toBe("orig_i1");
   });
 
-  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+  it("applies keyboard clearance on both iOS and Android while keeping Timer Name above the keyboard", () => {
     const originalOS = Platform.OS;
     const listeners: Record<string, ((e: any) => void)[]> = {};
     const addListenerSpy = jest
@@ -1445,6 +1445,11 @@ describe("CreateTimerScreen", () => {
     try {
       Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
       const iosView = renderCreateTimerScreen();
+      const iosViewport = iosView.getByTestId("create-timer-keyboard-viewport");
+      expect(within(iosViewport).getByTestId("bottom-docked-container")).toBeTruthy();
+      expect(within(iosViewport).getByLabelText("Name")).toBeTruthy();
+      expect(iosView.getByTestId("interval-list").props.keyboardDismissMode).toBe("none");
+
       act(() => {
         (listeners.keyboardWillShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 300, screenY: 544 } })
@@ -1472,9 +1477,27 @@ describe("CreateTimerScreen", () => {
         value: "android",
       });
       const androidView = renderCreateTimerScreen();
+      const androidViewport = androidView.getByTestId(
+        "create-timer-keyboard-viewport"
+      );
+      expect(
+        within(androidViewport).getByTestId("bottom-docked-container")
+      ).toBeTruthy();
+      expect(within(androidViewport).getByLabelText("Name")).toBeTruthy();
+
       act(() => {
         (listeners.keyboardDidShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("create-timer-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 280 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
         );
       });
       expect(
