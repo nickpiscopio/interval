@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
@@ -323,7 +323,7 @@ export function AnalyticsTabView({
         styles.scrollContent,
         {
           paddingTop: headerHeight + Spacing.sm,
-          paddingBottom: bottomPadding + Spacing.lg,
+          paddingBottom: bottomPadding + Spacing.md,
         },
       ]}
       showsVerticalScrollIndicator={false}
@@ -562,7 +562,10 @@ export function AnalyticsTabView({
       </View>
 
       {/* Card 3: Physical Body Weight Over Time + CRUD */}
-      <View testID="analytics-body-weight-card" style={styles.card}>
+      <View
+        testID="analytics-body-weight-card"
+        style={[styles.card, bodyWeightLogs.length > 0 && styles.cardWithEntries]}
+      >
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleGroup}>
             <Text style={styles.cardTitle}>
@@ -686,9 +689,9 @@ export function AnalyticsTabView({
                       style={styles.entryIconButton}
                       onPress={() => openEditBodyWeightForm(entry)}
                     >
-                      <MaterialIcons
+                      <MaterialCommunityIcons
                         testID={`icon-edit-body-weight-${entry.id}`}
-                        name="mode-edit-outline"
+                        name="pencil-outline"
                         size={20}
                         color={Colors.textScale.secondary}
                       />
@@ -797,6 +800,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: Spacing.md,
     ...SHADOWS.card,
+  },
+  cardWithEntries: {
+    paddingBottom: Spacing.sm,
   },
   cardHeader: {
     flexDirection: "row",
@@ -976,6 +982,7 @@ const styles = StyleSheet.create({
   },
   entryRowLast: {
     borderBottomWidth: 0,
+    paddingBottom: 0,
   },
   entryInfo: {
     flex: 1,

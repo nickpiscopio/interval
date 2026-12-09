@@ -10,7 +10,7 @@ import { recordError as firebaseRecordError } from "@react-native-firebase/crash
 import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { DEFAULT_AI_TIMERS } from "../../constants/defaultTimers";
-import { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
@@ -87,11 +87,16 @@ describe("SelectTimerScreen", () => {
     fireEvent.press(getByTestId("btn-add-routine"));
     expect(mockNavigation.navigate).toHaveBeenCalledWith("CreateRoutine");
 
-    // Switch to Analytics tab: no FAB
+    // Switch to Analytics tab: no FAB, and scroll clearance is 16px above Floating Navigation Bar
     fireEvent.press(getByTestId("tab-analytics"));
     await waitFor(() => {
       expect(getByTestId("analytics-tab-view")).toBeTruthy();
     });
+    const analyticsScrollStyle = StyleSheet.flatten(
+      getByTestId("analytics-tab-view").props.contentContainerStyle
+    );
+    // Mocked insets.bottom is 34 -> bottomDockOffset = Math.max(34, 12) + 64 = 98
+    expect(analyticsScrollStyle.paddingBottom).toBe(98 + Spacing.md);
     expect(queryByTestId("btn-add-routine")).toBeNull();
     expect(queryByTestId("btn-add-workout")).toBeNull();
 
