@@ -1065,8 +1065,6 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.md,
     marginBottom: Spacing.cardGap,
     borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: "transparent",
     borderLeftWidth: 6,
     borderLeftColor: Colors.primary,
     minHeight: TOUCH_TARGET.min,

@@ -88,7 +88,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     await upsertRoutine(routine);
 
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByTestId, queryByTestId, getByText, getByRole } = renderWithProviders(
+    const { getByTestId, queryByTestId, getByText, queryByText, getByRole } = renderWithProviders(
       <RoutineDetailScreen
         navigation={mockNav}
         route={{ params: { routineId: "r_main" } } as any}
@@ -101,16 +101,17 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
-    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit-outline button
+    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized pencil-outline button
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Hybrid Weekly");
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
     const editButton = getByTestId("btn-edit-routine");
-    const editIcon = within(editButton).getByTestId("icon-mode-edit-outline");
-    expect(editIcon.props.children).toBe("mode-edit-outline");
+    const editIcon = within(editButton).getByTestId("icon-pencil-outline");
+    expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(24);
     expect(editIcon.props.color).toBe(Colors.textScale.primary);
+    expect(queryByTestId("icon-mode-edit-outline")).toBeNull();
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
@@ -119,13 +120,36 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(queryByTestId("primary-button-surface")).toBeNull();
     expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
 
-    // Numbered circle digits are horizontally and vertically centered with tabular-nums
-    const badgeDigit = getByText("1");
-    const digitStyle = StyleSheet.flatten(badgeDigit.props.style);
-    expect(digitStyle.textAlign).toBe("center");
-    expect(digitStyle.includeFontPadding).toBe(false);
-    expect(typeof digitStyle.lineHeight).toBe("number");
-    expect(digitStyle.fontVariant).toEqual(["tabular-nums"]);
+    // Numbered position circles are removed while "Up Next" badge and slot actions remain
+    expect(queryByText("1")).toBeNull();
+    expect(queryByText("2")).toBeNull();
+    expect(queryByText("3")).toBeNull();
+
+    // Weight Lifting and HIIT Timer slots use unified Colors.primary on Colors.surface.tintActive
+    const liftingPlayBtn = getByTestId("btn-start-slot-slot_upper");
+    const timerPlayBtn = getByTestId("btn-start-slot-slot_timer");
+    expect(StyleSheet.flatten(liftingPlayBtn.props.style).backgroundColor).toBe(Colors.primary);
+    expect(StyleSheet.flatten(timerPlayBtn.props.style).backgroundColor).toBe(Colors.primary);
+
+    const liftingSlot = getByTestId("routine-detail-slot-slot_upper");
+    const liftingIcon = within(liftingSlot).getByTestId("icon-barbell");
+    expect(liftingIcon.props.color).toBe(Colors.primary);
+    const liftingBadge = getByTestId("routine-detail-type-badge-slot_upper");
+    expect(StyleSheet.flatten(liftingBadge.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+    const liftingBadgeText = within(liftingBadge).getByText("Weight Lifting");
+    expect(StyleSheet.flatten(liftingBadgeText.props.style).color).toBe(Colors.primary);
+
+    const timerSlot = getByTestId("routine-detail-slot-slot_timer");
+    const timerIcon = within(timerSlot).getByTestId("icon-timer-outline");
+    expect(timerIcon.props.color).toBe(Colors.primary);
+    const timerBadge = getByTestId("routine-detail-type-badge-slot_timer");
+    expect(StyleSheet.flatten(timerBadge.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+    const timerBadgeText = within(timerBadge).getByText("HIIT Timer");
+    expect(StyleSheet.flatten(timerBadgeText.props.style).color).toBe(Colors.primary);
 
     // Launch Up Next (Lifting slot) via card tap
     fireEvent.press(getByTestId("routine-detail-slot-slot_upper"));

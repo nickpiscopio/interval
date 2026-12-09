@@ -856,11 +856,14 @@ export default function SelectTimerScreen({
                       />
                     </View>
                   )}
-                  <View style={[styles.badge, styles.liftingTypeBadge]}>
+                  <View
+                    testID={`lifting-type-badge-${workout.id}`}
+                    style={[styles.badge, styles.liftingTypeBadge]}
+                  >
                     <Ionicons
                       name="barbell"
                       size={12}
-                      color={Colors.primaryDark}
+                      color={Colors.primary}
                     />
                     <Text
                       style={[styles.badgeText, styles.liftingTypeBadgeText]}
@@ -892,7 +895,7 @@ export default function SelectTimerScreen({
                   testID={`btn-play-lifting-${workout.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={t("common.play")}
-                  style={[styles.cardPlayButton, styles.liftingPlayButton]}
+                  style={styles.cardPlayButton}
                   activeOpacity={0.7}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={() =>
@@ -1009,8 +1012,11 @@ export default function SelectTimerScreen({
                   <Ionicons name="repeat" size={12} color="#4B5563" />
                   <Text style={styles.badgeText}>{timer.rounds} {t("common.rounds")}</Text>
                 </View>
-                <View style={[styles.badge, styles.durationBadge]}>
-                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
+                <View
+                  testID={`timer-duration-badge-${timer.id}`}
+                  style={[styles.badge, styles.durationBadge]}
+                >
+                  <Ionicons name="time-outline" size={12} color={Colors.primary} />
                   <Text style={[styles.badgeText, styles.durationBadgeText]}>
                     {formatTime(calculateTotalDuration(timer))}
                   </Text>
@@ -1116,7 +1122,7 @@ export default function SelectTimerScreen({
       ) : activeTab === "analytics" ? (
         <AnalyticsTabView
           headerHeight={headerHeight}
-          bottomPadding={bottomDockOffset + 20}
+          bottomPadding={bottomDockOffset}
           onScrollOffsetChange={scrollShadow.updateFromOffset}
           onStartLiftingWorkout={() => {
             if (liftingWorkouts.length > 0) {
@@ -1769,14 +1775,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.tintActive,
   },
   durationBadgeText: {
-    color: "#1D4ED8",
+    color: Colors.primary,
     fontWeight: "600",
   },
   liftingTypeBadge: {
     backgroundColor: Colors.surface.tintActive,
   },
   liftingTypeBadgeText: {
-    color: Colors.primaryDark,
+    color: Colors.primary,
     fontWeight: "700",
   },
   cardPlayButton: {
@@ -1786,9 +1792,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-  },
-  liftingPlayButton: {
-    backgroundColor: Colors.primaryDark,
   },
   intervalPill: {
     height: "100%",
