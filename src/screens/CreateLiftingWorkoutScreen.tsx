@@ -163,55 +163,63 @@ const ExerciseCard = React.memo(function ExerciseCard({
       accessibilityHint={t("lifting.reorderHint")}
     >
       <View style={styles.exerciseCardHeader}>
-        <TouchableOpacity
-          testID={`drag-handle-exercise-${exIndex}`}
-          accessibilityRole="button"
-          accessibilityLabel={t("accessibility.reorderItemLabel", {
-            name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
-          })}
-          accessibilityHint={t("accessibility.dragToReorderHint")}
-          onPressIn={drag}
-          style={styles.dragHandle}
-          hitSlop={{
-            top: Spacing.sm,
-            bottom: Spacing.sm,
-            left: Spacing.sm,
-            right: Spacing.sm,
-          }}
+        <View
+          testID={`exercise-label-row-${exIndex}`}
+          style={styles.exerciseLabelRow}
         >
-          <MaterialIcons
-            name="drag-indicator"
-            size={22}
-            color={isActive ? Colors.primary : Colors.textScale.muted}
-          />
-        </TouchableOpacity>
-        <View style={styles.flex}>
-          <Text style={styles.inputLabel}>
+          <TouchableOpacity
+            testID={`drag-handle-exercise-${exIndex}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("accessibility.reorderItemLabel", {
+              name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
+            })}
+            accessibilityHint={t("accessibility.dragToReorderHint")}
+            onPressIn={drag}
+            style={styles.dragHandle}
+            hitSlop={{
+              top: 12,
+              bottom: 12,
+              left: 12,
+              right: 12,
+            }}
+          >
+            <MaterialIcons
+              name="drag-indicator"
+              size={22}
+              color={isActive ? Colors.primary : Colors.textScale.muted}
+            />
+          </TouchableOpacity>
+          <Text style={styles.exerciseNameLabel}>
             {t("lifting.exerciseNameLabel")}
           </Text>
+        </View>
+        <View
+          testID={`exercise-input-row-${exIndex}`}
+          style={styles.exerciseInputRow}
+        >
           <TextInput
             testID={`exercise-name-input-${exIndex}`}
             accessibilityLabel={t("lifting.exerciseNameLabel")}
-            style={styles.textInput}
+            style={[styles.textInput, styles.flex]}
             placeholder={t("lifting.exerciseNamePlaceholder")}
             placeholderTextColor={Colors.textScale.muted}
             value={exercise.name}
             onChangeText={(text) => onChangeName(exIndex, text)}
           />
+          <TouchableOpacity
+            testID={`remove-exercise-btn-${exIndex}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("lifting.removeExercise")}
+            style={styles.removeExerciseBtn}
+            onPress={() => onRemoveExercise(exIndex)}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={20}
+              color={Colors.destructive}
+            />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          testID={`remove-exercise-btn-${exIndex}`}
-          accessibilityRole="button"
-          accessibilityLabel={t("lifting.removeExercise")}
-          style={styles.removeExerciseBtn}
-          onPress={() => onRemoveExercise(exIndex)}
-        >
-          <Ionicons
-            name="trash-outline"
-            size={20}
-            color={Colors.destructive}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Set Table Header */}
@@ -789,7 +797,7 @@ export default function CreateLiftingWorkoutScreen({
             ListFooterComponent={listFooter}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
-            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
+            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.sm }}
           />
           <ScrollShadow
             edge="top"
@@ -922,14 +930,27 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET.icon,
   },
   exerciseCardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: Spacing.sm,
     marginBottom: Spacing.md,
   },
+  exerciseLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: Spacing.inputLabelGap,
+  },
+  exerciseNameLabel: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.secondary,
+  },
+  exerciseInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
   dragHandle: {
-    width: 28,
-    height: TOUCH_TARGET.icon,
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: -Spacing.xs,

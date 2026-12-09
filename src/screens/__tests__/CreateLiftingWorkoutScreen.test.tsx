@@ -577,12 +577,23 @@ describe("CreateLiftingWorkoutScreen", () => {
       ],
     };
 
-    it("trims bottom whitespace below the add buttons to Spacing.md, clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
+    it("keeps total scrolled-bottom whitespace between Add Custom Exercise and Save Workout equal to Spacing.screen (16px), clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
       const { getByTestId } = renderScreen();
       const content = StyleSheet.flatten(
         getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
       );
-      expect(content.paddingBottom).toBe(Spacing.md);
+      const footerStyle = StyleSheet.flatten(
+        getByTestId("lifting-editor-footer").props.style
+      );
+      const addCustomStyle = StyleSheet.flatten(
+        getByTestId("btn-add-custom-exercise").props.style
+      );
+      const totalBottomGap =
+        (typeof content.paddingBottom === "number" ? content.paddingBottom : 0) +
+        (typeof footerStyle.paddingTop === "number" ? footerStyle.paddingTop : 0) +
+        (typeof addCustomStyle.marginBottom === "number" ? addCustomStyle.marginBottom : 0);
+      expect(totalBottomGap).toBe(Spacing.screen);
+      expect(totalBottomGap).toBe(16);
 
       const listContainerStyle = StyleSheet.flatten(
         getByTestId("lifting-editor-list-container").props.style
@@ -751,6 +762,40 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       const saved = await getLiftingWorkouts();
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
+    });
+
+    it("places the grab bar inline to the left of the Exercise Name label row with a >=44px touch target and aligns the input and remove button underneath", () => {
+      const { getByTestId } = renderScreen(twoExerciseWorkout);
+
+      const labelRow = getByTestId("exercise-label-row-0");
+      const labelRowStyle = StyleSheet.flatten(labelRow.props.style);
+      expect(labelRowStyle.flexDirection).toBe("row");
+      expect(labelRowStyle.alignItems).toBe("center");
+
+      const handle = within(labelRow).getByTestId("drag-handle-exercise-0");
+      expect(within(labelRow).getByText("Exercise Name")).toBeTruthy();
+      expect(within(labelRow).queryByTestId("exercise-name-input-0")).toBeNull();
+      expect(within(labelRow).queryByTestId("remove-exercise-btn-0")).toBeNull();
+
+      const handleStyle = StyleSheet.flatten(handle.props.style);
+      const hitSlop = handle.props.hitSlop ?? {};
+      const touchWidth =
+        (typeof handleStyle.width === "number" ? handleStyle.width : 0) +
+        (hitSlop.left ?? 0) +
+        (hitSlop.right ?? 0);
+      const touchHeight =
+        (typeof handleStyle.height === "number" ? handleStyle.height : 0) +
+        (hitSlop.top ?? 0) +
+        (hitSlop.bottom ?? 0);
+      expect(touchWidth).toBeGreaterThanOrEqual(44);
+      expect(touchHeight).toBeGreaterThanOrEqual(44);
+
+      const inputRow = getByTestId("exercise-input-row-0");
+      const inputRowStyle = StyleSheet.flatten(inputRow.props.style);
+      expect(inputRowStyle.flexDirection).toBe("row");
+      expect(within(inputRow).getByTestId("exercise-name-input-0")).toBeTruthy();
+      expect(within(inputRow).getByTestId("remove-exercise-btn-0")).toBeTruthy();
+      expect(within(inputRow).queryByTestId("drag-handle-exercise-0")).toBeNull();
     });
 
     it("memoizes exercise cards so starting a drag or editing one exercise does not re-render unaffected sibling cards", async () => {
