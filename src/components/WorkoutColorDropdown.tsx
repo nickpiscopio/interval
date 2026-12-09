@@ -13,14 +13,13 @@ import {
 } from "../model/Interval";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import Spacing, { RADIUS } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
 
-const TRIGGER_HIT_SLOP = {
-  top: Spacing.xs,
-  bottom: Spacing.xs,
-  left: Spacing.xs,
-  right: Spacing.xs,
-} as const;
+const TRIGGER_SWATCH_SIZE = 28;
+const TRIGGER_RING_BORDER = 2;
+const TRIGGER_RING_GAP = 2;
+const TRIGGER_RING_SIZE =
+  TRIGGER_SWATCH_SIZE + (TRIGGER_RING_BORDER + TRIGGER_RING_GAP) * 2;
 
 export function getWorkoutColorAccentStyle(
   color?: string
@@ -56,7 +55,7 @@ export function WorkoutColorTrigger({
       accessibilityHint={t("accessibility.workoutColorTriggerHint")}
       accessibilityState={{ expanded: isOpen }}
       onPress={onToggle}
-      hitSlop={TRIGGER_HIT_SLOP}
+      hitSlop={COMPACT_CONTROL.chip.hitSlop}
       style={[styles.trigger, style]}
       activeOpacity={0.75}
     >
@@ -175,18 +174,18 @@ export function WorkoutColorTray({
 
 const styles = StyleSheet.create({
   trigger: {
-    width: 36,
-    height: 36,
+    width: TRIGGER_RING_SIZE,
+    height: TRIGGER_RING_SIZE,
     alignItems: "center",
     justifyContent: "center",
   },
   triggerRing: {
-    width: 36,
-    height: 36,
+    width: TRIGGER_RING_SIZE,
+    height: TRIGGER_RING_SIZE,
     borderRadius: RADIUS.full,
-    borderWidth: 2,
+    borderWidth: TRIGGER_RING_BORDER,
     borderColor: Colors.transparent,
-    padding: 2,
+    padding: TRIGGER_RING_GAP,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -194,13 +193,13 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   triggerSwatch: {
-    width: 28,
-    height: 28,
+    width: TRIGGER_SWATCH_SIZE,
+    height: TRIGGER_SWATCH_SIZE,
     borderRadius: RADIUS.full,
   },
   triggerNoneCircle: {
-    width: 28,
-    height: 28,
+    width: TRIGGER_SWATCH_SIZE,
+    height: TRIGGER_SWATCH_SIZE,
     borderRadius: RADIUS.full,
     borderWidth: 1.5,
     borderColor: Colors.textScale.muted,
