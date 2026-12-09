@@ -116,6 +116,36 @@ describe("workoutCopyHelpers", () => {
         sound: "none",
       });
     });
+
+    it("preserves normalized Workout Color and omits color when unset or off-palette", () => {
+      const baseTimer: Timer = {
+        id: "timer_color_1",
+        name: "Conditioning",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [{ id: "int_1", name: "Work", duration: 30, color: "#1ACC6C" }],
+      };
+
+      const coloredClone = cloneTimerAsNew(
+        { ...baseTimer, color: "  #e63946  " },
+        { name: "Conditioning (Copy)", now: 1700001000000 }
+      );
+      expect(coloredClone.color).toBe("#E63946");
+
+      const unsetClone = cloneTimerAsNew(baseTimer, {
+        name: "Conditioning (Copy 2)",
+        now: 1700001000000,
+      });
+      expect(unsetClone.color).toBeUndefined();
+      expect("color" in unsetClone).toBe(false);
+
+      const offPaletteClone = cloneTimerAsNew(
+        { ...baseTimer, color: "#123456" },
+        { name: "Conditioning (Copy 3)", now: 1700001000000 }
+      );
+      expect(offPaletteClone.color).toBeUndefined();
+      expect("color" in offPaletteClone).toBe(false);
+    });
   });
 
   describe("cloneLiftingWorkoutAsNew", () => {
@@ -203,6 +233,42 @@ describe("workoutCopyHelpers", () => {
       expect((clonedSets[1] as Record<string, unknown>).bandColors).not.toBe(
         bandColorsArray
       );
+    });
+
+    it("preserves normalized Workout Color and omits color when unset or off-palette", () => {
+      const baseWorkout: LiftingWorkout = {
+        id: "lift_color_1",
+        name: "Pull Day",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Pull-Up",
+            sets: [{ id: "set_1", reps: 8, weightLbs: 0, resistanceType: "weight" }],
+          },
+        ],
+      };
+
+      const coloredClone = cloneLiftingWorkoutAsNew(
+        { ...baseWorkout, color: " #f95738 " },
+        { name: "Pull Day (Copy)", now: 1700001000000 }
+      );
+      expect(coloredClone.color).toBe("#F95738");
+
+      const unsetClone = cloneLiftingWorkoutAsNew(baseWorkout, {
+        name: "Pull Day (Copy 2)",
+        now: 1700001000000,
+      });
+      expect(unsetClone.color).toBeUndefined();
+      expect("color" in unsetClone).toBe(false);
+
+      const offPaletteClone = cloneLiftingWorkoutAsNew(
+        { ...baseWorkout, color: "#ABCDEF" },
+        { name: "Pull Day (Copy 3)", now: 1700001000000 }
+      );
+      expect(offPaletteClone.color).toBeUndefined();
+      expect("color" in offPaletteClone).toBe(false);
     });
   });
 

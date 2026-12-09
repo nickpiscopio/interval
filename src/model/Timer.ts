@@ -7,5 +7,6 @@ export interface Timer {
   intervals: Interval[];
   createdAt: number;
   isAiGenerated?: boolean;
+  color?: string;
 }
 

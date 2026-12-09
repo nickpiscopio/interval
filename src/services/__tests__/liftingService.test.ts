@@ -689,4 +689,66 @@ describe("liftingService persistence", () => {
     expect(routine?.headIndex).toBe(0);
     expect(routine?.lastPerformedAt).toBeUndefined();
   });
+
+  it("normalizes Workout Color on upsert, read from storage, and completeLiftingSession", async () => {
+    const validLower = makeWorkout({
+      id: "lift_color_valid",
+      name: "Color Valid",
+      color: "  #3b82f6  ",
+    });
+    const offPalette = makeWorkout({
+      id: "lift_color_invalid",
+      name: "Color Invalid",
+      color: "#123456",
+    });
+    const unset = makeWorkout({
+      id: "lift_color_unset",
+      name: "Color Unset",
+    });
+
+    await upsertLiftingWorkout(validLower);
+    await upsertLiftingWorkout(offPalette);
+    await upsertLiftingWorkout(unset);
+
+    const loadedValid = await getLiftingWorkoutById("lift_color_valid");
+    const loadedInvalid = await getLiftingWorkoutById("lift_color_invalid");
+    const loadedUnset = await getLiftingWorkoutById("lift_color_unset");
+
+    expect(loadedValid?.color).toBe("#3B82F6");
+    expect(loadedInvalid?.color).toBeUndefined();
+    expect("color" in (loadedInvalid ?? {})).toBe(false);
+    expect(loadedUnset?.color).toBeUndefined();
+    expect("color" in (loadedUnset ?? {})).toBe(false);
+
+    // Raw storage read normalization (including legacy/non-string/off-palette values)
+    await AsyncStorage.setItem(
+      LIFTING_WORKOUTS_STORAGE_KEY,
+      JSON.stringify([
+        { ...makeWorkout({ id: "raw_valid" }), color: " #8338ec " },
+        { ...makeWorkout({ id: "raw_off_palette" }), color: "#4B5563" },
+        { ...makeWorkout({ id: "raw_non_string" }), color: 42 },
+      ])
+    );
+
+    const fromRaw = await getLiftingWorkouts();
+    expect(fromRaw.find((w) => w.id === "raw_valid")?.color).toBe("#8338EC");
+    expect(fromRaw.find((w) => w.id === "raw_off_palette")?.color).toBeUndefined();
+    expect(fromRaw.find((w) => w.id === "raw_non_string")?.color).toBeUndefined();
+
+    // completeLiftingSession preserves normalized color on updated template
+    const { updatedWorkout } = await completeLiftingSession({
+      workoutId: "raw_valid",
+      workoutName: "Upper Push",
+      completedAt: 1700060000000,
+      durationSeconds: 900,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 140, completed: true }],
+        },
+      ],
+    });
+    expect(updatedWorkout?.color).toBe("#8338EC");
+  });
 });
