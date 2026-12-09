@@ -2436,6 +2436,15 @@
     "increaseRounds": "Increase rounds",
     "duplicateInterval": "Duplicate interval",
     "clearSearch": "Clear search",
-    "intervalColorOption": "Select color %{color}"
+    "intervalColorOption": "Select color %{color}",
+    "workoutColorTriggerSelected": "Workout color %{color}",
+    "workoutColorTriggerNone": "Workout color: None",
+    "workoutColorTriggerHint": "Toggle workout color options",
+    "workoutColorOption": "Select workout color %{color}",
+    "workoutColorNoneOption": "No workout color"
+  },
+  "workoutColor": {
+    "label": "Workout Color",
+    "none": "None"
   }
 }

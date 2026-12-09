@@ -1699,4 +1699,115 @@ describe("CreateTimerScreen", () => {
       expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
     });
   });
+
+  describe("Workout Color dropdown", () => {
+    it("toggles the inline swatch tray, selects a color, collapses the tray, and persists color on save", async () => {
+      const { getByTestId, queryByTestId, getByPlaceholderText } =
+        renderCreateTimerScreen();
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+
+      fireEvent.press(getByTestId("workout-color-option-#3B82F6"));
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#3B82F6");
+
+      fireEvent.changeText(getByPlaceholderText("Morning Blast"), "Blue HIIT");
+      fireEvent.press(getByTestId("btn-save-timer"));
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalled();
+      });
+
+      const savedCall = (AsyncStorage.setItem as jest.Mock).mock.calls.find(
+        ([key]) => key === "@hiit_timers"
+      );
+      const savedTimers = JSON.parse(savedCall[1]);
+      expect(savedTimers[0].name).toBe("Blue HIIT");
+      expect(savedTimers[0].color).toBe("#3B82F6");
+    });
+
+    it("loads existing normalized color in edit mode, detects unsaved color changes, and includes color when starting directly", () => {
+      const existingTimer: Timer = {
+        id: "timer_color_1",
+        name: "Purple Sprint",
+        rounds: 2,
+        color: "#8338ec",
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "i1", name: "Work", duration: 30, color: "#1ACC6C" },
+        ],
+      };
+
+      const {
+        getByTestId,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderCreateTimerScreen({ timer: existingTimer });
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#8338EC");
+
+      // Starting directly passes color on unsavedTimer
+      fireEvent.press(getByTestId("btn-start-timer"));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        "Timer",
+        expect.objectContaining({
+          timer: expect.objectContaining({
+            name: "Purple Sprint",
+            color: "#8338EC",
+          }),
+        })
+      );
+
+      // Selecting None triggers unsaved-changes guard
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+    });
+
+    it("omits color on save when None is selected and normalizes off-palette colors to None", async () => {
+      const offPaletteTimer: Timer = {
+        id: "timer_off_palette",
+        name: "Legacy Timer",
+        rounds: 2,
+        color: "#123456",
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "i1", name: "Work", duration: 20, color: "#1ACC6C" },
+        ],
+      };
+
+      const { getByTestId } = renderCreateTimerScreen({
+        timer: offPaletteTimer,
+      });
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      fireEvent.press(getByTestId("btn-save-timer"));
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalled();
+      });
+
+      const savedCall = (AsyncStorage.setItem as jest.Mock).mock.calls.find(
+        ([key]) => key === "@hiit_timers"
+      );
+      const savedTimers = JSON.parse(savedCall[1]);
+      expect(savedTimers[0].color).toBeUndefined();
+    });
+  });
 });

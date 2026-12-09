@@ -1226,4 +1226,106 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(addSetStyle.alignSelf).toBe("stretch");
     });
   });
+
+  describe("Workout Color dropdown", () => {
+    it("toggles the inline swatch tray, selects a color, collapses the tray, and persists color on save", async () => {
+      const { getByTestId, queryByTestId, mockNavigation } = renderScreen();
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+
+      fireEvent.press(getByTestId("workout-color-option-#F95738"));
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#F95738");
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Orange Push"
+      );
+      fireEvent.press(getByTestId("btn-add-custom-exercise"));
+      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Bench Press");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+      await waitFor(() => expect(mockNavigation.popToTop).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Orange Push");
+      expect(saved[0].color).toBe("#F95738");
+    });
+
+    it("loads existing normalized color in edit mode, detects unsaved color changes, and clears color when None is saved", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_color_1",
+        name: "Green Pull",
+        color: "#1acc6c",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "lex_1",
+            name: "Pull-Up",
+            sets: [{ id: "set_1", weightKg: 0, reps: 10 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const {
+        getByTestId,
+        getByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existing);
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#1ACC6C");
+
+      // Changing to None marks draft dirty
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      // Dismiss unsaved alert (Save directly overwrites & exits)
+      fireEvent.press(getByText("Save"));
+      await waitFor(() => expect(mockNavigation.dispatch).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].color).toBeUndefined();
+    });
+
+    it("normalizes off-palette color on edit load to None", () => {
+      const offPaletteWorkout: LiftingWorkout = {
+        id: "lift_off_palette",
+        name: "Legacy Lifting",
+        color: "#ABCDEF",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "lex_1",
+            name: "Squat",
+            sets: [{ id: "set_1", weightKg: 60, reps: 5 }],
+          },
+        ],
+      };
+
+      const { getByTestId } = renderScreen(offPaletteWorkout);
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+    });
+  });
 });

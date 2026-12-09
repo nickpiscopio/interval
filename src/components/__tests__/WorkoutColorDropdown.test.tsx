@@ -1,0 +1,165 @@
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { render, fireEvent, within } from "@testing-library/react-native";
+import {
+  WorkoutColorDropdown,
+  WorkoutColorTrigger,
+  WorkoutColorTray,
+} from "../WorkoutColorDropdown";
+import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
+import Colors from "../../constants/Colors";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+describe("WorkoutColorDropdown", () => {
+  it("renders a 44px-tall trigger matching TextInput border with None indicator and chevron-down when closed", () => {
+    const onChangeColor = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <WorkoutColorDropdown color={undefined} onChangeColor={onChangeColor} />
+    );
+
+    const trigger = getByTestId("workout-color-trigger");
+    const triggerStyle = StyleSheet.flatten(trigger.props.style);
+    expect(triggerStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(triggerStyle.borderWidth).toBe(1);
+    expect(triggerStyle.borderColor).toBe(Colors.borderInput);
+    expect(triggerStyle.borderRadius).toBe(RADIUS.md);
+    expect(trigger.props.accessibilityRole).toBe("button");
+    expect(trigger.props.accessibilityState).toEqual({ expanded: false });
+    expect(trigger.props.accessibilityLabel).toBe("Workout color: None");
+
+    expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+    expect(queryByTestId("workout-color-trigger-swatch")).toBeNull();
+    expect(within(trigger).getByTestId("icon-chevron-down")).toBeTruthy();
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+  });
+
+  it("renders a filled color circle when a valid palette color is selected and normalizes off-palette values to None", () => {
+    const onChangeColor = jest.fn();
+    const { getByTestId, queryByTestId, rerender } = render(
+      <WorkoutColorDropdown
+        color={INTERVAL_COLORS.blue}
+        onChangeColor={onChangeColor}
+      />
+    );
+
+    const swatch = getByTestId("workout-color-trigger-swatch");
+    expect(StyleSheet.flatten(swatch.props.style).backgroundColor).toBe(
+      INTERVAL_COLORS.blue
+    );
+    expect(queryByTestId("workout-color-trigger-none")).toBeNull();
+    expect(getByTestId("workout-color-trigger").props.accessibilityLabel).toBe(
+      `Workout color ${INTERVAL_COLORS.blue}`
+    );
+
+    // Off-palette value normalizes to None
+    rerender(
+      <WorkoutColorDropdown color="#123456" onChangeColor={onChangeColor} />
+    );
+    expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+    expect(queryByTestId("workout-color-trigger-swatch")).toBeNull();
+  });
+
+  it("toggles the inline swatch tray with None and all 7 approved palette colors", () => {
+    const onChangeColor = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <WorkoutColorDropdown
+        color={INTERVAL_COLORS.purple}
+        onChangeColor={onChangeColor}
+      />
+    );
+
+    const trigger = getByTestId("workout-color-trigger");
+    fireEvent.press(trigger);
+
+    expect(trigger.props.accessibilityState).toEqual({ expanded: true });
+    expect(within(trigger).getByTestId("icon-chevron-up")).toBeTruthy();
+
+    const tray = getByTestId("workout-color-tray");
+    const noneOption = within(tray).getByTestId("workout-color-option-none");
+    expect(noneOption.props.accessibilityRole).toBe("button");
+    expect(noneOption.props.accessibilityState).toEqual({ selected: false });
+
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      const option = within(tray).getByTestId(`workout-color-option-${hex}`);
+      expect(option.props.accessibilityRole).toBe("button");
+      expect(option.props.accessibilityState).toEqual({
+        selected: hex === INTERVAL_COLORS.purple,
+      });
+    }
+
+    // Pressing trigger again collapses the tray
+    fireEvent.press(trigger);
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+    expect(within(trigger).getByTestId("icon-chevron-down")).toBeTruthy();
+  });
+
+  it("selects a palette color or None and collapses the tray immediately", () => {
+    function ControlledHarness() {
+      const [color, setColor] = useState<string | undefined>(undefined);
+      return (
+        <WorkoutColorDropdown color={color} onChangeColor={setColor} />
+      );
+    }
+
+    const { getByTestId, queryByTestId } = render(<ControlledHarness />);
+
+    // Open tray and pick red
+    fireEvent.press(getByTestId("workout-color-trigger"));
+    fireEvent.press(getByTestId(`workout-color-option-${INTERVAL_COLORS.red}`));
+
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+    expect(
+      StyleSheet.flatten(getByTestId("workout-color-trigger-swatch").props.style)
+        .backgroundColor
+    ).toBe(INTERVAL_COLORS.red);
+
+    // Re-open tray and pick None
+    fireEvent.press(getByTestId("workout-color-trigger"));
+    fireEvent.press(getByTestId("workout-color-option-none"));
+
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+    expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+  });
+
+  it("supports separate WorkoutColorTrigger and WorkoutColorTray composition", () => {
+    function SplitHarness() {
+      const [color, setColor] = useState<string | undefined>(
+        INTERVAL_COLORS.green
+      );
+      const [isOpen, setIsOpen] = useState(false);
+
+      return (
+        <View>
+          <WorkoutColorTrigger
+            color={color}
+            isOpen={isOpen}
+            onToggle={() => setIsOpen((prev) => !prev)}
+          />
+          <WorkoutColorTray
+            color={color}
+            isOpen={isOpen}
+            onSelect={(nextColor) => {
+              setColor(nextColor);
+              setIsOpen(false);
+            }}
+          />
+        </View>
+      );
+    }
+
+    const { getByTestId, queryByTestId } = render(<SplitHarness />);
+
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+    fireEvent.press(getByTestId("workout-color-trigger"));
+    expect(getByTestId("workout-color-tray")).toBeTruthy();
+
+    fireEvent.press(
+      getByTestId(`workout-color-option-${INTERVAL_COLORS.orange}`)
+    );
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+    expect(
+      StyleSheet.flatten(getByTestId("workout-color-trigger-swatch").props.style)
+        .backgroundColor
+    ).toBe(INTERVAL_COLORS.orange);
+  });
+});
