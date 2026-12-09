@@ -773,6 +773,7 @@ export default function CreateTimerScreen({
           keyExtractor={(item) => item.id}
           animationConfig={REORDER_SPRING_CONFIG}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="none"
           onDragEnd={({ data }) => {
             setIntervals(data);
           }}

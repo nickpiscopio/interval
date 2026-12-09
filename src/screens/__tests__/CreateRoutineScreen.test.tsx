@@ -726,7 +726,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-picker-scroll-view")).toBeNull();
   });
 
-  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+  it("docks Save Routine outside KeyboardViewport and adjusts clearance on iOS and Android show/hide", () => {
     const originalOS = Platform.OS;
     const listeners: Record<string, ((e: any) => void)[]> = {};
     const addListenerSpy = jest
@@ -749,6 +749,13 @@ describe("CreateRoutineScreen", () => {
         navigation: { goBack: jest.fn(), navigate: jest.fn() },
         route: { params: undefined },
       });
+      const iosViewport = iosView.getByTestId("create-routine-keyboard-viewport");
+      expect(within(iosViewport).queryByTestId("btn-save-routine")).toBeNull();
+      expect(iosView.getByTestId("btn-save-routine")).toBeTruthy();
+
+      fireEvent(iosView.getByTestId("routine-editor-footer"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
+      });
       act(() => {
         (listeners.keyboardWillShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 300, screenY: 544 } })
@@ -758,7 +765,7 @@ describe("CreateRoutineScreen", () => {
         StyleSheet.flatten(
           iosView.getByTestId("create-routine-keyboard-viewport").props.style
         )
-      ).toMatchObject({ paddingBottom: 300 });
+      ).toMatchObject({ paddingBottom: 220 });
       act(() => {
         (listeners.keyboardWillHide ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 0, screenY: 844 } })
@@ -779,9 +786,23 @@ describe("CreateRoutineScreen", () => {
         navigation: { goBack: jest.fn(), navigate: jest.fn() },
         route: { params: undefined },
       });
+      fireEvent(androidView.getByTestId("routine-editor-footer"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
+      });
       act(() => {
         (listeners.keyboardDidShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("create-routine-keyboard-viewport").props
+            .style
+        )
+      ).toMatchObject({ paddingBottom: 200 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
         );
       });
       expect(

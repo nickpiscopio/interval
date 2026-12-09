@@ -23,8 +23,8 @@ export interface KeyboardScrollOffsetParams {
 
 export interface UseKeyboardViewportOptions {
   /**
-   * "screen" (default) relies on Android adjustResize so screens never double-adjust,
-   * while iOS receives bottom padding equal to the keyboard height.
+   * "screen" (default) applies bottom clearance on both iOS and Android (including
+   * edge-to-edge Android where adjustResize is not applied).
    * "modal" applies bottom padding on both iOS and Android so centered modals remain
    * visible above the soft keyboard.
    */
@@ -45,13 +45,13 @@ export interface KeyboardViewportState {
   isKeyboardVisible: boolean;
   bottomPadding: number;
   scrollToFocusedInput: (overrideKeyboardTopY?: number) => void;
+  notifyInputFocus: () => void;
+  checkFocusTransition: () => void;
 }
 
 export const DEFAULT_EXTRA_SCROLL_PADDING = 24;
 
 export function resolveKeyboardBottomPadding({
-  platform,
-  mode,
   keyboardHeight,
   verticalOffset = 0,
 }: {
@@ -61,9 +61,6 @@ export function resolveKeyboardBottomPadding({
   verticalOffset?: number;
 }): number {
   if (keyboardHeight <= 0) {
-    return 0;
-  }
-  if (platform === "android" && mode === "screen") {
     return 0;
   }
   return Math.max(0, keyboardHeight - verticalOffset);
@@ -106,6 +103,17 @@ export function useKeyboardViewport(
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [keyboardTopY, setKeyboardTopY] = useState(0);
   const keyboardTopYRef = useRef(0);
+  const pendingScrollFrameRef = useRef<number | null>(null);
+  const lastFocusedInputRef = useRef<unknown>(null);
+
+  const cancelScheduledScroll = useCallback(() => {
+    if (pendingScrollFrameRef.current !== null) {
+      if (typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(pendingScrollFrameRef.current);
+      }
+      pendingScrollFrameRef.current = null;
+    }
+  }, []);
 
   const scrollToFocusedInput = useCallback(
     (overrideKeyboardTopY?: number) => {
@@ -122,6 +130,8 @@ export function useKeyboardViewport(
       if (!focusedInput || typeof focusedInput.measureInWindow !== "function") {
         return;
       }
+
+      lastFocusedInputRef.current = focusedInput;
 
       focusedInput.measureInWindow((_x, y, _width, height) => {
         const currentTarget = scrollTargetRef?.current;
@@ -142,9 +152,46 @@ export function useKeyboardViewport(
     [scrollTargetRef, extraScrollHeight]
   );
 
+  const scheduleScrollToFocusedInput = useCallback(
+    (overrideKeyboardTopY?: number, onlyIfFocusChanged = false) => {
+      cancelScheduledScroll();
+      const run = () => {
+        pendingScrollFrameRef.current = null;
+        if (onlyIfFocusChanged) {
+          const focused = TextInput.State?.currentlyFocusedInput?.() ?? null;
+          if (!focused || focused === lastFocusedInputRef.current) {
+            return;
+          }
+        }
+        scrollToFocusedInput(overrideKeyboardTopY);
+      };
+
+      if (typeof requestAnimationFrame === "function") {
+        pendingScrollFrameRef.current = requestAnimationFrame(run);
+      } else {
+        run();
+      }
+    },
+    [cancelScheduledScroll, scrollToFocusedInput]
+  );
+
+  const notifyInputFocus = useCallback(() => {
+    if (keyboardTopYRef.current > 0) {
+      scheduleScrollToFocusedInput();
+    }
+  }, [scheduleScrollToFocusedInput]);
+
+  const checkFocusTransition = useCallback(() => {
+    if (keyboardTopYRef.current > 0) {
+      scheduleScrollToFocusedInput(undefined, true);
+    }
+  }, [scheduleScrollToFocusedInput]);
+
   useEffect(() => {
     if (!enabled) {
+      cancelScheduledScroll();
       keyboardTopYRef.current = 0;
+      lastFocusedInputRef.current = null;
       setKeyboardHeight(0);
       setKeyboardTopY(0);
       return;
@@ -162,11 +209,13 @@ export function useKeyboardViewport(
       keyboardTopYRef.current = nextTopY;
       setKeyboardHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
       setKeyboardTopY((prev) => (prev !== nextTopY ? nextTopY : prev));
-      scrollToFocusedInput(nextTopY);
+      scheduleScrollToFocusedInput(nextTopY);
     };
 
     const handleHide = () => {
+      cancelScheduledScroll();
       keyboardTopYRef.current = 0;
+      lastFocusedInputRef.current = null;
       setKeyboardHeight((prev) => (prev !== 0 ? 0 : prev));
       setKeyboardTopY((prev) => (prev !== 0 ? 0 : prev));
     };
@@ -180,10 +229,11 @@ export function useKeyboardViewport(
     const hideSub = Keyboard.addListener(hideEvent, handleHide);
 
     return () => {
+      cancelScheduledScroll();
       showSub.remove();
       hideSub.remove();
     };
-  }, [enabled, scrollToFocusedInput]);
+  }, [enabled, cancelScheduledScroll, scheduleScrollToFocusedInput]);
 
   const bottomPadding = resolveKeyboardBottomPadding({
     platform: Platform.OS,
@@ -198,6 +248,8 @@ export function useKeyboardViewport(
     isKeyboardVisible: keyboardHeight > 0,
     bottomPadding,
     scrollToFocusedInput,
+    notifyInputFocus,
+    checkFocusTransition,
   };
 }
 

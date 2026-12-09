@@ -201,7 +201,7 @@ describe("LiftingWorkoutScreen", () => {
     expect(queryByTestId("session-weight-input-0-0")).toBeNull();
   });
 
-  it("keeps the active session non-reorderable, clips scroll container with Spacing.md bottom padding, keeps keyboard open on scroll, and docks Finish Workout inside KeyboardViewport", async () => {
+  it("keeps the active session non-reorderable, clips scroll container with Spacing.md bottom padding, keeps keyboard open on scroll, and docks Finish Workout outside KeyboardViewport", async () => {
     await setWorkoutLayoutPreference("expanded");
     const { getByTestId, queryByTestId } = renderScreen(
       makeSampleWorkout()
@@ -225,7 +225,8 @@ describe("LiftingWorkoutScreen", () => {
     );
 
     const keyboardViewport = getByTestId("active-lifting-keyboard-viewport");
-    expect(within(keyboardViewport).getByTestId("finish-lifting-workout-btn")).toBeTruthy();
+    expect(within(keyboardViewport).queryByTestId("finish-lifting-workout-btn")).toBeNull();
+    expect(getByTestId("finish-lifting-workout-btn")).toBeTruthy();
   });
 
   it("opens all exercises expanded by default when workoutLayout preference is 'expanded'", async () => {
@@ -903,7 +904,7 @@ describe("LiftingWorkoutScreen", () => {
     expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
   });
 
-  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+  it("adjusts keyboard viewport on iOS and Android show/hide while subtracting docked footer height", () => {
     const originalOS = Platform.OS;
     const listeners: Record<string, ((e: any) => void)[]> = {};
     const addListenerSpy = jest
@@ -923,6 +924,9 @@ describe("LiftingWorkoutScreen", () => {
     try {
       Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
       const iosView = renderScreen(makeSampleWorkout());
+      fireEvent(iosView.getByTestId("lifting-session-footer"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
+      });
       act(() => {
         (listeners.keyboardWillShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 300, screenY: 544 } })
@@ -932,7 +936,7 @@ describe("LiftingWorkoutScreen", () => {
         StyleSheet.flatten(
           iosView.getByTestId("active-lifting-keyboard-viewport").props.style
         )
-      ).toMatchObject({ paddingBottom: 300 });
+      ).toMatchObject({ paddingBottom: 220 });
       act(() => {
         (listeners.keyboardWillHide ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 0, screenY: 844 } })
@@ -950,9 +954,22 @@ describe("LiftingWorkoutScreen", () => {
         value: "android",
       });
       const androidView = renderScreen(makeSampleWorkout());
+      fireEvent(androidView.getByTestId("lifting-session-footer"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
+      });
       act(() => {
         (listeners.keyboardDidShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("active-lifting-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 200 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
         );
       });
       expect(

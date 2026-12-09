@@ -577,7 +577,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       ],
     };
 
-    it("trims bottom whitespace below the add buttons to Spacing.md, clips scroll container, and keeps Save Workout inside KeyboardViewport", () => {
+    it("trims bottom whitespace below the add buttons to Spacing.md, clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
       const { getByTestId } = renderScreen();
       const content = StyleSheet.flatten(
         getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
@@ -590,7 +590,75 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(listContainerStyle.overflow).toBe("hidden");
 
       const keyboardViewport = getByTestId("create-lifting-keyboard-viewport");
-      expect(within(keyboardViewport).getByTestId("save-lifting-workout-btn")).toBeTruthy();
+      expect(within(keyboardViewport).queryByTestId("save-lifting-workout-btn")).toBeNull();
+      expect(getByTestId("save-lifting-workout-btn")).toBeTruthy();
+    });
+
+    it("applies Android and iOS keyboard clearance while subtracting docked footer height and restores on hide", () => {
+      const originalOS = Platform.OS;
+      const listeners: Record<string, ((event: any) => void)[]> = {};
+      const addListenerSpy = jest
+        .spyOn(Keyboard, "addListener")
+        .mockImplementation((eventName: string, cb: (event: any) => void) => {
+          listeners[eventName] = listeners[eventName] ?? [];
+          listeners[eventName].push(cb);
+          return {
+            remove: jest.fn(() => {
+              listeners[eventName] = (listeners[eventName] ?? []).filter(
+                (fn) => fn !== cb
+              );
+            }),
+          } as unknown as ReturnType<typeof Keyboard.addListener>;
+        });
+
+      try {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
+        const androidView = renderScreen();
+        fireEvent(androidView.getByTestId("lifting-editor-footer"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 84 } },
+        });
+        act(() => {
+          (listeners.keyboardDidShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 300, screenY: 544 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 216 });
+        act(() => {
+          (listeners.keyboardDidHide ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 0, screenY: 844 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props.style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        androidView.unmount();
+
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+        const iosView = renderScreen();
+        fireEvent(iosView.getByTestId("lifting-editor-footer"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 84 } },
+        });
+        act(() => {
+          (listeners.keyboardWillShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 300, screenY: 544 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 216 });
+        iosView.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+        addListenerSpy.mockRestore();
+      }
     });
 
     it("disables inner scrolling on multiline notes inputs and keeps keyboard open on scroll", () => {
@@ -755,7 +823,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
     });
 
-    it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+    it("adjusts keyboard viewport on iOS and Android show/hide", () => {
       const originalOS = Platform.OS;
       const listeners: Record<string, ((e: any) => void)[]> = {};
       const addListenerSpy = jest
@@ -811,8 +879,8 @@ describe("CreateLiftingWorkoutScreen", () => {
           StyleSheet.flatten(
             androidView.getByTestId("create-lifting-keyboard-viewport").props
               .style
-          ).paddingBottom ?? 0
-        ).toBe(0);
+          )
+        ).toMatchObject({ paddingBottom: 290 });
         androidView.unmount();
       } finally {
         Object.defineProperty(Platform, "OS", {

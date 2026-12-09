@@ -136,6 +136,7 @@ export default function CreateRoutineScreen({
   const [name, setName] = useState<string>(
     importedRoutine?.name ?? existingRoutine?.name ?? ""
   );
+  const [footerHeight, setFooterHeight] = useState(0);
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>(() =>
@@ -626,6 +627,7 @@ export default function CreateRoutineScreen({
         testID="create-routine-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
+        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View
@@ -661,24 +663,28 @@ export default function CreateRoutineScreen({
             testID="routine-editor-footer-shadow"
           />
         </View>
-
-        <View
-          testID="routine-editor-footer"
-          style={[
-            styles.bottomBar,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <View testID="btn-save-routine">
-            <PrimaryButton
-              title={t("routines.saveRoutine")}
-              onPress={() => {
-                void handleSave();
-              }}
-            />
-          </View>
-        </View>
       </KeyboardViewport>
+
+      <View
+        testID="routine-editor-footer"
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
+        }}
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <View testID="btn-save-routine">
+          <PrimaryButton
+            title={t("routines.saveRoutine")}
+            onPress={() => {
+              void handleSave();
+            }}
+          />
+        </View>
+      </View>
 
       <BottomSheetFrame
         visible={isPickerVisible}
