@@ -4,7 +4,7 @@ import { INTERVAL_COLORS } from "../../model/Interval";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
-import { encodeBase64 } from "../base64";
+import { encodeBase64, encodeBase64Url } from "../base64";
 import {
   buildAppShareMessage,
   buildBadgeShareMessage,
@@ -161,6 +161,65 @@ describe("timerSharing utility", () => {
       expect(decodeSharedTimer("not-valid-base64!!!")).toBeUndefined();
       expect(decodeSharedTimer(encodeBase64("{}"))).toBeUndefined();
       expect(parseSharedTimerDeepLink("interval://import")).toBeUndefined();
+    });
+
+    it("optionally serializes and round-trips Workout Color on Timers, remains backward-compatible without color, and sanitizes off-palette values", () => {
+      const coloredTimer: Timer = {
+        ...sampleTimer,
+        color: "  #8338ec ",
+      };
+      const payload = serializeTimerForShare(coloredTimer);
+      expect(payload.color).toBe("#8338EC");
+
+      const unsetPayload = serializeTimerForShare(sampleTimer);
+      expect("color" in unsetPayload).toBe(false);
+
+      const offPalettePayload = serializeTimerForShare({
+        ...sampleTimer,
+        color: "#123456",
+      });
+      expect("color" in offPalettePayload).toBe(false);
+
+      const decodedColored = parseSharedTimerDeepLink(
+        buildTimerShareDeepLink(coloredTimer)
+      );
+      expect(decodedColored?.color).toBe("#8338EC");
+
+      // Legacy payload omitting color
+      const legacyEncoded = encodeBase64(
+        JSON.stringify({
+          name: "Legacy Timer",
+          rounds: 2,
+          intervals: [{ name: "Work", duration: 30, color: "#1ACC6C" }],
+        })
+      );
+      const decodedLegacy = decodeSharedTimer(legacyEncoded);
+      expect(decodedLegacy?.name).toBe("Legacy Timer");
+      expect(decodedLegacy?.color).toBeUndefined();
+
+      // Incoming payload with off-palette color is sanitized to undefined
+      const badColorEncoded = encodeBase64(
+        JSON.stringify({
+          name: "Bad Color Timer",
+          rounds: 2,
+          color: "#4B5563",
+          intervals: [{ name: "Work", duration: 30, color: "#1ACC6C" }],
+        })
+      );
+      const decodedBadColor = decodeSharedTimer(badColorEncoded);
+      expect(decodedBadColor?.color).toBeUndefined();
+
+      // Incoming payload with lowercase valid color is canonicalized
+      const lowerColorEncoded = encodeBase64(
+        JSON.stringify({
+          name: "Lower Color Timer",
+          rounds: 2,
+          color: " #f9c74f ",
+          intervals: [{ name: "Work", duration: 30, color: "#1ACC6C" }],
+        })
+      );
+      const decodedLowerColor = decodeSharedTimer(lowerColorEncoded);
+      expect(decodedLowerColor?.color).toBe("#F9C74F");
     });
   });
 
@@ -437,6 +496,70 @@ describe("timerSharing utility", () => {
       expect(parseSharedLiftingWorkoutDeepLink("interval://import")).toBeUndefined();
     });
 
+    it("optionally serializes and round-trips Workout Color on Lifting Workouts, remains v:1 backward-compatible, and sanitizes off-palette values", () => {
+      const coloredLifting: LiftingWorkout = {
+        ...sampleLiftingWorkout,
+        color: " #e63946 ",
+      };
+      const payload = serializeLiftingWorkoutForShare(coloredLifting);
+      expect(payload.v).toBe(1);
+      expect(payload.color).toBe("#E63946");
+
+      const unsetPayload = serializeLiftingWorkoutForShare(sampleLiftingWorkout);
+      expect("color" in unsetPayload).toBe(false);
+
+      const offPalettePayload = serializeLiftingWorkoutForShare({
+        ...sampleLiftingWorkout,
+        color: "#000000",
+      });
+      expect("color" in offPalettePayload).toBe(false);
+
+      const decodedColored = parseSharedLiftingWorkoutDeepLink(
+        buildLiftingWorkoutShareDeepLink(coloredLifting)
+      );
+      expect(decodedColored?.color).toBe("#E63946");
+
+      // Legacy v:1 payload omitting color
+      const legacyEncoded = encodeBase64Url(
+        JSON.stringify({
+          v: 1,
+          name: "Legacy Push",
+          exercises: [
+            { name: "Bench", sets: [{ reps: 8, weightLbs: 135, resistanceType: "weight" }] },
+          ],
+        })
+      );
+      const decodedLegacy = decodeSharedLiftingWorkout(legacyEncoded);
+      expect(decodedLegacy?.name).toBe("Legacy Push");
+      expect(decodedLegacy?.color).toBeUndefined();
+
+      // Incoming payload with off-palette color is sanitized to undefined
+      const badColorEncoded = encodeBase64Url(
+        JSON.stringify({
+          v: 1,
+          name: "Bad Color Push",
+          color: "#F59E0B",
+          exercises: [
+            { name: "Bench", sets: [{ reps: 8, weightLbs: 135, resistanceType: "weight" }] },
+          ],
+        })
+      );
+      expect(decodeSharedLiftingWorkout(badColorEncoded)?.color).toBeUndefined();
+
+      // Incoming payload with lowercase valid color is canonicalized
+      const lowerColorEncoded = encodeBase64Url(
+        JSON.stringify({
+          v: 1,
+          name: "Lower Color Push",
+          color: " #10b981 ",
+          exercises: [
+            { name: "Bench", sets: [{ reps: 8, weightLbs: 135, resistanceType: "weight" }] },
+          ],
+        })
+      );
+      expect(decodeSharedLiftingWorkout(lowerColorEncoded)?.color).toBe("#10B981");
+    });
+
     it.each(["en", "es", "fr"] as const)(
       "builds localized Weight Lifting Workout share messages in %s with Play Store link and deep link",
       (locale) => {
@@ -537,6 +660,85 @@ describe("timerSharing utility", () => {
       expect(decodeSharedRoutine("not-valid")).toBeUndefined();
       expect(decodeSharedRoutine(encodeBase64("{}"))).toBeUndefined();
       expect(parseSharedRoutineDeepLink("interval://import")).toBeUndefined();
+    });
+
+    it("round-trips Workout Color on bundled Timers and Lifting Workouts in shared Routines, remains v:1 backward-compatible, and sanitizes off-palette values", () => {
+      const coloredTimer: Timer = {
+        ...sampleTimer,
+        color: INTERVAL_COLORS.orange,
+      };
+      const coloredLifting: LiftingWorkout = {
+        ...sampleLifting,
+        color: INTERVAL_COLORS.blue,
+      };
+
+      const payload = serializeRoutineForShare(
+        sampleRoutine,
+        [coloredTimer],
+        [coloredLifting]
+      );
+      expect(payload.v).toBe(1);
+      expect(payload.timers[0].color).toBe("#F95738");
+      expect(payload.lifting[0].color).toBe("#3B82F6");
+
+      const deepLink = buildRoutineShareDeepLink(
+        sampleRoutine,
+        [coloredTimer],
+        [coloredLifting]
+      );
+      const decoded = parseSharedRoutineDeepLink(deepLink);
+      expect(decoded?.bundledTimers[0].color).toBe("#F95738");
+      expect(decoded?.bundledLiftingWorkouts[0].color).toBe("#3B82F6");
+
+      // Legacy v:1 routine payload without color + off-palette sanitization on decode
+      const rawEncoded = encodeBase64Url(
+        JSON.stringify({
+          v: 1,
+          name: "Legacy + Sanitized Routine",
+          slots: [
+            { workoutType: "timer", refIndex: 0 },
+            { workoutType: "timer", refIndex: 1 },
+            { workoutType: "lifting", refIndex: 0 },
+            { workoutType: "lifting", refIndex: 1 },
+          ],
+          timers: [
+            {
+              name: "Legacy Timer",
+              rounds: 2,
+              intervals: [{ name: "Work", duration: 30, color: "#1ACC6C" }],
+            },
+            {
+              name: "Off-Palette Timer",
+              rounds: 2,
+              color: "#999999",
+              intervals: [{ name: "Work", duration: 30, color: "#1ACC6C" }],
+            },
+          ],
+          lifting: [
+            {
+              v: 1,
+              name: "Legacy Lift",
+              exercises: [
+                { name: "Squat", sets: [{ reps: 5, weightLbs: 225, resistanceType: "weight" }] },
+              ],
+            },
+            {
+              v: 1,
+              name: "Off-Palette Lift",
+              color: "#4B5563",
+              exercises: [
+                { name: "Deadlift", sets: [{ reps: 5, weightLbs: 315, resistanceType: "weight" }] },
+              ],
+            },
+          ],
+        })
+      );
+
+      const decodedRaw = decodeSharedRoutine(rawEncoded);
+      expect(decodedRaw?.bundledTimers[0].color).toBeUndefined();
+      expect(decodedRaw?.bundledTimers[1].color).toBeUndefined();
+      expect(decodedRaw?.bundledLiftingWorkouts[0].color).toBeUndefined();
+      expect(decodedRaw?.bundledLiftingWorkouts[1].color).toBeUndefined();
     });
 
     it.each(["en", "es", "fr"] as const)(

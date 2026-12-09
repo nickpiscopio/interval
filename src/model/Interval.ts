@@ -54,6 +54,17 @@ export function normalizeIntervalColor(color?: string): string {
   return DEFAULT_INTERVAL_COLOR;
 }
 
+export function normalizeWorkoutColor(color?: unknown): string | undefined {
+  if (typeof color !== "string") {
+    return undefined;
+  }
+  const normalized = color.trim().toUpperCase();
+  if (APPROVED_COLOR_SET.has(normalized)) {
+    return normalized;
+  }
+  return undefined;
+}
+
 export function generateIntervalId(): string {
   return `int_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }

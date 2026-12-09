@@ -15,6 +15,7 @@ import {
   isValidResistanceType,
   normalizeBandColors,
 } from "../model/LiftingWorkout";
+import { normalizeWorkoutColor } from "../model/Interval";
 import { Timer } from "../model/Timer";
 import { recordNonFatalError } from "./crashlyticsService";
 import { recordRoutineSlotCompletion } from "./routineService";
@@ -170,8 +171,11 @@ function normalizeLoggedExercise(
 }
 
 function normalizeWorkout(workout: LiftingWorkout): LiftingWorkout {
+  const normalizedColor = normalizeWorkoutColor(workout.color);
+  const { color: _ignoredColor, ...rest } = workout;
   return {
-    ...workout,
+    ...rest,
+    ...(normalizedColor !== undefined ? { color: normalizedColor } : {}),
     exercises: Array.isArray(workout.exercises)
       ? workout.exercises.map(normalizeExercise)
       : [],
@@ -221,9 +225,10 @@ export async function saveLiftingWorkouts(
   workouts: LiftingWorkout[]
 ): Promise<void> {
   try {
+    const normalized = workouts.map(normalizeWorkout);
     await AsyncStorage.setItem(
       LIFTING_WORKOUTS_STORAGE_KEY,
-      JSON.stringify(workouts)
+      JSON.stringify(normalized)
     );
   } catch (e) {
     recordNonFatalError(e, "storage.saveLiftingWorkouts");

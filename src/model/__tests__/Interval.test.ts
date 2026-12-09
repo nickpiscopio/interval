@@ -3,6 +3,7 @@ import {
   generateIntervalId,
   normalizeInterval,
   normalizeIntervalColor,
+  normalizeWorkoutColor,
 } from "../Interval";
 
 describe("Interval Model", () => {
@@ -82,5 +83,30 @@ describe("Interval Model", () => {
     const normalized = normalizeInterval(base);
     expect(normalized.sound).toBeUndefined();
     expect(normalized.color).toBe("#1ACC6C");
+  });
+
+  describe("normalizeWorkoutColor", () => {
+    it("returns canonical uppercase hex for all 7 approved palette colors (case-insensitive and trimmed)", () => {
+      for (const color of INTERVAL_COLOR_PALETTE) {
+        expect(normalizeWorkoutColor(color)).toBe(color);
+        expect(normalizeWorkoutColor(color.toLowerCase())).toBe(color);
+        expect(normalizeWorkoutColor(`  ${color.toLowerCase()}  `)).toBe(color);
+      }
+    });
+
+    it("returns undefined for unset, empty, non-string, legacy, or off-palette values", () => {
+      expect(normalizeWorkoutColor(undefined)).toBeUndefined();
+      expect(normalizeWorkoutColor(null)).toBeUndefined();
+      expect(normalizeWorkoutColor("")).toBeUndefined();
+      expect(normalizeWorkoutColor("   ")).toBeUndefined();
+      expect(normalizeWorkoutColor(12345)).toBeUndefined();
+      expect(normalizeWorkoutColor({ color: "#1ACC6C" })).toBeUndefined();
+      expect(normalizeWorkoutColor("#FFFFFF")).toBeUndefined();
+      expect(normalizeWorkoutColor("#123456")).toBeUndefined();
+      // Legacy interval colors are not part of the 7-color approved palette
+      expect(normalizeWorkoutColor("#4B5563")).toBeUndefined();
+      expect(normalizeWorkoutColor("#F59E0B")).toBeUndefined();
+      expect(normalizeWorkoutColor("#059669")).toBeUndefined();
+    });
   });
 });
