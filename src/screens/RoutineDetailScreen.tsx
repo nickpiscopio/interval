@@ -138,7 +138,7 @@ export default function RoutineDetailScreen({
               }}
             >
               <MaterialIcons
-                name="mode-edit"
+                name="mode-edit-outline"
                 size={24}
                 color={Colors.textScale.primary}
               />
