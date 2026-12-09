@@ -7,12 +7,16 @@ import Colors from "../../constants/Colors";
 import { SCROLL_SHADOW_HEIGHT } from "../../constants/Spacing";
 
 describe("ScrollShadow", () => {
-  it("renders nothing when visible is false", () => {
+  it("renders nothing when visible is false for top or bottom edges", () => {
     const { queryByTestId } = render(
-      <ScrollShadow edge="top" visible={false} testID="top-shadow" />
+      <>
+        <ScrollShadow edge="top" visible={false} testID="top-shadow" />
+        <ScrollShadow edge="bottom" visible={false} testID="bottom-shadow" />
+      </>
     );
 
     expect(queryByTestId("top-shadow")).toBeNull();
+    expect(queryByTestId("bottom-shadow")).toBeNull();
   });
 
   it("renders a standardized 12px top gradient overlay with pointer-events pass-through", () => {
@@ -45,53 +49,68 @@ describe("ScrollShadow", () => {
     );
   });
 
-  it("renders a standardized 12px bottom gradient overlay with pointer-events pass-through", () => {
+  it("renders a 1px horizontal divider for edge='bottom' with pointer-events pass-through", () => {
     const { getByTestId } = render(
       <ScrollShadow edge="bottom" visible={true} testID="bottom-shadow" />
     );
 
-    const shadow = getByTestId("bottom-shadow");
-    expect(shadow.props.pointerEvents).toBe("none");
-    expect(shadow.props.colors).toEqual([
-      "transparent",
-      "rgba(0, 0, 0, 0.05)",
-      "rgba(0, 0, 0, 0.15)",
-    ]);
-    expect(Colors.scrollShadowBottom).toEqual([
-      "transparent",
-      "rgba(0, 0, 0, 0.05)",
-      "rgba(0, 0, 0, 0.15)",
-    ]);
-    expect(StyleSheet.flatten(shadow.props.style)).toEqual(
+    const divider = getByTestId("bottom-shadow");
+    expect(divider.props.pointerEvents).toBe("none");
+    expect(divider.props.colors).toBeUndefined();
+    expect("scrollShadowBottom" in Colors).toBe(false);
+    expect(StyleSheet.flatten(divider.props.style)).toEqual(
       expect.objectContaining({
         position: "absolute",
         bottom: 0,
         left: 0,
         right: 0,
-        height: 12,
+        height: 1,
+        backgroundColor: Colors.borderDefault,
         zIndex: 9,
       })
     );
   });
 
-  it("applies custom edge offset and style overrides", () => {
+  it("applies custom edge offset and style overrides on top and bottom indicators", () => {
     const { getByTestId } = render(
-      <ScrollShadow
-        edge="top"
-        visible={true}
-        offset={64}
-        style={{ left: -16, right: -16 }}
-        testID="offset-shadow"
-      />
+      <>
+        <ScrollShadow
+          edge="top"
+          visible={true}
+          offset={64}
+          style={{ left: -16, right: -16 }}
+          testID="offset-top-shadow"
+        />
+        <ScrollShadow
+          edge="bottom"
+          visible={true}
+          offset={24}
+          style={{ left: -12, right: -12 }}
+          testID="offset-bottom-divider"
+        />
+      </>
     );
 
-    const shadowStyle = StyleSheet.flatten(getByTestId("offset-shadow").props.style);
-    expect(shadowStyle).toEqual(
+    const topStyle = StyleSheet.flatten(getByTestId("offset-top-shadow").props.style);
+    expect(topStyle).toEqual(
       expect.objectContaining({
         top: 64,
         left: -16,
         right: -16,
         height: 12,
+      })
+    );
+
+    const bottomStyle = StyleSheet.flatten(
+      getByTestId("offset-bottom-divider").props.style
+    );
+    expect(bottomStyle).toEqual(
+      expect.objectContaining({
+        bottom: 24,
+        left: -12,
+        right: -12,
+        height: 1,
+        backgroundColor: Colors.borderDefault,
       })
     );
   });

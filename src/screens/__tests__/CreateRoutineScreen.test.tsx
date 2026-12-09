@@ -538,7 +538,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-editor-header-shadow")).toBeNull();
   });
 
-  it("shows a 12px shadow above the Save footer only while content extends below the viewport", async () => {
+  it("shows a 1px divider above the Save footer only while content extends below the viewport", async () => {
     const { getByTestId, queryByTestId } = renderScreen({
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: undefined },
@@ -552,7 +552,7 @@ describe("CreateRoutineScreen", () => {
       },
     });
     const shadow = getByTestId("routine-editor-footer-shadow");
-    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
+    expect(StyleSheet.flatten(shadow.props.style).height).toBe(1);
     fireEvent.scroll(list, {
       nativeEvent: {
         contentOffset: { x: 0, y: 700 },

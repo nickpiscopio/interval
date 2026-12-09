@@ -84,16 +84,11 @@ export default {
     accentDark: CELEBRATION_ACCENT_DARK,
   },
 
-  // Dynamic Scroll Shadow Gradient Tokens (12px directional overlays)
+  // Dynamic Scroll Shadow Gradient Token (12px top directional overlay)
   scrollShadowTop: [
     "rgba(0, 0, 0, 0.15)",
     "rgba(0, 0, 0, 0.05)",
     "transparent",
-  ] as readonly [string, string, string],
-  scrollShadowBottom: [
-    "transparent",
-    "rgba(0, 0, 0, 0.05)",
-    "rgba(0, 0, 0, 0.15)",
   ] as readonly [string, string, string],
 
   // Action Button Tokens
