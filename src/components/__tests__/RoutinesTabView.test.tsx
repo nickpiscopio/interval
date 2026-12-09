@@ -1,9 +1,11 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { RoutinesTabView } from "../RoutinesTabView";
 import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
+import Colors from "../../constants/Colors";
 
 const SAMPLE_TIMER: Timer = {
   id: "timer_1",
@@ -120,5 +122,57 @@ describe("RoutinesTabView", () => {
     // Long pressing while already in selection mode does not re-trigger onLongPressRoutine
     fireEvent(getByTestId("routine-card-rt_b"), "longPress");
     expect(onLongPressRoutine).not.toHaveBeenCalled();
+  });
+
+  it("tints the Next up indicator dot with the next workout's Workout Color when set and falls back to workout-type color when unset", () => {
+    const coloredTimer: Timer = {
+      ...SAMPLE_TIMER,
+      id: "timer_colored",
+      color: "#E63946",
+    };
+    const coloredLifting: LiftingWorkout = {
+      ...SAMPLE_LIFTING,
+      id: "lift_colored",
+      color: "#8338EC",
+    };
+
+    const routineColoredTimer: Routine = {
+      ...ROUTINE_A,
+      id: "rt_colored_timer",
+      slots: [{ slotId: "s_ct", workoutType: "timer", workoutId: "timer_colored" }],
+    };
+    const routineColoredLifting: Routine = {
+      ...ROUTINE_B,
+      id: "rt_colored_lifting",
+      slots: [{ slotId: "s_cl", workoutType: "lifting", workoutId: "lift_colored" }],
+    };
+
+    const { getByTestId } = render(
+      <RoutinesTabView
+        routines={[ROUTINE_A, ROUTINE_B, routineColoredTimer, routineColoredLifting]}
+        timers={[SAMPLE_TIMER, coloredTimer]}
+        liftingWorkouts={[SAMPLE_LIFTING, coloredLifting]}
+        headerHeight={100}
+        bottomDockOffset={80}
+        onPressRoutine={jest.fn()}
+        onStartNextSlot={jest.fn()}
+      />
+    );
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-next-up-dot-rt_colored_timer").props.style)
+    ).toMatchObject({ backgroundColor: "#E63946" });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-next-up-dot-rt_colored_lifting").props.style)
+    ).toMatchObject({ backgroundColor: "#8338EC" });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-next-up-dot-rt_a").props.style)
+    ).toMatchObject({ backgroundColor: Colors.primary });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-next-up-dot-rt_b").props.style)
+    ).toMatchObject({ backgroundColor: Colors.primaryDark });
   });
 });

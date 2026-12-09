@@ -1111,5 +1111,167 @@ describe("CreateRoutineScreen", () => {
       expect(savedRoutine.slots[2].workoutType).toBe("lifting");
       expect(savedRoutine.slots[2].workoutId).toBe(importedLifting!.id);
     });
+
+    it("renders left-edge color accent bars on imported routine slot cards when bundled workouts have a color", async () => {
+      const importedRoutine: DecodedSharedRoutine = {
+        name: "Colored Import",
+        bundledTimers: [
+          { ...sampleTimer, id: "imp_t_colored", color: "#10B981" },
+          { ...sampleTimer, id: "imp_t_plain" },
+        ],
+        bundledLiftingWorkouts: [
+          { ...sampleLifting, id: "imp_l_colored", color: "#F9C74F" },
+        ],
+        slots: [
+          { slotId: "imp_s1", workoutType: "timer", refIndex: 0 },
+          { slotId: "imp_s2", workoutType: "lifting", refIndex: 0 },
+          { slotId: "imp_s3", workoutType: "timer", refIndex: 1 },
+        ],
+      };
+
+      const { getByTestId } = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: { importedRoutine } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-imp_s1")).toBeTruthy();
+      });
+
+      expect(
+        StyleSheet.flatten(getByTestId("routine-slot-row-imp_s1").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#10B981",
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("routine-slot-row-imp_s2").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#F9C74F",
+      });
+      const plainSlotStyle = StyleSheet.flatten(
+        getByTestId("routine-slot-row-imp_s3").props.style
+      );
+      expect(plainSlotStyle.borderLeftWidth).toBeUndefined();
+      expect(plainSlotStyle.borderLeftColor).toBeUndefined();
+    });
+  });
+
+  it("renders left-edge color accent bars on routine slot cards and picker rows when color is set, omits when unset or off-palette, and preserves color when adding from picker", async () => {
+    const coloredTimer: Timer = {
+      ...sampleTimer,
+      id: "timer_colored",
+      name: "Blue HIIT",
+      color: " #3b82f6 ",
+    };
+    const offPaletteTimer: Timer = {
+      ...sampleTimer,
+      id: "timer_off",
+      name: "Off Palette HIIT",
+      color: "#999999",
+    };
+    const coloredLifting: LiftingWorkout = {
+      ...sampleLifting,
+      id: "lift_colored",
+      name: "Red Push",
+      color: "#E63946",
+    };
+
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([coloredTimer, offPaletteTimer])
+    );
+    await saveLiftingWorkouts([coloredLifting, sampleLifting]);
+
+    const existingRoutine: Routine = {
+      id: "rt_edit_colors",
+      name: "Color Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t_col", workoutType: "timer", workoutId: "timer_colored" },
+        { slotId: "s_t_off", workoutType: "timer", workoutId: "timer_off" },
+        { slotId: "s_l_plain", workoutType: "lifting", workoutId: "lift_1" },
+      ],
+    };
+
+    const { getByTestId, getAllByTestId } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existingRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-s_t_col")).toBeTruthy();
+      expect(getByTestId("routine-slot-row-s_t_off")).toBeTruthy();
+      expect(getByTestId("routine-slot-row-s_l_plain")).toBeTruthy();
+    });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-slot-row-s_t_col").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#3B82F6",
+    });
+
+    const offSlotStyle = StyleSheet.flatten(
+      getByTestId("routine-slot-row-s_t_off").props.style
+    );
+    expect(offSlotStyle.borderLeftWidth).toBeUndefined();
+    expect(offSlotStyle.borderLeftColor).toBeUndefined();
+
+    const plainSlotStyle = StyleSheet.flatten(
+      getByTestId("routine-slot-row-s_l_plain").props.style
+    );
+    expect(plainSlotStyle.borderLeftWidth).toBeUndefined();
+    expect(plainSlotStyle.borderLeftColor).toBeUndefined();
+
+    // Open Add Workout to Routine picker
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+
+    await waitFor(() => {
+      expect(getByTestId("pick-timer-timer_colored")).toBeTruthy();
+      expect(getByTestId("pick-timer-timer_off")).toBeTruthy();
+      expect(getByTestId("pick-lifting-lift_colored")).toBeTruthy();
+      expect(getByTestId("pick-lifting-lift_1")).toBeTruthy();
+    });
+
+    expect(
+      StyleSheet.flatten(getByTestId("pick-timer-timer_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#3B82F6",
+    });
+    expect(
+      StyleSheet.flatten(getByTestId("pick-lifting-lift_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#E63946",
+    });
+
+    const offPickerStyle = StyleSheet.flatten(
+      getByTestId("pick-timer-timer_off").props.style
+    );
+    expect(offPickerStyle.borderLeftWidth).toBeUndefined();
+    expect(offPickerStyle.borderLeftColor).toBeUndefined();
+
+    const plainPickerStyle = StyleSheet.flatten(
+      getByTestId("pick-lifting-lift_1").props.style
+    );
+    expect(plainPickerStyle.borderLeftWidth).toBeUndefined();
+    expect(plainPickerStyle.borderLeftColor).toBeUndefined();
+
+    // Add colored lifting workout from picker and verify new slot card gets the accent bar
+    fireEvent.press(getByTestId("pick-lifting-lift_colored"));
+
+    await waitFor(() => {
+      const slotRows = getAllByTestId(/^routine-slot-row-/);
+      expect(slotRows).toHaveLength(4);
+      const addedRow = slotRows[3];
+      expect(StyleSheet.flatten(addedRow.props.style)).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#E63946",
+      });
+    });
   });
 });
