@@ -20,6 +20,7 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
+import { normalizeWorkoutColor } from "../model/Interval";
 import {
   getLiftingWorkouts,
   upsertLiftingWorkout,
@@ -53,6 +54,10 @@ import { KeyboardViewport } from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
+import {
+  WorkoutColorTray,
+  WorkoutColorTrigger,
+} from "../components/WorkoutColorDropdown";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import {
@@ -94,10 +99,12 @@ function workoutToDraftExercises(
 
 function serializeLiftingDraft(
   name: string,
-  exercises: DraftExercise[]
+  exercises: DraftExercise[],
+  color?: string
 ): string {
   return JSON.stringify({
     name,
+    color: color ?? "",
     exercises: exercises.map((ex) => ({
       id: ex.id,
       exerciseId: ex.exerciseId ?? "",
@@ -332,12 +339,21 @@ export default function CreateLiftingWorkoutScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+  const initialColor = normalizeWorkoutColor(editWorkout?.color);
   const [workoutName, setWorkoutName] = useState(editWorkout?.name ?? "");
+  const [workoutColor, setWorkoutColor] = useState<string | undefined>(
+    initialColor
+  );
+  const [isColorTrayOpen, setIsColorTrayOpen] = useState(false);
   const [exercises, setExercises] = useState<DraftExercise[]>(
     () => initialDraftExercises
   );
   const [initialSnapshot, setInitialSnapshot] = useState<string>(() =>
-    serializeLiftingDraft(editWorkout?.name ?? "", initialDraftExercises)
+    serializeLiftingDraft(
+      editWorkout?.name ?? "",
+      initialDraftExercises,
+      initialColor
+    )
   );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const listScrollShadow = useScrollShadow();
@@ -350,12 +366,19 @@ export default function CreateLiftingWorkoutScreen({
       hydratedUnitRef.current = weightUnit;
       const hydrated = workoutToDraftExercises(editWorkout, weightUnit);
       setExercises(hydrated);
-      setInitialSnapshot(serializeLiftingDraft(editWorkout.name ?? "", hydrated));
+      setInitialSnapshot(
+        serializeLiftingDraft(
+          editWorkout.name ?? "",
+          hydrated,
+          normalizeWorkoutColor(editWorkout.color)
+        )
+      );
     }
   }, [editWorkout, weightUnit]);
 
   const hasUnsavedChanges =
-    serializeLiftingDraft(workoutName, exercises) !== initialSnapshot;
+    serializeLiftingDraft(workoutName, exercises, workoutColor) !==
+    initialSnapshot;
 
   function handleAddCustomExercise() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -544,6 +567,7 @@ export default function CreateLiftingWorkoutScreen({
     }
 
     const now = Date.now();
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
     const workoutToSave: LiftingWorkout = isImportMode
       ? {
           id: generateLiftingId("lift"),
@@ -551,6 +575,7 @@ export default function CreateLiftingWorkoutScreen({
           createdAt: now,
           updatedAt: now,
           isAiGenerated: editWorkout?.isAiGenerated ?? false,
+          ...(normalizedColor ? { color: normalizedColor } : {}),
           exercises: validExercises,
         }
       : {
@@ -561,6 +586,7 @@ export default function CreateLiftingWorkoutScreen({
           lastPerformedAt: editWorkout?.lastPerformedAt,
           isAiGenerated: editWorkout?.isAiGenerated ?? false,
           deloadState: editWorkout?.deloadState,
+          ...(normalizedColor ? { color: normalizedColor } : {}),
           exercises: validExercises,
         };
 
@@ -670,15 +696,31 @@ export default function CreateLiftingWorkoutScreen({
           {/* Workout Name Card */}
           <View style={styles.card}>
             <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
-            <TextInput
-              testID="lifting-workout-name-input"
-              accessibilityLabel={t("lifting.workoutNameLabel")}
-              style={styles.textInput}
-              placeholder={t("lifting.workoutNamePlaceholder")}
-              placeholderTextColor={Colors.textScale.muted}
-              value={workoutName}
-              onChangeText={setWorkoutName}
-              returnKeyType="done"
+            <View style={styles.workoutNameRow}>
+              <WorkoutColorTrigger
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+                style={styles.colorTrigger}
+              />
+              <TextInput
+                testID="lifting-workout-name-input"
+                accessibilityLabel={t("lifting.workoutNameLabel")}
+                style={[styles.textInput, styles.flex]}
+                placeholder={t("lifting.workoutNamePlaceholder")}
+                placeholderTextColor={Colors.textScale.muted}
+                value={workoutName}
+                onChangeText={setWorkoutName}
+                returnKeyType="done"
+              />
+            </View>
+            <WorkoutColorTray
+              color={workoutColor}
+              isOpen={isColorTrayOpen}
+              onSelect={(nextColor) => {
+                setWorkoutColor(nextColor);
+                setIsColorTrayOpen(false);
+              }}
             />
           </View>
 
@@ -928,6 +970,14 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.card,
     minHeight: TOUCH_TARGET.icon,
+  },
+  workoutNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  colorTrigger: {
+    backgroundColor: Colors.surface.card,
   },
   exerciseCardHeader: {
     marginBottom: Spacing.md,

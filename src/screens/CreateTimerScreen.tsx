@@ -25,11 +25,16 @@ import {
   INTERVAL_COLOR_PALETTE,
   generateIntervalId,
   normalizeInterval,
+  normalizeWorkoutColor,
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import { ScreenHeader } from "../components/ScreenHeader";
+import {
+  WorkoutColorTray,
+  WorkoutColorTrigger,
+} from "../components/WorkoutColorDropdown";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
 import { logEvent } from "../services/analyticsService";
@@ -47,11 +52,13 @@ const STORAGE_KEY = "@hiit_timers";
 function serializeTimerDraft(
   name: string,
   rounds: number,
-  intervals: Interval[]
+  intervals: Interval[],
+  color?: string
 ): string {
   return JSON.stringify({
     name,
     rounds,
+    color: color ?? "",
     intervals: intervals.map((item) => ({
       id: item.id,
       name: item.name,
@@ -100,6 +107,10 @@ export default function CreateTimerScreen({
   // Form State
   const [timerName, setTimerName] = useState("");
   const [rounds, setRounds] = useState(3);
+  const [workoutColor, setWorkoutColor] = useState<string | undefined>(
+    undefined
+  );
+  const [isColorTrayOpen, setIsColorTrayOpen] = useState<boolean>(false);
   const [isAiGenerated, setIsAiGenerated] = useState<boolean>(false);
   const [intervals, setIntervals] = useState<Interval[]>([
     { id: "init_1", name: "High Interval", duration: 30, color: "#1ACC6C" },
@@ -123,8 +134,11 @@ export default function CreateTimerScreen({
         typeof editTimer.rounds === "number" && editTimer.rounds > 0
           ? editTimer.rounds
           : 1;
+      const initColor = normalizeWorkoutColor(editTimer.color);
       setTimerName(initName);
       setRounds(initRounds);
+      setWorkoutColor(initColor);
+      setIsColorTrayOpen(false);
       setIsAiGenerated(
         Boolean(
           editTimer.isAiGenerated ||
@@ -140,23 +154,28 @@ export default function CreateTimerScreen({
         normalizeInterval(int, idx)
       );
       setIntervals(normalized);
-      setInitialSnapshot(serializeTimerDraft(initName, initRounds, normalized));
+      setInitialSnapshot(
+        serializeTimerDraft(initName, initRounds, normalized, initColor)
+      );
     } else {
       setTimerName("");
       setRounds(3);
+      setWorkoutColor(undefined);
+      setIsColorTrayOpen(false);
       setIsAiGenerated(false);
       const initial: Interval[] = [
         { id: generateIntervalId(), name: "High Interval", duration: 30, color: "#1ACC6C" },
         { id: generateIntervalId(), name: "Low Interval", duration: 15, color: "#3B82F6" }
       ];
       setIntervals(initial);
-      setInitialSnapshot(serializeTimerDraft("", 3, initial));
+      setInitialSnapshot(serializeTimerDraft("", 3, initial, undefined));
     }
   }, [editTimer]);
 
   const hasUnsavedChanges =
     initialSnapshot !== null &&
-    serializeTimerDraft(timerName, rounds, intervals) !== initialSnapshot;
+    serializeTimerDraft(timerName, rounds, intervals, workoutColor) !==
+      initialSnapshot;
 
   const isSaved = Boolean(editTimer && editTimer.createdAt && !isImportMode);
   const fallbackTitle = isSaved ? t("createTimer.titleEdit") : t("createTimer.titleCreate");
@@ -470,6 +489,7 @@ export default function CreateTimerScreen({
       const data = await AsyncStorage.getItem(STORAGE_KEY);
       const savedTimers: Timer[] = data ? JSON.parse(data) : [];
 
+      const normalizedColor = normalizeWorkoutColor(workoutColor);
       const timerToSave: Timer = {
         id: editTimer?.id || `timer_${Date.now()}`,
         name: timerName.trim(),
@@ -477,6 +497,7 @@ export default function CreateTimerScreen({
         intervals,
         createdAt: editTimer?.createdAt || Date.now(),
         isAiGenerated: isAiGenerated ? true : undefined,
+        ...(normalizedColor ? { color: normalizedColor } : {}),
       };
 
       const existingIndex = savedTimers.findIndex(
@@ -564,6 +585,7 @@ export default function CreateTimerScreen({
       return;
     }
 
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
     const unsavedTimer: Timer = {
       id: editTimer?.id || "temp_timer",
       name: timerName.trim(),
@@ -571,6 +593,7 @@ export default function CreateTimerScreen({
       intervals,
       createdAt: isImportMode ? 0 : editTimer?.createdAt || Date.now(),
       isAiGenerated: isAiGenerated ? true : undefined,
+      ...(normalizedColor ? { color: normalizedColor } : {}),
     };
 
     navigation.navigate("Timer", { timer: unsavedTimer });
@@ -815,17 +838,29 @@ export default function CreateTimerScreen({
             </View>
           </View>
 
-          <View style={styles.editorInputRow}>
+          <View
+            style={[
+              styles.editorInputRow,
+              isColorTrayOpen && styles.editorInputRowTrayOpen,
+            ]}
+          >
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>{t("createTimer.timerNameLabel")}</Text>
-              <TextInput
-                accessibilityLabel={t("createTimer.timerNameLabel")}
-                style={styles.editorTextInput}
-                value={timerName}
-                onChangeText={setTimerName}
-                placeholder={t("createTimer.timerNamePlaceholder")}
-                placeholderTextColor="#9CA3AF"
-              />
+              <View style={styles.timerNameRow}>
+                <WorkoutColorTrigger
+                  color={workoutColor}
+                  isOpen={isColorTrayOpen}
+                  onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+                />
+                <TextInput
+                  accessibilityLabel={t("createTimer.timerNameLabel")}
+                  style={[styles.editorTextInput, styles.timerNameInput]}
+                  value={timerName}
+                  onChangeText={setTimerName}
+                  placeholder={t("createTimer.timerNamePlaceholder")}
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
             </View>
 
             <View style={[styles.inputGroup, { flex: 0.55 }]}>
@@ -856,6 +891,16 @@ export default function CreateTimerScreen({
               </View>
             </View>
           </View>
+
+          <WorkoutColorTray
+            color={workoutColor}
+            isOpen={isColorTrayOpen}
+            onSelect={(nextColor) => {
+              setWorkoutColor(nextColor);
+              setIsColorTrayOpen(false);
+            }}
+            style={styles.colorTray}
+          />
 
           {/* Timer Icon-Only Actions */}
           <View style={styles.timerActions}>
@@ -1097,6 +1142,20 @@ const styles = StyleSheet.create({
   editorInputRow: {
     flexDirection: "row",
     gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  editorInputRowTrayOpen: {
+    marginBottom: 0,
+  },
+  timerNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  timerNameInput: {
+    flex: 1,
+  },
+  colorTray: {
     marginBottom: Spacing.md,
   },
   inputGroup: {
