@@ -1,14 +1,49 @@
-import React from "react";
-import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import React, { createContext, forwardRef, useCallback, useContext } from "react";
+import {
+  Platform,
+  StyleProp,
+  StyleSheet,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewStyle,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   KeyboardScrollTarget,
   KeyboardViewportMode,
   useKeyboardViewport,
 } from "../hooks/useKeyboardViewport";
 
+const noop = () => {};
+
+const KeyboardViewportFocusContext = createContext<() => void>(noop);
+
+export function useKeyboardViewportFocus(): () => void {
+  return useContext(KeyboardViewportFocusContext);
+}
+
+export const KeyboardViewportTextInput = forwardRef<
+  React.ComponentRef<typeof TextInput>,
+  TextInputProps
+>(
+  function KeyboardViewportTextInput({ onFocus, ...props }, ref) {
+    const notifyInputFocus = useKeyboardViewportFocus();
+    const handleFocus = useCallback(
+      (event: Parameters<NonNullable<TextInputProps["onFocus"]>>[0]) => {
+        notifyInputFocus();
+        onFocus?.(event);
+      },
+      [notifyInputFocus, onFocus]
+    );
+
+    return <TextInput ref={ref} {...props} onFocus={handleFocus} />;
+  }
+);
+
 export interface KeyboardViewportProps {
   children: React.ReactNode;
-  /** "screen" (default) avoids Android double-adjustment; "modal" pads on both iOS and Android. */
+  /** "screen" (default) applies keyboard clearance on iOS and Android; "modal" pads centered modals. */
   mode?: KeyboardViewportMode;
   /** Optional vertical offset subtracted from keyboardHeight when computing padding. */
   verticalOffset?: number;
@@ -32,9 +67,15 @@ export function KeyboardViewport({
   style,
   testID,
 }: KeyboardViewportProps) {
+  const insets = useSafeAreaInsets();
+  const effectiveVerticalOffset =
+    Platform.OS === "android" && mode === "screen" && verticalOffset <= 0
+      ? insets.bottom
+      : verticalOffset;
+
   const state = useKeyboardViewport({
     mode,
-    verticalOffset,
+    verticalOffset: effectiveVerticalOffset,
     extraScrollHeight,
     enabled,
     scrollTargetRef,
@@ -52,9 +93,15 @@ export function KeyboardViewport({
       : null;
 
   return (
-    <View testID={testID} style={[styles.container, style, adjustedStyle]}>
-      {children}
-    </View>
+    <KeyboardViewportFocusContext.Provider value={state.notifyInputFocus}>
+      <View
+        testID={testID}
+        style={[styles.container, style, adjustedStyle]}
+        onTouchEnd={state.checkFocusTransition}
+      >
+        {children}
+      </View>
+    </KeyboardViewportFocusContext.Provider>
   );
 }
 

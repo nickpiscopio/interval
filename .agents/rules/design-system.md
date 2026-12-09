@@ -61,7 +61,7 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 ### E. Surface Cards & Containers
 - Clean borderless surface cards: `backgroundColor: Colors.surface.card`, `borderRadius: RADIUS.md`, `padding: Spacing.md`, `...SHADOWS.card`.
 - **Zero borders**: Never add outer card borders (`borderWidth: 0`).
-- **Interval Card Color Accent Exception**: Interval list items in `CreateTimerScreen` use `borderLeftWidth: 6` with `borderLeftColor: item.color` for high-contrast interval identity, keeping top, bottom, and right borders at 0.
+- **Interval & Workout Color Card Accent Exception**: Interval list items in `CreateTimerScreen` and Workout Color cards (Workouts tab, Routine Detail, Routine Editor, and Add Workout picker) when a Workout Color is set use `borderLeftWidth: 6` with `borderLeftColor` set to the item/workout color for high-contrast identity, keeping top, bottom, and right borders at 0.
 
 ### F. Text Inputs / Fields
 - Minimum height: `minHeight: TOUCH_TARGET.min` (48px).

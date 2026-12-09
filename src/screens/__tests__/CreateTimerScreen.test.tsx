@@ -638,7 +638,7 @@ describe("CreateTimerScreen", () => {
       expect(queryAllByTestId("icon-drag-indicator")).toHaveLength(0);
 
       expect(capturedProps.ListHeaderComponent).toBeUndefined();
-      expect(capturedProps.onScrollOffsetChange).toEqual(expect.any(Function));
+      expect(capturedProps.onScrollStateChange).toEqual(expect.any(Function));
       expect(capturedProps.onScroll).toBeUndefined();
 
       const header = getByTestId("interval-list-header");
@@ -648,12 +648,20 @@ describe("CreateTimerScreen", () => {
       expect(queryByTestId("icon-swap-vert")).toBeNull();
       expect(getByTestId("btn-add-interval")).toBeTruthy();
 
-      // Scroll offset change toggles scrolled state cleanly
+      // Scroll state change toggles scrolled state cleanly
       act(() => {
-        capturedProps.onScrollOffsetChange(24);
+        capturedProps.onScrollStateChange({
+          offsetY: 24,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
       });
       act(() => {
-        capturedProps.onScrollOffsetChange(0);
+        capturedProps.onScrollStateChange({
+          offsetY: 0,
+          contentHeight: 900,
+          viewportHeight: 400,
+        });
       });
     } finally {
       renderSpy.mockRestore();
@@ -1425,7 +1433,7 @@ describe("CreateTimerScreen", () => {
     expect(stored[1].intervals[0].id).not.toBe("orig_i1");
   });
 
-  it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+  it("applies keyboard clearance on both iOS and Android while keeping Timer Name above the keyboard", () => {
     const originalOS = Platform.OS;
     const listeners: Record<string, ((e: any) => void)[]> = {};
     const addListenerSpy = jest
@@ -1445,6 +1453,11 @@ describe("CreateTimerScreen", () => {
     try {
       Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
       const iosView = renderCreateTimerScreen();
+      const iosViewport = iosView.getByTestId("create-timer-keyboard-viewport");
+      expect(within(iosViewport).getByTestId("bottom-docked-container")).toBeTruthy();
+      expect(within(iosViewport).getByLabelText("Name")).toBeTruthy();
+      expect(iosView.getByTestId("interval-list").props.keyboardDismissMode).toBe("none");
+
       act(() => {
         (listeners.keyboardWillShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 300, screenY: 544 } })
@@ -1472,9 +1485,27 @@ describe("CreateTimerScreen", () => {
         value: "android",
       });
       const androidView = renderCreateTimerScreen();
+      const androidViewport = androidView.getByTestId(
+        "create-timer-keyboard-viewport"
+      );
+      expect(
+        within(androidViewport).getByTestId("bottom-docked-container")
+      ).toBeTruthy();
+      expect(within(androidViewport).getByLabelText("Name")).toBeTruthy();
+
       act(() => {
         (listeners.keyboardDidShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("create-timer-keyboard-viewport").props.style
+        )
+      ).toMatchObject({ paddingBottom: 246 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
         );
       });
       expect(
@@ -1643,37 +1674,148 @@ describe("CreateTimerScreen", () => {
       const list = getByTestId("interval-list");
 
       // At top with overflow below -> bottom shadow visible, top shadow hidden
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 0,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
       expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
 
       // Scrolled mid-way -> both shadows visible
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 120,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
       expect(getByTestId("timer-editor-footer-shadow")).toBeTruthy();
 
       // Scrolled to bottom -> top shadow visible, bottom shadow hidden
-      act(() => {
-        list.props.onScrollStateChange({
-          offsetY: 500,
-          contentHeight: 900,
-          viewportHeight: 400,
-        });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 500 },
+          contentSize: { width: 375, height: 900 },
+          layoutMeasurement: { width: 375, height: 400 },
+        },
       });
       expect(getByTestId("timer-editor-header-shadow")).toBeTruthy();
       expect(queryByTestId("timer-editor-footer-shadow")).toBeNull();
+    });
+  });
+
+  describe("Workout Color dropdown", () => {
+    it("toggles the inline swatch tray, selects a color, collapses the tray, and persists color on save", async () => {
+      const { getByTestId, queryByTestId, getByPlaceholderText } =
+        renderCreateTimerScreen();
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+
+      fireEvent.press(getByTestId("workout-color-option-#3B82F6"));
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#3B82F6");
+
+      fireEvent.changeText(getByPlaceholderText("Morning Blast"), "Blue HIIT");
+      fireEvent.press(getByTestId("btn-save-timer"));
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalled();
+      });
+
+      const savedCall = (AsyncStorage.setItem as jest.Mock).mock.calls.find(
+        ([key]) => key === "@hiit_timers"
+      );
+      const savedTimers = JSON.parse(savedCall[1]);
+      expect(savedTimers[0].name).toBe("Blue HIIT");
+      expect(savedTimers[0].color).toBe("#3B82F6");
+    });
+
+    it("loads existing normalized color in edit mode, detects unsaved color changes, and includes color when starting directly", () => {
+      const existingTimer: Timer = {
+        id: "timer_color_1",
+        name: "Purple Sprint",
+        rounds: 2,
+        color: "#8338ec",
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "i1", name: "Work", duration: 30, color: "#1ACC6C" },
+        ],
+      };
+
+      const {
+        getByTestId,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderCreateTimerScreen({ timer: existingTimer });
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#8338EC");
+
+      // Starting directly passes color on unsavedTimer
+      fireEvent.press(getByTestId("btn-start-timer"));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        "Timer",
+        expect.objectContaining({
+          timer: expect.objectContaining({
+            name: "Purple Sprint",
+            color: "#8338EC",
+          }),
+        })
+      );
+
+      // Selecting None triggers unsaved-changes guard
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+    });
+
+    it("omits color on save when None is selected and normalizes off-palette colors to None", async () => {
+      const offPaletteTimer: Timer = {
+        id: "timer_off_palette",
+        name: "Legacy Timer",
+        rounds: 2,
+        color: "#123456",
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "i1", name: "Work", duration: 20, color: "#1ACC6C" },
+        ],
+      };
+
+      const { getByTestId } = renderCreateTimerScreen({
+        timer: offPaletteTimer,
+      });
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      fireEvent.press(getByTestId("btn-save-timer"));
+
+      await waitFor(() => {
+        expect(AsyncStorage.setItem).toHaveBeenCalled();
+      });
+
+      const savedCall = (AsyncStorage.setItem as jest.Mock).mock.calls.find(
+        ([key]) => key === "@hiit_timers"
+      );
+      const savedTimers = JSON.parse(savedCall[1]);
+      expect(savedTimers[0].color).toBeUndefined();
     });
   });
 });

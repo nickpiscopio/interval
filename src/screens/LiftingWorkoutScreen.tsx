@@ -3,7 +3,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -72,7 +71,10 @@ import {
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+} from "../components/KeyboardViewport";
 import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
@@ -379,6 +381,7 @@ export default function LiftingWorkoutScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { weightUnit, workoutLayout } = usePreferences();
+  const [footerHeight, setFooterHeight] = useState(0);
 
   const { workout, routineId, routineSlotId, onComplete } = route.params;
 
@@ -800,6 +803,7 @@ export default function LiftingWorkoutScreen({
         testID="active-lifting-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={scrollTargetRef}
+        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View
@@ -1016,7 +1020,7 @@ export default function LiftingWorkoutScreen({
                   <Text style={styles.inputLabel}>
                     {t("lifting.notesLabel")}
                   </Text>
-                  <TextInput
+                  <KeyboardViewportTextInput
                     testID={`session-notes-input-${exIndex}`}
                     accessibilityLabel={t("lifting.notesLabel")}
                     style={styles.notesInput}
@@ -1048,21 +1052,26 @@ export default function LiftingWorkoutScreen({
             testID="lifting-session-footer-shadow"
           />
         </View>
-
-        <View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <PrimaryButton
-            testID="finish-lifting-workout-btn"
-            title={t("lifting.finishWorkout")}
-            disabled={isSaving}
-            onPress={handleFinishPress}
-          />
-        </View>
       </KeyboardViewport>
+
+      <View
+        testID="lifting-session-footer"
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
+        }}
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <PrimaryButton
+          testID="finish-lifting-workout-btn"
+          title={t("lifting.finishWorkout")}
+          disabled={isSaving}
+          onPress={handleFinishPress}
+        />
+      </View>
 
       <DeloadPromptModal
         visible={showManualDeloadModal}

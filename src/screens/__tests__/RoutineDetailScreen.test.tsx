@@ -101,16 +101,17 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
-    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit button
+    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized mode-edit-outline button
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Hybrid Weekly");
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
     const editButton = getByTestId("btn-edit-routine");
-    const editIcon = within(editButton).getByTestId("icon-mode-edit");
-    expect(editIcon.props.children).toBe("mode-edit");
+    const editIcon = within(editButton).getByTestId("icon-mode-edit-outline");
+    expect(editIcon.props.children).toBe("mode-edit-outline");
     expect(editIcon.props.size).toBe(24);
     expect(editIcon.props.color).toBe(Colors.textScale.primary);
+    expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
     // Redundant "Start next workout" button is removed; card tap & Play icon remain
@@ -460,5 +461,87 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       },
     });
     expect(queryByTestId("routine-detail-header-shadow")).toBeNull();
+  });
+
+  it("renders a left-edge color accent bar on slot cards when the underlying workout has a valid color and omits it when unset or off-palette", async () => {
+    const coloredTimer: Timer = {
+      ...timerA,
+      id: "t_colored",
+      name: "Green Sprint",
+      color: " #1acc6c ",
+    };
+    const offPaletteTimer: Timer = {
+      ...timerA,
+      id: "t_off",
+      name: "Off Palette Sprint",
+      color: "#ABCDEF",
+    };
+    const coloredLifting: LiftingWorkout = {
+      ...liftingB,
+      id: "l_colored",
+      name: "Purple Upper",
+      color: "#8338EC",
+    };
+
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([coloredTimer, offPaletteTimer])
+    );
+    await saveLiftingWorkouts([coloredLifting, liftingC]);
+
+    const routine: Routine = {
+      id: "r_colors",
+      name: "Color Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_t_colored", workoutType: "timer", workoutId: "t_colored" },
+        { slotId: "slot_l_colored", workoutType: "lifting", workoutId: "l_colored" },
+        { slotId: "slot_t_off", workoutType: "timer", workoutId: "t_off" },
+        { slotId: "slot_l_plain", workoutType: "lifting", workoutId: "l_lower" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+    const { getByTestId } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_colors" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("routine-detail-slot-slot_t_colored")).toBeTruthy();
+      expect(getByTestId("routine-detail-slot-slot_l_colored")).toBeTruthy();
+      expect(getByTestId("routine-detail-slot-slot_t_off")).toBeTruthy();
+      expect(getByTestId("routine-detail-slot-slot_l_plain")).toBeTruthy();
+    });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-detail-slot-slot_t_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#1ACC6C",
+    });
+
+    expect(
+      StyleSheet.flatten(getByTestId("routine-detail-slot-slot_l_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#8338EC",
+    });
+
+    const offPaletteStyle = StyleSheet.flatten(
+      getByTestId("routine-detail-slot-slot_t_off").props.style
+    );
+    expect(offPaletteStyle.borderLeftWidth).toBeUndefined();
+    expect(offPaletteStyle.borderLeftColor).toBeUndefined();
+
+    const plainLiftingStyle = StyleSheet.flatten(
+      getByTestId("routine-detail-slot-slot_l_plain").props.style
+    );
+    expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
+    expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
   });
 });

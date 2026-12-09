@@ -2436,6 +2436,11 @@
     "increaseRounds": "Aumentar rondas",
     "duplicateInterval": "Duplicar intervalo",
     "clearSearch": "Borrar búsqueda",
-    "intervalColorOption": "Seleccionar color %{color}"
+    "intervalColorOption": "Seleccionar color %{color}",
+    "workoutColorTriggerSelected": "Color del entrenamiento %{color}",
+    "workoutColorTriggerNone": "Color del entrenamiento: Ninguno",
+    "workoutColorTriggerHint": "Mostrar u ocultar opciones de color del entrenamiento",
+    "workoutColorOption": "Seleccionar color del entrenamiento %{color}",
+    "workoutColorNoneOption": "Sin color de entrenamiento"
   }
 }

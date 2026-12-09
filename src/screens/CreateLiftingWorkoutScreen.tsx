@@ -20,6 +20,7 @@ import {
   generateLiftingId,
 } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
+import { normalizeWorkoutColor } from "../model/Interval";
 import {
   getLiftingWorkouts,
   upsertLiftingWorkout,
@@ -49,10 +50,18 @@ import ReorderableList, {
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+  useKeyboardViewportFocus,
+} from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
+import {
+  WorkoutColorTray,
+  WorkoutColorTrigger,
+} from "../components/WorkoutColorDropdown";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import {
@@ -94,10 +103,12 @@ function workoutToDraftExercises(
 
 function serializeLiftingDraft(
   name: string,
-  exercises: DraftExercise[]
+  exercises: DraftExercise[],
+  color?: string
 ): string {
   return JSON.stringify({
     name,
+    color: color ?? "",
     exercises: exercises.map((ex) => ({
       id: ex.id,
       exerciseId: ex.exerciseId ?? "",
@@ -154,6 +165,8 @@ const ExerciseCard = React.memo(function ExerciseCard({
   onToggleSetResistanceType,
   onToggleSetBandColor,
 }: ExerciseCardProps) {
+  const notifyInputFocus = useKeyboardViewportFocus();
+
   return (
     <Pressable
       testID={`exercise-card-${exIndex}`}
@@ -163,55 +176,64 @@ const ExerciseCard = React.memo(function ExerciseCard({
       accessibilityHint={t("lifting.reorderHint")}
     >
       <View style={styles.exerciseCardHeader}>
-        <TouchableOpacity
-          testID={`drag-handle-exercise-${exIndex}`}
-          accessibilityRole="button"
-          accessibilityLabel={t("accessibility.reorderItemLabel", {
-            name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
-          })}
-          accessibilityHint={t("accessibility.dragToReorderHint")}
-          onPressIn={drag}
-          style={styles.dragHandle}
-          hitSlop={{
-            top: Spacing.sm,
-            bottom: Spacing.sm,
-            left: Spacing.sm,
-            right: Spacing.sm,
-          }}
+        <View
+          testID={`exercise-label-row-${exIndex}`}
+          style={styles.exerciseLabelRow}
         >
-          <MaterialIcons
-            name="drag-indicator"
-            size={22}
-            color={isActive ? Colors.primary : Colors.textScale.muted}
-          />
-        </TouchableOpacity>
-        <View style={styles.flex}>
-          <Text style={styles.inputLabel}>
+          <TouchableOpacity
+            testID={`drag-handle-exercise-${exIndex}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("accessibility.reorderItemLabel", {
+              name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
+            })}
+            accessibilityHint={t("accessibility.dragToReorderHint")}
+            onPressIn={drag}
+            style={styles.dragHandle}
+            hitSlop={{
+              top: Spacing.md,
+              bottom: Spacing.md,
+              left: Spacing.md,
+              right: Spacing.md,
+            }}
+          >
+            <MaterialIcons
+              name="drag-indicator"
+              size={22}
+              color={isActive ? Colors.primary : Colors.textScale.muted}
+            />
+          </TouchableOpacity>
+          <Text style={styles.exerciseNameLabel}>
             {t("lifting.exerciseNameLabel")}
           </Text>
+        </View>
+        <View
+          testID={`exercise-input-row-${exIndex}`}
+          style={styles.exerciseInputRow}
+        >
           <TextInput
             testID={`exercise-name-input-${exIndex}`}
             accessibilityLabel={t("lifting.exerciseNameLabel")}
-            style={styles.textInput}
+            style={[styles.textInput, styles.flex]}
             placeholder={t("lifting.exerciseNamePlaceholder")}
             placeholderTextColor={Colors.textScale.muted}
             value={exercise.name}
             onChangeText={(text) => onChangeName(exIndex, text)}
+            onFocus={notifyInputFocus}
           />
+          <TouchableOpacity
+            testID={`remove-exercise-btn-${exIndex}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("lifting.removeExercise")}
+            style={styles.removeExerciseBtn}
+            onPress={() => onRemoveExercise(exIndex)}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={20}
+              color={Colors.destructive}
+            />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          testID={`remove-exercise-btn-${exIndex}`}
-          accessibilityRole="button"
-          accessibilityLabel={t("lifting.removeExercise")}
-          style={styles.removeExerciseBtn}
-          onPress={() => onRemoveExercise(exIndex)}
-        >
-          <Ionicons
-            name="trash-outline"
-            size={20}
-            color={Colors.destructive}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Set Table Header */}
@@ -292,6 +314,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
           scrollEnabled={false}
           value={exercise.notes}
           onChangeText={(text) => onChangeNotes(exIndex, text)}
+          onFocus={notifyInputFocus}
         />
       </View>
     </Pressable>
@@ -305,6 +328,7 @@ export default function CreateLiftingWorkoutScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { weightUnit } = usePreferences();
+  const [footerHeight, setFooterHeight] = useState(0);
 
   const editWorkout = route.params?.workout;
   const isImportMode = Boolean(
@@ -323,12 +347,21 @@ export default function CreateLiftingWorkoutScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+  const initialColor = normalizeWorkoutColor(editWorkout?.color);
   const [workoutName, setWorkoutName] = useState(editWorkout?.name ?? "");
+  const [workoutColor, setWorkoutColor] = useState<string | undefined>(
+    initialColor
+  );
+  const [isColorTrayOpen, setIsColorTrayOpen] = useState(false);
   const [exercises, setExercises] = useState<DraftExercise[]>(
     () => initialDraftExercises
   );
   const [initialSnapshot, setInitialSnapshot] = useState<string>(() =>
-    serializeLiftingDraft(editWorkout?.name ?? "", initialDraftExercises)
+    serializeLiftingDraft(
+      editWorkout?.name ?? "",
+      initialDraftExercises,
+      initialColor
+    )
   );
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const listScrollShadow = useScrollShadow();
@@ -341,12 +374,19 @@ export default function CreateLiftingWorkoutScreen({
       hydratedUnitRef.current = weightUnit;
       const hydrated = workoutToDraftExercises(editWorkout, weightUnit);
       setExercises(hydrated);
-      setInitialSnapshot(serializeLiftingDraft(editWorkout.name ?? "", hydrated));
+      setInitialSnapshot(
+        serializeLiftingDraft(
+          editWorkout.name ?? "",
+          hydrated,
+          normalizeWorkoutColor(editWorkout.color)
+        )
+      );
     }
   }, [editWorkout, weightUnit]);
 
   const hasUnsavedChanges =
-    serializeLiftingDraft(workoutName, exercises) !== initialSnapshot;
+    serializeLiftingDraft(workoutName, exercises, workoutColor) !==
+    initialSnapshot;
 
   function handleAddCustomExercise() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -535,6 +575,7 @@ export default function CreateLiftingWorkoutScreen({
     }
 
     const now = Date.now();
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
     const workoutToSave: LiftingWorkout = isImportMode
       ? {
           id: generateLiftingId("lift"),
@@ -542,6 +583,7 @@ export default function CreateLiftingWorkoutScreen({
           createdAt: now,
           updatedAt: now,
           isAiGenerated: editWorkout?.isAiGenerated ?? false,
+          ...(normalizedColor ? { color: normalizedColor } : {}),
           exercises: validExercises,
         }
       : {
@@ -552,6 +594,7 @@ export default function CreateLiftingWorkoutScreen({
           lastPerformedAt: editWorkout?.lastPerformedAt,
           isAiGenerated: editWorkout?.isAiGenerated ?? false,
           deloadState: editWorkout?.deloadState,
+          ...(normalizedColor ? { color: normalizedColor } : {}),
           exercises: validExercises,
         };
 
@@ -661,15 +704,31 @@ export default function CreateLiftingWorkoutScreen({
           {/* Workout Name Card */}
           <View style={styles.card}>
             <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
-            <TextInput
-              testID="lifting-workout-name-input"
-              accessibilityLabel={t("lifting.workoutNameLabel")}
-              style={styles.textInput}
-              placeholder={t("lifting.workoutNamePlaceholder")}
-              placeholderTextColor={Colors.textScale.muted}
-              value={workoutName}
-              onChangeText={setWorkoutName}
-              returnKeyType="done"
+            <View style={styles.workoutNameRow}>
+              <WorkoutColorTrigger
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+                style={styles.colorTrigger}
+              />
+              <KeyboardViewportTextInput
+                testID="lifting-workout-name-input"
+                accessibilityLabel={t("lifting.workoutNameLabel")}
+                style={[styles.textInput, styles.flex]}
+                placeholder={t("lifting.workoutNamePlaceholder")}
+                placeholderTextColor={Colors.textScale.muted}
+                value={workoutName}
+                onChangeText={setWorkoutName}
+                returnKeyType="done"
+              />
+            </View>
+            <WorkoutColorTray
+              color={workoutColor}
+              isOpen={isColorTrayOpen}
+              onSelect={(nextColor) => {
+                setWorkoutColor(nextColor);
+                setIsColorTrayOpen(false);
+              }}
             />
           </View>
 
@@ -770,6 +829,7 @@ export default function CreateLiftingWorkoutScreen({
         testID="create-lifting-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
+        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View testID="lifting-editor-list-container" style={styles.listContainer}>
@@ -787,7 +847,7 @@ export default function CreateLiftingWorkoutScreen({
             ListFooterComponent={listFooter}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
-            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.md }}
+            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.sm }}
           />
           <ScrollShadow
             edge="top"
@@ -800,24 +860,28 @@ export default function CreateLiftingWorkoutScreen({
             testID="lifting-editor-footer-shadow"
           />
         </View>
-
-        {/* Bottom Save CTA */}
-        <View
-          testID="lifting-editor-footer"
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <PrimaryButton
-            testID="save-lifting-workout-btn"
-            title={t("lifting.saveWorkout")}
-            onPress={() => {
-              void handleSave();
-            }}
-          />
-        </View>
       </KeyboardViewport>
+
+      {/* Bottom Save CTA (stays beneath keyboard while typing) */}
+      <View
+        testID="lifting-editor-footer"
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
+        }}
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <PrimaryButton
+          testID="save-lifting-workout-btn"
+          title={t("lifting.saveWorkout")}
+          onPress={() => {
+            void handleSave();
+          }}
+        />
+      </View>
 
       {/* Exercise Library Picker Sheet */}
       <BottomSheetFrame
@@ -915,15 +979,36 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.card,
     minHeight: TOUCH_TARGET.icon,
   },
-  exerciseCardHeader: {
+  workoutNameRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     gap: Spacing.sm,
+  },
+  colorTrigger: {
+    backgroundColor: Colors.surface.card,
+  },
+  exerciseCardHeader: {
     marginBottom: Spacing.md,
   },
+  exerciseLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    marginBottom: Spacing.inputLabelGap,
+  },
+  exerciseNameLabel: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.secondary,
+  },
+  exerciseInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
   dragHandle: {
-    width: 28,
-    height: TOUCH_TARGET.icon,
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: -Spacing.xs,

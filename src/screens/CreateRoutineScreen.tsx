@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -24,6 +23,7 @@ import {
   generateRoutineId,
   generateSlotId,
 } from "../model/Routine";
+import { normalizeWorkoutColor } from "../model/Interval";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import {
@@ -48,7 +48,11 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+} from "../components/KeyboardViewport";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
@@ -66,6 +70,7 @@ const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
+  workoutColor?: string;
   bundledRefIndex?: number;
 }
 
@@ -83,6 +88,7 @@ function buildImportedDraftSlots(
           workoutType: "timer",
           workoutId: bundled.id,
           workoutName: bundled.name,
+          workoutColor: normalizeWorkoutColor(bundled.color),
           bundledRefIndex: slot.refIndex,
         });
       }
@@ -94,6 +100,7 @@ function buildImportedDraftSlots(
           workoutType: "lifting",
           workoutId: bundled.id,
           workoutName: bundled.name,
+          workoutColor: normalizeWorkoutColor(bundled.color),
           bundledRefIndex: slot.refIndex,
         });
       }
@@ -136,6 +143,7 @@ export default function CreateRoutineScreen({
   const [name, setName] = useState<string>(
     importedRoutine?.name ?? existingRoutine?.name ?? ""
   );
+  const [footerHeight, setFooterHeight] = useState(0);
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>(() =>
@@ -174,7 +182,10 @@ export default function CreateRoutineScreen({
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            loadedTimers = parsed as Timer[];
+            loadedTimers = (parsed as Timer[]).map((item) => ({
+              ...item,
+              color: normalizeWorkoutColor(item.color),
+            }));
           }
         }
       } catch {
@@ -201,6 +212,7 @@ export default function CreateRoutineScreen({
               initialDraftSlots.push({
                 ...slot,
                 workoutName: timer.name,
+                workoutColor: timer.color,
               });
             }
           } else {
@@ -209,6 +221,7 @@ export default function CreateRoutineScreen({
               initialDraftSlots.push({
                 ...slot,
                 workoutName: workout.name,
+                workoutColor: workout.color,
               });
             }
           }
@@ -233,7 +246,8 @@ export default function CreateRoutineScreen({
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
     workoutId: string,
-    workoutName: string
+    workoutName: string,
+    workoutColor?: string
   ) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSlots((prev) => [
@@ -243,6 +257,7 @@ export default function CreateRoutineScreen({
         workoutType,
         workoutId,
         workoutName,
+        workoutColor,
       },
     ]);
     handleClosePicker();
@@ -442,7 +457,10 @@ export default function CreateRoutineScreen({
       return (
         <View
           testID={`routine-slot-row-${item.slotId}`}
-          style={styles.slotCard}
+          style={[
+            styles.slotCard,
+            getWorkoutColorAccentStyle(item.workoutColor),
+          ]}
         >
           <TouchableOpacity
             testID={`drag-handle-slot-${item.slotId}`}
@@ -519,7 +537,7 @@ export default function CreateRoutineScreen({
     () => (
       <View style={styles.formHeaderSection}>
         <Text style={styles.inputLabel}>{t("routines.nameLabel")}</Text>
-        <TextInput
+        <KeyboardViewportTextInput
           testID="input-routine-name"
           accessibilityLabel={t("routines.nameLabel")}
           style={styles.textInput}
@@ -626,6 +644,7 @@ export default function CreateRoutineScreen({
         testID="create-routine-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
+        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View
@@ -661,24 +680,28 @@ export default function CreateRoutineScreen({
             testID="routine-editor-footer-shadow"
           />
         </View>
-
-        <View
-          testID="routine-editor-footer"
-          style={[
-            styles.bottomBar,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <View testID="btn-save-routine">
-            <PrimaryButton
-              title={t("routines.saveRoutine")}
-              onPress={() => {
-                void handleSave();
-              }}
-            />
-          </View>
-        </View>
       </KeyboardViewport>
+
+      <View
+        testID="routine-editor-footer"
+        onLayout={(event) => {
+          const nextHeight = event.nativeEvent.layout.height;
+          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
+        }}
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+        ]}
+      >
+        <View testID="btn-save-routine">
+          <PrimaryButton
+            title={t("routines.saveRoutine")}
+            onPress={() => {
+              void handleSave();
+            }}
+          />
+        </View>
+      </View>
 
       <BottomSheetFrame
         visible={isPickerVisible}
@@ -737,10 +760,18 @@ export default function CreateRoutineScreen({
                       testID={`pick-lifting-${workout.id}`}
                       accessibilityRole="button"
                       accessibilityLabel={workout.name}
-                      style={styles.pickerRow}
+                      style={[
+                        styles.pickerRow,
+                        getWorkoutColorAccentStyle(workout.color),
+                      ]}
                       activeOpacity={0.75}
                       onPress={() =>
-                        handleAddSlot("lifting", workout.id, workout.name)
+                        handleAddSlot(
+                          "lifting",
+                          workout.id,
+                          workout.name,
+                          workout.color
+                        )
                       }
                     >
                       <View style={[styles.pickerIconWrap, styles.liftingIconWrap]}>
@@ -774,9 +805,14 @@ export default function CreateRoutineScreen({
                       testID={`pick-timer-${timer.id}`}
                       accessibilityRole="button"
                       accessibilityLabel={timer.name}
-                      style={styles.pickerRow}
+                      style={[
+                        styles.pickerRow,
+                        getWorkoutColorAccentStyle(timer.color),
+                      ]}
                       activeOpacity={0.75}
-                      onPress={() => handleAddSlot("timer", timer.id, timer.name)}
+                      onPress={() =>
+                        handleAddSlot("timer", timer.id, timer.name, timer.color)
+                      }
                     >
                       <View style={styles.pickerIconWrap}>
                         <Ionicons

@@ -86,6 +86,10 @@ describe("AnalyticsTabView", () => {
         inlineLogBtn.props.hitSlop.top +
         inlineLogBtn.props.hitSlop.bottom
     ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    const inlineLogLabel = within(inlineLogBtn).getByText("Log Weight");
+    const inlineLogLabelStyle = StyleSheet.flatten(inlineLogLabel.props.style);
+    expect(inlineLogLabelStyle.includeFontPadding).toBe(false);
+    expect(inlineLogLabelStyle.textAlignVertical).toBe("center");
 
     fireEvent.press(logWeightBtn);
     expect(getByTestId("body-weight-modal")).toBeTruthy();
@@ -97,7 +101,7 @@ describe("AnalyticsTabView", () => {
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and mode-edit 20px edit icon", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and mode-edit-outline 20px edit icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const today = new Date();
     const targetDate = new Date(
@@ -151,14 +155,15 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe(targetDateKey);
 
-    // Recent entry displays formatted date and uses standardized mode-edit icon at 20px
+    // Recent entry displays formatted date and uses standardized mode-edit-outline icon at 20px
     const entryId = savedLogs[0].id;
     const entryRow = getByTestId(`body-weight-entry-${entryId}`);
     expect(within(entryRow).getByText(targetDisplayDate)).toBeTruthy();
     const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
-    expect(editIcon.props.children).toBe("mode-edit");
+    expect(editIcon.props.children).toBe("mode-edit-outline");
     expect(editIcon.props.size).toBe(20);
     expect(editIcon.props.color).toBe(Colors.textScale.secondary);
+    expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
     // Chart selected-point badge displays formatted date
@@ -410,5 +415,50 @@ describe("AnalyticsTabView", () => {
     } finally {
       (global as any).__DEV__ = originalDev;
     }
+  });
+
+  it("omits bottom border on the sole body weight entry and renders dividers only between consecutive entries in multi-item lists", async () => {
+    const soleEntry = await addBodyWeightLog({
+      date: "2026-06-05",
+      weightLbs: 175,
+    });
+
+    const singleRender = renderAnalytics();
+    const soleRow = await singleRender.findByTestId(
+      `body-weight-entry-${soleEntry.id}`
+    );
+    const soleRowStyle = StyleSheet.flatten(soleRow.props.style);
+    expect(soleRowStyle.borderBottomWidth ?? 0).toBe(0);
+    singleRender.unmount();
+
+    const middleEntry = await addBodyWeightLog({
+      date: "2026-06-06",
+      weightLbs: 174.5,
+    });
+    const newestEntry = await addBodyWeightLog({
+      date: "2026-06-07",
+      weightLbs: 174,
+    });
+
+    const multiRender = renderAnalytics();
+    const newestRow = await multiRender.findByTestId(
+      `body-weight-entry-${newestEntry.id}`
+    );
+    const middleRow = multiRender.getByTestId(
+      `body-weight-entry-${middleEntry.id}`
+    );
+    const oldestRow = multiRender.getByTestId(
+      `body-weight-entry-${soleEntry.id}`
+    );
+
+    expect(StyleSheet.flatten(newestRow.props.style).borderBottomWidth).toBe(
+      StyleSheet.hairlineWidth
+    );
+    expect(StyleSheet.flatten(middleRow.props.style).borderBottomWidth).toBe(
+      StyleSheet.hairlineWidth
+    );
+    expect(
+      StyleSheet.flatten(oldestRow.props.style).borderBottomWidth ?? 0
+    ).toBe(0);
   });
 });

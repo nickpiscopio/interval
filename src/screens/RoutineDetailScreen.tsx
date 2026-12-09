@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import { ResolvedRoutineSlot, Routine } from "../model/Routine";
+import { normalizeWorkoutColor } from "../model/Interval";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { getRoutineById, resolveRoutineSlots } from "../services/routineService";
@@ -23,6 +24,7 @@ import { logEvent } from "../services/analyticsService";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
@@ -56,7 +58,10 @@ export default function RoutineDetailScreen({
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            loadedTimers = parsed as Timer[];
+            loadedTimers = (parsed as Timer[]).map((item) => ({
+              ...item,
+              color: normalizeWorkoutColor(item.color),
+            }));
           }
         }
       } catch {
@@ -138,7 +143,7 @@ export default function RoutineDetailScreen({
               }}
             >
               <MaterialIcons
-                name="mode-edit"
+                name="mode-edit-outline"
                 size={24}
                 color={Colors.textScale.primary}
               />
@@ -193,6 +198,9 @@ export default function RoutineDetailScreen({
           {resolvedSlots.map((resolved, index) => {
             const isUpNext = index === 0;
             const isLifting = resolved.workoutType === "lifting";
+            const workoutColor = isLifting
+              ? resolved.liftingWorkout?.color
+              : resolved.timer?.color;
             const title = isLifting
               ? resolved.liftingWorkout?.name ?? ""
               : resolved.timer?.name ?? "";
@@ -212,7 +220,10 @@ export default function RoutineDetailScreen({
                 testID={`routine-detail-slot-${resolved.slot.slotId}`}
                 accessibilityRole="button"
                 accessibilityLabel={title}
-                style={styles.slotCard}
+                style={[
+                  styles.slotCard,
+                  getWorkoutColorAccentStyle(workoutColor),
+                ]}
                 activeOpacity={0.8}
                 onPress={() => handleLaunchSlot(resolved)}
               >

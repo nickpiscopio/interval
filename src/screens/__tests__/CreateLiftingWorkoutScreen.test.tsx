@@ -577,12 +577,23 @@ describe("CreateLiftingWorkoutScreen", () => {
       ],
     };
 
-    it("trims bottom whitespace below the add buttons to Spacing.md, clips scroll container, and keeps Save Workout inside KeyboardViewport", () => {
+    it("keeps total scrolled-bottom whitespace between Add Custom Exercise and Save Workout equal to Spacing.screen (16px), clips scroll container, and docks Save Workout outside KeyboardViewport", () => {
       const { getByTestId } = renderScreen();
       const content = StyleSheet.flatten(
         getByTestId("lifting-exercises-reorderable-list").props.contentContainerStyle
       );
-      expect(content.paddingBottom).toBe(Spacing.md);
+      const footerStyle = StyleSheet.flatten(
+        getByTestId("lifting-editor-footer").props.style
+      );
+      const addCustomStyle = StyleSheet.flatten(
+        getByTestId("btn-add-custom-exercise").props.style
+      );
+      const totalBottomGap =
+        (typeof content.paddingBottom === "number" ? content.paddingBottom : 0) +
+        (typeof footerStyle.paddingTop === "number" ? footerStyle.paddingTop : 0) +
+        (typeof addCustomStyle.marginBottom === "number" ? addCustomStyle.marginBottom : 0);
+      expect(totalBottomGap).toBe(Spacing.screen);
+      expect(totalBottomGap).toBe(16);
 
       const listContainerStyle = StyleSheet.flatten(
         getByTestId("lifting-editor-list-container").props.style
@@ -590,7 +601,75 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(listContainerStyle.overflow).toBe("hidden");
 
       const keyboardViewport = getByTestId("create-lifting-keyboard-viewport");
-      expect(within(keyboardViewport).getByTestId("save-lifting-workout-btn")).toBeTruthy();
+      expect(within(keyboardViewport).queryByTestId("save-lifting-workout-btn")).toBeNull();
+      expect(getByTestId("save-lifting-workout-btn")).toBeTruthy();
+    });
+
+    it("applies Android and iOS keyboard clearance while subtracting docked footer height and restores on hide", () => {
+      const originalOS = Platform.OS;
+      const listeners: Record<string, ((event: any) => void)[]> = {};
+      const addListenerSpy = jest
+        .spyOn(Keyboard, "addListener")
+        .mockImplementation((eventName: string, cb: (event: any) => void) => {
+          listeners[eventName] = listeners[eventName] ?? [];
+          listeners[eventName].push(cb);
+          return {
+            remove: jest.fn(() => {
+              listeners[eventName] = (listeners[eventName] ?? []).filter(
+                (fn) => fn !== cb
+              );
+            }),
+          } as unknown as ReturnType<typeof Keyboard.addListener>;
+        });
+
+      try {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
+        const androidView = renderScreen();
+        fireEvent(androidView.getByTestId("lifting-editor-footer"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 84 } },
+        });
+        act(() => {
+          (listeners.keyboardDidShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 300, screenY: 544 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 216 });
+        act(() => {
+          (listeners.keyboardDidHide ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 0, screenY: 844 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            androidView.getByTestId("create-lifting-keyboard-viewport").props.style
+          ).paddingBottom ?? 0
+        ).toBe(0);
+        androidView.unmount();
+
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+        const iosView = renderScreen();
+        fireEvent(iosView.getByTestId("lifting-editor-footer"), "layout", {
+          nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 84 } },
+        });
+        act(() => {
+          (listeners.keyboardWillShow ?? []).forEach((cb) =>
+            cb({ endCoordinates: { height: 300, screenY: 544 } })
+          );
+        });
+        expect(
+          StyleSheet.flatten(
+            iosView.getByTestId("create-lifting-keyboard-viewport").props.style
+          )
+        ).toMatchObject({ paddingBottom: 216 });
+        iosView.unmount();
+      } finally {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
+        addListenerSpy.mockRestore();
+      }
     });
 
     it("disables inner scrolling on multiline notes inputs and keeps keyboard open on scroll", () => {
@@ -685,6 +764,40 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
     });
 
+    it("places the grab bar inline to the left of the Exercise Name label row with a >=44px touch target and aligns the input and remove button underneath", () => {
+      const { getByTestId } = renderScreen(twoExerciseWorkout);
+
+      const labelRow = getByTestId("exercise-label-row-0");
+      const labelRowStyle = StyleSheet.flatten(labelRow.props.style);
+      expect(labelRowStyle.flexDirection).toBe("row");
+      expect(labelRowStyle.alignItems).toBe("center");
+
+      const handle = within(labelRow).getByTestId("drag-handle-exercise-0");
+      expect(within(labelRow).getByText("Exercise Name")).toBeTruthy();
+      expect(within(labelRow).queryByTestId("exercise-name-input-0")).toBeNull();
+      expect(within(labelRow).queryByTestId("remove-exercise-btn-0")).toBeNull();
+
+      const handleStyle = StyleSheet.flatten(handle.props.style);
+      const hitSlop = handle.props.hitSlop ?? {};
+      const touchWidth =
+        (typeof handleStyle.width === "number" ? handleStyle.width : 0) +
+        (hitSlop.left ?? 0) +
+        (hitSlop.right ?? 0);
+      const touchHeight =
+        (typeof handleStyle.height === "number" ? handleStyle.height : 0) +
+        (hitSlop.top ?? 0) +
+        (hitSlop.bottom ?? 0);
+      expect(touchWidth).toBeGreaterThanOrEqual(44);
+      expect(touchHeight).toBeGreaterThanOrEqual(44);
+
+      const inputRow = getByTestId("exercise-input-row-0");
+      const inputRowStyle = StyleSheet.flatten(inputRow.props.style);
+      expect(inputRowStyle.flexDirection).toBe("row");
+      expect(within(inputRow).getByTestId("exercise-name-input-0")).toBeTruthy();
+      expect(within(inputRow).getByTestId("remove-exercise-btn-0")).toBeTruthy();
+      expect(within(inputRow).queryByTestId("drag-handle-exercise-0")).toBeNull();
+    });
+
     it("memoizes exercise cards so starting a drag or editing one exercise does not re-render unaffected sibling cards", async () => {
       const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
       const { getByTestId } = renderScreen(twoExerciseWorkout);
@@ -755,7 +868,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
     });
 
-    it("adjusts keyboard viewport on iOS show/hide without double-adjusting on Android", () => {
+    it("adjusts keyboard viewport on iOS and Android show/hide", () => {
       const originalOS = Platform.OS;
       const listeners: Record<string, ((e: any) => void)[]> = {};
       const addListenerSpy = jest
@@ -811,8 +924,8 @@ describe("CreateLiftingWorkoutScreen", () => {
           StyleSheet.flatten(
             androidView.getByTestId("create-lifting-keyboard-viewport").props
               .style
-          ).paddingBottom ?? 0
-        ).toBe(0);
+          )
+        ).toMatchObject({ paddingBottom: 256 });
         androidView.unmount();
       } finally {
         Object.defineProperty(Platform, "OS", {
@@ -1111,6 +1224,108 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(addSetStyle.borderRadius).toBe(16);
       expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
       expect(addSetStyle.alignSelf).toBe("stretch");
+    });
+  });
+
+  describe("Workout Color dropdown", () => {
+    it("toggles the inline swatch tray, selects a color, collapses the tray, and persists color on save", async () => {
+      const { getByTestId, queryByTestId, mockNavigation } = renderScreen();
+
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+
+      fireEvent.press(getByTestId("workout-color-option-#F95738"));
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#F95738");
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Orange Push"
+      );
+      fireEvent.press(getByTestId("btn-add-custom-exercise"));
+      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Bench Press");
+
+      fireEvent.press(getByTestId("save-lifting-workout-btn"));
+      await waitFor(() => expect(mockNavigation.popToTop).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Orange Push");
+      expect(saved[0].color).toBe("#F95738");
+    });
+
+    it("loads existing normalized color in edit mode, detects unsaved color changes, and clears color when None is saved", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_color_1",
+        name: "Green Pull",
+        color: "#1acc6c",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "lex_1",
+            name: "Pull-Up",
+            sets: [{ id: "set_1", weightKg: 0, reps: 10 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const {
+        getByTestId,
+        getByText,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existing);
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("workout-color-trigger-swatch").props.style
+        ).backgroundColor
+      ).toBe("#1ACC6C");
+
+      // Changing to None marks draft dirty
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
+
+      // Dismiss unsaved alert (Save directly overwrites & exits)
+      fireEvent.press(getByText("Save"));
+      await waitFor(() => expect(mockNavigation.dispatch).toHaveBeenCalled());
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].color).toBeUndefined();
+    });
+
+    it("normalizes off-palette color on edit load to None", () => {
+      const offPaletteWorkout: LiftingWorkout = {
+        id: "lift_off_palette",
+        name: "Legacy Lifting",
+        color: "#ABCDEF",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "lex_1",
+            name: "Squat",
+            sets: [{ id: "set_1", weightKg: 60, reps: 5 }],
+          },
+        ],
+      };
+
+      const { getByTestId } = renderScreen(offPaletteWorkout);
+      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
     });
   });
 });

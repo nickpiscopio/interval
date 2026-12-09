@@ -158,3 +158,7 @@ _Avoid_: Exercise-Level Band Toggle, Freeform Band Text, Accessory Note Tag
 **Compact Workout View**:
 The default active Weight Lifting Workout layout preference (`workoutLayout: "compact" | "expanded"` persisted in `@interval_user_preferences` and configurable in Settings) that renders each Exercise as a single/minimal-line summary row (`sets × reps • weight`, `sets × reps • <Color> Band`, or a concise mixed-set summary) with tap-to-expand inline accordion editing so users can scan their full workout at a glance and adjust only the Exercises that change, while Create/Edit Weight Lifting Workout templates remain expanded.
 _Avoid_: Collapsed Card List, Read-Only Summary Mode, Template Compact Mode
+
+**Workout Color**:
+An optional visual grouping color assigned to a Timer or Weight Lifting Workout from the Approved Interval Color Palette (or unset/none), displayed as a left-edge color accent on workout and Routine cards and preserved across duplication and deep-link sharing.
+_Avoid_: Routine Slot Color, Tag Color, Category Color

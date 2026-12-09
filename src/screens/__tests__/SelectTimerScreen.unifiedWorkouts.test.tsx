@@ -673,4 +673,76 @@ describe("SelectTimerScreen unified Workouts list", () => {
       shareSpy.mockRestore();
     }
   });
+
+  it("renders a left-edge color accent bar on Timer and Weight Lifting cards when color is set, omits it when unset, and normalizes loaded timer colors", async () => {
+    const coloredTimer: Timer = {
+      ...SAMPLE_TIMER,
+      id: "timer_colored",
+      name: "Colored Sprint",
+      color: " #3b82f6 ",
+    };
+    const offPaletteTimer: Timer = {
+      ...SAMPLE_TIMER,
+      id: "timer_off_palette",
+      name: "Off Palette Sprint",
+      color: "#123456",
+    };
+    const coloredLifting: LiftingWorkout = {
+      ...SAMPLE_LIFTING,
+      id: "lift_colored",
+      name: "Colored Push",
+      color: "#F95738",
+    };
+
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([SAMPLE_TIMER, coloredTimer, offPaletteTimer])
+    );
+    await saveLiftingWorkouts([SAMPLE_LIFTING, coloredLifting]);
+
+    const { getByTestId } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("timer-card-timer_colored")).toBeTruthy();
+        expect(getByTestId("timer-card-timer_hiit_1")).toBeTruthy();
+        expect(getByTestId("timer-card-timer_off_palette")).toBeTruthy();
+        expect(getByTestId("lifting-card-lift_colored")).toBeTruthy();
+        expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    expect(
+      StyleSheet.flatten(getByTestId("timer-card-timer_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#3B82F6",
+    });
+
+    expect(
+      StyleSheet.flatten(getByTestId("lifting-card-lift_colored").props.style)
+    ).toMatchObject({
+      borderLeftWidth: 6,
+      borderLeftColor: "#F95738",
+    });
+
+    const plainTimerStyle = StyleSheet.flatten(
+      getByTestId("timer-card-timer_hiit_1").props.style
+    );
+    expect(plainTimerStyle.borderLeftWidth).toBeUndefined();
+    expect(plainTimerStyle.borderLeftColor).toBeUndefined();
+
+    const offPaletteTimerStyle = StyleSheet.flatten(
+      getByTestId("timer-card-timer_off_palette").props.style
+    );
+    expect(offPaletteTimerStyle.borderLeftWidth).toBeUndefined();
+    expect(offPaletteTimerStyle.borderLeftColor).toBeUndefined();
+
+    const plainLiftingStyle = StyleSheet.flatten(
+      getByTestId("lifting-card-lift_push_1").props.style
+    );
+    expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
+    expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
+  });
 });

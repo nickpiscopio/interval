@@ -18,6 +18,7 @@ import {
 } from "../model/LiftingWorkout";
 import { WeightUnit } from "../utils/weightUnits";
 import { ResistanceBandIcon } from "./ResistanceBandIcon";
+import { useKeyboardViewportFocus } from "./KeyboardViewport";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -83,6 +84,7 @@ export function SetResistanceRow({
   bandColorTestIDPrefix,
   removeButtonTestID,
 }: SetResistanceRowProps) {
+  const notifyInputFocus = useKeyboardViewportFocus();
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -114,6 +116,7 @@ export function SetResistanceRow({
           placeholderTextColor={Colors.textScale.muted}
           value={repsText}
           onChangeText={onChangeReps}
+          onFocus={notifyInputFocus}
         />
 
         {isBand ? (
@@ -168,6 +171,7 @@ export function SetResistanceRow({
             placeholderTextColor={Colors.textScale.muted}
             value={weightText}
             onChangeText={onChangeWeight}
+            onFocus={notifyInputFocus}
           />
         )}
 

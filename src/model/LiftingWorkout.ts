@@ -82,6 +82,7 @@ export interface LiftingWorkout {
   updatedAt: number;
   lastPerformedAt?: number;
   isAiGenerated?: boolean;
+  color?: string;
   deloadState?: DeloadState;
   exercises: LiftingExercise[];
 }
