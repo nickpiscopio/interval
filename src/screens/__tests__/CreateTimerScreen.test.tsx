@@ -15,6 +15,7 @@ import { buildTimerShareDeepLink } from "../../utils/timerSharing";
 
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
+import { RADIUS } from "../../constants/Spacing";
 
 function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
@@ -94,6 +95,31 @@ describe("CreateTimerScreen", () => {
     const totalTimeBadge = getByTestId("timer-total-time-badge");
     expect(totalTimeBadge.props.accessibilityLabel).toBe("Total Time: 2m 15s");
     expect(getByText("2m 15s")).toBeTruthy();
+  });
+
+  it("renders Interval cards without a full-perimeter border so the 6px left color accent tapers smoothly into rounded corners", () => {
+    const timerWithIntervals: Timer = {
+      id: "timer-accent-1",
+      name: "Accent Check",
+      rounds: 2,
+      createdAt: 123456789,
+      intervals: [
+        { id: "int_high", name: "High Interval", duration: 30, color: "#1ACC6C" },
+        { id: "int_low", name: "Low Interval", duration: 15, color: "#3B82F6" },
+      ],
+    };
+
+    const { getByTestId } = renderCreateTimerScreen({ timer: timerWithIntervals });
+
+    for (const interval of timerWithIntervals.intervals) {
+      const row = getByTestId(`interval-row-${interval.id}`);
+      const rowStyle = StyleSheet.flatten(row.props.style);
+      expect(rowStyle.borderWidth).toBeUndefined();
+      expect(rowStyle.borderColor).toBeUndefined();
+      expect(rowStyle.borderLeftWidth).toBe(6);
+      expect(rowStyle.borderLeftColor).toBe(interval.color);
+      expect(rowStyle.borderRadius).toBe(RADIUS.md);
+    }
   });
 
   it("validates empty timer name on save and on start", () => {
@@ -813,7 +839,10 @@ describe("CreateTimerScreen", () => {
       expect(activeRow.props.accessibilityState?.disabled).not.toBe(true);
       const activeStyle = StyleSheet.flatten(activeRow.props.style);
       expect(activeStyle.backgroundColor).toBe(Colors.surface.card);
-      expect(activeStyle.borderColor).toBe("transparent");
+      expect(activeStyle.borderWidth).toBeUndefined();
+      expect(activeStyle.borderColor).toBeUndefined();
+      expect(activeStyle.borderLeftWidth).toBe(6);
+      expect(activeStyle.borderRadius).toBe(RADIUS.md);
 
       // Drag handle press-in invokes drag()
       const dragHandles = getAllByTestId("icon-drag-indicator");
