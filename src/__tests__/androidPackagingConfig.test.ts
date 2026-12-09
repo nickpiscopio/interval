@@ -11,7 +11,6 @@ type ExpoBuildPropertiesAndroidConfig = {
 
 type ExpoBuildPropertiesConfig = {
   android?: ExpoBuildPropertiesAndroidConfig;
-  ios?: Record<string, unknown>;
 };
 
 function readExpoBuildPropertiesAndroid(): ExpoBuildPropertiesAndroidConfig {
@@ -55,18 +54,20 @@ function readAndroidGradleProperties(): Record<string, string> {
 }
 
 describe("Android 64-bit alignment and legacy JNI packaging config", () => {
-  it("enables legacy JNI packaging in both Expo build-properties and Android gradle.properties", () => {
-    const androidConfig = readExpoBuildPropertiesAndroid();
-    const gradleProperties = readAndroidGradleProperties();
+  let androidConfig: ExpoBuildPropertiesAndroidConfig;
+  let gradleProperties: Record<string, string>;
 
+  beforeAll(() => {
+    androidConfig = readExpoBuildPropertiesAndroid();
+    gradleProperties = readAndroidGradleProperties();
+  });
+
+  it("enables legacy JNI packaging in both Expo build-properties and Android gradle.properties", () => {
     expect(androidConfig.useLegacyPackaging).toBe(true);
     expect(gradleProperties["expo.useLegacyPackaging"]).toBe("true");
   });
 
   it("restricts Android native architectures strictly to 64-bit ABIs in both Expo config and gradle.properties", () => {
-    const androidConfig = readExpoBuildPropertiesAndroid();
-    const gradleProperties = readAndroidGradleProperties();
-
     const expectedArchs = ["arm64-v8a", "x86_64"];
     const excluded32BitArchs = ["armeabi-v7a", "x86"];
 
@@ -86,9 +87,6 @@ describe("Android 64-bit alignment and legacy JNI packaging config", () => {
   });
 
   it("sets Android minSdkVersion to 26 in both Expo build-properties and Android gradle.properties", () => {
-    const androidConfig = readExpoBuildPropertiesAndroid();
-    const gradleProperties = readAndroidGradleProperties();
-
     expect(androidConfig.minSdkVersion).toBe(26);
     expect(gradleProperties["android.minSdkVersion"]).toBe("26");
   });
