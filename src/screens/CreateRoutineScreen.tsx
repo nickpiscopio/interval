@@ -24,6 +24,7 @@ import {
   generateRoutineId,
   generateSlotId,
 } from "../model/Routine";
+import { normalizeWorkoutColor } from "../model/Interval";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import {
@@ -66,6 +67,7 @@ const PICKER_SHEET_SNAP_POINTS = ["90%"];
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
+  workoutColor?: string;
   bundledRefIndex?: number;
 }
 
@@ -83,6 +85,7 @@ function buildImportedDraftSlots(
           workoutType: "timer",
           workoutId: bundled.id,
           workoutName: bundled.name,
+          workoutColor: normalizeWorkoutColor(bundled.color),
           bundledRefIndex: slot.refIndex,
         });
       }
@@ -94,6 +97,7 @@ function buildImportedDraftSlots(
           workoutType: "lifting",
           workoutId: bundled.id,
           workoutName: bundled.name,
+          workoutColor: normalizeWorkoutColor(bundled.color),
           bundledRefIndex: slot.refIndex,
         });
       }
@@ -175,7 +179,10 @@ export default function CreateRoutineScreen({
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            loadedTimers = parsed as Timer[];
+            loadedTimers = (parsed as Timer[]).map((item) => ({
+              ...item,
+              color: normalizeWorkoutColor(item.color),
+            }));
           }
         }
       } catch {
@@ -202,6 +209,7 @@ export default function CreateRoutineScreen({
               initialDraftSlots.push({
                 ...slot,
                 workoutName: timer.name,
+                workoutColor: timer.color,
               });
             }
           } else {
@@ -210,6 +218,7 @@ export default function CreateRoutineScreen({
               initialDraftSlots.push({
                 ...slot,
                 workoutName: workout.name,
+                workoutColor: workout.color,
               });
             }
           }
@@ -234,7 +243,8 @@ export default function CreateRoutineScreen({
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
     workoutId: string,
-    workoutName: string
+    workoutName: string,
+    workoutColor?: string
   ) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSlots((prev) => [
@@ -244,6 +254,7 @@ export default function CreateRoutineScreen({
         workoutType,
         workoutId,
         workoutName,
+        workoutColor,
       },
     ]);
     handleClosePicker();
@@ -443,7 +454,13 @@ export default function CreateRoutineScreen({
       return (
         <View
           testID={`routine-slot-row-${item.slotId}`}
-          style={styles.slotCard}
+          style={[
+            styles.slotCard,
+            item.workoutColor && {
+              borderLeftWidth: 6,
+              borderLeftColor: item.workoutColor,
+            },
+          ]}
         >
           <TouchableOpacity
             testID={`drag-handle-slot-${item.slotId}`}
@@ -743,10 +760,21 @@ export default function CreateRoutineScreen({
                       testID={`pick-lifting-${workout.id}`}
                       accessibilityRole="button"
                       accessibilityLabel={workout.name}
-                      style={styles.pickerRow}
+                      style={[
+                        styles.pickerRow,
+                        workout.color && {
+                          borderLeftWidth: 6,
+                          borderLeftColor: workout.color,
+                        },
+                      ]}
                       activeOpacity={0.75}
                       onPress={() =>
-                        handleAddSlot("lifting", workout.id, workout.name)
+                        handleAddSlot(
+                          "lifting",
+                          workout.id,
+                          workout.name,
+                          workout.color
+                        )
                       }
                     >
                       <View style={[styles.pickerIconWrap, styles.liftingIconWrap]}>
@@ -780,9 +808,17 @@ export default function CreateRoutineScreen({
                       testID={`pick-timer-${timer.id}`}
                       accessibilityRole="button"
                       accessibilityLabel={timer.name}
-                      style={styles.pickerRow}
+                      style={[
+                        styles.pickerRow,
+                        timer.color && {
+                          borderLeftWidth: 6,
+                          borderLeftColor: timer.color,
+                        },
+                      ]}
                       activeOpacity={0.75}
-                      onPress={() => handleAddSlot("timer", timer.id, timer.name)}
+                      onPress={() =>
+                        handleAddSlot("timer", timer.id, timer.name, timer.color)
+                      }
                     >
                       <View style={styles.pickerIconWrap}>
                         <Ionicons

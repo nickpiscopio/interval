@@ -27,7 +27,11 @@ import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { ResolvedRoutineSlot, Routine } from "../model/Routine";
-import { INTERVAL_COLORS, normalizeInterval } from "../model/Interval";
+import {
+  INTERVAL_COLORS,
+  normalizeInterval,
+  normalizeWorkoutColor,
+} from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import {
   UnifiedWorkoutItem,
@@ -269,6 +273,7 @@ export default function SelectTimerScreen({
           const parsed = JSON.parse(data) as Timer[];
           loadedTimers = parsed.map((t) => ({
             ...t,
+            color: normalizeWorkoutColor(t.color),
             intervals: t.intervals.map((int, idx) => normalizeInterval(int, idx)),
           }));
         }
@@ -773,7 +778,14 @@ export default function SelectTimerScreen({
                   ? t("accessibility.longPressToSelectHint")
                   : undefined
             }
-            style={[styles.card, { marginBottom: Spacing.cardGap }]}
+            style={[
+              styles.card,
+              { marginBottom: Spacing.cardGap },
+              workout.color && {
+                borderLeftWidth: 6,
+                borderLeftColor: workout.color,
+              },
+            ]}
             activeOpacity={0.8}
             onPress={() => {
               if (isSelectionActive) {
@@ -917,6 +929,10 @@ export default function SelectTimerScreen({
           style={[
             styles.card,
             { marginBottom: Spacing.cardGap },
+            timer.color && {
+              borderLeftWidth: 6,
+              borderLeftColor: timer.color,
+            },
           ]}
           activeOpacity={0.8}
           onPress={() => {

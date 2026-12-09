@@ -101,6 +101,11 @@ export function RoutinesTabView({
             ? nextSlot.timer?.name
             : nextSlot.liftingWorkout?.name
           : undefined;
+        const nextWorkoutColor = nextSlot
+          ? nextSlot.workoutType === "lifting"
+            ? nextSlot.liftingWorkout?.color
+            : nextSlot.timer?.color
+          : undefined;
         const slotCount = resolvedSlots.length;
         const isSelected =
           isSelectionActive && selectedRoutineIds.includes(routine.id);
@@ -161,11 +166,14 @@ export function RoutinesTabView({
                 {nextWorkoutName ? (
                   <View style={styles.nextUpRow}>
                     <View
+                      testID={`routine-next-up-dot-${routine.id}`}
                       style={[
                         styles.nextUpTypeDot,
-                        nextSlot.workoutType === "lifting"
-                          ? styles.liftingDot
-                          : styles.timerDot,
+                        nextWorkoutColor
+                          ? { backgroundColor: nextWorkoutColor }
+                          : nextSlot.workoutType === "lifting"
+                            ? styles.liftingDot
+                            : styles.timerDot,
                       ]}
                     />
                     <Text
