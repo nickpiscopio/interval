@@ -1327,5 +1327,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       const { getByTestId } = renderScreen(offPaletteWorkout);
       expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
     });
+
+    it("renders the bare-circle Workout Color trigger with no pill background override", () => {
+      const { getByTestId } = renderScreen();
+      const triggerStyle = StyleSheet.flatten(
+        getByTestId("workout-color-trigger").props.style
+      );
+      expect(triggerStyle.backgroundColor).toBeUndefined();
+      expect(triggerStyle.borderWidth).toBeUndefined();
+    });
   });
 });

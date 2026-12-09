@@ -709,7 +709,6 @@ export default function CreateLiftingWorkoutScreen({
                 color={workoutColor}
                 isOpen={isColorTrayOpen}
                 onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-                style={styles.colorTrigger}
               />
               <KeyboardViewportTextInput
                 testID="lifting-workout-name-input"
@@ -983,9 +982,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-  },
-  colorTrigger: {
-    backgroundColor: Colors.surface.card,
   },
   exerciseCardHeader: {
     marginBottom: Spacing.md,

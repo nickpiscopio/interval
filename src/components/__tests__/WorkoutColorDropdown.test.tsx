@@ -8,7 +8,7 @@ import {
 } from "../WorkoutColorDropdown";
 import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 import Colors from "../../constants/Colors";
-import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 function ComposedWorkoutColorPicker({
   color,
@@ -39,7 +39,7 @@ function ComposedWorkoutColorPicker({
 }
 
 describe("WorkoutColorTrigger & WorkoutColorTray", () => {
-  it("renders a 44px-tall trigger matching TextInput border with None indicator, token sizing, and chevron-down when closed", () => {
+  it("renders a bare 28px slashed None circle with no pill chrome or chevron and a 44x44 effective touch target via hitSlop", () => {
     const onChangeColor = jest.fn();
     const { getByTestId, queryByTestId } = render(
       <ComposedWorkoutColorPicker color={undefined} onChangeColor={onChangeColor} />
@@ -47,24 +47,48 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
 
     const trigger = getByTestId("workout-color-trigger");
     const triggerStyle = StyleSheet.flatten(trigger.props.style);
-    expect(triggerStyle.height).toBe(TOUCH_TARGET.icon);
-    expect(triggerStyle.minWidth).toBe(TOUCH_TARGET.icon + Spacing.md);
-    expect(triggerStyle.borderWidth).toBe(1);
-    expect(triggerStyle.borderColor).toBe(Colors.borderInput);
-    expect(triggerStyle.borderRadius).toBe(RADIUS.md);
+    expect(triggerStyle.width).toBe(36);
+    expect(triggerStyle.height).toBe(36);
+    expect(triggerStyle.alignItems).toBe("center");
+    expect(triggerStyle.justifyContent).toBe("center");
+    expect(triggerStyle.borderWidth).toBeUndefined();
+    expect(triggerStyle.borderColor).toBeUndefined();
+    expect(triggerStyle.backgroundColor).toBeUndefined();
+    expect(triggerStyle.minWidth).toBeUndefined();
+
+    const hitSlop = trigger.props.hitSlop;
+    expect(triggerStyle.width + hitSlop.left + hitSlop.right).toBeGreaterThanOrEqual(
+      TOUCH_TARGET.icon
+    );
+    expect(triggerStyle.height + hitSlop.top + hitSlop.bottom).toBeGreaterThanOrEqual(
+      TOUCH_TARGET.icon
+    );
+
     expect(trigger.props.accessibilityRole).toBe("button");
     expect(trigger.props.accessibilityState).toEqual({ expanded: false });
     expect(trigger.props.accessibilityLabel).toBe("Workout color: None");
 
+    const ring = getByTestId("workout-color-trigger-ring");
+    const ringStyle = StyleSheet.flatten(ring.props.style);
+    expect(ringStyle.width).toBe(36);
+    expect(ringStyle.height).toBe(36);
+    expect(ringStyle.borderRadius).toBe(RADIUS.full);
+    expect(ringStyle.borderWidth).toBe(2);
+    expect(ringStyle.padding).toBe(2);
+    expect(ringStyle.borderColor).toBe(Colors.transparent);
+
     const noneCircle = getByTestId("workout-color-trigger-none");
-    expect(noneCircle).toBeTruthy();
-    expect(StyleSheet.flatten(noneCircle.props.style).borderRadius).toBe(RADIUS.full);
+    const noneCircleStyle = StyleSheet.flatten(noneCircle.props.style);
+    expect(noneCircleStyle.width).toBe(28);
+    expect(noneCircleStyle.height).toBe(28);
+    expect(noneCircleStyle.borderRadius).toBe(RADIUS.full);
     expect(queryByTestId("workout-color-trigger-swatch")).toBeNull();
-    expect(within(trigger).getByTestId("icon-chevron-down")).toBeTruthy();
+    expect(within(trigger).queryByTestId("icon-chevron-down")).toBeNull();
+    expect(within(trigger).queryByTestId("icon-chevron-up")).toBeNull();
     expect(queryByTestId("workout-color-tray")).toBeNull();
   });
 
-  it("renders a filled color circle when a valid palette color is selected and normalizes off-palette values to None", () => {
+  it("renders a 28px filled color circle when a valid palette color is selected and normalizes off-palette values to None", () => {
     const onChangeColor = jest.fn();
     const { getByTestId, queryByTestId, rerender } = render(
       <ComposedWorkoutColorPicker
@@ -75,6 +99,8 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
 
     const swatch = getByTestId("workout-color-trigger-swatch");
     const swatchStyle = StyleSheet.flatten(swatch.props.style);
+    expect(swatchStyle.width).toBe(28);
+    expect(swatchStyle.height).toBe(28);
     expect(swatchStyle.backgroundColor).toBe(INTERVAL_COLORS.blue);
     expect(swatchStyle.borderRadius).toBe(RADIUS.full);
     expect(queryByTestId("workout-color-trigger-none")).toBeNull();
@@ -90,20 +116,35 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
     expect(queryByTestId("workout-color-trigger-swatch")).toBeNull();
   });
 
-  it("toggles the inline swatch tray with None and all 7 approved palette colors using RADIUS.full", () => {
+  it("toggles the inline swatch tray and non-shifting 2px primary outer ring without chevron icons", () => {
     const onChangeColor = jest.fn();
     const { getByTestId, queryByTestId } = render(
       <ComposedWorkoutColorPicker
-        color={INTERVAL_COLORS.purple}
+        color={INTERVAL_COLORS.blue}
         onChangeColor={onChangeColor}
       />
     );
 
     const trigger = getByTestId("workout-color-trigger");
+    const closedRingStyle = StyleSheet.flatten(
+      getByTestId("workout-color-trigger-ring").props.style
+    );
+    expect(closedRingStyle.borderColor).toBe(Colors.transparent);
+
     fireEvent.press(trigger);
 
     expect(trigger.props.accessibilityState).toEqual({ expanded: true });
-    expect(within(trigger).getByTestId("icon-chevron-up")).toBeTruthy();
+    expect(within(trigger).queryByTestId("icon-chevron-up")).toBeNull();
+    expect(within(trigger).queryByTestId("icon-chevron-down")).toBeNull();
+
+    const openRingStyle = StyleSheet.flatten(
+      getByTestId("workout-color-trigger-ring").props.style
+    );
+    expect(openRingStyle.borderColor).toBe(Colors.primary);
+    expect(openRingStyle.width).toBe(closedRingStyle.width);
+    expect(openRingStyle.height).toBe(closedRingStyle.height);
+    expect(openRingStyle.borderWidth).toBe(2);
+    expect(openRingStyle.padding).toBe(2);
 
     const tray = getByTestId("workout-color-tray");
     const noneOption = within(tray).getByTestId("workout-color-option-none");
@@ -115,15 +156,19 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
       const option = within(tray).getByTestId(`workout-color-option-${hex}`);
       expect(option.props.accessibilityRole).toBe("button");
       expect(option.props.accessibilityState).toEqual({
-        selected: hex === INTERVAL_COLORS.purple,
+        selected: hex === INTERVAL_COLORS.blue,
       });
       expect(StyleSheet.flatten(option.props.style).borderRadius).toBe(RADIUS.full);
     }
 
-    // Pressing trigger again collapses the tray
+    // Pressing trigger again collapses the tray and hides the ring
     fireEvent.press(trigger);
     expect(queryByTestId("workout-color-tray")).toBeNull();
-    expect(within(trigger).getByTestId("icon-chevron-down")).toBeTruthy();
+    expect(
+      StyleSheet.flatten(getByTestId("workout-color-trigger-ring").props.style)
+        .borderColor
+    ).toBe(Colors.transparent);
+    expect(within(trigger).queryByTestId("icon-chevron-down")).toBeNull();
   });
 
   it("selects a palette color or None and collapses the tray immediately", () => {

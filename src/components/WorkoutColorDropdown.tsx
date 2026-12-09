@@ -13,7 +13,14 @@ import {
 } from "../model/Interval";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
+import Spacing, { RADIUS } from "../constants/Spacing";
+
+const TRIGGER_HIT_SLOP = {
+  top: Spacing.xs,
+  bottom: Spacing.xs,
+  left: Spacing.xs,
+  right: Spacing.xs,
+} as const;
 
 export function getWorkoutColorAccentStyle(
   color?: string
@@ -49,27 +56,28 @@ export function WorkoutColorTrigger({
       accessibilityHint={t("accessibility.workoutColorTriggerHint")}
       accessibilityState={{ expanded: isOpen }}
       onPress={onToggle}
+      hitSlop={TRIGGER_HIT_SLOP}
       style={[styles.trigger, style]}
       activeOpacity={0.75}
     >
-      {normalizedColor ? (
-        <View
-          testID="workout-color-trigger-swatch"
-          style={[styles.triggerSwatch, { backgroundColor: normalizedColor }]}
-        />
-      ) : (
-        <View
-          testID="workout-color-trigger-none"
-          style={styles.triggerNoneCircle}
-        >
-          <View style={styles.triggerNoneSlash} />
-        </View>
-      )}
-      <Ionicons
-        name={isOpen ? "chevron-up" : "chevron-down"}
-        size={14}
-        color={Colors.textScale.secondary}
-      />
+      <View
+        testID="workout-color-trigger-ring"
+        style={[styles.triggerRing, isOpen && styles.triggerRingOpen]}
+      >
+        {normalizedColor ? (
+          <View
+            testID="workout-color-trigger-swatch"
+            style={[styles.triggerSwatch, { backgroundColor: normalizedColor }]}
+          />
+        ) : (
+          <View
+            testID="workout-color-trigger-none"
+            style={styles.triggerNoneCircle}
+          >
+            <View style={styles.triggerNoneSlash} />
+          </View>
+        )}
+      </View>
     </TouchableOpacity>
   );
 }
@@ -167,26 +175,32 @@ export function WorkoutColorTray({
 
 const styles = StyleSheet.create({
   trigger: {
-    height: TOUCH_TARGET.icon,
-    minWidth: TOUCH_TARGET.icon + Spacing.md,
-    flexDirection: "row",
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.surface.screen,
+  },
+  triggerRing: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.full,
+    borderWidth: 2,
+    borderColor: Colors.transparent,
+    padding: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  triggerRingOpen: {
+    borderColor: Colors.primary,
   },
   triggerSwatch: {
-    width: 20,
-    height: 20,
+    width: 28,
+    height: 28,
     borderRadius: RADIUS.full,
   },
   triggerNoneCircle: {
-    width: 20,
-    height: 20,
+    width: 28,
+    height: 28,
     borderRadius: RADIUS.full,
     borderWidth: 1.5,
     borderColor: Colors.textScale.muted,
@@ -195,7 +209,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   triggerNoneSlash: {
-    width: 18,
+    width: 26,
     height: 1.5,
     backgroundColor: Colors.textScale.muted,
     transform: [{ rotate: "-45deg" }],
