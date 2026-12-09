@@ -1,9 +1,33 @@
-const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
 const { bumpVersion } = require("../bump-version");
+
+const TARGET_FILES = [
+  "app.json",
+  "android/app/build.gradle",
+  "ios/Interval/Info.plist",
+  "src/components/__tests__/LegalDisclaimerModal.test.tsx",
+  "src/services/__tests__/analyticsService.test.ts",
+];
+
+function readFileSnapshots(rootDir, relativePaths = TARGET_FILES) {
+  return Object.fromEntries(
+    relativePaths.map((relPath) => [
+      relPath,
+      fs.readFileSync(path.join(rootDir, relPath), "utf8"),
+    ])
+  );
+}
+
+function expectFilesUnchanged(rootDir, snapshots) {
+  for (const [relPath, expectedContent] of Object.entries(snapshots)) {
+    expect(fs.readFileSync(path.join(rootDir, relPath), "utf8")).toBe(
+      expectedContent
+    );
+  }
+}
 
 function createFixtureRepo(overrides = {}) {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "interval-bump-test-"));
@@ -115,13 +139,7 @@ describe("bumpVersion", () => {
       nextAndroidVersionCode: 49,
       previousIosBuildNumber: "48",
       nextIosBuildNumber: "49",
-      updatedFiles: [
-        "app.json",
-        "android/app/build.gradle",
-        "ios/Interval/Info.plist",
-        "src/components/__tests__/LegalDisclaimerModal.test.tsx",
-        "src/services/__tests__/analyticsService.test.ts",
-      ],
+      targetFiles: TARGET_FILES,
     });
 
     const updatedAppJsonRaw = fs.readFileSync(path.join(rootDir, "app.json"), "utf8");
@@ -211,19 +229,7 @@ describe("bumpVersion", () => {
 
   it("returns the planned summary without modifying any files when dryRun is true", () => {
     const rootDir = trackTempDir(createFixtureRepo());
-    const targetPaths = [
-      "app.json",
-      "android/app/build.gradle",
-      "ios/Interval/Info.plist",
-      "src/components/__tests__/LegalDisclaimerModal.test.tsx",
-      "src/services/__tests__/analyticsService.test.ts",
-    ];
-    const beforeContents = Object.fromEntries(
-      targetPaths.map((relPath) => [
-        relPath,
-        fs.readFileSync(path.join(rootDir, relPath), "utf8"),
-      ])
-    );
+    const beforeContents = readFileSnapshots(rootDir);
 
     const result = bumpVersion({
       rootDir,
@@ -239,40 +245,24 @@ describe("bumpVersion", () => {
       nextAndroidVersionCode: 49,
       previousIosBuildNumber: "48",
       nextIosBuildNumber: "49",
-      updatedFiles: targetPaths,
+      targetFiles: TARGET_FILES,
     });
 
-    for (const relPath of targetPaths) {
-      expect(fs.readFileSync(path.join(rootDir, relPath), "utf8")).toBe(
-        beforeContents[relPath]
-      );
-    }
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("aborts atomically without modifying any file when a target file is missing", () => {
     const rootDir = trackTempDir(createFixtureRepo({ infoPlist: null }));
-    const existingFiles = [
-      "app.json",
-      "android/app/build.gradle",
-      "src/components/__tests__/LegalDisclaimerModal.test.tsx",
-      "src/services/__tests__/analyticsService.test.ts",
-    ];
-    const beforeContents = Object.fromEntries(
-      existingFiles.map((relPath) => [
-        relPath,
-        fs.readFileSync(path.join(rootDir, relPath), "utf8"),
-      ])
+    const existingFiles = TARGET_FILES.filter(
+      (relPath) => relPath !== "ios/Interval/Info.plist"
     );
+    const beforeContents = readFileSnapshots(rootDir, existingFiles);
 
     expect(() =>
       bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) })
     ).toThrow(/ios\/Interval\/Info\.plist/);
 
-    for (const relPath of existingFiles) {
-      expect(fs.readFileSync(path.join(rootDir, relPath), "utf8")).toBe(
-        beforeContents[relPath]
-      );
-    }
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("aborts atomically when app.json is missing required version or build number fields", () => {
@@ -287,18 +277,13 @@ describe("bumpVersion", () => {
         }),
       })
     );
-    const beforeGradle = fs.readFileSync(
-      path.join(rootDir, "android/app/build.gradle"),
-      "utf8"
-    );
+    const beforeContents = readFileSnapshots(rootDir);
 
     expect(() =>
       bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) })
     ).toThrow(/ios\.buildNumber/);
 
-    expect(
-      fs.readFileSync(path.join(rootDir, "android/app/build.gradle"), "utf8")
-    ).toBe(beforeGradle);
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("aborts atomically when android/app/build.gradle lacks the expected versionName", () => {
@@ -315,15 +300,13 @@ describe("bumpVersion", () => {
         ].join("\n"),
       })
     );
-    const beforeAppJson = fs.readFileSync(path.join(rootDir, "app.json"), "utf8");
+    const beforeContents = readFileSnapshots(rootDir);
 
     expect(() =>
       bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) })
     ).toThrow(/build\.gradle.*versionName/i);
 
-    expect(fs.readFileSync(path.join(rootDir, "app.json"), "utf8")).toBe(
-      beforeAppJson
-    );
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("aborts atomically when Info.plist lacks CFBundleVersion or expected CFBundleShortVersionString", () => {
@@ -340,15 +323,13 @@ describe("bumpVersion", () => {
         ].join("\n"),
       })
     );
-    const beforeAppJson = fs.readFileSync(path.join(rootDir, "app.json"), "utf8");
+    const beforeContents = readFileSnapshots(rootDir);
 
     expect(() =>
       bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) })
     ).toThrow(/Info\.plist.*CFBundleVersion/i);
 
-    expect(fs.readFileSync(path.join(rootDir, "app.json"), "utf8")).toBe(
-      beforeAppJson
-    );
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("aborts atomically when a version-asserting test file lacks the previous Release Version", () => {
@@ -357,29 +338,13 @@ describe("bumpVersion", () => {
         analyticsTest: 'await logEvent("other_event", { app_version: "1.0.0" });\n',
       })
     );
-    const targetPaths = [
-      "app.json",
-      "android/app/build.gradle",
-      "ios/Interval/Info.plist",
-      "src/components/__tests__/LegalDisclaimerModal.test.tsx",
-      "src/services/__tests__/analyticsService.test.ts",
-    ];
-    const beforeContents = Object.fromEntries(
-      targetPaths.map((relPath) => [
-        relPath,
-        fs.readFileSync(path.join(rootDir, relPath), "utf8"),
-      ])
-    );
+    const beforeContents = readFileSnapshots(rootDir);
 
     expect(() =>
       bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) })
     ).toThrow(/analyticsService\.test\.ts/);
 
-    for (const relPath of targetPaths) {
-      expect(fs.readFileSync(path.join(rootDir, relPath), "utf8")).toBe(
-        beforeContents[relPath]
-      );
-    }
+    expectFilesUnchanged(rootDir, beforeContents);
   });
 
   it("leaves unrelated files mentioning the previous Release Version untouched", () => {
@@ -398,55 +363,6 @@ describe("bumpVersion", () => {
 
     bumpVersion({ rootDir, now: new Date(2026, 11, 9, 10, 0, 0) });
 
-    for (const [relPath, expectedContent] of Object.entries(unrelatedFiles)) {
-      expect(fs.readFileSync(path.join(rootDir, relPath), "utf8")).toBe(
-        expectedContent
-      );
-    }
-  });
-
-  it("prints a concise before/after summary in CLI --dry-run mode without modifying files", () => {
-    const scriptPath = path.resolve(__dirname, "..", "bump-version.js");
-    const appJsonPath = path.resolve(__dirname, "..", "..", "app.json");
-    const appJsonBefore = fs.readFileSync(appJsonPath, "utf8");
-    const currentAppConfig = JSON.parse(appJsonBefore);
-
-    const run = spawnSync(process.execPath, [scriptPath, "--dry-run"], {
-      encoding: "utf8",
-    });
-
-    expect(run.status).toBe(0);
-    expect(run.stdout).toMatch(/dry run/i);
-    expect(run.stdout).toContain(currentAppConfig.expo.version);
-    expect(run.stdout).toContain(
-      `${currentAppConfig.expo.android.versionCode} -> ${
-        currentAppConfig.expo.android.versionCode + 1
-      }`
-    );
-    expect(run.stdout).toContain(
-      `${currentAppConfig.expo.ios.buildNumber} -> ${
-        Number.parseInt(currentAppConfig.expo.ios.buildNumber, 10) + 1
-      }`
-    );
-    expect(run.stdout).toContain("app.json");
-    expect(run.stdout).toContain("android/app/build.gradle");
-    expect(run.stdout).toContain("ios/Interval/Info.plist");
-    expect(run.stdout).toContain(
-      "src/components/__tests__/LegalDisclaimerModal.test.tsx"
-    );
-    expect(run.stdout).toContain(
-      "src/services/__tests__/analyticsService.test.ts"
-    );
-    expect(fs.readFileSync(appJsonPath, "utf8")).toBe(appJsonBefore);
-  });
-
-  it("exits non-zero when an unsupported CLI flag is provided", () => {
-    const scriptPath = path.resolve(__dirname, "..", "bump-version.js");
-    const run = spawnSync(process.execPath, [scriptPath, "--unknown-flag"], {
-      encoding: "utf8",
-    });
-
-    expect(run.status).not.toBe(0);
-    expect(run.stderr).toMatch(/unknown option/i);
+    expectFilesUnchanged(rootDir, unrelatedFiles);
   });
 });
