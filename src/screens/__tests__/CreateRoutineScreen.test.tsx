@@ -1274,4 +1274,69 @@ describe("CreateRoutineScreen", () => {
       });
     });
   });
+
+  it("omits numbered position circles while keeping drag handles and unifies Weight Lifting slot and picker colors to Colors.primary", async () => {
+    const existingRoutine: Routine = {
+      id: "r_unified_colors",
+      name: "Unified Colors Routine",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_lift", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_timer", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+
+    const { getByTestId, queryByText } = renderScreen({
+      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      route: { params: { routine: existingRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-slot_lift")).toBeTruthy();
+      expect(getByTestId("routine-slot-row-slot_timer")).toBeTruthy();
+    });
+
+    // Numbered position circles are removed; permanent drag handles and remove buttons remain
+    expect(queryByText("1")).toBeNull();
+    expect(queryByText("2")).toBeNull();
+    expect(getByTestId("drag-handle-slot-slot_lift")).toBeTruthy();
+    expect(getByTestId("drag-handle-slot-slot_timer")).toBeTruthy();
+    expect(getByTestId("btn-remove-slot-slot_lift")).toBeTruthy();
+    expect(getByTestId("btn-remove-slot-slot_timer")).toBeTruthy();
+
+    // Weight Lifting slot type icon and text use Colors.primary
+    const liftSlot = getByTestId("routine-slot-row-slot_lift");
+    expect(within(liftSlot).getByTestId("icon-barbell").props.color).toBe(
+      Colors.primary
+    );
+    expect(
+      StyleSheet.flatten(within(liftSlot).getByText("Weight Lifting").props.style).color
+    ).toBe(Colors.primary);
+
+    // HIIT Timer slot type icon and text also use Colors.primary
+    const timerSlot = getByTestId("routine-slot-row-slot_timer");
+    expect(within(timerSlot).getByTestId("icon-timer-outline").props.color).toBe(
+      Colors.primary
+    );
+    expect(
+      StyleSheet.flatten(within(timerSlot).getByText("HIIT Timer").props.style).color
+    ).toBe(Colors.primary);
+
+    // Workout picker Weight Lifting icon uses Colors.primary
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => {
+      expect(getByTestId("pick-lifting-lift_1")).toBeTruthy();
+      expect(getByTestId("pick-timer-timer_1")).toBeTruthy();
+    });
+
+    const liftPickerRow = getByTestId("pick-lifting-lift_1");
+    expect(within(liftPickerRow).getByTestId("icon-barbell").props.color).toBe(
+      Colors.primary
+    );
+    const timerPickerRow = getByTestId("pick-timer-timer_1");
+    expect(within(timerPickerRow).getByTestId("icon-timer-outline").props.color).toBe(
+      Colors.primary
+    );
+  });
 });

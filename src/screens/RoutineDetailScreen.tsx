@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -142,8 +142,8 @@ export default function RoutineDetailScreen({
                 });
               }}
             >
-              <MaterialIcons
-                name="mode-edit-outline"
+              <MaterialCommunityIcons
+                name="pencil-outline"
                 size={24}
                 color={Colors.textScale.primary}
               />
@@ -228,23 +228,6 @@ export default function RoutineDetailScreen({
                 onPress={() => handleLaunchSlot(resolved)}
               >
                 <View style={styles.slotHeaderRow}>
-                  <View
-                    style={[
-                      styles.positionBadge,
-                      isUpNext && styles.upNextPositionBadge,
-                    ]}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      style={[
-                        styles.positionText,
-                        isUpNext && styles.upNextPositionText,
-                      ]}
-                    >
-                      {index + 1}
-                    </Text>
-                  </View>
-
                   <View style={styles.slotBody}>
                     {isUpNext && (
                       <Text
@@ -259,24 +242,15 @@ export default function RoutineDetailScreen({
                     </Text>
                     <View style={styles.metaRow}>
                       <View
-                        style={[
-                          styles.typeBadge,
-                          isLifting
-                            ? styles.liftingTypeBadge
-                            : styles.timerTypeBadge,
-                        ]}
+                        testID={`routine-detail-type-badge-${resolved.slot.slotId}`}
+                        style={styles.typeBadge}
                       >
                         <Ionicons
                           name={isLifting ? "barbell" : "timer-outline"}
                           size={12}
-                          color={isLifting ? Colors.primaryDark : Colors.primary}
+                          color={Colors.primary}
                         />
-                        <Text
-                          style={[
-                            styles.typeBadgeText,
-                            isLifting && styles.liftingTypeBadgeText,
-                          ]}
-                        >
+                        <Text style={styles.typeBadgeText}>
                           {isLifting
                             ? t("selectTimer.liftingTypeBadge")
                             : t("selectTimer.timerTypeBadge")}
@@ -290,10 +264,7 @@ export default function RoutineDetailScreen({
                     testID={`btn-start-slot-${resolved.slot.slotId}`}
                     accessibilityRole="button"
                     accessibilityLabel={t("routines.startSlot")}
-                    style={[
-                      styles.startIconButton,
-                      isLifting && styles.liftingPlayButton,
-                    ]}
+                    style={styles.startIconButton}
                     onPress={() => handleLaunchSlot(resolved)}
                   >
                     <Ionicons name="play" size={18} color={Colors.white} />
@@ -362,30 +333,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.sm,
   },
-  positionBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.surface.screen,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  upNextPositionBadge: {
-    backgroundColor: Colors.primary,
-  },
-  positionText: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-    textAlignVertical: "center",
-    includeFontPadding: false,
-    fontVariant: ["tabular-nums"],
-  },
-  upNextPositionText: {
-    color: Colors.white,
-  },
   slotBody: {
     flex: 1,
   },
@@ -415,20 +362,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
-  },
-  timerTypeBadge: {
-    backgroundColor: Colors.surface.tintActive,
-  },
-  liftingTypeBadge: {
     backgroundColor: Colors.surface.tintActive,
   },
   typeBadgeText: {
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.primary,
-  },
-  liftingTypeBadgeText: {
-    color: Colors.primaryDark,
   },
   metaDetailText: {
     fontSize: FontSize.xs,
@@ -442,9 +381,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-  },
-  liftingPlayButton: {
-    backgroundColor: Colors.primaryDark,
   },
   emptyCtaWrap: {
     width: "100%",

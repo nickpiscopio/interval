@@ -171,9 +171,7 @@ export function RoutinesTabView({
                         styles.nextUpTypeDot,
                         nextWorkoutColor
                           ? { backgroundColor: nextWorkoutColor }
-                          : nextSlot.workoutType === "lifting"
-                            ? styles.liftingDot
-                            : styles.timerDot,
+                          : undefined,
                       ]}
                     />
                     <Text
@@ -222,11 +220,7 @@ export function RoutinesTabView({
                   testID={`btn-play-routine-${routine.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={t("routines.startNext")}
-                  style={[
-                    styles.playButton,
-                    nextSlot.workoutType === "lifting" &&
-                      styles.liftingPlayButton,
-                  ]}
+                  style={styles.playButton}
                   activeOpacity={0.75}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   onPress={() => {
@@ -295,11 +289,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: RADIUS.full,
-  },
-  liftingDot: {
-    backgroundColor: Colors.primaryDark,
-  },
-  timerDot: {
     backgroundColor: Colors.primary,
   },
   nextUpText: {
@@ -341,8 +330,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-  },
-  liftingPlayButton: {
-    backgroundColor: Colors.primaryDark,
   },
 });
