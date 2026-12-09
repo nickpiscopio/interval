@@ -2442,9 +2442,5 @@
     "workoutColorTriggerHint": "Toggle workout color options",
     "workoutColorOption": "Select workout color %{color}",
     "workoutColorNoneOption": "No workout color"
-  },
-  "workoutColor": {
-    "label": "Workout Color",
-    "none": "None"
   }
 }

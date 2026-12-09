@@ -3,7 +3,6 @@ import {
   StyleSheet,
   View,
   Text,
-  TextInput,
   TouchableOpacity,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -29,7 +28,10 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+} from "../components/KeyboardViewport";
 import { ScreenHeader } from "../components/ScreenHeader";
 import {
   WorkoutColorTray,
@@ -852,7 +854,7 @@ export default function CreateTimerScreen({
                   isOpen={isColorTrayOpen}
                   onToggle={() => setIsColorTrayOpen((prev) => !prev)}
                 />
-                <TextInput
+                <KeyboardViewportTextInput
                   accessibilityLabel={t("createTimer.timerNameLabel")}
                   style={[styles.editorTextInput, styles.timerNameInput]}
                   value={timerName}

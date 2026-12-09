@@ -3,7 +3,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -72,7 +71,10 @@ import {
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+} from "../components/KeyboardViewport";
 import { KeyboardScrollTarget } from "../hooks/useKeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
@@ -1018,7 +1020,7 @@ export default function LiftingWorkoutScreen({
                   <Text style={styles.inputLabel}>
                     {t("lifting.notesLabel")}
                   </Text>
-                  <TextInput
+                  <KeyboardViewportTextInput
                     testID={`session-notes-input-${exIndex}`}
                     accessibilityLabel={t("lifting.notesLabel")}
                     style={styles.notesInput}

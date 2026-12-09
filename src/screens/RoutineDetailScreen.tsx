@@ -24,6 +24,7 @@ import { logEvent } from "../services/analyticsService";
 import { EmptyState } from "../components/EmptyState";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
@@ -221,10 +222,7 @@ export default function RoutineDetailScreen({
                 accessibilityLabel={title}
                 style={[
                   styles.slotCard,
-                  workoutColor && {
-                    borderLeftWidth: 6,
-                    borderLeftColor: workoutColor,
-                  },
+                  getWorkoutColorAccentStyle(workoutColor),
                 ]}
                 activeOpacity={0.8}
                 onPress={() => handleLaunchSlot(resolved)}

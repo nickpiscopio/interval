@@ -50,7 +50,11 @@ import ReorderableList, {
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
-import { KeyboardViewport } from "../components/KeyboardViewport";
+import {
+  KeyboardViewport,
+  KeyboardViewportTextInput,
+  useKeyboardViewportFocus,
+} from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -161,6 +165,8 @@ const ExerciseCard = React.memo(function ExerciseCard({
   onToggleSetResistanceType,
   onToggleSetBandColor,
 }: ExerciseCardProps) {
+  const notifyInputFocus = useKeyboardViewportFocus();
+
   return (
     <Pressable
       testID={`exercise-card-${exIndex}`}
@@ -184,10 +190,10 @@ const ExerciseCard = React.memo(function ExerciseCard({
             onPressIn={drag}
             style={styles.dragHandle}
             hitSlop={{
-              top: 12,
-              bottom: 12,
-              left: 12,
-              right: 12,
+              top: Spacing.md,
+              bottom: Spacing.md,
+              left: Spacing.md,
+              right: Spacing.md,
             }}
           >
             <MaterialIcons
@@ -212,6 +218,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
             placeholderTextColor={Colors.textScale.muted}
             value={exercise.name}
             onChangeText={(text) => onChangeName(exIndex, text)}
+            onFocus={notifyInputFocus}
           />
           <TouchableOpacity
             testID={`remove-exercise-btn-${exIndex}`}
@@ -307,6 +314,7 @@ const ExerciseCard = React.memo(function ExerciseCard({
           scrollEnabled={false}
           value={exercise.notes}
           onChangeText={(text) => onChangeNotes(exIndex, text)}
+          onFocus={notifyInputFocus}
         />
       </View>
     </Pressable>
@@ -703,7 +711,7 @@ export default function CreateLiftingWorkoutScreen({
                 onToggle={() => setIsColorTrayOpen((prev) => !prev)}
                 style={styles.colorTrigger}
               />
-              <TextInput
+              <KeyboardViewportTextInput
                 testID="lifting-workout-name-input"
                 accessibilityLabel={t("lifting.workoutNameLabel")}
                 style={[styles.textInput, styles.flex]}
