@@ -1116,7 +1116,7 @@ export default function SelectTimerScreen({
       ) : activeTab === "analytics" ? (
         <AnalyticsTabView
           headerHeight={headerHeight}
-          bottomPadding={bottomDockOffset + 20}
+          bottomPadding={bottomDockOffset}
           onScrollOffsetChange={scrollShadow.updateFromOffset}
           onStartLiftingWorkout={() => {
             if (liftingWorkouts.length > 0) {

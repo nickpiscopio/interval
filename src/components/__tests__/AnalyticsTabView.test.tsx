@@ -8,7 +8,7 @@ import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { AnalyticsTabView } from "../AnalyticsTabView";
 import Colors from "../../constants/Colors";
-import { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { LIFTING_SESSIONS_STORAGE_KEY } from "../../services/liftingService";
 import {
   BODY_WEIGHT_LOGS_STORAGE_KEY,
@@ -101,7 +101,7 @@ describe("AnalyticsTabView", () => {
     ).toBeTruthy();
   });
 
-  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and mode-edit-outline 20px edit icon", async () => {
+  it("supports creating, editing, validating, and deleting body weight entries via modal inline calendar and pencil-outline 20px edit icon", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const today = new Date();
     const targetDate = new Date(
@@ -155,14 +155,15 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe(targetDateKey);
 
-    // Recent entry displays formatted date and uses standardized mode-edit-outline icon at 20px
+    // Recent entry displays formatted date and uses standardized pencil-outline icon at 20px
     const entryId = savedLogs[0].id;
     const entryRow = getByTestId(`body-weight-entry-${entryId}`);
     expect(within(entryRow).getByText(targetDisplayDate)).toBeTruthy();
     const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
-    expect(editIcon.props.children).toBe("mode-edit-outline");
+    expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(20);
     expect(editIcon.props.color).toBe(Colors.textScale.secondary);
+    expect(queryByTestId("icon-mode-edit-outline")).toBeNull();
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
@@ -460,5 +461,57 @@ describe("AnalyticsTabView", () => {
     expect(
       StyleSheet.flatten(oldestRow.props.style).borderBottomWidth ?? 0
     ).toBe(0);
+  });
+
+  it("trims bottom padding on the body weight card and final entry row when entries exist while preserving 44x44 icon touch targets", async () => {
+    // Empty state retains default card padding (16px)
+    const emptyRender = renderAnalytics();
+    const emptyCard = await emptyRender.findByTestId("analytics-body-weight-card");
+    const emptyCardStyle = StyleSheet.flatten(emptyCard.props.style);
+    expect(emptyCardStyle.padding).toBe(Spacing.md);
+    expect(emptyCardStyle.paddingBottom).toBeUndefined();
+    emptyRender.unmount();
+
+    const oldest = await addBodyWeightLog({
+      date: "2026-06-05",
+      weightLbs: 175,
+    });
+    const newest = await addBodyWeightLog({
+      date: "2026-06-07",
+      weightLbs: 174,
+    });
+
+    const populatedRender = renderAnalytics();
+    const populatedCard = await populatedRender.findByTestId(
+      "analytics-body-weight-card"
+    );
+    const populatedCardStyle = StyleSheet.flatten(populatedCard.props.style);
+    expect(populatedCardStyle.paddingBottom).toBe(Spacing.sm);
+
+    const firstRow = populatedRender.getByTestId(`body-weight-entry-${newest.id}`);
+    const lastRow = populatedRender.getByTestId(`body-weight-entry-${oldest.id}`);
+    expect(StyleSheet.flatten(firstRow.props.style).paddingVertical).toBe(
+      Spacing.xs
+    );
+    expect(StyleSheet.flatten(firstRow.props.style).paddingBottom).toBeUndefined();
+    expect(StyleSheet.flatten(lastRow.props.style).paddingBottom).toBe(0);
+
+    const editBtnStyle = StyleSheet.flatten(
+      populatedRender.getByTestId(`btn-edit-body-weight-${oldest.id}`).props.style
+    );
+    const deleteBtnStyle = StyleSheet.flatten(
+      populatedRender.getByTestId(`btn-delete-body-weight-${oldest.id}`).props.style
+    );
+    expect(editBtnStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(editBtnStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(deleteBtnStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(deleteBtnStyle.height).toBe(TOUCH_TARGET.icon);
+  });
+
+  it("applies 16px breathing room above bottomPadding on the analytics scroll container", async () => {
+    const { findByTestId } = renderAnalytics();
+    const scrollView = await findByTestId("analytics-tab-view");
+    const contentStyle = StyleSheet.flatten(scrollView.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBe(96 + Spacing.md);
   });
 });
