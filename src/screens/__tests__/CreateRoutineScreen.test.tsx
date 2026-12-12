@@ -56,6 +56,15 @@ const renderScreen = (props: any) =>
 function createGuardNav(options?: { canGoBack?: boolean }) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
   const canGoBackValue = options?.canGoBack ?? true;
+  const executedActions: any[] = [];
+  const removingActionTypes = new Set([
+    "GO_BACK",
+    "POP",
+    "POP_TO_TOP",
+    "RESET",
+    "REPLACE",
+  ]);
+  let bypassNextDispatchGuard = false;
 
   function triggerBeforeRemove(action: any = { type: "GO_BACK" }) {
     const preventDefault = jest.fn();
@@ -74,18 +83,29 @@ function createGuardNav(options?: { canGoBack?: boolean }) {
       const action = { type: "GO_BACK" };
       const { preventDefault } = triggerBeforeRemove(action);
       if (!preventDefault.mock.calls.length) {
+        bypassNextDispatchGuard = true;
         navigation.dispatch(action);
       }
     }),
-    navigate: jest.fn((name: string, params?: any) => {
-      const action = { type: "NAVIGATE", payload: { name, params } };
-      const { preventDefault } = triggerBeforeRemove(action);
-      if (!preventDefault.mock.calls.length) {
-        navigation.dispatch(action);
-      }
+    navigate: jest.fn((_name: string, _params?: any) => {
+      // Faithfully models React Navigation: navigate() does not remove the
+      // current screen and therefore does NOT fire beforeRemove.
     }),
     popToTop: jest.fn(),
-    dispatch: jest.fn(),
+    dispatch: jest.fn((action: any) => {
+      if (bypassNextDispatchGuard) {
+        bypassNextDispatchGuard = false;
+        executedActions.push(action);
+        return;
+      }
+      if (action && removingActionTypes.has(action.type)) {
+        const { preventDefault } = triggerBeforeRemove(action);
+        if (preventDefault.mock.calls.length) {
+          return;
+        }
+      }
+      executedActions.push(action);
+    }),
     addListener: jest.fn((event: string, cb: (e: any) => void) => {
       if (event === "beforeRemove") {
         beforeRemoveListeners.add(cb);
@@ -104,7 +124,7 @@ function createGuardNav(options?: { canGoBack?: boolean }) {
     return result;
   }
 
-  return { navigation, emitBeforeRemove };
+  return { navigation, emitBeforeRemove, executedActions };
 }
 
 function pressBackAndSave(
@@ -278,15 +298,28 @@ describe("CreateRoutineScreen", () => {
     expect(topCardStyle.marginHorizontal ?? 0).toBe(0);
     expect(topCardStyle.marginLeft ?? 0).toBe(0);
     expect(topCardStyle.marginRight ?? 0).toBe(0);
-    expect(topCardStyle.paddingTop).toBeGreaterThanOrEqual(44); // insets.top is 44 in jest.setup.js
+    // Card padding lives inside the expand Pressable so the full padded card area is tappable
+    expect(topCardStyle.paddingTop ?? 0).toBe(0);
+    expect(topCardStyle.paddingBottom ?? 0).toBe(0);
+    expect(topCardStyle.paddingHorizontal ?? 0).toBe(0);
     expect(topCardStyle.shadowColor).toBe(SHADOWS.card.shadowColor);
     expect(topCardStyle.elevation).toBe(SHADOWS.card.elevation);
+
+    const expandTrigger = within(topCard).getByTestId("routine-header-expand-trigger");
+    const headerContentStyle = StyleSheet.flatten(
+      within(expandTrigger).getByTestId("routine-header-content").props.style
+    );
+    expect(headerContentStyle.paddingTop).toBeGreaterThanOrEqual(44); // insets.top is 44 in jest.setup.js
+    expect(headerContentStyle.paddingHorizontal).toBe(Spacing.screen);
 
     // Back button and Routine name input live inside the top card (not inside the list)
     expect(within(topCard).getByTestId("btn-back-create-routine")).toBeTruthy();
     expect(within(topCard).getByTestId("icon-arrow-back")).toBeTruthy();
     const nameInput = within(topCard).getByTestId("input-routine-name");
     expect(nameInput.props.editable).not.toBe(false);
+    const nameInputStyle = StyleSheet.flatten(nameInput.props.style);
+    expect(nameInputStyle.backgroundColor).toBe(Colors.transparent);
+    expect(nameInputStyle.borderWidth).toBe(0);
     expect(
       within(createScreen.getByTestId("routine-slots-reorderable-list")).queryByTestId(
         "input-routine-name"
@@ -783,8 +816,14 @@ describe("CreateRoutineScreen", () => {
 
     const list = getByTestId("routine-slots-reorderable-list");
     const expandedPaddingBottom = StyleSheet.flatten(
-      getByTestId("routine-editor-header").props.style
+      getByTestId("routine-header-content").props.style
     ).paddingBottom;
+    const expandedNameFieldStyle = StyleSheet.flatten(
+      getByTestId("routine-header-name-field").props.style
+    );
+    expect(expandedNameFieldStyle.borderWidth).toBe(1);
+    expect(expandedNameFieldStyle.borderRadius).toBe(RADIUS.md);
+    expect(expandedNameFieldStyle.paddingHorizontal).toBe(Spacing.md);
 
     // Starts active/expanded on mount
     expect(getByTestId("input-routine-name")).toBeTruthy();
@@ -820,9 +859,15 @@ describe("CreateRoutineScreen", () => {
       Colors.textScale.muted
     );
     const collapsedPaddingBottom = StyleSheet.flatten(
-      getByTestId("routine-editor-header").props.style
+      getByTestId("routine-header-content").props.style
     ).paddingBottom;
     expect(collapsedPaddingBottom).toBeLessThan(expandedPaddingBottom);
+    const collapsedNameFieldStyle = StyleSheet.flatten(
+      getByTestId("routine-header-name-field").props.style
+    );
+    expect(collapsedNameFieldStyle.borderWidth).toBe(0);
+    expect(collapsedNameFieldStyle.borderRadius).toBe(0);
+    expect(collapsedNameFieldStyle.paddingHorizontal).toBe(Spacing.xs);
 
     // Upward scroll expands the top card back to editable state
     fireEvent.scroll(list, {
@@ -1008,11 +1053,14 @@ describe("CreateRoutineScreen", () => {
     );
     pressBackAndSave(rootView.getByTestId);
     await waitFor(() =>
-      expect(rootGuard.navigation.dispatch).toHaveBeenCalledWith({
-        type: "NAVIGATE",
-        payload: { name: "Root", params: undefined },
-      })
+      expect(rootGuard.executedActions).toEqual([
+        {
+          type: "RESET",
+          payload: { index: 0, routes: [{ name: "Root" }] },
+        },
+      ])
     );
+    expect(rootGuard.navigation.navigate).not.toHaveBeenCalled();
     expect(rootGuard.navigation.goBack).not.toHaveBeenCalled();
     rootView.unmount();
   });
@@ -1397,16 +1445,20 @@ describe("CreateRoutineScreen", () => {
 
       fireEvent.press(saveView.getByTestId("btn-back-create-routine"));
       expect(saveView.getByText("Unsaved Changes")).toBeTruthy();
+      expect(saveGuard.executedActions).toEqual([]);
 
       fireEvent.press(
         within(saveView.getByTestId("custom-alert-buttons")).getByText("Save")
       );
       await waitFor(() => {
-        expect(saveGuard.navigation.dispatch).toHaveBeenCalledWith({
-          type: "NAVIGATE",
-          payload: { name: "Root", params: undefined },
-        });
+        expect(saveGuard.executedActions).toEqual([
+          {
+            type: "RESET",
+            payload: { index: 0, routes: [{ name: "Root" }] },
+          },
+        ]);
       });
+      expect(saveGuard.navigation.navigate).not.toHaveBeenCalled();
       expect(Haptics.notificationAsync).toHaveBeenCalledWith(
         Haptics.NotificationFeedbackType.Success
       );
@@ -1455,7 +1507,7 @@ describe("CreateRoutineScreen", () => {
         ],
       };
 
-      const { navigation } = createGuardNav({ canGoBack: false });
+      const { navigation, executedActions } = createGuardNav({ canGoBack: false });
       const { getByTestId, getByText, getAllByText } = renderScreen({
         navigation,
         route: { params: { importedRoutine } },
@@ -1473,11 +1525,14 @@ describe("CreateRoutineScreen", () => {
       pressBackAndSave(getByTestId);
 
       await waitFor(() => {
-        expect(navigation.dispatch).toHaveBeenCalledWith({
-          type: "NAVIGATE",
-          payload: { name: "Root", params: undefined },
-        });
+        expect(executedActions).toEqual([
+          {
+            type: "RESET",
+            payload: { index: 0, routes: [{ name: "Root" }] },
+          },
+        ]);
       });
+      expect(navigation.navigate).not.toHaveBeenCalled();
 
       // Verify existing user workouts were NOT overwritten and bundled workouts were persisted as NEW records
       const storedTimersRaw = await AsyncStorage.getItem("@hiit_timers");

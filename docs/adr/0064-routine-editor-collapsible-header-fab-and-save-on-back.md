@@ -16,6 +16,7 @@ Redesign `CreateRoutineScreen` uniformly across Create, Edit, and Import modes a
 
 1. **Collapsible Edge-to-Edge Top Card**:
    - Replace `ScreenHeader`, static create/edit/import title copy, the top `ScrollShadow`, and the in-list Routine name input with a single edge-to-edge `Colors.surface.card` surface flush to the top (covering the top safe-area inset), left, and right edges with `RADIUS.md` (`16px`) rounded bottom corners and `SHADOWS.card`.
+   - Removing the top and bottom `ScrollShadow` overlays on `CreateRoutineScreen` explicitly amends `docs/adr/0011-dynamic-scroll-shadows.md` for this screen (the elevated collapsible top card and floating FAB replace the fixed-header/docked-footer edge gradients here, while the Add Workout picker sheet retains `ScrollShadow`).
    - Use a single-row layout `[Back] [Routine Name] [Delete (Edit mode only)]` in both expanded and collapsed states.
    - Start active (expanded, editable `TextInput` without forced auto-focus on mount). Smoothly animate with Reanimated into a compact, read-only collapsed state (single-line truncated bold Routine name, or muted placeholder when empty, while dismissing the keyboard) on downward list scroll (`> 8px`), expand on deliberate upward scroll (or returning to top), and expand + focus the Routine name input when tapping the collapsed card outside the Back and Delete buttons.
    - Match the Edit HIIT Timer destructive delete button styling in Edit mode only (hidden in Create and Import modes), and render the Import mode banner directly beneath the top card.
