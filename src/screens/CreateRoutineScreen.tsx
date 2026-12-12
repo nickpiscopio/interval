@@ -67,6 +67,7 @@ import Spacing, {
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
 const PICKER_SHEET_SNAP_POINTS = ["90%"];
+const PRIMARY_FAB_SIZE = 56;
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
@@ -553,26 +554,14 @@ export default function CreateRoutineScreen({
     [name, slots.length]
   );
 
-  const listFooter = useMemo(
-    () => (
-      <View style={styles.formFooterSection}>
-        <TouchableOpacity
-          testID="btn-add-routine-slot"
-          accessibilityRole="button"
-          accessibilityLabel={t("routines.addWorkout")}
-          style={styles.addWorkoutButton}
-          activeOpacity={0.8}
-          onPress={handleOpenPicker}
-        >
-          <Ionicons name="add" size={18} color={Colors.primary} />
-          <Text style={styles.addWorkoutButtonText}>
-            {t("routines.addWorkout")}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    ),
-    [handleOpenPicker]
-  );
+  const fabBottomOffset =
+    footerHeight > 0
+      ? footerHeight + Spacing.md
+      : Math.max(insets.bottom, Spacing.md) + Spacing.sm;
+  const listBottomPadding =
+    footerHeight > 0
+      ? PRIMARY_FAB_SIZE + Spacing.md * 2
+      : fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
 
   return (
     <View style={styles.container}>
@@ -650,11 +639,10 @@ export default function CreateRoutineScreen({
             onScrollStateChange={listScrollShadow.onScrollStateChange}
             renderItem={renderSlotItem}
             ListHeaderComponent={listHeader}
-            ListFooterComponent={listFooter}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
             contentContainerStyle={{
-              paddingBottom: Spacing.md,
+              paddingBottom: listBottomPadding,
             }}
           />
           <ScrollShadow
@@ -689,6 +677,22 @@ export default function CreateRoutineScreen({
             }}
           />
         </View>
+      </View>
+
+      <View
+        testID="routine-add-workout-fab-container"
+        style={[styles.fabContainer, { bottom: fabBottomOffset }]}
+      >
+        <TouchableOpacity
+          testID="btn-add-routine-slot"
+          accessibilityRole="button"
+          accessibilityLabel={t("routines.addWorkout")}
+          style={styles.primaryFab}
+          activeOpacity={0.85}
+          onPress={handleOpenPicker}
+        >
+          <Ionicons name="add" size={28} color={Colors.white} />
+        </TouchableOpacity>
       </View>
 
       <BottomSheetFrame
@@ -941,31 +945,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  formFooterSection: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    gap: Spacing.sm,
+  fabContainer: {
+    position: "absolute",
+    right: Spacing.screen,
+    alignItems: "center",
+    zIndex: 20,
   },
-  addWorkoutButton: {
-    flexDirection: "row",
+  primaryFab: {
+    width: PRIMARY_FAB_SIZE,
+    height: PRIMARY_FAB_SIZE,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "center",
-    gap: Spacing.xs,
-    minHeight: TOUCH_TARGET.icon,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.surface.card,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  addWorkoutButtonText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    includeFontPadding: false,
-    textAlignVertical: "center",
+    ...SHADOWS.fab,
   },
   headerDeleteButton: {
     width: TOUCH_TARGET.icon,

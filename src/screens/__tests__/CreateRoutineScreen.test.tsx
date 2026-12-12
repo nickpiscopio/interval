@@ -4,6 +4,7 @@ import { act, render, fireEvent, waitFor, within } from "@testing-library/react-
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import * as Haptics from "expo-haptics";
 
 import CreateRoutineScreen from "../CreateRoutineScreen";
 import { AlertProvider } from "../../context/AlertContext";
@@ -18,7 +19,7 @@ import { AchievementAlertProvider } from "../../context/AchievementAlertContext"
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
 import Colors from "../../constants/Colors";
-import Spacing, { SHADOWS } from "../../constants/Spacing";
+import Spacing, { RADIUS, SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
   id: "timer_1",
@@ -203,12 +204,13 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
   });
 
-  it("renders plain non-tappable empty hint text with always-visible vertically centered Add Workout button in empty and populated states", async () => {
+  it("renders a bottom-right 56x56 Add Workout FAB instead of an inline footer button across Create, Edit, and Import modes", async () => {
     const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
-    const { getByTestId, queryByTestId, getByText } = renderScreen({
-      navigation: mockNav,
-      route: { params: undefined },
-    });
+    const { getByTestId, queryByTestId, getByText, queryByText, unmount } =
+      renderScreen({
+        navigation: mockNav,
+        route: { params: undefined },
+      });
 
     const emptyHint = getByTestId("empty-routine-slots");
     expect(emptyHint.props.accessibilityRole).toBeUndefined();
@@ -223,21 +225,92 @@ describe("CreateRoutineScreen", () => {
       )
     ).toBeTruthy();
 
-    const addButton = getByTestId("btn-add-routine-slot");
-    expect(addButton).toBeTruthy();
-    const addButtonText = within(addButton).getByText("Add Workout");
-    const addButtonTextStyle = StyleSheet.flatten(addButtonText.props.style);
-    expect(addButtonTextStyle.includeFontPadding).toBe(false);
-    expect(addButtonTextStyle.textAlignVertical).toBe("center");
+    // Old inline footer button is absent
+    expect(queryByText("Add Workout")).toBeNull();
+    const list = getByTestId("routine-slots-reorderable-list");
+    expect(list.props.ListFooterComponent).toBeUndefined();
+    expect(within(list).queryByTestId("btn-add-routine-slot")).toBeNull();
 
-    // Tapping Add Workout opens the workout picker sheet
-    fireEvent.press(addButton);
+    // Bottom-right FAB matches Routines tab FAB dimensions, radius, color, icon, and elevation
+    const fabContainer = getByTestId("routine-add-workout-fab-container");
+    const fabContainerStyle = StyleSheet.flatten(fabContainer.props.style);
+    expect(fabContainerStyle.position).toBe("absolute");
+    expect(fabContainerStyle.right).toBe(Spacing.screen);
+
+    const addFab = getByTestId("btn-add-routine-slot");
+    expect(addFab.props.accessibilityRole).toBe("button");
+    expect(addFab.props.accessibilityLabel).toBe("Add Workout");
+    const addFabStyle = StyleSheet.flatten(addFab.props.style);
+    expect(addFabStyle.width).toBe(56);
+    expect(addFabStyle.height).toBe(56);
+    expect(addFabStyle.borderRadius).toBe(RADIUS.md);
+    expect(addFabStyle.backgroundColor).toBe(Colors.primary);
+    expect(addFabStyle.shadowColor).toBe(SHADOWS.fab.shadowColor);
+    expect(addFabStyle.elevation).toBe(SHADOWS.fab.elevation);
+    expect(within(addFab).getByTestId("icon-add")).toBeTruthy();
+
+    // Tapping the FAB triggers light haptic feedback and opens the workout picker sheet
+    fireEvent.press(addFab);
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(
+      Haptics.ImpactFeedbackStyle.Light
+    );
     await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
 
-    // Selecting a workout hides the empty hint while keeping the Add Workout button visible
+    // Selecting a workout hides the empty hint while keeping the FAB visible
     fireEvent.press(getByTestId("pick-lifting-lift_1"));
     expect(queryByTestId("empty-routine-slots")).toBeNull();
     expect(getByTestId("btn-add-routine-slot")).toBeTruthy();
+
+    // Also add a Timer and a duplicate Weight Lifting Workout via the FAB
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
+    fireEvent.press(getByTestId("pick-timer-timer_1"));
+
+    fireEvent.press(getByTestId("btn-add-routine-slot"));
+    await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
+    fireEvent.press(getByTestId("pick-lifting-lift_1"));
+
+    expect(getByText("HIIT Blast")).toBeTruthy();
+    unmount();
+
+    // Edit mode also renders the bottom-right FAB and omits the inline footer button
+    const existingRoutine: Routine = {
+      id: "r_fab_edit",
+      name: "Existing Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    const editScreen = renderScreen({
+      navigation: mockNav,
+      route: { params: { routine: existingRoutine } },
+    });
+    expect(editScreen.queryByText("Add Workout")).toBeNull();
+    expect(
+      editScreen.getByTestId("routine-slots-reorderable-list").props
+        .ListFooterComponent
+    ).toBeUndefined();
+    expect(editScreen.getByTestId("btn-add-routine-slot")).toBeTruthy();
+    editScreen.unmount();
+
+    // Import mode also renders the bottom-right FAB and omits the inline footer button
+    const importedRoutine: DecodedSharedRoutine = {
+      name: "Shared Split",
+      slots: [{ slotId: "imp_slot_1", workoutType: "timer", refIndex: 0 }],
+      bundledTimers: [sampleTimer],
+      bundledLiftingWorkouts: [],
+    };
+    const importScreen = renderScreen({
+      navigation: mockNav,
+      route: { params: { importedRoutine } },
+    });
+    expect(importScreen.queryByText("Add Workout")).toBeNull();
+    expect(
+      importScreen.getByTestId("routine-slots-reorderable-list").props
+        .ListFooterComponent
+    ).toBeUndefined();
+    expect(importScreen.getByTestId("btn-add-routine-slot")).toBeTruthy();
+    importScreen.unmount();
   });
 
   it("renders a 12px scroll shadow when scrolled in the Add Workout to Routine sheet and resets it on reopen", async () => {
@@ -563,7 +636,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
   });
 
-  it("clips scroll content above the footer with Spacing.md bottom padding and keeps the keyboard open on drag", () => {
+  it("clips scroll content above the footer with bottom clearance for the FAB and keeps the keyboard open on drag", () => {
     const { getByTestId } = renderScreen({
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: undefined },
@@ -577,9 +650,24 @@ describe("CreateRoutineScreen", () => {
     const list = getByTestId("routine-slots-reorderable-list");
     expect(list.props.keyboardDismissMode).toBe("none");
     expect(list.props.keyboardShouldPersistTaps).toBe("handled");
-    expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom).toBe(
-      Spacing.md
+    expect(
+      StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom
+    ).toBeGreaterThanOrEqual(56 + Spacing.md * 2);
+
+    // Once the bottom Save footer lays out, the FAB sits cleanly above it and the list retains FAB clearance
+    fireEvent(getByTestId("routine-editor-footer"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 700, width: 390, height: 88 } },
+    });
+    const fabContainerStyle = StyleSheet.flatten(
+      getByTestId("routine-add-workout-fab-container").props.style
     );
+    expect(fabContainerStyle.bottom).toBe(88 + Spacing.md);
+    expect(
+      StyleSheet.flatten(
+        getByTestId("routine-slots-reorderable-list").props
+          .contentContainerStyle
+      ).paddingBottom
+    ).toBeGreaterThanOrEqual(56 + Spacing.md * 2);
   });
 
   it("keeps slot grab bar and remove button touch targets at least 44px with tightened spacing", async () => {
