@@ -53,7 +53,6 @@ import {
   KeyboardViewportTextInput,
 } from "../components/KeyboardViewport";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
-import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -132,7 +131,6 @@ export default function CreateRoutineScreen({
   const { showAlert } = useAlert();
   const existingRoutine = route.params?.routine;
   const importedRoutine = route.params?.importedRoutine;
-  const returnTo = route.params?.returnTo;
   const isImportMode = Boolean(importedRoutine);
   const isEditing = Boolean(existingRoutine) && !isImportMode;
 
@@ -144,18 +142,13 @@ export default function CreateRoutineScreen({
   const [name, setName] = useState<string>(
     importedRoutine?.name ?? existingRoutine?.name ?? ""
   );
-  const [footerHeight, setFooterHeight] = useState(0);
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [slots, setSlots] = useState<DraftRoutineSlot[]>(() =>
     isImportMode ? initialImportedSlots : []
   );
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(() =>
-    isImportMode
-      ? serializeRoutineDraft(importedRoutine?.name ?? "", initialImportedSlots)
-      : existingRoutine
-        ? null
-        : serializeRoutineDraft("", [])
+    isImportMode || existingRoutine ? null : serializeRoutineDraft("", [])
   );
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -241,8 +234,9 @@ export default function CreateRoutineScreen({
 
   const hasAvailableWorkouts = timers.length > 0 || liftingWorkouts.length > 0;
   const hasUnsavedChanges =
-    initialSnapshot !== null &&
-    serializeRoutineDraft(name, slots) !== initialSnapshot;
+    isImportMode ||
+    (initialSnapshot !== null &&
+      serializeRoutineDraft(name, slots) !== initialSnapshot);
 
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
@@ -269,9 +263,7 @@ export default function CreateRoutineScreen({
     setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
   }
 
-  async function handleSave(options?: {
-    skipNavigate?: boolean;
-  }): Promise<boolean> {
+  async function handleSave(): Promise<boolean> {
     if (isSaving) return false;
 
     const trimmedName = name.trim();
@@ -400,14 +392,6 @@ export default function CreateRoutineScreen({
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (!options?.skipNavigate) {
-        allowNextExit();
-        if (isEditing && returnTo === "RoutineDetail") {
-          navigation.goBack();
-        } else {
-          navigation.navigate("Root");
-        }
-      }
       return true;
     } finally {
       setIsSaving(false);
@@ -417,7 +401,7 @@ export default function CreateRoutineScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => handleSave({ skipNavigate: true }),
+    onSave: handleSave,
   });
 
   function handleDelete() {
@@ -554,14 +538,8 @@ export default function CreateRoutineScreen({
     [name, slots.length]
   );
 
-  const fabBottomOffset =
-    footerHeight > 0
-      ? footerHeight + Spacing.md
-      : Math.max(insets.bottom, Spacing.md) + Spacing.sm;
-  const listBottomPadding =
-    footerHeight > 0
-      ? PRIMARY_FAB_SIZE + Spacing.md * 2
-      : fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.md) + Spacing.sm;
+  const listBottomPadding = fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
 
   return (
     <View style={styles.container}>
@@ -621,7 +599,6 @@ export default function CreateRoutineScreen({
         testID="create-routine-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
-        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View
@@ -650,34 +627,8 @@ export default function CreateRoutineScreen({
             visible={listScrollShadow.showTopShadow}
             testID="routine-editor-header-shadow"
           />
-          <ScrollShadow
-            edge="bottom"
-            visible={listScrollShadow.showBottomShadow}
-            testID="routine-editor-footer-shadow"
-          />
         </View>
       </KeyboardViewport>
-
-      <View
-        testID="routine-editor-footer"
-        onLayout={(event) => {
-          const nextHeight = event.nativeEvent.layout.height;
-          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
-        }}
-        style={[
-          styles.bottomBar,
-          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-        ]}
-      >
-        <View testID="btn-save-routine">
-          <PrimaryButton
-            title={t("routines.saveRoutine")}
-            onPress={() => {
-              void handleSave();
-            }}
-          />
-        </View>
-      </View>
 
       <View
         testID="routine-add-workout-fab-container"
@@ -966,11 +917,6 @@ const styles = StyleSheet.create({
     marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
-  },
-  bottomBar: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
   },
   sheetHeader: {
     flexDirection: "row",
