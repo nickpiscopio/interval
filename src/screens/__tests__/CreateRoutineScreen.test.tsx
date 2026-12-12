@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import * as Haptics from "expo-haptics";
+import * as Reanimated from "react-native-reanimated";
 
 import CreateRoutineScreen from "../CreateRoutineScreen";
 import { AlertProvider } from "../../context/AlertContext";
@@ -905,6 +906,39 @@ describe("CreateRoutineScreen", () => {
     expect(namedStyle.fontFamily).toBe("Poppins-Bold");
 
     dismissSpy.mockRestore();
+  });
+
+  it("formats animated top card rgba colors in fixed-point notation when collapse progress approaches 1", () => {
+    const withTimingSpy = jest
+      .spyOn(Reanimated, "withTiming")
+      .mockImplementation(() => 1 - 9.85285e-7);
+
+    try {
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId } = renderScreen({
+        navigation: mockNav,
+        route: { params: undefined },
+      });
+
+      const list = getByTestId("routine-slots-reorderable-list");
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 24 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+
+      const nameFieldStyle = StyleSheet.flatten(
+        getByTestId("routine-header-name-field").props.style
+      );
+      expect(nameFieldStyle.borderColor).toBe("rgba(209, 213, 219, 0.000)");
+      expect(nameFieldStyle.backgroundColor).toBe("rgba(255, 255, 255, 0.000)");
+      expect(String(nameFieldStyle.borderColor)).not.toMatch(/e-/i);
+      expect(String(nameFieldStyle.backgroundColor)).not.toMatch(/e-/i);
+    } finally {
+      withTimingSpy.mockRestore();
+    }
   });
 
   it("expands the collapsed top card and focuses the Routine name input when tapped outside Back and Delete, while keeping Back and Delete interactive", async () => {

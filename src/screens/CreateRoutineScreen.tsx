@@ -644,13 +644,14 @@ export default function CreateRoutineScreen({
   }, [expandedTopPadding, collapsedTopPadding]);
 
   const nameFieldAnimatedStyle = useAnimatedStyle(() => {
-    const p = collapseProgress.value;
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
     const expandedRatio = 1 - p;
+    const alpha = expandedRatio.toFixed(3);
     return {
       minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
       borderWidth: expandedRatio,
-      borderColor: `rgba(209, 213, 219, ${expandedRatio})`,
-      backgroundColor: `rgba(255, 255, 255, ${expandedRatio})`,
+      borderColor: `rgba(209, 213, 219, ${alpha})`,
+      backgroundColor: `rgba(255, 255, 255, ${alpha})`,
       borderRadius: RADIUS.md * expandedRatio,
       paddingHorizontal: Spacing.md + (Spacing.xs - Spacing.md) * p,
     };
