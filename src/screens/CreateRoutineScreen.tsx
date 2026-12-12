@@ -1,10 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -48,12 +58,8 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { BottomSheetFrame } from "../components/BottomSheetFrame";
-import {
-  KeyboardViewport,
-  KeyboardViewportTextInput,
-} from "../components/KeyboardViewport";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
-import { ScreenHeader } from "../components/ScreenHeader";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -67,6 +73,8 @@ import Spacing, {
 const TIMERS_STORAGE_KEY = "@hiit_timers";
 const PICKER_SHEET_SNAP_POINTS = ["90%"];
 const PRIMARY_FAB_SIZE = 56;
+const HEADER_COLLAPSE_SCROLL_DELTA = 8;
+const HEADER_ANIMATION_DURATION_MS = 200;
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
@@ -152,9 +160,100 @@ export default function CreateRoutineScreen({
   );
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const listScrollShadow = useScrollShadow();
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
+  const isHeaderCollapsedRef = useRef<boolean>(false);
+  const lastScrollYRef = useRef<number>(0);
+  const scrollAnchorYRef = useRef<number>(0);
+  const scrollDirectionRef = useRef<"down" | "up" | null>(null);
+  const collapseProgress = useSharedValue(0);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pendingFocusRef = useRef<boolean>(false);
   const pickerScrollShadow = useScrollShadow();
   const listRef = useRef<ReorderableListRef>(null);
+
+  const setHeaderCollapsed = useCallback(
+    (collapsed: boolean) => {
+      if (isHeaderCollapsedRef.current === collapsed) return;
+      isHeaderCollapsedRef.current = collapsed;
+      setIsHeaderCollapsed(collapsed);
+      collapseProgress.value = withTiming(collapsed ? 1 : 0, {
+        duration: HEADER_ANIMATION_DURATION_MS,
+      });
+      if (collapsed) {
+        Keyboard.dismiss();
+      }
+    },
+    [collapseProgress]
+  );
+
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } =
+        event.nativeEvent;
+      const rawOffsetY = contentOffset.y;
+      const maxScrollY =
+        contentSize?.height && layoutMeasurement?.height
+          ? Math.max(0, contentSize.height - layoutMeasurement.height)
+          : null;
+      if (maxScrollY !== null && maxScrollY > 0 && rawOffsetY > maxScrollY) {
+        return;
+      }
+
+      const clampedY = Math.max(0, rawOffsetY);
+      if (clampedY <= 0) {
+        lastScrollYRef.current = 0;
+        scrollAnchorYRef.current = 0;
+        scrollDirectionRef.current = null;
+        setHeaderCollapsed(false);
+        return;
+      }
+
+      const stepDelta = clampedY - lastScrollYRef.current;
+      if (stepDelta > 0) {
+        if (scrollDirectionRef.current !== "down") {
+          scrollAnchorYRef.current = lastScrollYRef.current;
+          scrollDirectionRef.current = "down";
+        }
+        if (
+          !isHeaderCollapsedRef.current &&
+          clampedY - scrollAnchorYRef.current > HEADER_COLLAPSE_SCROLL_DELTA
+        ) {
+          setHeaderCollapsed(true);
+          scrollAnchorYRef.current = clampedY;
+        }
+      } else if (stepDelta < 0) {
+        if (scrollDirectionRef.current !== "up") {
+          scrollAnchorYRef.current = lastScrollYRef.current;
+          scrollDirectionRef.current = "up";
+        }
+        if (
+          isHeaderCollapsedRef.current &&
+          scrollAnchorYRef.current - clampedY > HEADER_COLLAPSE_SCROLL_DELTA
+        ) {
+          setHeaderCollapsed(false);
+          scrollAnchorYRef.current = clampedY;
+        }
+      }
+
+      lastScrollYRef.current = clampedY;
+    },
+    [setHeaderCollapsed]
+  );
+
+  const handleExpandAndFocus = useCallback(() => {
+    if (!isHeaderCollapsedRef.current) return;
+    pendingFocusRef.current = true;
+    scrollAnchorYRef.current = lastScrollYRef.current;
+    scrollDirectionRef.current = null;
+    setHeaderCollapsed(false);
+  }, [setHeaderCollapsed]);
+
+  useEffect(() => {
+    if (!isHeaderCollapsed && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      nameInputRef.current?.focus();
+    }
+  }, [isHeaderCollapsed]);
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -509,18 +608,6 @@ export default function CreateRoutineScreen({
   const listHeader = useMemo(
     () => (
       <View style={styles.formHeaderSection}>
-        <Text style={styles.inputLabel}>{t("routines.nameLabel")}</Text>
-        <KeyboardViewportTextInput
-          testID="input-routine-name"
-          accessibilityLabel={t("routines.nameLabel")}
-          style={styles.textInput}
-          value={name}
-          onChangeText={setName}
-          placeholder={t("routines.namePlaceholder")}
-          placeholderTextColor={Colors.textScale.muted}
-          returnKeyType="done"
-        />
-
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.inputLabel}>{t("routines.workoutsLabel")}</Text>
           {slots.length > 1 && (
@@ -535,58 +622,123 @@ export default function CreateRoutineScreen({
         )}
       </View>
     ),
-    [name, slots.length]
+    [slots.length]
   );
 
   const fabBottomOffset = Math.max(insets.bottom, Spacing.md) + Spacing.sm;
   const listBottomPadding = fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
+  const expandedTopPadding = Math.max(insets.top, Spacing.md) + Spacing.sm;
+  const collapsedTopPadding = Math.max(insets.top, Spacing.sm) + Spacing.xs;
+  const expandedBottomPadding = Spacing.md;
+  const collapsedBottomPadding = Spacing.sm;
+  const trimmedDisplayName = name.trim();
+
+  const topCardAnimatedStyle = useAnimatedStyle(() => {
+    const p = collapseProgress.value;
+    return {
+      paddingTop:
+        expandedTopPadding + (collapsedTopPadding - expandedTopPadding) * p,
+      paddingBottom:
+        expandedBottomPadding +
+        (collapsedBottomPadding - expandedBottomPadding) * p,
+    };
+  }, [expandedTopPadding, collapsedTopPadding]);
+
+  const nameFieldAnimatedStyle = useAnimatedStyle(() => {
+    const p = collapseProgress.value;
+    return {
+      minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
+    };
+  });
+
+  function handleBackPress() {
+    if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+      navigation.navigate("Root");
+    } else {
+      navigation.goBack();
+    }
+  }
 
   return (
-    <View style={styles.container}>
+    <View testID="routine-editor-container" style={styles.container}>
       <StatusBar style="dark" />
 
-      <ScreenHeader
-        title={
-          isImportMode
-            ? t("routines.importTitle")
-            : isEditing
-              ? t("routines.editTitle")
-              : t("routines.createTitle")
-        }
-        onBack={() => {
-          if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
-            navigation.navigate("Root");
-          } else {
-            navigation.goBack();
-          }
-        }}
-        backTestID="btn-back-create-routine"
+      <Animated.View
         testID="routine-editor-header"
-        rightAction={
-          isEditing ? (
+        style={[styles.topCard, topCardAnimatedStyle]}
+      >
+        <Pressable
+          testID="routine-header-expand-trigger"
+          disabled={!isHeaderCollapsed}
+          onPress={handleExpandAndFocus}
+          style={styles.topCardRow}
+        >
+          <TouchableOpacity
+            testID="btn-back-create-routine"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+            activeOpacity={0.6}
+            onPress={handleBackPress}
+            style={styles.backButton}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={24}
+              color={Colors.textScale.primary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+          </TouchableOpacity>
+
+          <Animated.View
+            style={[styles.nameFieldContainer, nameFieldAnimatedStyle]}
+          >
+            {isHeaderCollapsed ? (
+              <Text
+                testID="routine-header-collapsed-name"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={[
+                  styles.collapsedNameText,
+                  !trimmedDisplayName && styles.collapsedNamePlaceholder,
+                ]}
+              >
+                {trimmedDisplayName || t("routines.namePlaceholder")}
+              </Text>
+            ) : (
+              <TextInput
+                ref={nameInputRef}
+                testID="input-routine-name"
+                accessibilityLabel={t("routines.nameLabel")}
+                style={styles.textInput}
+                value={name}
+                onChangeText={setName}
+                placeholder={t("routines.namePlaceholder")}
+                placeholderTextColor={Colors.textScale.muted}
+                returnKeyType="done"
+              />
+            )}
+          </Animated.View>
+
+          {isEditing ? (
             <TouchableOpacity
               testID="btn-delete-routine"
               accessibilityRole="button"
               accessibilityLabel={t("routines.deleteRoutine")}
-              style={styles.headerDeleteButton}
-              activeOpacity={0.6}
+              style={styles.deleteIconButton}
+              activeOpacity={0.7}
               onPress={handleDelete}
-              hitSlop={{
-                top: Spacing.sm,
-                bottom: Spacing.sm,
-                left: Spacing.sm,
-                right: Spacing.sm,
-              }}
             >
               <Ionicons
                 name="trash-outline"
-                size={24}
+                size={22}
                 color={Colors.destructive}
               />
             </TouchableOpacity>
-          ) : undefined
-        }
-      />
+          ) : null}
+        </Pressable>
+      </Animated.View>
 
       {isImportMode && (
         <View testID="routine-import-banner" style={styles.importBanner}>
@@ -613,7 +765,7 @@ export default function CreateRoutineScreen({
             animationConfig={REORDER_SPRING_CONFIG}
             activeScale={1.03}
             onDragEnd={({ data }) => setSlots(data)}
-            onScrollStateChange={listScrollShadow.onScrollStateChange}
+            onScroll={handleListScroll}
             renderItem={renderSlotItem}
             ListHeaderComponent={listHeader}
             keyboardShouldPersistTaps="handled"
@@ -621,11 +773,6 @@ export default function CreateRoutineScreen({
             contentContainerStyle={{
               paddingBottom: listBottomPadding,
             }}
-          />
-          <ScrollShadow
-            edge="top"
-            visible={listScrollShadow.showTopShadow}
-            testID="routine-editor-header-shadow"
           />
         </View>
       </KeyboardViewport>
@@ -791,6 +938,43 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
+  topCard: {
+    backgroundColor: Colors.surface.card,
+    borderBottomLeftRadius: RADIUS.md,
+    borderBottomRightRadius: RADIUS.md,
+    paddingHorizontal: Spacing.screen,
+    paddingBottom: Spacing.md,
+    zIndex: 10,
+    ...SHADOWS.card,
+  },
+  topCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  backButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -10,
+    backgroundColor: Colors.transparent,
+  },
+  nameFieldContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  collapsedNameText: {
+    fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.lg,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+    paddingHorizontal: Spacing.xs,
+  },
+  collapsedNamePlaceholder: {
+    color: Colors.textScale.muted,
+    fontFamily: FontSize.fontFamily.medium,
+  },
   importBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -815,7 +999,7 @@ const styles = StyleSheet.create({
   },
   formHeaderSection: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.md,
   },
   inputLabel: {
     fontSize: FontSize.xs,
@@ -833,7 +1017,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.primary,
-    marginBottom: Spacing.lg,
   },
   sectionHeaderRow: {
     marginBottom: Spacing.sm,
@@ -911,10 +1094,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...SHADOWS.fab,
   },
-  headerDeleteButton: {
+  deleteIconButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    marginRight: -10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: Colors.destructive,
+    backgroundColor: Colors.destructiveSurface,
     alignItems: "center",
     justifyContent: "center",
   },

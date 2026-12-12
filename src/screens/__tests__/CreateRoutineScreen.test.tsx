@@ -1,5 +1,5 @@
 import React from "react";
-import { Keyboard, Platform, StyleSheet } from "react-native";
+import { Keyboard, Platform, StyleSheet, TextInput } from "react-native";
 import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -259,17 +259,84 @@ describe("CreateRoutineScreen", () => {
     expect(navigation.navigate).not.toHaveBeenCalledWith("Root");
   });
 
-  it("renders unified left-aligned ScreenHeader with arrow-back", () => {
+  it("renders an edge-to-edge white top card with rounded bottom corners, embedded editable Routine name input, back button, and no static screen title across Create, Edit, and Import modes", () => {
     const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
-    const { getByRole, getByTestId } = renderScreen({
+    const createScreen = renderScreen({
       navigation: mockNav,
       route: { params: undefined },
     });
 
-    const headerTitle = getByRole("header");
-    expect(headerTitle.props.children).toBe("Create Routine");
-    expect(getByTestId("btn-back-create-routine")).toBeTruthy();
-    expect(getByTestId("icon-arrow-back")).toBeTruthy();
+    // Static create/edit/import header title is removed
+    expect(createScreen.queryByText("Create Routine")).toBeNull();
+    expect(createScreen.queryByRole("header")).toBeNull();
+
+    const topCard = createScreen.getByTestId("routine-editor-header");
+    const topCardStyle = StyleSheet.flatten(topCard.props.style);
+    expect(topCardStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(topCardStyle.borderBottomLeftRadius).toBe(RADIUS.md);
+    expect(topCardStyle.borderBottomRightRadius).toBe(RADIUS.md);
+    expect(topCardStyle.marginHorizontal ?? 0).toBe(0);
+    expect(topCardStyle.marginLeft ?? 0).toBe(0);
+    expect(topCardStyle.marginRight ?? 0).toBe(0);
+    expect(topCardStyle.paddingTop).toBeGreaterThanOrEqual(44); // insets.top is 44 in jest.setup.js
+    expect(topCardStyle.shadowColor).toBe(SHADOWS.card.shadowColor);
+    expect(topCardStyle.elevation).toBe(SHADOWS.card.elevation);
+
+    // Back button and Routine name input live inside the top card (not inside the list)
+    expect(within(topCard).getByTestId("btn-back-create-routine")).toBeTruthy();
+    expect(within(topCard).getByTestId("icon-arrow-back")).toBeTruthy();
+    const nameInput = within(topCard).getByTestId("input-routine-name");
+    expect(nameInput.props.editable).not.toBe(false);
+    expect(
+      within(createScreen.getByTestId("routine-slots-reorderable-list")).queryByTestId(
+        "input-routine-name"
+      )
+    ).toBeNull();
+    createScreen.unmount();
+
+    // Edit mode also omits static "Edit Routine" title
+    const existing: Routine = {
+      id: "r_hdr_title",
+      name: "Push Pull",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    const editScreen = renderScreen({
+      navigation: mockNav,
+      route: { params: { routine: existing } },
+    });
+    expect(editScreen.queryByText("Edit Routine")).toBeNull();
+    expect(
+      within(editScreen.getByTestId("routine-editor-header")).getByTestId(
+        "input-routine-name"
+      ).props.value
+    ).toBe("Push Pull");
+    editScreen.unmount();
+
+    // Import mode omits static "Import Routine" title and places import banner directly below the top card
+    const importedRoutine: DecodedSharedRoutine = {
+      name: "Shared Split",
+      slots: [{ slotId: "imp_slot_1", workoutType: "timer", refIndex: 0 }],
+      bundledTimers: [sampleTimer],
+      bundledLiftingWorkouts: [],
+    };
+    const importScreen = renderScreen({
+      navigation: mockNav,
+      route: { params: { importedRoutine } },
+    });
+    expect(importScreen.queryByText("Import Routine")).toBeNull();
+    const container = importScreen.getByTestId("routine-editor-container");
+    const childTestIds = container.children
+      .map((child: any) => child?.props?.testID)
+      .filter(Boolean);
+    expect(childTestIds.indexOf("routine-editor-header")).toBeLessThan(
+      childTestIds.indexOf("routine-import-banner")
+    );
+    expect(childTestIds.indexOf("routine-import-banner")).toBe(
+      childTestIds.indexOf("routine-editor-header") + 1
+    );
+    importScreen.unmount();
   });
 
   it("renders a bottom-right 56x56 Add Workout FAB instead of an inline footer button across Create, Edit, and Import modes", async () => {
@@ -627,7 +694,7 @@ describe("CreateRoutineScreen", () => {
     expect(statsAfterEdit.totalRoutinesCreated).toBe(1);
     resetAchievementAlertState();
   });
-  it("renders Delete Routine as a header trash icon in edit mode only, omits the bottom Save footer, and hides delete when creating", async () => {
+  it("renders Delete Routine inside the top card matching Edit HIIT Timer destructive styling in edit mode only, omits the bottom Save footer, and hides delete in create and import modes", async () => {
     const existing: Routine = {
       id: "r_hdr",
       name: "Header Delete",
@@ -640,7 +707,20 @@ describe("CreateRoutineScreen", () => {
       route: { params: { routine: existing } },
     });
     const header = editScreen.getByTestId("routine-editor-header");
-    expect(within(header).getByTestId("btn-delete-routine")).toBeTruthy();
+    const deleteBtn = within(header).getByTestId("btn-delete-routine");
+    expect(deleteBtn).toBeTruthy();
+    const deleteBtnStyle = StyleSheet.flatten(deleteBtn.props.style);
+    expect(deleteBtnStyle).toMatchObject({
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: Colors.destructive,
+      backgroundColor: Colors.destructiveSurface,
+    });
+    const trashIcon = within(deleteBtn).getByTestId("icon-trash-outline");
+    expect(trashIcon).toBeTruthy();
+
     expect(editScreen.queryByTestId("routine-editor-footer")).toBeNull();
     expect(editScreen.queryByTestId("btn-save-routine")).toBeNull();
     expect(editScreen.queryByTestId("primary-button-surface")).toBeNull();
@@ -673,12 +753,14 @@ describe("CreateRoutineScreen", () => {
     importScreen.unmount();
   });
 
-  it("shows a 12px shadow below the header only after the list is scrolled", async () => {
+  it("omits both top and bottom scroll shadow overlays even when the workout list scrolls", async () => {
     const { getByTestId, queryByTestId } = renderScreen({
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: undefined },
     });
     expect(queryByTestId("routine-editor-header-shadow")).toBeNull();
+    expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
+
     const list = getByTestId("routine-slots-reorderable-list");
     fireEvent.scroll(list, {
       nativeEvent: {
@@ -687,32 +769,159 @@ describe("CreateRoutineScreen", () => {
         layoutMeasurement: { width: 375, height: 500 },
       },
     });
-    const shadow = getByTestId("routine-editor-header-shadow");
-    expect(StyleSheet.flatten(shadow.props.style).height).toBe(12);
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 0 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
     expect(queryByTestId("routine-editor-header-shadow")).toBeNull();
+    expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
   });
 
-  it("does not render a bottom scroll shadow even while content extends below the viewport", async () => {
+  it("collapses the top card into single-line bold text and dismisses the keyboard on downward scroll (> 8px), shows muted placeholder when empty, and expands on upward scroll", () => {
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
     const { getByTestId, queryByTestId } = renderScreen({
-      navigation: { goBack: jest.fn(), navigate: jest.fn() },
+      navigation: mockNav,
       route: { params: undefined },
     });
+
     const list = getByTestId("routine-slots-reorderable-list");
+    const expandedPaddingBottom = StyleSheet.flatten(
+      getByTestId("routine-editor-header").props.style
+    ).paddingBottom;
+
+    // Starts active/expanded on mount
+    expect(getByTestId("input-routine-name")).toBeTruthy();
+    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+
+    // Small downward scroll (<= 8px) stays active/expanded
     fireEvent.scroll(list, {
       nativeEvent: {
-        contentOffset: { x: 0, y: 0 },
+        contentOffset: { x: 0, y: 8 },
         contentSize: { width: 375, height: 1200 },
         layoutMeasurement: { width: 375, height: 500 },
       },
     });
-    expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
+    expect(getByTestId("input-routine-name")).toBeTruthy();
+    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+    expect(dismissSpy).not.toHaveBeenCalled();
+
+    // Downward scroll past 8px collapses with muted placeholder when Routine name is empty
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(dismissSpy).toHaveBeenCalledTimes(1);
+    expect(queryByTestId("input-routine-name")).toBeNull();
+    const emptyCollapsedText = getByTestId("routine-header-collapsed-name");
+    expect(emptyCollapsedText.props.children).toBe("e.g. Push / Pull / Legs");
+    expect(emptyCollapsedText.props.numberOfLines).toBe(1);
+    expect(emptyCollapsedText.props.ellipsizeMode).toBe("tail");
+    expect(StyleSheet.flatten(emptyCollapsedText.props.style).color).toBe(
+      Colors.textScale.muted
+    );
+    const collapsedPaddingBottom = StyleSheet.flatten(
+      getByTestId("routine-editor-header").props.style
+    ).paddingBottom;
+    expect(collapsedPaddingBottom).toBeLessThan(expandedPaddingBottom);
+
+    // Upward scroll expands the top card back to editable state
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 10 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(getByTestId("input-routine-name")).toBeTruthy();
+    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+
+    // Enter a Routine name and scroll down again -> displays truncated bold Routine name
+    fireEvent.changeText(
+      getByTestId("input-routine-name"),
+      "Upper Lower Full Body Conditioning Split"
+    );
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 48 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(dismissSpy).toHaveBeenCalledTimes(2);
+    expect(queryByTestId("input-routine-name")).toBeNull();
+    const namedCollapsedText = getByTestId("routine-header-collapsed-name");
+    expect(namedCollapsedText.props.children).toBe(
+      "Upper Lower Full Body Conditioning Split"
+    );
+    expect(namedCollapsedText.props.numberOfLines).toBe(1);
+    expect(namedCollapsedText.props.ellipsizeMode).toBe("tail");
+    const namedStyle = StyleSheet.flatten(namedCollapsedText.props.style);
+    expect(namedStyle.color).toBe(Colors.textScale.primary);
+    expect(namedStyle.fontFamily).toBe("Poppins-Bold");
+
+    dismissSpy.mockRestore();
+  });
+
+  it("expands the collapsed top card and focuses the Routine name input when tapped outside Back and Delete, while keeping Back and Delete interactive", async () => {
+    const focusSpy = jest
+      .spyOn(TextInput.prototype, "focus")
+      .mockImplementation(jest.fn());
+    const existing: Routine = {
+      id: "r_tap_expand",
+      name: "Full Body",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [{ slotId: "slot_1", workoutType: "lifting", workoutId: "lift_1" }],
+    };
+    await upsertRoutine(existing);
+
+    const { navigation } = createGuardNav();
+    const { getByTestId, queryByTestId, getByText } = renderScreen({
+      navigation,
+      route: { params: { routine: existing } },
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("routine-slot-row-slot_1")).toBeTruthy();
+    });
+
+    const list = getByTestId("routine-slots-reorderable-list");
+
+    // Scroll down to collapse the top card
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("input-routine-name")).toBeNull();
+    expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
+
+    // Tap the collapsed card -> expands and immediately focuses the Routine name input
+    fireEvent.press(getByTestId("routine-header-expand-trigger"));
+    expect(getByTestId("input-routine-name")).toBeTruthy();
+    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+
+    // Collapse again and verify Delete button still triggers delete confirmation while collapsed
+    fireEvent.scroll(list, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 80 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    expect(queryByTestId("input-routine-name")).toBeNull();
+    fireEvent.press(getByTestId("btn-delete-routine"));
+    await waitFor(() => expect(getByText("Delete")).toBeTruthy());
+    fireEvent.press(getByText("Cancel"));
+
+    // Verify Back button still navigates back while collapsed
+    fireEvent.press(getByTestId("btn-back-create-routine"));
+    expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+
+    focusSpy.mockRestore();
   });
 
   it("anchors the FAB above the bottom safe area with matching list clearance and keeps the keyboard open on drag", () => {
