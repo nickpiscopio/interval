@@ -2267,6 +2267,9 @@
       "black": "Black"
     },
     "saveWorkout": "Save Workout",
+    "deleteWorkout": "Delete Workout",
+    "deleteConfirmTitle": "Delete Lifting Workout",
+    "deleteConfirmMessage": "Are you sure you want to delete \"%{name}\"?",
     "saveOverwriteMessage": "Do you want to overwrite \"%{name}\" or save your changes as a new Weight Lifting Workout?",
     "validationTitle": "Missing Information",
     "validationNameRequired": "Please enter a name for your lifting workout.",

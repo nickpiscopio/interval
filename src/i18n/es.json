@@ -2267,6 +2267,9 @@
       "black": "Negra"
     },
     "saveWorkout": "Guardar Entrenamiento",
+    "deleteWorkout": "Eliminar Entrenamiento",
+    "deleteConfirmTitle": "Eliminar Entrenamiento de Pesas",
+    "deleteConfirmMessage": "¿Seguro que quieres eliminar \"%{name}\"?",
     "saveOverwriteMessage": "¿Deseas sobrescribir \"%{name}\" o guardar tus cambios como un nuevo Entrenamiento de Pesas?",
     "validationTitle": "Falta Información",
     "validationNameRequired": "Por favor ingresa un nombre para tu entrenamiento de pesas.",

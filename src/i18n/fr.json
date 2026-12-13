@@ -2267,6 +2267,9 @@
       "black": "Noire"
     },
     "saveWorkout": "Enregistrer l'Entraînement",
+    "deleteWorkout": "Supprimer l'Entraînement",
+    "deleteConfirmTitle": "Supprimer l'Entraînement de Musculation",
+    "deleteConfirmMessage": "Voulez-vous vraiment supprimer « %{name} » ?",
     "saveOverwriteMessage": "Voulez-vous remplacer \"%{name}\" ou enregistrer vos modifications comme nouvel Entraînement de Musculation ?",
     "validationTitle": "Informations Manquantes",
     "validationNameRequired": "Veuillez saisir un nom pour votre entraînement de musculation.",

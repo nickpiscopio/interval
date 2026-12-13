@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   StyleSheet,
   Text,
@@ -8,6 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -23,14 +32,11 @@ import {
 import { Exercise } from "../model/Exercise";
 import { normalizeWorkoutColor } from "../model/Interval";
 import {
+  deleteLiftingWorkouts,
   getLiftingWorkouts,
   upsertLiftingWorkout,
 } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
-import {
-  cloneLiftingWorkoutAsNew,
-  resolveSaveAsNewName,
-} from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { WeightUnit } from "../utils/weightUnits";
@@ -53,17 +59,12 @@ import { BottomSheetFrame } from "../components/BottomSheetFrame";
 import { ExercisePickerView } from "../components/ExercisePickerView";
 import {
   KeyboardViewport,
-  KeyboardViewportTextInput,
   useKeyboardViewportFocus,
 } from "../components/KeyboardViewport";
-import { PrimaryButton } from "../components/PrimaryButton";
-import { ScreenHeader } from "../components/ScreenHeader";
-import { ScrollShadow } from "../components/ScrollShadow";
 import {
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
-import { useScrollShadow } from "../hooks/useScrollShadow";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import {
   SET_ROW_COL_ACTION_WIDTH,
@@ -80,6 +81,10 @@ import Spacing, {
   SHADOWS,
   TOUCH_TARGET,
 } from "../constants/Spacing";
+
+const PRIMARY_FAB_SIZE = 56;
+const HEADER_COLLAPSE_SCROLL_DELTA = 8;
+const HEADER_ANIMATION_DURATION_MS = 200;
 
 interface DraftExercise {
   id: string;
@@ -329,7 +334,6 @@ export default function CreateLiftingWorkoutScreen({
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { weightUnit } = usePreferences();
-  const [footerHeight, setFooterHeight] = useState(0);
 
   const editWorkout = route.params?.workout;
   const isImportMode = Boolean(
@@ -368,8 +372,103 @@ export default function CreateLiftingWorkoutScreen({
   const [addSheetMode, setAddSheetMode] = useState<"chooser" | "library">(
     "chooser"
   );
-  const listScrollShadow = useScrollShadow();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const scrollCollapseRef = useRef<{
+    isCollapsed: boolean;
+    lastY: number;
+    anchorY: number;
+    direction: "down" | "up" | null;
+  }>({
+    isCollapsed: false,
+    lastY: 0,
+    anchorY: 0,
+    direction: null,
+  });
+  const collapseProgress = useSharedValue(0);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pendingFocusRef = useRef(false);
   const listRef = useRef<ReorderableListRef>(null);
+
+  const setHeaderCollapsed = useCallback(
+    (collapsed: boolean) => {
+      if (scrollCollapseRef.current.isCollapsed === collapsed) return;
+      scrollCollapseRef.current.isCollapsed = collapsed;
+      setIsHeaderCollapsed(collapsed);
+      collapseProgress.value = withTiming(collapsed ? 1 : 0, {
+        duration: HEADER_ANIMATION_DURATION_MS,
+      });
+      if (collapsed) {
+        Keyboard.dismiss();
+        setIsColorTrayOpen(false);
+      }
+    },
+    [collapseProgress]
+  );
+
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } =
+        event.nativeEvent;
+      const rawOffsetY = contentOffset.y;
+      const maxScrollY =
+        contentSize?.height && layoutMeasurement?.height
+          ? Math.max(0, contentSize.height - layoutMeasurement.height)
+          : null;
+      if (maxScrollY !== null && maxScrollY > 0 && rawOffsetY > maxScrollY) {
+        return;
+      }
+
+      const state = scrollCollapseRef.current;
+      const clampedY = Math.max(0, rawOffsetY);
+      if (clampedY <= 0) {
+        state.lastY = 0;
+        state.anchorY = 0;
+        state.direction = null;
+        setHeaderCollapsed(false);
+        return;
+      }
+
+      const stepDelta = clampedY - state.lastY;
+      if (stepDelta !== 0) {
+        const nextDirection: "down" | "up" = stepDelta > 0 ? "down" : "up";
+        const targetCollapsed = nextDirection === "down";
+        if (state.direction !== nextDirection) {
+          state.anchorY = state.lastY;
+          state.direction = nextDirection;
+        }
+        const travel = Math.abs(clampedY - state.anchorY);
+        if (travel > HEADER_COLLAPSE_SCROLL_DELTA) {
+          if (targetCollapsed) {
+            setIsColorTrayOpen(false);
+          }
+          if (state.isCollapsed !== targetCollapsed) {
+            setHeaderCollapsed(targetCollapsed);
+            state.anchorY = clampedY;
+          }
+        }
+      }
+
+      state.lastY = clampedY;
+    },
+    [setHeaderCollapsed]
+  );
+
+  const handleExpandAndFocus = useCallback(() => {
+    const state = scrollCollapseRef.current;
+    if (!state.isCollapsed) return;
+    pendingFocusRef.current = true;
+    state.anchorY = state.lastY;
+    state.direction = null;
+    setHeaderCollapsed(false);
+  }, [setHeaderCollapsed]);
+
+  useEffect(() => {
+    if (!isHeaderCollapsed && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      nameInputRef.current?.focus();
+    }
+  }, [isHeaderCollapsed]);
 
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
@@ -412,8 +511,9 @@ export default function CreateLiftingWorkoutScreen({
   }
 
   const hasUnsavedChanges =
+    isImportMode ||
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
-    initialSnapshot;
+      initialSnapshot;
 
   function handleAddCustomExercise() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -532,38 +632,9 @@ export default function CreateLiftingWorkoutScreen({
     [updateExercise]
   );
 
-  async function persistWorkout(
-    workoutToSave: LiftingWorkout,
-    mode: "create" | "edit",
-    skipNavigate = false
-  ): Promise<boolean> {
-    await upsertLiftingWorkout(workoutToSave);
-    const totalSets = workoutToSave.exercises.reduce(
-      (sum, ex) => sum + ex.sets.length,
-      0
-    );
-    void logEvent("lifting_workout_created", {
-      mode,
-      is_ai_generated: Boolean(workoutToSave.isAiGenerated),
-      exercise_count: workoutToSave.exercises.length,
-      total_sets: totalSets,
-    });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (!skipNavigate) {
-      allowNextExit();
-      if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
-        navigation.navigate("Root");
-      } else {
-        navigation.popToTop();
-      }
-    }
-    return true;
-  }
+  async function handleSave(): Promise<boolean> {
+    if (isSaving) return false;
 
-  async function handleSave(options?: {
-    directOverwrite?: boolean;
-    skipNavigate?: boolean;
-  }): Promise<boolean> {
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
       showAlert({
@@ -601,88 +672,100 @@ export default function CreateLiftingWorkoutScreen({
       return false;
     }
 
-    const now = Date.now();
-    const normalizedColor = normalizeWorkoutColor(workoutColor);
-    const workoutToSave: LiftingWorkout = isImportMode
-      ? {
-          id: generateLiftingId("lift"),
-          name: trimmedName,
-          createdAt: now,
-          updatedAt: now,
-          isAiGenerated: editWorkout?.isAiGenerated ?? false,
-          ...(normalizedColor ? { color: normalizedColor } : {}),
-          exercises: validExercises,
-        }
-      : {
-          id: editWorkout?.id ?? generateLiftingId("lift"),
-          name: trimmedName,
-          createdAt: editWorkout?.createdAt ?? now,
-          updatedAt: now,
-          lastPerformedAt: editWorkout?.lastPerformedAt,
-          isAiGenerated: editWorkout?.isAiGenerated ?? false,
-          deloadState: editWorkout?.deloadState,
-          ...(normalizedColor ? { color: normalizedColor } : {}),
-          exercises: validExercises,
-        };
+    setIsSaving(true);
+    try {
+      const now = Date.now();
+      const normalizedColor = normalizeWorkoutColor(workoutColor);
+      const workoutToSave: LiftingWorkout = isImportMode
+        ? {
+            id: generateLiftingId("lift"),
+            name: trimmedName,
+            createdAt: now,
+            updatedAt: now,
+            isAiGenerated: editWorkout?.isAiGenerated ?? false,
+            ...(normalizedColor ? { color: normalizedColor } : {}),
+            exercises: validExercises,
+          }
+        : {
+            id: editWorkout?.id ?? generateLiftingId("lift"),
+            name: trimmedName,
+            createdAt: editWorkout?.createdAt ?? now,
+            updatedAt: now,
+            lastPerformedAt: editWorkout?.lastPerformedAt,
+            isAiGenerated: editWorkout?.isAiGenerated ?? false,
+            deloadState: editWorkout?.deloadState,
+            ...(normalizedColor ? { color: normalizedColor } : {}),
+            exercises: validExercises,
+          };
 
-    const existingWorkouts = await getLiftingWorkouts();
-    const isExistingSaved = Boolean(
-      !isImportMode &&
-        editWorkout &&
-        existingWorkouts.some((w) => w.id === editWorkout.id)
-    );
+      const existingWorkouts = await getLiftingWorkouts();
+      const isExistingSaved = Boolean(
+        !isImportMode &&
+          editWorkout &&
+          existingWorkouts.some((w) => w.id === editWorkout.id)
+      );
 
-    if (isExistingSaved && editWorkout && !options?.directOverwrite) {
-      const originalName = editWorkout.name ?? "";
-      showAlert({
-        title: t("common.saveChangesTitle"),
-        message: t("lifting.saveOverwriteMessage", {
-          name: originalName || trimmedName,
-        }),
-        icon: "help",
-        showCloseButton: true,
-        cancelable: true,
-        buttons: [
-          {
-            text: t("common.overwrite"),
-            style: "destructive",
-            onPress: () => {
-              void persistWorkout(workoutToSave, "edit");
-            },
-          },
-          {
-            text: t("common.saveAsNew"),
-            style: "default",
-            onPress: () => {
-              const resolvedName = resolveSaveAsNewName(
-                trimmedName,
-                originalName,
-                existingWorkouts.map((w) => w.name),
-                t("createTimer.copySuffix")
-              );
-              const clonedWorkout = cloneLiftingWorkoutAsNew(workoutToSave, {
-                name: resolvedName,
-              });
-              void persistWorkout(clonedWorkout, "create");
-            },
-          },
-        ],
+      await upsertLiftingWorkout(workoutToSave);
+      const totalSets = workoutToSave.exercises.reduce(
+        (sum, ex) => sum + ex.sets.length,
+        0
+      );
+      void logEvent("lifting_workout_created", {
+        mode: isExistingSaved ? "edit" : "create",
+        is_ai_generated: Boolean(workoutToSave.isAiGenerated),
+        exercise_count: workoutToSave.exercises.length,
+        total_sets: totalSets,
       });
-      return false;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      return true;
+    } finally {
+      setIsSaving(false);
     }
-
-    return await persistWorkout(
-      workoutToSave,
-      isExistingSaved ? "edit" : "create",
-      options?.skipNavigate
-    );
   }
 
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => handleSave({ directOverwrite: true, skipNavigate: true }),
+    onSave: handleSave,
   });
+
+  function handleDelete() {
+    if (!editWorkout || !isEditMode) return;
+    showAlert({
+      title: t("lifting.deleteConfirmTitle"),
+      message: t("lifting.deleteConfirmMessage", {
+        name: editWorkout.name,
+      }),
+      icon: "trash",
+      buttons: [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: async () => {
+            await deleteLiftingWorkouts([editWorkout.id]);
+            void logEvent("lifting_workout_deleted", { count: 1 });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            allowNextExit();
+            navigation.popToTop();
+          },
+        },
+      ],
+    });
+  }
+
+  function handleBackPress() {
+    if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: "Root" }],
+        })
+      );
+    } else {
+      navigation.goBack();
+    }
+  }
 
   const renderExerciseCard = useCallback(
     ({
@@ -726,43 +809,41 @@ export default function CreateLiftingWorkoutScreen({
     []
   );
 
-  const listHeader = (
-    <>
-          {/* Workout Name Card */}
-          <View style={styles.card}>
-            <Text style={styles.inputLabel}>{t("lifting.workoutNameLabel")}</Text>
-            <View style={styles.workoutNameRow}>
-              <WorkoutColorTrigger
-                color={workoutColor}
-                isOpen={isColorTrayOpen}
-                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-              />
-              <KeyboardViewportTextInput
-                testID="lifting-workout-name-input"
-                accessibilityLabel={t("lifting.workoutNameLabel")}
-                style={[styles.textInput, styles.flex]}
-                placeholder={t("lifting.workoutNamePlaceholder")}
-                placeholderTextColor={Colors.textScale.muted}
-                value={workoutName}
-                onChangeText={setWorkoutName}
-                returnKeyType="done"
-              />
-            </View>
-            <WorkoutColorTray
-              color={workoutColor}
-              isOpen={isColorTrayOpen}
-              onSelect={(nextColor) => {
-                setWorkoutColor(nextColor);
-                setIsColorTrayOpen(false);
-              }}
-            />
-          </View>
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.md) + Spacing.sm;
+  const listBottomPadding = fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
+  const expandedTopPadding = Math.max(insets.top, Spacing.md) + Spacing.sm;
+  const collapsedTopPadding = Math.max(insets.top, Spacing.sm) + Spacing.xs;
+  const expandedBottomPadding = Spacing.md;
+  const collapsedBottomPadding = Spacing.sm;
+  const trimmedDisplayName = workoutName.trim();
 
-          {/* Exercises Section Header */}
-          <Text style={styles.sectionHeading}>
-            {t("lifting.exercisesHeading")}
-          </Text>
-    </>
+  const topCardAnimatedStyle = useAnimatedStyle(() => {
+    const p = collapseProgress.value;
+    return {
+      paddingTop:
+        expandedTopPadding + (collapsedTopPadding - expandedTopPadding) * p,
+      paddingBottom:
+        expandedBottomPadding +
+        (collapsedBottomPadding - expandedBottomPadding) * p,
+    };
+  }, [expandedTopPadding, collapsedTopPadding]);
+
+  const nameFieldAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const expandedRatio = 1 - p;
+    const alpha = expandedRatio.toFixed(3);
+    return {
+      minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
+      borderWidth: expandedRatio,
+      borderColor: `rgba(209, 213, 219, ${alpha})`,
+      backgroundColor: `rgba(255, 255, 255, ${alpha})`,
+      borderRadius: RADIUS.md * expandedRatio,
+      paddingHorizontal: Spacing.md + (Spacing.xs - Spacing.md) * p,
+    };
+  });
+
+  const listHeader = (
+    <Text style={styles.sectionHeading}>{t("lifting.exercisesHeading")}</Text>
   );
 
   const listFooter =
@@ -790,33 +871,100 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <ScreenHeader
-        title={
-          isImportMode
-            ? t("lifting.importTitle")
-            : isEditMode
-              ? t("lifting.editTitle")
-              : t("lifting.createTitle")
-        }
-        onBack={() => {
-          if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
-            navigation.navigate("Root");
-          } else {
-            navigation.goBack();
-          }
-        }}
-        rightAction={
-          <TouchableOpacity
-            testID="header-add-exercise-btn"
-            accessibilityRole="button"
-            accessibilityLabel={t("lifting.addExercise")}
-            onPress={openAddSheet}
-            style={styles.headerAddButton}
+      <View testID="lifting-editor-header" style={styles.topCard}>
+        <Pressable
+          testID="lifting-header-expand-trigger"
+          disabled={!isHeaderCollapsed}
+          onPress={handleExpandAndFocus}
+        >
+          <Animated.View
+            testID="lifting-header-content"
+            style={[styles.topCardRow, topCardAnimatedStyle]}
           >
-            <Ionicons name="add" size={28} color={Colors.textScale.primary} />
-          </TouchableOpacity>
-        }
-      />
+            <TouchableOpacity
+              testID="btn-back-create-lifting"
+              accessibilityRole="button"
+              accessibilityLabel={t("common.back")}
+              activeOpacity={0.6}
+              onPress={handleBackPress}
+              style={styles.backButton}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons
+                name="arrow-back"
+                size={24}
+                color={Colors.textScale.primary}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            </TouchableOpacity>
+
+            <Animated.View
+              testID="lifting-header-name-field"
+              style={[styles.nameFieldContainer, nameFieldAnimatedStyle]}
+            >
+              {isHeaderCollapsed ? (
+                <Text
+                  testID="lifting-header-collapsed-name"
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={[
+                    styles.collapsedNameText,
+                    !trimmedDisplayName && styles.collapsedNamePlaceholder,
+                  ]}
+                >
+                  {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
+                </Text>
+              ) : (
+                <TextInput
+                  ref={nameInputRef}
+                  testID="lifting-workout-name-input"
+                  accessibilityLabel={t("lifting.workoutNameLabel")}
+                  style={styles.headerTextInput}
+                  value={workoutName}
+                  onChangeText={setWorkoutName}
+                  placeholder={t("lifting.workoutNamePlaceholder")}
+                  placeholderTextColor={Colors.textScale.muted}
+                  returnKeyType="done"
+                />
+              )}
+            </Animated.View>
+
+            <WorkoutColorTrigger
+              color={workoutColor}
+              isOpen={isColorTrayOpen}
+              onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+            />
+
+            {isEditMode ? (
+              <TouchableOpacity
+                testID="btn-delete-lifting-workout"
+                accessibilityRole="button"
+                accessibilityLabel={t("lifting.deleteWorkout")}
+                style={styles.deleteIconButton}
+                activeOpacity={0.7}
+                onPress={handleDelete}
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={22}
+                  color={Colors.destructive}
+                />
+              </TouchableOpacity>
+            ) : null}
+          </Animated.View>
+        </Pressable>
+
+        <WorkoutColorTray
+          color={workoutColor}
+          isOpen={isColorTrayOpen}
+          onSelect={(nextColor) => {
+            setWorkoutColor(nextColor);
+            setIsColorTrayOpen(false);
+          }}
+          style={styles.headerColorTray}
+        />
+      </View>
 
       {isImportMode && (
         <View testID="lifting-import-banner" style={styles.importBanner}>
@@ -829,7 +977,6 @@ export default function CreateLiftingWorkoutScreen({
         testID="create-lifting-keyboard-viewport"
         style={styles.flex}
         scrollTargetRef={listRef}
-        verticalOffset={footerHeight}
         extraScrollHeight={96}
       >
         <View testID="lifting-editor-list-container" style={styles.listContainer}>
@@ -841,46 +988,34 @@ export default function CreateLiftingWorkoutScreen({
             animationConfig={REORDER_SPRING_CONFIG}
             activeScale={1.03}
             onDragEnd={handleReorderExercises}
-            onScrollStateChange={listScrollShadow.onScrollStateChange}
+            onScroll={handleListScroll}
             renderItem={renderExerciseCard}
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
-            contentContainerStyle={{ ...styles.scrollContent, paddingBottom: Spacing.sm }}
-          />
-          <ScrollShadow
-            edge="top"
-            visible={listScrollShadow.showTopShadow}
-            testID="lifting-editor-header-shadow"
-          />
-          <ScrollShadow
-            edge="bottom"
-            visible={listScrollShadow.showBottomShadow}
-            testID="lifting-editor-footer-shadow"
+            contentContainerStyle={{
+              ...styles.scrollContent,
+              paddingBottom: listBottomPadding,
+            }}
           />
         </View>
       </KeyboardViewport>
 
-      {/* Bottom Save CTA (stays beneath keyboard while typing) */}
       <View
-        testID="lifting-editor-footer"
-        onLayout={(event) => {
-          const nextHeight = event.nativeEvent.layout.height;
-          setFooterHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
-        }}
-        style={[
-          styles.footer,
-          { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-        ]}
+        testID="lifting-add-exercise-fab-container"
+        style={[styles.fabContainer, { bottom: fabBottomOffset }]}
       >
-        <PrimaryButton
-          testID="save-lifting-workout-btn"
-          title={t("lifting.saveWorkout")}
-          onPress={() => {
-            void handleSave();
-          }}
-        />
+        <TouchableOpacity
+          testID="btn-add-lifting-exercise"
+          accessibilityRole="button"
+          accessibilityLabel={t("lifting.addExercise")}
+          style={styles.primaryFab}
+          activeOpacity={0.85}
+          onPress={openAddSheet}
+        >
+          <Ionicons name="add" size={28} color={Colors.white} />
+        </TouchableOpacity>
       </View>
 
       {/* Single-Overlay Add Exercise Bottom Sheet (Chooser <-> Library Picker) */}
@@ -986,6 +1121,66 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
+  topCard: {
+    backgroundColor: Colors.surface.card,
+    borderBottomLeftRadius: RADIUS.md,
+    borderBottomRightRadius: RADIUS.md,
+    zIndex: 10,
+    ...SHADOWS.card,
+  },
+  topCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.screen,
+    gap: Spacing.sm,
+  },
+  backButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -10,
+    backgroundColor: Colors.transparent,
+  },
+  nameFieldContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  headerTextInput: {
+    backgroundColor: Colors.transparent,
+    borderWidth: 0,
+    borderColor: Colors.transparent,
+    paddingHorizontal: 0,
+    minHeight: TOUCH_TARGET.min,
+    fontSize: FontSize.base,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.primary,
+  },
+  collapsedNameText: {
+    fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.lg,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+  },
+  collapsedNamePlaceholder: {
+    color: Colors.textScale.muted,
+    fontFamily: FontSize.fontFamily.medium,
+  },
+  deleteIconButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: Colors.destructive,
+    backgroundColor: Colors.destructiveSurface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerColorTray: {
+    marginTop: 0,
+    marginHorizontal: Spacing.screen,
+    marginBottom: Spacing.md,
+  },
   importBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1009,7 +1204,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   scrollContent: {
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.md,
   },
   card: {
     backgroundColor: Colors.surface.card,
@@ -1058,11 +1253,6 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.card,
     minHeight: TOUCH_TARGET.icon,
-  },
-  workoutNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
   },
   exerciseCardHeader: {
     marginBottom: Spacing.md,
@@ -1156,12 +1346,20 @@ const styles = StyleSheet.create({
     minHeight: 56,
     textAlignVertical: "top",
   },
-  headerAddButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    marginRight: -10,
+  fabContainer: {
+    position: "absolute",
+    right: Spacing.screen,
+    alignItems: "center",
+    zIndex: 20,
+  },
+  primaryFab: {
+    width: PRIMARY_FAB_SIZE,
+    height: PRIMARY_FAB_SIZE,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    ...SHADOWS.fab,
   },
   sheetHeader: {
     flexDirection: "row",
@@ -1207,10 +1405,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
-  },
-  footer: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
   },
 });
