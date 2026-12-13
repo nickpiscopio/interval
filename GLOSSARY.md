@@ -132,7 +132,7 @@ An automatic 7-day cross-workout inactivity prompt (evaluating both HIIT Timers 
 _Avoid_: Weight Reset, Automatic De-training Penalty, Permanent Weight Downgrade
 
 **Weight Lifting Workout**:
-A reusable strength training template (`LiftingWorkout`) consisting of an ordered list of lifting Exercises with per-set resistance (`resistanceType`: `"weight"` stored canonically in `lbs`, or `"band"` via Fitness Band Tracking with a per-set `bandColor`) and rep targets, exercise-level notes, and optional active `deloadState`. Pre-fills each active session with the last-performed weights, reps, notes, and per-set resistance settings, defaults to Compact Workout View during active sessions, and logs all sets with `reps > 0` implicitly on Finish without per-set checkboxes.
+A reusable strength training template (`LiftingWorkout`) consisting of an ordered list of lifting Exercises with per-set resistance (`resistanceType`: `"weight"` stored canonically in `lbs`, or `"band"` via Fitness Band Tracking with a per-set `bandColor`) and rep targets, exercise-level notes, and optional active `deloadState`. Pre-fills each active session with the last-performed weights, reps, notes, and per-set resistance settings, displays Exercises as closed summary cards edited via the Exercise Details Bottom Sheet, and logs all sets with `reps > 0` implicitly on Finish without per-set checkboxes.
 _Avoid_: Strength Timer, Lifting Preset, Gym Plan
 
 **Weight Lifting Session Log**:
@@ -155,9 +155,9 @@ _Avoid_: Destructive Unit Migration, Per-Workout Unit Override
 Per-set resistance band mode (`resistanceType: "band"` paired with the standard 7-color `BandColor` enum: `yellow`, `orange`, `red`, `green`, `blue`, `purple`, `black`, storing `weightLbs: 0`) allowing individual sets within the same Exercise to independently use either weight (`lbs`/`kg`) or one or more stacked resistance band colors (per-set `bandColors` multi-band selection, shown with a custom resistance-band SVG icon on the mode toggle), with set rows laid out `Set | Reps | Weight / Band | Mode Toggle | Remove`, toggling between modes preserving both the typed weight and the selected bands, newly added sets inheriting the previous set's resistance mode and bands, accessible color swatches and localized labels, and automatic idempotent on-load migration from legacy exercise-level `usedBand`/`bandColor` fields.
 _Avoid_: Exercise-Level Band Toggle, Freeform Band Text, Accessory Note Tag
 
-**Compact Workout View**:
-The default active Weight Lifting Workout layout preference (`workoutLayout: "compact" | "expanded"` persisted in `@interval_user_preferences` and configurable in Settings) that renders each Exercise as a single/minimal-line summary row (`sets × reps • weight`, `sets × reps • <Color> Band`, or a concise mixed-set summary) with tap-to-expand inline accordion editing so users can scan their full workout at a glance and adjust only the Exercises that change, while Create/Edit Weight Lifting Workout templates remain expanded.
-_Avoid_: Collapsed Card List, Read-Only Summary Mode, Template Compact Mode
+**Exercise Details Bottom Sheet**:
+The shared scrollable bottom sheet modal used to view and edit an individual Exercise's sets, resistance (weight or bands), notes, and (when creating, editing, or importing a Weight Lifting Workout) its Name, Exercise Library link, Delete, and Duplicate actions—replacing inline expanded cards and inline accordions across both workout editing and active workout sessions.
+_Avoid_: Compact Workout View, Inline Exercise Accordion, Expanded Workout Layout, Add Exercise Chooser Sheet
 
 **Workout Color**:
 An optional visual grouping color assigned to a Timer or Weight Lifting Workout from the Approved Interval Color Palette (or unset/none), displayed as a left-edge color accent on workout and Routine cards and preserved across duplication and deep-link sharing.
