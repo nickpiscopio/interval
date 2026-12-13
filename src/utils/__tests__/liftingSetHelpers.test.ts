@@ -3,6 +3,7 @@ import {
   appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
+  formatCompactExerciseSummary,
   serializeEditableSet,
   serializeEditableSets,
   toggleEditableSetBandColor,
@@ -172,5 +173,48 @@ describe("liftingSetHelpers", () => {
     expect(kgWeight.resistanceType).toBe("weight");
     expect(kgWeight.reps).toBe(8);
     expect(kgWeight.weightLbs).toBeCloseTo(220.46, 1);
+  });
+
+  it("formats compact exercise summaries for uniform weight, bodyweight, uniform band, and mixed sets", () => {
+    expect(
+      formatCompactExerciseSummary(
+        [
+          { id: "1", resistanceType: "weight", weightText: "185", bandColors: ["red"], repsText: "10" },
+          { id: "2", resistanceType: "weight", weightText: "185", bandColors: ["red"], repsText: "10" },
+          { id: "3", resistanceType: "weight", weightText: "185", bandColors: ["red"], repsText: "10" },
+        ],
+        "lbs"
+      )
+    ).toBe("3 × 10 • 185 lbs");
+
+    expect(
+      formatCompactExerciseSummary(
+        [
+          { id: "1", resistanceType: "weight", weightText: "", bandColors: ["red"], repsText: "10" },
+          { id: "2", resistanceType: "weight", weightText: "0", bandColors: ["red"], repsText: "10" },
+        ],
+        "lbs"
+      )
+    ).toBe("2 × 10 • Bodyweight");
+
+    expect(
+      formatCompactExerciseSummary(
+        [
+          { id: "1", resistanceType: "band", weightText: "", bandColors: ["red"], repsText: "15" },
+          { id: "2", resistanceType: "band", weightText: "", bandColors: ["red"], repsText: "15" },
+        ],
+        "lbs"
+      )
+    ).toBe("2 × 15 • Red Band");
+
+    expect(
+      formatCompactExerciseSummary(
+        [
+          { id: "1", resistanceType: "weight", weightText: "25", bandColors: ["red"], repsText: "10" },
+          { id: "2", resistanceType: "band", weightText: "", bandColors: ["blue"], repsText: "12" },
+        ],
+        "lbs"
+      )
+    ).toBe("2 sets • 25 lbs + Blue Band");
   });
 });

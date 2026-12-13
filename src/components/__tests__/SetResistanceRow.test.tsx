@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { SetResistanceRow } from "../SetResistanceRow";
 import { BAND_COLORS, BAND_COLOR_HEX } from "../../model/LiftingWorkout";
@@ -276,5 +276,40 @@ describe("SetResistanceRow", () => {
     expect(unselectedDotStyle.width).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
     expect(unselectedDotStyle.height).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
     expect(unselectedDotStyle.borderColor).toBe(Colors.transparent);
+  });
+
+  it("renders reps and weight inputs using an injected TextInputComponent when provided", () => {
+    const CustomInput = jest.fn((props: any) => (
+      <TextInput {...props} data-custom-input="true" />
+    ));
+
+    const { getByTestId } = render(
+      <SetResistanceRow
+        setNumber={1}
+        resistanceType="weight"
+        weightText="135"
+        bandColors={["red"]}
+        repsText="10"
+        weightUnit="lbs"
+        canRemove={false}
+        onToggleResistanceType={jest.fn()}
+        onChangeWeight={jest.fn()}
+        onToggleBandColor={jest.fn()}
+        onChangeReps={jest.fn()}
+        onRemove={jest.fn()}
+        weightInputTestID="custom-weight-input"
+        repsInputTestID="custom-reps-input"
+        modeToggleTestID="custom-mode-toggle"
+        bandPillTestID="custom-band-pill"
+        bandPickerTestID="custom-band-picker"
+        bandColorTestIDPrefix="custom-band-color"
+        removeButtonTestID="custom-remove-btn"
+        TextInputComponent={CustomInput}
+      />
+    );
+
+    expect(CustomInput).toHaveBeenCalledTimes(2);
+    expect(getByTestId("custom-reps-input").props["data-custom-input"]).toBe("true");
+    expect(getByTestId("custom-weight-input").props["data-custom-input"]).toBe("true");
   });
 });

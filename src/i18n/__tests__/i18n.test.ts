@@ -293,4 +293,20 @@ describe("i18n Localization Test Suite", () => {
       expect(dict.accessibility.workoutColorNoneOption).toBeTruthy();
     }
   });
+
+  it("provides localized Exercise Details sheet keys across EN, ES, and FR", () => {
+    expect(en.lifting.exerciseDetailsTitle).toBe("Exercise Details");
+    expect(es.lifting.exerciseDetailsTitle).toBe("Detalles del Ejercicio");
+    expect(fr.lifting.exerciseDetailsTitle).toBe("Détails de l'Exercice");
+
+    expect(en.lifting.nameLabel).toBe("Name");
+    expect(es.lifting.nameLabel).toBe("Nombre");
+    expect(fr.lifting.nameLabel).toBe("Nom");
+
+    for (const dict of [en, es, fr]) {
+      expect(dict.lifting.exerciseNameRequiredError).toBeTruthy();
+      expect(dict.lifting.duplicateExercise).toBeTruthy();
+      expect(dict.lifting.editExerciseHint).toBeTruthy();
+    }
+  });
 });

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BackHandler,
   Keyboard,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -24,12 +23,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import {
-  BandColor,
   LiftingExercise,
   LiftingWorkout,
   generateLiftingId,
 } from "../model/LiftingWorkout";
-import { Exercise } from "../model/Exercise";
 import { normalizeWorkoutColor } from "../model/Interval";
 import {
   deleteLiftingWorkouts,
@@ -41,37 +38,25 @@ import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { WeightUnit } from "../utils/weightUnits";
 import {
-  EditableLiftingSet,
-  appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
-  removeEditableSet,
+  formatCompactExerciseSummary,
   serializeEditableSets,
-  toggleEditableSetBandColor,
-  toggleEditableSetResistanceType,
-  updateEditableSetField,
 } from "../utils/liftingSetHelpers";
 import ReorderableList, {
   ReorderableListRef,
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
-import { BottomSheetFrame } from "../components/BottomSheetFrame";
-import { ExercisePickerView } from "../components/ExercisePickerView";
 import {
-  KeyboardViewport,
-  useKeyboardViewportFocus,
-} from "../components/KeyboardViewport";
+  EditableExerciseDraft,
+  ExerciseDetailsBottomSheet,
+} from "../components/ExerciseDetailsBottomSheet";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
-import {
-  SET_ROW_COL_ACTION_WIDTH,
-  SET_ROW_COL_INDEX_WIDTH,
-  SET_ROW_COL_MODE_WIDTH,
-  SetResistanceRow,
-} from "../components/SetResistanceRow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -86,13 +71,7 @@ const PRIMARY_FAB_SIZE = 56;
 const HEADER_COLLAPSE_SCROLL_DELTA = 8;
 const HEADER_ANIMATION_DURATION_MS = 200;
 
-interface DraftExercise {
-  id: string;
-  exerciseId?: string;
-  name: string;
-  notes: string;
-  sets: EditableLiftingSet[];
-}
+type DraftExercise = EditableExerciseDraft;
 
 function workoutToDraftExercises(
   workout: LiftingWorkout,
@@ -105,6 +84,19 @@ function workoutToDraftExercises(
     notes: ex.notes ?? "",
     sets: exerciseSetsToEditableSets(ex, unit),
   }));
+}
+
+function createBlankDraftExercise(): DraftExercise {
+  return {
+    id: generateLiftingId("lex"),
+    name: "",
+    notes: "",
+    sets: [
+      createDefaultEditableSet(),
+      createDefaultEditableSet(),
+      createDefaultEditableSet(),
+    ],
+  };
 }
 
 function serializeLiftingDraft(
@@ -131,197 +123,84 @@ function serializeLiftingDraft(
   });
 }
 
-interface ExerciseCardProps {
+interface ExerciseSummaryCardProps {
   exercise: DraftExercise;
   exIndex: number;
   weightUnit: WeightUnit;
   isActive: boolean;
   drag: () => void;
-  onChangeName: (exIndex: number, text: string) => void;
-  onChangeNotes: (exIndex: number, text: string) => void;
-  onRemoveExercise: (exIndex: number) => void;
-  onAddSet: (exIndex: number) => void;
-  onRemoveSet: (exIndex: number, setIndex: number) => void;
-  onUpdateSetField: (
-    exIndex: number,
-    setIndex: number,
-    field: "weightText" | "repsText",
-    value: string
-  ) => void;
-  onToggleSetResistanceType: (exIndex: number, setIndex: number) => void;
-  onToggleSetBandColor: (
-    exIndex: number,
-    setIndex: number,
-    color: BandColor
-  ) => void;
+  onPress: (exercise: DraftExercise) => void;
 }
 
-const ExerciseCard = React.memo(function ExerciseCard({
+const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
   exercise,
   exIndex,
   weightUnit,
   isActive,
   drag,
-  onChangeName,
-  onChangeNotes,
-  onRemoveExercise,
-  onAddSet,
-  onRemoveSet,
-  onUpdateSetField,
-  onToggleSetResistanceType,
-  onToggleSetBandColor,
-}: ExerciseCardProps) {
-  const notifyInputFocus = useKeyboardViewportFocus();
+  onPress,
+}: ExerciseSummaryCardProps) {
+  const compactSummary = useMemo(
+    () => formatCompactExerciseSummary(exercise.sets, weightUnit),
+    [exercise.sets, weightUnit]
+  );
 
   return (
     <Pressable
       testID={`exercise-card-${exIndex}`}
-      style={styles.card}
+      accessibilityRole="button"
+      accessibilityLabel={`${exercise.name}, ${compactSummary}`}
+      accessibilityHint={t("lifting.editExerciseHint")}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && styles.cardPressed,
+      ]}
+      onPress={() => onPress(exercise)}
       delayLongPress={250}
       onLongPress={drag}
-      accessibilityHint={t("lifting.reorderHint")}
     >
-      <View style={styles.exerciseCardHeader}>
-        <View
-          testID={`exercise-label-row-${exIndex}`}
-          style={styles.exerciseLabelRow}
+      <View style={styles.summaryCardRow}>
+        <TouchableOpacity
+          testID={`drag-handle-exercise-${exIndex}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("accessibility.reorderItemLabel", {
+            name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
+          })}
+          accessibilityHint={t("accessibility.dragToReorderHint")}
+          onPressIn={drag}
+          style={styles.dragHandle}
+          hitSlop={{
+            top: Spacing.md,
+            bottom: Spacing.md,
+            left: Spacing.md,
+            right: Spacing.md,
+          }}
         >
-          <TouchableOpacity
-            testID={`drag-handle-exercise-${exIndex}`}
-            accessibilityRole="button"
-            accessibilityLabel={t("accessibility.reorderItemLabel", {
-              name: exercise.name.trim() || t("lifting.exerciseNameLabel"),
-            })}
-            accessibilityHint={t("accessibility.dragToReorderHint")}
-            onPressIn={drag}
-            style={styles.dragHandle}
-            hitSlop={{
-              top: Spacing.md,
-              bottom: Spacing.md,
-              left: Spacing.md,
-              right: Spacing.md,
-            }}
+          <MaterialIcons
+            name="drag-indicator"
+            size={22}
+            color={isActive ? Colors.primary : Colors.textScale.muted}
+          />
+        </TouchableOpacity>
+
+        <View style={styles.summaryCardTextCol}>
+          <Text
+            testID={`exercise-card-name-${exIndex}`}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={styles.summaryCardName}
           >
-            <MaterialIcons
-              name="drag-indicator"
-              size={22}
-              color={isActive ? Colors.primary : Colors.textScale.muted}
-            />
-          </TouchableOpacity>
-          <Text style={styles.exerciseNameLabel}>
-            {t("lifting.exerciseNameLabel")}
+            {exercise.name}
+          </Text>
+          <Text
+            testID={`exercise-card-summary-${exIndex}`}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={styles.summaryCardMeta}
+          >
+            {compactSummary}
           </Text>
         </View>
-        <View
-          testID={`exercise-input-row-${exIndex}`}
-          style={styles.exerciseInputRow}
-        >
-          <TextInput
-            testID={`exercise-name-input-${exIndex}`}
-            accessibilityLabel={t("lifting.exerciseNameLabel")}
-            style={[styles.textInput, styles.flex]}
-            placeholder={t("lifting.exerciseNamePlaceholder")}
-            placeholderTextColor={Colors.textScale.muted}
-            value={exercise.name}
-            onChangeText={(text) => onChangeName(exIndex, text)}
-            onFocus={notifyInputFocus}
-          />
-          <TouchableOpacity
-            testID={`remove-exercise-btn-${exIndex}`}
-            accessibilityRole="button"
-            accessibilityLabel={t("lifting.removeExercise")}
-            style={styles.removeExerciseBtn}
-            onPress={() => onRemoveExercise(exIndex)}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={22}
-              color={Colors.destructive}
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Set Table Header */}
-      <View style={styles.setHeaderRow}>
-        <Text style={[styles.setHeaderText, styles.setColIndex]}>
-          {t("lifting.setHeader")}
-        </Text>
-        <Text style={[styles.setHeaderText, styles.setColReps]}>
-          {t("lifting.repsHeader")}
-        </Text>
-        <Text style={[styles.setHeaderText, styles.setColWeight]}>
-          {t("lifting.weightHeader", { unit: weightUnit })}
-        </Text>
-        <View style={styles.setColMode} />
-        <View style={styles.setColAction} />
-      </View>
-
-      {exercise.sets.map((set, setIndex) => (
-        <SetResistanceRow
-          key={set.id}
-          setNumber={setIndex + 1}
-          resistanceType={set.resistanceType}
-          weightText={set.weightText}
-          bandColors={set.bandColors}
-          repsText={set.repsText}
-          weightUnit={weightUnit}
-          canRemove={exercise.sets.length > 1}
-          onToggleResistanceType={() =>
-            onToggleSetResistanceType(exIndex, setIndex)
-          }
-          onChangeWeight={(text) =>
-            onUpdateSetField(exIndex, setIndex, "weightText", text)
-          }
-          onToggleBandColor={(color) =>
-            onToggleSetBandColor(exIndex, setIndex, color)
-          }
-          onChangeReps={(text) =>
-            onUpdateSetField(exIndex, setIndex, "repsText", text)
-          }
-          onRemove={() => onRemoveSet(exIndex, setIndex)}
-          weightInputTestID={`set-weight-input-${exIndex}-${setIndex}`}
-          repsInputTestID={`set-reps-input-${exIndex}-${setIndex}`}
-          modeToggleTestID={`set-mode-toggle-${exIndex}-${setIndex}`}
-          bandPillTestID={`set-band-pill-${exIndex}-${setIndex}`}
-          bandPickerTestID={`set-band-picker-${exIndex}-${setIndex}`}
-          bandColorTestIDPrefix={`set-band-color-${exIndex}-${setIndex}`}
-          removeButtonTestID={`remove-set-btn-${exIndex}-${setIndex}`}
-        />
-      ))}
-
-      <TouchableOpacity
-        testID={`btn-add-set-${exIndex}`}
-        accessibilityRole="button"
-        accessibilityLabel={t("lifting.addSet")}
-        style={styles.addSetBtn}
-        onPress={() => onAddSet(exIndex)}
-      >
-        <Ionicons
-          name="add-circle-outline"
-          size={18}
-          color={Colors.primary}
-        />
-        <Text style={styles.addSetText}>{t("lifting.addSet")}</Text>
-      </TouchableOpacity>
-
-      {/* Exercise Notes */}
-      <View>
-        <Text style={styles.inputLabel}>
-          {t("lifting.notesLabel")}
-        </Text>
-        <TextInput
-          testID={`exercise-notes-input-${exIndex}`}
-          accessibilityLabel={t("lifting.notesLabel")}
-          style={[styles.textInput, styles.notesInput]}
-          placeholder={t("lifting.notesPlaceholder")}
-          placeholderTextColor={Colors.textScale.muted}
-          multiline
-          scrollEnabled={false}
-          value={exercise.notes}
-          onChangeText={(text) => onChangeNotes(exIndex, text)}
-          onFocus={notifyInputFocus}
-        />
       </View>
     </Pressable>
   );
@@ -368,10 +247,10 @@ export default function CreateLiftingWorkoutScreen({
       initialColor
     )
   );
-  const [addSheetVisible, setAddSheetVisible] = useState(false);
-  const [addSheetMode, setAddSheetMode] = useState<"chooser" | "library">(
-    "chooser"
-  );
+  const [editingSheet, setEditingSheet] = useState<{
+    exercise: DraftExercise;
+    isNew: boolean;
+  } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
   const scrollCollapseRef = useRef<{
@@ -487,150 +366,86 @@ export default function CreateLiftingWorkoutScreen({
     }
   }, [editWorkout, weightUnit]);
 
-  useEffect(() => {
-    if (!addSheetVisible) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (addSheetMode === "library") {
-        setAddSheetMode("chooser");
-        return true;
-      }
-      return false;
-    });
-    return () => subscription.remove();
-  }, [addSheetVisible, addSheetMode]);
-
-  function openAddSheet() {
+  const openNewExerciseSheet = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setAddSheetMode("chooser");
-    setAddSheetVisible(true);
-  }
+    Keyboard.dismiss();
+    setEditingSheet({
+      exercise: createBlankDraftExercise(),
+      isNew: true,
+    });
+  }, []);
 
-  function closeAddSheet() {
-    setAddSheetVisible(false);
-    setAddSheetMode("chooser");
-  }
+  const handleOpenExistingExercise = useCallback((exercise: DraftExercise) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Keyboard.dismiss();
+    setEditingSheet({
+      exercise,
+      isNew: false,
+    });
+  }, []);
+
+  const handleCloseExerciseSheet = useCallback(() => {
+    setEditingSheet(null);
+  }, []);
+
+  const handleCommitExercise = useCallback(
+    (committed: EditableExerciseDraft) => {
+      setExercises((prev) => {
+        const exists = prev.some((ex) => ex.id === committed.id);
+        if (exists) {
+          return prev.map((ex) => (ex.id === committed.id ? committed : ex));
+        }
+        return [...prev, committed];
+      });
+    },
+    []
+  );
+
+  const handleDeleteExerciseFromSheet = useCallback(() => {
+    setEditingSheet((current) => {
+      if (current && !current.isNew) {
+        setExercises((prev) =>
+          prev.filter((ex) => ex.id !== current.exercise.id)
+        );
+      }
+      return null;
+    });
+  }, []);
+
+  const handleDuplicateExerciseFromSheet = useCallback(
+    (current: EditableExerciseDraft) => {
+      const copy: DraftExercise = {
+        id: generateLiftingId("lex"),
+        exerciseId: current.exerciseId,
+        name: `${current.name.trim()} ${t("createTimer.copySuffix")}`,
+        notes: current.notes,
+        sets: current.sets.map((s) => ({
+          ...s,
+          id: generateLiftingId("set"),
+          bandColors: [...s.bandColors],
+        })),
+      };
+
+      setExercises((prev) => {
+        const idx = prev.findIndex((ex) => ex.id === current.id);
+        if (idx === -1) {
+          return [...prev, current, copy];
+        }
+        const next = [...prev];
+        next[idx] = current;
+        next.splice(idx + 1, 0, copy);
+        return next;
+      });
+
+      setEditingSheet({ exercise: copy, isNew: false });
+    },
+    []
+  );
 
   const hasUnsavedChanges =
     isImportMode ||
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
       initialSnapshot;
-
-  function handleAddCustomExercise() {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setExercises((prev) => [
-      ...prev,
-      {
-        id: generateLiftingId("lex"),
-        name: "",
-        notes: "",
-        sets: [createDefaultEditableSet()],
-      },
-    ]);
-  }
-
-  function handleSelectLibraryExercise(exercise: Exercise) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setExercises((prev) => [
-      ...prev,
-      {
-        id: generateLiftingId("lex"),
-        exerciseId: exercise.id,
-        name: exercise.name,
-        notes: "",
-        sets: [
-          createDefaultEditableSet(),
-          createDefaultEditableSet(),
-          createDefaultEditableSet(),
-        ],
-      },
-    ]);
-    closeAddSheet();
-  }
-
-  const handleRemoveExercise = useCallback((exIndex: number) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setExercises((prev) => prev.filter((_, idx) => idx !== exIndex));
-  }, []);
-
-  const updateExercise = useCallback(
-    (exIndex: number, updater: (ex: DraftExercise) => DraftExercise) => {
-      setExercises((prev) =>
-        prev.map((ex, idx) => (idx === exIndex ? updater(ex) : ex))
-      );
-    },
-    []
-  );
-
-  const handleChangeExerciseName = useCallback(
-    (exIndex: number, text: string) => {
-      updateExercise(exIndex, (ex) => ({ ...ex, name: text }));
-    },
-    [updateExercise]
-  );
-
-  const handleChangeExerciseNotes = useCallback(
-    (exIndex: number, text: string) => {
-      updateExercise(exIndex, (ex) => ({ ...ex, notes: text }));
-    },
-    [updateExercise]
-  );
-
-  const handleAddSet = useCallback(
-    (exIndex: number) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      updateExercise(exIndex, (ex) => ({
-        ...ex,
-        sets: appendEditableSet(ex.sets),
-      }));
-    },
-    [updateExercise]
-  );
-
-  const handleRemoveSet = useCallback(
-    (exIndex: number, setIndex: number) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      updateExercise(exIndex, (ex) => ({
-        ...ex,
-        sets: removeEditableSet(ex.sets, setIndex),
-      }));
-    },
-    [updateExercise]
-  );
-
-  const handleUpdateSetField = useCallback(
-    (
-      exIndex: number,
-      setIndex: number,
-      field: "weightText" | "repsText",
-      value: string
-    ) => {
-      updateExercise(exIndex, (ex) => ({
-        ...ex,
-        sets: updateEditableSetField(ex.sets, setIndex, field, value),
-      }));
-    },
-    [updateExercise]
-  );
-
-  const handleToggleSetResistanceType = useCallback(
-    (exIndex: number, setIndex: number) => {
-      updateExercise(exIndex, (ex) => ({
-        ...ex,
-        sets: toggleEditableSetResistanceType(ex.sets, setIndex),
-      }));
-    },
-    [updateExercise]
-  );
-
-  const handleToggleSetBandColor = useCallback(
-    (exIndex: number, setIndex: number, color: BandColor) => {
-      updateExercise(exIndex, (ex) => ({
-        ...ex,
-        sets: toggleEditableSetBandColor(ex.sets, setIndex, color),
-      }));
-    },
-    [updateExercise]
-  );
 
   async function handleSave(): Promise<boolean> {
     if (isSaving) return false;
@@ -774,33 +589,16 @@ export default function CreateLiftingWorkoutScreen({
       drag,
       isActive,
     }: ReorderableListRenderItemParams<DraftExercise>) => (
-      <ExerciseCard
+      <ExerciseSummaryCard
         exercise={exercise}
         exIndex={exIndex}
         weightUnit={weightUnit}
         isActive={isActive}
         drag={drag}
-        onChangeName={handleChangeExerciseName}
-        onChangeNotes={handleChangeExerciseNotes}
-        onRemoveExercise={handleRemoveExercise}
-        onAddSet={handleAddSet}
-        onRemoveSet={handleRemoveSet}
-        onUpdateSetField={handleUpdateSetField}
-        onToggleSetResistanceType={handleToggleSetResistanceType}
-        onToggleSetBandColor={handleToggleSetBandColor}
+        onPress={handleOpenExistingExercise}
       />
     ),
-    [
-      weightUnit,
-      handleChangeExerciseName,
-      handleChangeExerciseNotes,
-      handleRemoveExercise,
-      handleAddSet,
-      handleRemoveSet,
-      handleUpdateSetField,
-      handleToggleSetResistanceType,
-      handleToggleSetBandColor,
-    ]
+    [weightUnit, handleOpenExistingExercise]
   );
 
   const keyExtractor = useCallback((item: DraftExercise) => item.id, []);
@@ -854,7 +652,7 @@ export default function CreateLiftingWorkoutScreen({
         accessibilityLabel={t("lifting.addExercise")}
         style={styles.emptyCard}
         activeOpacity={0.75}
-        onPress={openAddSheet}
+        onPress={openNewExerciseSheet}
       >
         <Ionicons
           name="barbell-outline"
@@ -1012,106 +810,23 @@ export default function CreateLiftingWorkoutScreen({
           accessibilityLabel={t("lifting.addExercise")}
           style={styles.primaryFab}
           activeOpacity={0.85}
-          onPress={openAddSheet}
+          onPress={openNewExerciseSheet}
         >
           <Ionicons name="add" size={28} color={Colors.white} />
         </TouchableOpacity>
       </View>
 
-      {/* Single-Overlay Add Exercise Bottom Sheet (Chooser <-> Library Picker) */}
-      <BottomSheetFrame
-        visible={addSheetVisible}
-        onClose={closeAddSheet}
-        noPadding={addSheetMode === "library"}
-        snapPoints={addSheetMode === "library" ? ["90%"] : undefined}
-      >
-        {addSheetVisible &&
-          (addSheetMode === "library" ? (
-            <ExercisePickerView
-              onBack={() => setAddSheetMode("chooser")}
-              onSelect={handleSelectLibraryExercise}
-            />
-          ) : (
-            <View testID="add-exercise-chooser-sheet">
-              <View style={styles.sheetHeader}>
-                <Text accessibilityRole="header" style={styles.sheetTitle}>
-                  {t("lifting.addExercise")}
-                </Text>
-                <TouchableOpacity
-                  testID="btn-close-add-exercise-sheet"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.close")}
-                  style={styles.sheetCloseButton}
-                  onPress={closeAddSheet}
-                >
-                  <Ionicons
-                    name="close"
-                    size={24}
-                    color={Colors.textScale.primary}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.chooserOptions}>
-                <TouchableOpacity
-                  testID="btn-add-from-library"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("lifting.addFromLibrary")}
-                  style={styles.chooserOptionRow}
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setAddSheetMode("library");
-                  }}
-                >
-                  <View style={styles.chooserOptionIconWrap}>
-                    <Ionicons
-                      name="book-outline"
-                      size={20}
-                      color={Colors.primary}
-                    />
-                  </View>
-                  <Text style={styles.chooserOptionText}>
-                    {t("lifting.addFromLibrary")}
-                  </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={Colors.textScale.muted}
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  testID="btn-add-custom-exercise"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("lifting.addCustomExercise")}
-                  style={styles.chooserOptionRow}
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    closeAddSheet();
-                    handleAddCustomExercise();
-                  }}
-                >
-                  <View style={styles.chooserOptionIconWrap}>
-                    <Ionicons
-                      name="add-outline"
-                      size={22}
-                      color={Colors.primary}
-                    />
-                  </View>
-                  <Text style={styles.chooserOptionText}>
-                    {t("lifting.addCustomExercise")}
-                  </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={Colors.textScale.muted}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
-      </BottomSheetFrame>
+      <ExerciseDetailsBottomSheet
+        visible={editingSheet !== null}
+        mode="editor"
+        exercise={editingSheet?.exercise ?? null}
+        isNew={editingSheet?.isNew ?? false}
+        weightUnit={weightUnit}
+        onCommit={handleCommitExercise}
+        onClose={handleCloseExerciseSheet}
+        onDelete={handleDeleteExerciseFromSheet}
+        onDuplicate={handleDuplicateExerciseFromSheet}
+      />
     </View>
   );
 }
@@ -1209,10 +924,33 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
     marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
     ...SHADOWS.card,
+  },
+  cardPressed: {
+    opacity: 0.9,
+  },
+  summaryCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  summaryCardTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  summaryCardName: {
+    fontSize: FontSize.base,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+  },
+  summaryCardMeta: {
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.secondary,
   },
   emptyCard: {
     backgroundColor: Colors.surface.card,
@@ -1236,115 +974,12 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.sm,
   },
-  inputLabel: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-    marginBottom: Spacing.inputLabelGap,
-  },
-  textInput: {
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.primary,
-    backgroundColor: Colors.surface.card,
-    minHeight: TOUCH_TARGET.icon,
-  },
-  exerciseCardHeader: {
-    marginBottom: Spacing.md,
-  },
-  exerciseLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    marginBottom: Spacing.inputLabelGap,
-  },
-  exerciseNameLabel: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-  },
-  exerciseInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
   dragHandle: {
     width: 24,
     height: 24,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: -Spacing.xs,
-  },
-  removeExerciseBtn: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: Colors.destructive,
-    backgroundColor: Colors.destructiveSurface,
-  },
-  setHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
-  setHeaderText: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-    textAlign: "center",
-  },
-  setColIndex: {
-    width: SET_ROW_COL_INDEX_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  setColMode: {
-    width: SET_ROW_COL_MODE_WIDTH,
-  },
-  setColWeight: {
-    flex: 1.25,
-  },
-  setColReps: {
-    flex: 0.85,
-  },
-  setColAction: {
-    width: SET_ROW_COL_ACTION_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addSetBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "stretch",
-    gap: Spacing.xs,
-    minHeight: TOUCH_TARGET.min,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.surface.tintActive,
-    marginTop: Spacing.xs,
-    marginBottom: Spacing.md,
-  },
-  addSetText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-    includeFontPadding: false,
-    textAlignVertical: "center",
-  },
-  notesInput: {
-    minHeight: 56,
-    textAlignVertical: "top",
   },
   fabContainer: {
     position: "absolute",
@@ -1360,50 +995,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     ...SHADOWS.fab,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: Spacing.sm,
-  },
-  sheetTitle: {
-    fontSize: FontSize.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  sheetCloseButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    marginRight: -10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chooserOptions: {
-    gap: Spacing.sm,
-  },
-  chooserOptionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    minHeight: TOUCH_TARGET.cta,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.surface.screen,
-  },
-  chooserOptionIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    backgroundColor: Colors.surface.tintActive,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chooserOptionText: {
-    flex: 1,
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
   },
 });

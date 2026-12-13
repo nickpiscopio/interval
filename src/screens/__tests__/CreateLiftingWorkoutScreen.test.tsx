@@ -151,7 +151,17 @@ describe("CreateLiftingWorkoutScreen", () => {
       "Upper Push A"
     );
     fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-    fireEvent.press(getByTestId("btn-add-custom-exercise"));
+
+    // Directly opens Exercise Details Bottom Sheet with 3 default sets (no chooser modal)
+    expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+    expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+    expect(getByTestId("exercise-details-set-reps-input-0")).toBeTruthy();
+    expect(getByTestId("exercise-details-set-reps-input-1")).toBeTruthy();
+    expect(getByTestId("exercise-details-set-reps-input-2")).toBeTruthy();
+
+    // Remove sets 2 and 3 so we can verify + Add Set inheritance from scratch
+    fireEvent.press(getByTestId("exercise-details-remove-set-btn-2"));
+    fireEvent.press(getByTestId("exercise-details-remove-set-btn-1"));
 
     // Exercise-level "Used Fitness Band" toggle is removed
     expect(queryByTestId("band-toggle-0")).toBeNull();
@@ -185,50 +195,57 @@ describe("CreateLiftingWorkoutScreen", () => {
     );
 
     fireEvent.changeText(
-      getByTestId("exercise-name-input-0"),
+      getByTestId("exercise-details-name-input"),
       "Incline Dumbbell Press"
     );
-    fireEvent.changeText(getByTestId("set-weight-input-0-0"), "60");
-    fireEvent.changeText(getByTestId("set-reps-input-0-0"), "10");
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "60");
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-0"), "10");
 
     // Add a second set — inherits weight mode, 60 lbs, and 10 reps
-    fireEvent.press(getByTestId("btn-add-set-0"));
-    expect(getByTestId("set-weight-input-0-1").props.value).toBe("60");
-    expect(getByTestId("set-reps-input-0-1").props.value).toBe("10");
+    fireEvent.press(getByTestId("exercise-details-add-set-btn"));
+    expect(getByTestId("exercise-details-set-weight-input-1").props.value).toBe("60");
+    expect(getByTestId("exercise-details-set-reps-input-1").props.value).toBe("10");
 
     // Switch Set 2 to Band mode and stack orange + purple (then deselect default red)
-    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
-    expect(queryByTestId("set-weight-input-0-1")).toBeNull();
-    fireEvent.press(getByTestId("set-band-pill-0-1"));
-    fireEvent.press(getByTestId("set-band-color-0-1-orange"));
-    fireEvent.press(getByTestId("set-band-color-0-1-purple"));
-    fireEvent.press(getByTestId("set-band-color-0-1-red"));
-    fireEvent.changeText(getByTestId("set-reps-input-0-1"), "12");
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(queryByTestId("exercise-details-set-weight-input-1")).toBeNull();
+    fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-red"));
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-1"), "12");
 
     // Toggling Set 2 back to Weight restores previously typed "60", and back to Band restores ["orange", "purple"]
-    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
-    expect(getByTestId("set-weight-input-0-1").props.value).toBe("60");
-    fireEvent.press(getByTestId("set-mode-toggle-0-1"));
-    expect(queryByTestId("set-weight-input-0-1")).toBeNull();
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(getByTestId("exercise-details-set-weight-input-1").props.value).toBe("60");
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(queryByTestId("exercise-details-set-weight-input-1")).toBeNull();
 
     // Add a third set — inherits Band mode, ["orange", "purple"], and 12 reps
-    fireEvent.press(getByTestId("btn-add-set-0"));
-    expect(queryByTestId("set-weight-input-0-2")).toBeNull();
-    expect(getByTestId("set-reps-input-0-2").props.value).toBe("12");
-    fireEvent.press(getByTestId("set-band-pill-0-2"));
+    fireEvent.press(getByTestId("exercise-details-add-set-btn"));
+    expect(queryByTestId("exercise-details-set-weight-input-2")).toBeNull();
+    expect(getByTestId("exercise-details-set-reps-input-2").props.value).toBe("12");
+    fireEvent.press(getByTestId("exercise-details-set-band-pill-2"));
     expect(
-      getByTestId("set-band-color-0-2-orange").props.accessibilityState.selected
+      getByTestId("exercise-details-set-band-color-2-orange").props.accessibilityState.selected
     ).toBe(true);
     expect(
-      getByTestId("set-band-color-0-2-purple").props.accessibilityState.selected
+      getByTestId("exercise-details-set-band-color-2-purple").props.accessibilityState.selected
     ).toBe(true);
     // Add yellow to Set 3 -> ["yellow", "orange", "purple"]
-    fireEvent.press(getByTestId("set-band-color-0-2-yellow"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-2-yellow"));
 
     // Add exercise notes
     fireEvent.changeText(
-      getByTestId("exercise-notes-input-0"),
+      getByTestId("exercise-details-notes-input"),
       "30-degree bench incline"
+    );
+
+    // Confirm via upper-right checkmark
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
+    expect(queryByTestId("exercise-details-sheet")).toBeNull();
+    expect(getByTestId("exercise-card-name-0").props.children).toBe(
+      "Incline Dumbbell Press"
     );
 
     pressBackAndSave(getByTestId);
@@ -281,15 +298,15 @@ describe("CreateLiftingWorkoutScreen", () => {
 
     fireEvent.changeText(getByTestId("lifting-workout-name-input"), "Metric Leg Day");
     fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-    fireEvent.press(getByTestId("btn-add-custom-exercise"));
 
     await waitFor(() => {
       expect(getByText("Weight (kg)")).toBeTruthy();
     });
 
-    fireEvent.changeText(getByTestId("exercise-name-input-0"), "Back Squat");
-    fireEvent.changeText(getByTestId("set-weight-input-0-0"), "100");
-    fireEvent.changeText(getByTestId("set-reps-input-0-0"), "5");
+    fireEvent.changeText(getByTestId("exercise-details-name-input"), "Back Squat");
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "100");
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-0"), "5");
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
 
     pressBackAndSave(getByTestId);
 
@@ -301,13 +318,17 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
   });
 
-  it("adds an exercise from the Exercise Library picker bottom sheet", async () => {
+  it("adds an exercise from the in-sheet Library picker while preserving existing sets and notes", async () => {
     const { getByTestId } = renderScreen();
 
     fireEvent.changeText(getByTestId("lifting-workout-name-input"), "Library Workout");
     fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-    fireEvent.press(getByTestId("btn-add-from-library"));
 
+    // Pre-fill a set weight and notes before picking from Library
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "135");
+    fireEvent.changeText(getByTestId("exercise-details-notes-input"), "Slow tempo");
+
+    fireEvent.press(getByTestId("exercise-details-library-btn"));
     await waitFor(() => {
       expect(getByTestId("bottom-sheet-modal")).toBeTruthy();
     });
@@ -316,10 +337,17 @@ describe("CreateLiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("btn-quick-add-glute_bridge_pelvic_tilt"));
 
     await waitFor(() => {
-      expect(getByTestId("exercise-name-input-0").props.value).toBe(
+      expect(getByTestId("exercise-details-name-input").props.value).toBe(
         "Glute Bridge with Pelvic Tilt"
       );
     });
+    expect(getByTestId("exercise-details-set-weight-input-0").props.value).toBe("135");
+    expect(getByTestId("exercise-details-notes-input").props.value).toBe("Slow tempo");
+
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
+    expect(getByTestId("exercise-card-name-0").props.children).toBe(
+      "Glute Bridge with Pelvic Tilt"
+    );
   });
 
   it("edits an existing lifting workout and directly overwrites on Back -> Save without a Save as New prompt", async () => {
@@ -348,7 +376,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       getByTestId("lifting-workout-name-input"),
       "Pull Day Heavy"
     );
-    fireEvent.changeText(getByTestId("set-weight-input-0-0"), "155");
+    fireEvent.press(getByTestId("exercise-card-0"));
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "155");
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
 
     pressBackAndSave(getByTestId);
 
@@ -633,8 +663,16 @@ describe("CreateLiftingWorkoutScreen", () => {
 
     const { getByTestId, queryByTestId, getByText } = renderScreen(legacyWorkout);
 
-    expect(queryByTestId("set-weight-input-0-0")).toBeNull();
-    expect(getByTestId("set-band-pill-0-0")).toBeTruthy();
+    expect(getByTestId("exercise-card-name-0").props.children).toBe(
+      "Band Pull-Apart"
+    );
+    expect(getByTestId("exercise-card-summary-0").props.children).toBe(
+      "1 × 15 • Blue Band"
+    );
+
+    fireEvent.press(getByTestId("exercise-card-0"));
+    expect(queryByTestId("exercise-details-set-weight-input-0")).toBeNull();
+    expect(getByTestId("exercise-details-set-band-pill-0")).toBeTruthy();
     expect(getByText("Blue")).toBeTruthy();
   });
 
@@ -715,12 +753,16 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-editor-footer-shadow")).toBeNull();
     });
 
-    it("disables inner scrolling on multiline notes inputs and keeps keyboard open on scroll", () => {
+    it("disables inner scrolling on multiline notes inputs in the sheet and keeps keyboard open on scroll", () => {
       const { getByTestId } = renderScreen(twoExerciseWorkout);
-      expect(getByTestId("exercise-notes-input-0").props.scrollEnabled).toBe(false);
       const list = getByTestId("lifting-exercises-reorderable-list");
       expect(list.props.keyboardShouldPersistTaps).toBe("handled");
       expect(list.props.keyboardDismissMode).toBe("none");
+
+      fireEvent.press(getByTestId("exercise-card-0"));
+      expect(getByTestId("exercise-details-notes-input").props.scrollEnabled).toBe(
+        false
+      );
     });
 
     it("reorders exercise cards by long-pressing a card and persists the new order", async () => {
@@ -747,9 +789,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
 
       await waitFor(() =>
-        expect(getByTestId("exercise-name-input-0").props.value).toBe("Deadlift")
+        expect(getByTestId("exercise-card-name-0").props.children).toBe("Deadlift")
       );
-      expect(getByTestId("exercise-name-input-1").props.value).toBe("Squat");
+      expect(getByTestId("exercise-card-name-1").props.children).toBe("Squat");
 
       pressBackAndSave(getByTestId);
       await waitFor(() =>
@@ -794,9 +836,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
 
       await waitFor(() =>
-        expect(getByTestId("exercise-name-input-0").props.value).toBe("Deadlift")
+        expect(getByTestId("exercise-card-name-0").props.children).toBe("Deadlift")
       );
-      expect(getByTestId("exercise-name-input-1").props.value).toBe("Squat");
+      expect(getByTestId("exercise-card-name-1").props.children).toBe("Squat");
 
       pressBackAndSave(getByTestId);
       await waitFor(() =>
@@ -807,19 +849,24 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].exercises.map((e) => e.name)).toEqual(["Deadlift", "Squat"]);
     });
 
-    it("places the grab bar inline to the left of the Exercise Name label row with a >=44px touch target and aligns the input and remove button underneath", () => {
-      const { getByTestId } = renderScreen(twoExerciseWorkout);
+    it("renders closed summary cards with permanent left drag handle (>=44px touch target), compact summary, and no chevron", () => {
+      const { getByTestId, queryByTestId } = renderScreen(twoExerciseWorkout);
 
-      const labelRow = getByTestId("exercise-label-row-0");
-      const labelRowStyle = StyleSheet.flatten(labelRow.props.style);
-      expect(labelRowStyle.flexDirection).toBe("row");
-      expect(labelRowStyle.alignItems).toBe("center");
+      const card0 = getByTestId("exercise-card-0");
+      expect(within(card0).getByTestId("exercise-card-name-0").props.children).toBe(
+        "Squat"
+      );
+      expect(within(card0).getByTestId("exercise-card-summary-0").props.children).toBe(
+        "1 × 5 • 100 lbs"
+      );
 
-      const handle = within(labelRow).getByTestId("drag-handle-exercise-0");
-      expect(within(labelRow).getByText("Exercise Name")).toBeTruthy();
-      expect(within(labelRow).queryByTestId("exercise-name-input-0")).toBeNull();
-      expect(within(labelRow).queryByTestId("remove-exercise-btn-0")).toBeNull();
+      // No inline inputs or chevrons on closed cards
+      expect(queryByTestId("exercise-name-input-0")).toBeNull();
+      expect(queryByTestId("icon-chevron-down")).toBeNull();
+      expect(queryByTestId("icon-chevron-up")).toBeNull();
+      expect(queryByTestId("icon-chevron-forward")).toBeNull();
 
+      const handle = within(card0).getByTestId("drag-handle-exercise-0");
       const handleStyle = StyleSheet.flatten(handle.props.style);
       const hitSlop = handle.props.hitSlop ?? {};
       const touchWidth =
@@ -832,38 +879,6 @@ describe("CreateLiftingWorkoutScreen", () => {
         (hitSlop.bottom ?? 0);
       expect(touchWidth).toBeGreaterThanOrEqual(44);
       expect(touchHeight).toBeGreaterThanOrEqual(44);
-
-      const inputRow = getByTestId("exercise-input-row-0");
-      const inputRowStyle = StyleSheet.flatten(inputRow.props.style);
-      expect(inputRowStyle.flexDirection).toBe("row");
-      expect(within(inputRow).getByTestId("exercise-name-input-0")).toBeTruthy();
-      expect(within(inputRow).getByTestId("remove-exercise-btn-0")).toBeTruthy();
-      expect(within(inputRow).queryByTestId("drag-handle-exercise-0")).toBeNull();
-    });
-
-    it("memoizes exercise cards so starting a drag or editing one exercise does not re-render unaffected sibling cards", async () => {
-      const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
-      const { getByTestId } = renderScreen(twoExerciseWorkout);
-
-      await waitFor(() => {
-        expect(getByTestId("drag-handle-exercise-0")).toBeTruthy();
-      });
-
-      // Clear initial mount + preference hydration renders
-      setRowSpy.mockClear();
-
-      // Press-in on exercise 0's grab bar -> only exercise 0's isActive changes; exercise 1 must not re-render
-      fireEvent(getByTestId("drag-handle-exercise-0"), "pressIn");
-      expect(setRowSpy).toHaveBeenCalledTimes(1);
-      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
-
-      // Editing exercise 0's name -> only exercise 0 re-renders; exercise 1 must not re-render
-      setRowSpy.mockClear();
-      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Front Squat");
-      expect(setRowSpy).toHaveBeenCalledTimes(1);
-      expect(setRowSpy.mock.calls[0][0].weightInputTestID).toBe("set-weight-input-0-0");
-
-      setRowSpy.mockRestore();
     });
 
     it("adjusts keyboard viewport on iOS and Android show/hide", () => {
@@ -1177,7 +1192,10 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.value).toBe(
         "Shared Push Day"
       );
-      expect(getByTestId("exercise-name-input-0").props.value).toBe("Bench Press");
+      expect(getByTestId("exercise-card-name-0").props.children).toBe("Bench Press");
+      expect(getByTestId("exercise-card-summary-0").props.children).toBe(
+        "1 × 8 • 185 lbs"
+      );
 
       pressBackAndSave(getByTestId);
 
@@ -1209,7 +1227,6 @@ describe("CreateLiftingWorkoutScreen", () => {
     it("uses 16px corners on set-row controls, centers headers and input values, and aligns Add Set cleanly", () => {
       const { getByTestId, getByText } = renderScreen();
       fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-      fireEvent.press(getByTestId("btn-add-custom-exercise"));
 
       // Centered column headers
       for (const label of ["Set", "Reps", "Weight (lbs)"]) {
@@ -1218,7 +1235,10 @@ describe("CreateLiftingWorkoutScreen", () => {
       }
 
       // 16px corner radius and centered values on reps & weight inputs
-      for (const id of ["set-reps-input-0-0", "set-weight-input-0-0"]) {
+      for (const id of [
+        "exercise-details-set-reps-input-0",
+        "exercise-details-set-weight-input-0",
+      ]) {
         const inputStyle = StyleSheet.flatten(getByTestId(id).props.style);
         expect(inputStyle.borderRadius).toBe(16);
         expect(inputStyle.textAlign).toBe("center");
@@ -1228,24 +1248,24 @@ describe("CreateLiftingWorkoutScreen", () => {
       }
 
       // 16px corner radius on resistance mode toggle
-      const modeToggle = getByTestId("set-mode-toggle-0-0");
+      const modeToggle = getByTestId("exercise-details-set-mode-toggle-0");
       expect(StyleSheet.flatten(modeToggle.props.style).borderRadius).toBe(16);
 
       // 16px corner radius on band pill when toggled to band mode
       fireEvent.press(modeToggle);
-      const bandPill = getByTestId("set-band-pill-0-0");
+      const bandPill = getByTestId("exercise-details-set-band-pill-0");
       expect(StyleSheet.flatten(bandPill.props.style).borderRadius).toBe(16);
 
       // 16px corner radius, consistent touch-target height, and balanced alignment on Add Set
       const addSetStyle = StyleSheet.flatten(
-        getByTestId("btn-add-set-0").props.style
+        getByTestId("exercise-details-add-set-btn").props.style
       );
       expect(addSetStyle.borderRadius).toBe(16);
       expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
       expect(addSetStyle.alignSelf).toBe("stretch");
     });
 
-    it("styles each Exercise card delete button to match HIIT Timer delete button and removes redundant bottom margin under Exercise notes", () => {
+    it("deletes an exercise immediately from the Exercise Details Bottom Sheet bottom-left Delete button and closes the sheet", () => {
       const existing: LiftingWorkout = {
         id: "lift_polish_1",
         name: "Polish Workout",
@@ -1260,9 +1280,10 @@ describe("CreateLiftingWorkoutScreen", () => {
           },
         ],
       };
-      const { getByTestId } = renderScreen(existing);
+      const { getByTestId, queryByTestId } = renderScreen(existing);
 
-      const removeBtn = getByTestId("remove-exercise-btn-0");
+      fireEvent.press(getByTestId("exercise-card-0"));
+      const removeBtn = getByTestId("exercise-details-delete-btn");
       const removeBtnStyle = StyleSheet.flatten(removeBtn.props.style);
       expect(removeBtnStyle.width).toBe(TOUCH_TARGET.icon);
       expect(removeBtnStyle.height).toBe(TOUCH_TARGET.icon);
@@ -1274,11 +1295,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       const trashIcon = within(removeBtn).getByTestId("icon-trash-outline");
       expect(trashIcon.props.size).toBe(22);
 
-      const notesWrapper = getByTestId("exercise-notes-input-0").parent;
-      const notesWrapperStyle = StyleSheet.flatten(notesWrapper?.props.style);
-      expect(notesWrapperStyle?.marginBottom ?? 0).toBe(0);
-
       fireEvent.press(removeBtn);
+      expect(queryByTestId("exercise-details-sheet")).toBeNull();
       expect(getByTestId("empty-exercises-card")).toBeTruthy();
     });
   });
@@ -1306,8 +1324,8 @@ describe("CreateLiftingWorkoutScreen", () => {
         "Orange Push"
       );
       fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-      fireEvent.press(getByTestId("btn-add-custom-exercise"));
-      fireEvent.changeText(getByTestId("exercise-name-input-0"), "Bench Press");
+      fireEvent.changeText(getByTestId("exercise-details-name-input"), "Bench Press");
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
 
       pressBackAndSave(getByTestId);
       await waitFor(() =>
@@ -1415,7 +1433,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(btnStyle.backgroundColor).toBe(Colors.primary);
     });
 
-    it("opens the chooser sheet from + FAB, transitions in-place to library mode with back arrow and hardware back support, and closes on close button or selection", async () => {
+    it("opens a blank Exercise Details Bottom Sheet with 3 default sets from + FAB and empty-state card, and supports in-sheet Library drill-down with hardware back", () => {
       const backListeners: (() => boolean)[] = [];
       const backSpy = jest
         .spyOn(BackHandler, "addEventListener")
@@ -1439,80 +1457,128 @@ describe("CreateLiftingWorkoutScreen", () => {
         const { getByTestId, getAllByTestId, queryByTestId, getByText } =
           renderScreen();
 
-        // Open chooser sheet
-        fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
-        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
-        expect(getByText("Add Exercise")).toBeTruthy();
-        expect(getByTestId("btn-add-from-library")).toBeTruthy();
-        expect(getByTestId("btn-add-custom-exercise")).toBeTruthy();
+        // Tapping empty-state card opens blank Exercise Details sheet directly (3 default sets, no chooser)
+        const emptyCard = getByTestId("empty-exercises-card");
+        expect(emptyCard.props.accessibilityRole).toBe("button");
+        fireEvent.press(emptyCard);
 
-        const closeBtn = getByTestId("btn-close-add-exercise-sheet");
-        const closeBtnStyle = StyleSheet.flatten(closeBtn.props.style);
-        expect(closeBtnStyle.width).toBe(TOUCH_TARGET.icon);
-        expect(closeBtnStyle.height).toBe(TOUCH_TARGET.icon);
-        expect(closeBtnStyle.marginRight).toBe(-10);
+        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
+        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+        expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+        expect(getByText("Exercise Details")).toBeTruthy();
+        expect(getByTestId("exercise-details-set-reps-input-0").props.value).toBe("10");
+        expect(getByTestId("exercise-details-set-reps-input-1").props.value).toBe("10");
+        expect(getByTestId("exercise-details-set-reps-input-2").props.value).toBe("10");
 
         // Transition in-place to Exercise Library picker inside the same single sheet
-        fireEvent.press(getByTestId("btn-add-from-library"));
+        fireEvent.press(getByTestId("exercise-details-library-btn"));
         expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
-        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+        expect(queryByTestId("exercise-details-sheet")).toBeNull();
         expect(getByTestId("exercise-picker-back-btn")).toBeTruthy();
 
-        // Back arrow returns to chooser mode without closing the sheet
-        fireEvent.press(getByTestId("exercise-picker-back-btn"));
-        expect(getAllByTestId("bottom-sheet-modal")).toHaveLength(1);
-        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
-
-        // Enter library again and press Android hardware back -> returns to chooser
-        fireEvent.press(getByTestId("btn-add-from-library"));
-        expect(getByTestId("exercise-picker-back-btn")).toBeTruthy();
+        // Hardware back in library returns to Exercise Details form
         act(() => {
           fireHardwareBack();
         });
-        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+        expect(getByTestId("exercise-details-sheet")).toBeTruthy();
 
-        // Hardware back in chooser mode closes the sheet
+        // Hardware back with blank name on new exercise discards silently and closes
         act(() => {
           fireHardwareBack();
         });
-        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
-
-        // Reopen and close via close button
-        fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-        expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
-        fireEvent.press(getByTestId("btn-close-add-exercise-sheet"));
-        expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
+        expect(queryByTestId("exercise-details-sheet")).toBeNull();
+        expect(getByTestId("empty-exercises-card")).toBeTruthy();
       } finally {
         backSpy.mockRestore();
       }
     });
 
-    it("closes the chooser sheet immediately and appends a custom exercise when Add Custom Exercise is pressed", () => {
-      const { getByTestId, queryByTestId } = renderScreen();
+    it("duplicates an exercise from the sheet with ' (Copy)', fresh IDs, inserted immediately after, and switches the open sheet to the copy", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_dup_1",
+        name: "Dup Workout",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            notes: "Arch back",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185, resistanceType: "weight" }],
+          },
+          {
+            id: "ex_2",
+            name: "Overhead Press",
+            sets: [{ id: "s2", reps: 10, weightLbs: 95, resistanceType: "weight" }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
 
-      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
-      expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+      const { getByTestId } = renderScreen(existing);
 
-      fireEvent.press(getByTestId("btn-add-custom-exercise"));
-      expect(queryByTestId("add-exercise-chooser-sheet")).toBeNull();
-      expect(getByTestId("exercise-card-0")).toBeTruthy();
-      expect(queryByTestId("empty-exercises-card")).toBeNull();
+      // Open Bench Press (index 0) and tap Duplicate
+      fireEvent.press(getByTestId("exercise-card-0"));
+      fireEvent.press(getByTestId("exercise-details-duplicate-btn"));
+
+      // Sheet stays open and switches to "Bench Press (Copy)"
+      expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+      expect(getByTestId("exercise-details-name-input").props.value).toBe(
+        "Bench Press (Copy)"
+      );
+      expect(getByTestId("exercise-details-notes-input").props.value).toBe(
+        "Arch back"
+      );
+
+      // Close sheet and verify order: Bench Press, Bench Press (Copy), Overhead Press
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+      expect(getByTestId("exercise-card-name-0").props.children).toBe("Bench Press");
+      expect(getByTestId("exercise-card-name-1").props.children).toBe(
+        "Bench Press (Copy)"
+      );
+      expect(getByTestId("exercise-card-name-2").props.children).toBe(
+        "Overhead Press"
+      );
+
+      // Save and verify fresh IDs for both exercise and sets
+      pressBackAndSave(getByTestId);
+      await waitFor(async () => {
+        const saved = await getLiftingWorkouts();
+        expect(saved[0].exercises).toHaveLength(3);
+        const orig = saved[0].exercises[0];
+        const copy = saved[0].exercises[1];
+        expect(copy.id).not.toBe(orig.id);
+        expect(copy.sets[0].id).not.toBe(orig.sets[0].id);
+        expect(copy.name).toBe("Bench Press (Copy)");
+      });
     });
 
-    it("shows updated + hint copy on the empty-exercises card and opens the chooser sheet when tapped", () => {
-      const { getByTestId, getByText } = renderScreen();
+    it("commits a new exercise when duplicating from a new blank sheet and reverts cleared existing exercise name on backdrop tap", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
 
-      const emptyCard = getByTestId("empty-exercises-card");
-      expect(emptyCard.props.accessibilityRole).toBe("button");
-      expect(
-        getByText(
-          "No exercises yet. Tap + to add from the Exercise Library or create a custom exercise."
-        )
-      ).toBeTruthy();
+      // New exercise: enter name and press Duplicate -> commits both original and copy
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+      fireEvent.changeText(getByTestId("exercise-details-name-input"), "Pull-Up");
+      fireEvent.press(getByTestId("exercise-details-duplicate-btn"));
+      expect(getByTestId("exercise-details-name-input").props.value).toBe(
+        "Pull-Up (Copy)"
+      );
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
 
-      fireEvent.press(emptyCard);
-      expect(getByTestId("add-exercise-chooser-sheet")).toBeTruthy();
+      expect(getByTestId("exercise-card-name-0").props.children).toBe("Pull-Up");
+      expect(getByTestId("exercise-card-name-1").props.children).toBe(
+        "Pull-Up (Copy)"
+      );
+
+      // Reopen existing exercise, clear name, tap checkmark -> inline error; tap backdrop -> reverts to "Pull-Up"
+      fireEvent.press(getByTestId("exercise-card-0"));
+      fireEvent.changeText(getByTestId("exercise-details-name-input"), "   ");
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+      expect(getByTestId("exercise-details-name-error")).toBeTruthy();
+
+      fireEvent.press(getByTestId("bottom-sheet-backdrop"));
+      expect(queryByTestId("exercise-details-sheet")).toBeNull();
+      expect(getByTestId("exercise-card-name-0").props.children).toBe("Pull-Up");
     });
   });
 });

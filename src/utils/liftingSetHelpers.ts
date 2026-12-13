@@ -8,7 +8,8 @@ import {
   isValidBandColor,
   normalizeBandColors,
 } from "../model/LiftingWorkout";
-import { formatWeightValue, toCanonicalLbs, WeightUnit } from "./weightUnits";
+import { formatWeight, formatWeightValue, toCanonicalLbs, WeightUnit } from "./weightUnits";
+import { t } from "../i18n";
 
 export interface EditableLiftingSet {
   id: string;
@@ -183,4 +184,120 @@ export function serializeEditableSets(
   unit: WeightUnit
 ): LiftingSet[] {
   return sets.map((set) => serializeEditableSet(set, unit));
+}
+
+function formatBandColorsSummary(colors: BandColor[]): string {
+  const normalized = normalizeBandColors(colors);
+  if (normalized.length === 1) {
+    return t("lifting.bandSummary", {
+      color: t(`lifting.bandColors.${normalized[0]}`),
+    });
+  }
+  if (normalized.length === 2) {
+    return `${t(`lifting.bandColors.${normalized[0]}`)} + ${t(
+      `lifting.bandColors.${normalized[1]}`
+    )}`;
+  }
+  return t("lifting.bandsCountSummary", { count: normalized.length });
+}
+
+function areBandColorArraysEqual(a: BandColor[], b: BandColor[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+export function formatCompactExerciseSummary(
+  sets: EditableLiftingSet[],
+  weightUnit: WeightUnit
+): string {
+  const parsed = sets.map((s) => ({
+    resistanceType: s.resistanceType,
+    bandColors: normalizeBandColors(s.bandColors),
+    reps: parseRepsInput(s.repsText),
+    weightLbs:
+      s.resistanceType === "band"
+        ? 0
+        : toCanonicalLbs(parseWeightInput(s.weightText), weightUnit),
+  }));
+
+  const count = parsed.length;
+  const setsLabel =
+    count === 1
+      ? t("lifting.compactSetSingular")
+      : t("lifting.compactSetsCount", { count });
+
+  if (count === 0) {
+    return setsLabel;
+  }
+
+  const allWeight = parsed.every((s) => s.resistanceType === "weight");
+  const allBand = parsed.every((s) => s.resistanceType === "band");
+  const sameReps = parsed.every((s) => s.reps === parsed[0].reps);
+
+  if (allWeight && sameReps) {
+    const sameWeight = parsed.every(
+      (s) => Math.abs(s.weightLbs - parsed[0].weightLbs) < 0.01
+    );
+    if (sameWeight) {
+      const weightLabel =
+        parsed[0].weightLbs > 0
+          ? formatWeight(parsed[0].weightLbs, weightUnit, 1)
+          : t("lifting.bodyweightLabel");
+      return `${count} × ${parsed[0].reps} • ${weightLabel}`;
+    }
+  }
+
+  if (allBand && sameReps) {
+    const sameBands = parsed.every((s) =>
+      areBandColorArraysEqual(s.bandColors, parsed[0].bandColors)
+    );
+    if (sameBands) {
+      return `${count} × ${parsed[0].reps} • ${formatBandColorsSummary(
+        parsed[0].bandColors
+      )}`;
+    }
+  }
+
+  const weightedSets = parsed.filter((s) => s.resistanceType === "weight");
+  const positiveWeights = weightedSets
+    .filter((s) => s.weightLbs > 0)
+    .map((s) => s.weightLbs);
+
+  let weightPart: string | null = null;
+  if (positiveWeights.length > 0) {
+    const minW = Math.min(...positiveWeights);
+    const maxW = Math.max(...positiveWeights);
+    weightPart =
+      Math.abs(minW - maxW) < 0.01
+        ? formatWeight(minW, weightUnit, 1)
+        : `${formatWeightValue(minW, weightUnit, 1)}–${formatWeight(
+            maxW,
+            weightUnit,
+            1
+          )}`;
+  } else if (weightedSets.length > 0) {
+    weightPart = t("lifting.bodyweightLabel");
+  }
+
+  const bandSets = parsed.filter((s) => s.resistanceType === "band");
+  let bandPart: string | null = null;
+  if (bandSets.length > 0) {
+    const allColors = bandSets.flatMap((s) => s.bandColors);
+    const uniqueColors = normalizeBandColors(allColors);
+    bandPart = formatBandColorsSummary(uniqueColors);
+  }
+
+  if (weightPart && bandPart) {
+    return `${setsLabel} • ${weightPart} + ${bandPart}`;
+  }
+  if (weightPart) {
+    return `${setsLabel} • ${weightPart}`;
+  }
+  if (bandPart) {
+    return `${setsLabel} • ${bandPart}`;
+  }
+  return setsLabel;
 }

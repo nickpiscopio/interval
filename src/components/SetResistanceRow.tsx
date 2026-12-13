@@ -48,6 +48,8 @@ export interface SetResistanceRowProps {
   bandPickerTestID: string;
   bandColorTestIDPrefix: string;
   removeButtonTestID: string;
+  /** Optional TextInput replacement (e.g. BottomSheetTextInput inside @gorhom/bottom-sheet). */
+  TextInputComponent?: React.ComponentType<any>;
 }
 
 export function formatBandPillLabel(bandColors: BandColor[]): string {
@@ -83,6 +85,7 @@ export function SetResistanceRow({
   bandPickerTestID,
   bandColorTestIDPrefix,
   removeButtonTestID,
+  TextInputComponent = TextInput,
 }: SetResistanceRowProps) {
   const notifyInputFocus = useKeyboardViewportFocus();
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
@@ -107,7 +110,7 @@ export function SetResistanceRow({
           <Text style={styles.setNumber}>{setNumber}</Text>
         </View>
 
-        <TextInput
+        <TextInputComponent
           testID={repsInputTestID}
           accessibilityLabel={t("lifting.repsHeader")}
           style={[styles.setInput, styles.setColReps]}
@@ -162,7 +165,7 @@ export function SetResistanceRow({
             />
           </TouchableOpacity>
         ) : (
-          <TextInput
+          <TextInputComponent
             testID={weightInputTestID}
             accessibilityLabel={t("lifting.weightHeader", { unit: weightUnit })}
             style={[styles.setInput, styles.setColWeight]}
