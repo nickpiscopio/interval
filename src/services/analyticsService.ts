@@ -196,9 +196,6 @@ export interface AnalyticsEventMap {
   weight_unit_changed: {
     unit: "lbs" | "kg";
   };
-  workout_layout_changed: {
-    layout: "compact" | "expanded";
-  };
   routine_started: {
     workout_type: "timer" | "lifting";
     slot_count: number;
@@ -226,7 +223,6 @@ export interface AnalyticsEventMap {
     exercise_count: number;
     total_sets: number;
     from_routine: boolean;
-    layout: "compact" | "expanded";
   };
   lifting_workout_deleted: {
     count: number;

@@ -1,10 +1,9 @@
 import React from "react";
-import { Keyboard, Platform, StyleSheet } from "react-native";
-import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
-import * as Reanimated from "react-native-reanimated";
 import LiftingWorkoutScreen from "../LiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -18,7 +17,7 @@ import {
   getLiftingWorkoutById,
   saveLiftingWorkouts,
 } from "../../services/liftingService";
-import { setWorkoutLayoutPreference } from "../../services/preferencesService";
+import { USER_PREFERENCES_KEY } from "../../services/preferencesService";
 import * as badgeService from "../../services/badgeService";
 import { getUserStats } from "../../services/badgeService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
@@ -157,7 +156,7 @@ describe("LiftingWorkoutScreen", () => {
     resetAchievementAlertState();
   });
 
-  it("defaults to Compact mode with concise summary rows, no checkboxes, and tap-to-expand inline accordion editing", () => {
+  it("renders closed summary cards with no chevrons or drag handles, and opens the shared ExerciseDetailsBottomSheet in Perform mode on tap", () => {
     const workout = makeMultiSummaryWorkout();
     const { getByTestId, getByText, queryByTestId } = renderScreen(workout);
 
@@ -177,40 +176,52 @@ describe("LiftingWorkoutScreen", () => {
       "2 sets • 25 lbs + Blue Band"
     );
 
-    // Collapsed by default: inputs not rendered, no checkboxes, no legacy band toggle
-    expect(queryByTestId("session-weight-input-0-0")).toBeNull();
+    // Closed summary cards: no chevrons, no drag handles, no inline inputs, no checkboxes
+    expect(queryByTestId("session-exercise-chevron-0")).toBeNull();
+    expect(queryByTestId("exercise-drag-handle-0")).toBeNull();
+    expect(queryByTestId("reorderable-item-0")).toBeNull();
+    expect(queryByTestId("exercise-details-sheet")).toBeNull();
     expect(queryByTestId("toggle-set-complete-0-0")).toBeNull();
     expect(queryByTestId("session-band-toggle-0")).toBeNull();
 
     // Session guard is active while logging
     expect(isWorkoutSessionActive()).toBe(true);
 
-    // Tap first row to expand inline
-    const firstRow = getByTestId("session-exercise-row-0");
-    expect(firstRow.props.accessibilityState).toEqual({ expanded: false });
-    fireEvent.press(firstRow);
-
-    expect(getByTestId("session-exercise-row-0").props.accessibilityState).toEqual({
-      expanded: true,
-    });
-    expect(getByTestId("session-weight-input-0-0").props.value).toBe("185");
-    expect(getByTestId("session-reps-input-0-0").props.value).toBe("10");
-
-    // Tap again to collapse
+    // Tap first card to open ExerciseDetailsBottomSheet in Perform mode
     fireEvent.press(getByTestId("session-exercise-row-0"));
-    expect(queryByTestId("session-weight-input-0-0")).toBeNull();
+
+    expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+    expect(getByTestId("exercise-details-title").props.children).toBe(
+      "Back Squat"
+    );
+    expect(getByTestId("exercise-details-done-btn")).toBeTruthy();
+
+    // Perform mode hides Name input, Library, Delete, and Duplicate
+    expect(queryByTestId("exercise-details-name-input")).toBeNull();
+    expect(queryByTestId("exercise-details-library-btn")).toBeNull();
+    expect(queryByTestId("exercise-details-delete-btn")).toBeNull();
+    expect(queryByTestId("exercise-details-duplicate-btn")).toBeNull();
+
+    // Perform mode keeps sets table, + Add Set, and Notes
+    expect(getByTestId("exercise-details-set-weight-input-0").props.value).toBe(
+      "185"
+    );
+    expect(getByTestId("exercise-details-set-reps-input-0").props.value).toBe(
+      "10"
+    );
+    expect(getByTestId("exercise-details-add-set-btn")).toBeTruthy();
+    expect(getByTestId("exercise-details-notes-input")).toBeTruthy();
+
+    // Tap upper-right checkmark to close the sheet
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
+    expect(queryByTestId("exercise-details-sheet")).toBeNull();
   });
 
-  it("keeps the active session non-reorderable, clips scroll container with Spacing.md bottom padding, keeps keyboard open on scroll, and docks Finish Workout outside KeyboardViewport", async () => {
-    await setWorkoutLayoutPreference("expanded");
-    const { getByTestId, queryByTestId } = renderScreen(
-      makeSampleWorkout()
-    );
+  it("keeps the active session non-reorderable, clips scroll container with Spacing.md bottom padding, and renders docked Finish Workout CTA", () => {
+    const { getByTestId, queryByTestId } = renderScreen(makeSampleWorkout());
 
-    await waitFor(() => {
-      expect(getByTestId("session-notes-input-0").props.scrollEnabled).toBe(false);
-    });
     expect(queryByTestId("reorderable-item-0")).toBeNull();
+    expect(queryByTestId("session-exercise-chevron-0")).toBeNull();
 
     const scrollContainerStyle = StyleSheet.flatten(
       getByTestId("lifting-session-scroll-container").props.style
@@ -218,29 +229,29 @@ describe("LiftingWorkoutScreen", () => {
     expect(scrollContainerStyle.overflow).toBe("hidden");
 
     const scrollView = getByTestId("lifting-session-scroll-view");
-    expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
-    expect(scrollView.props.keyboardDismissMode).toBe("none");
     expect(StyleSheet.flatten(scrollView.props.contentContainerStyle).paddingBottom).toBe(
       Spacing.md
     );
 
-    const keyboardViewport = getByTestId("active-lifting-keyboard-viewport");
-    expect(within(keyboardViewport).queryByTestId("finish-lifting-workout-btn")).toBeNull();
     expect(getByTestId("finish-lifting-workout-btn")).toBeTruthy();
   });
 
-  it("opens all exercises expanded by default when workoutLayout preference is 'expanded'", async () => {
-    await setWorkoutLayoutPreference("expanded");
+  it("always renders closed summary cards even when legacy workoutLayout='expanded' exists in persisted preferences", async () => {
+    await AsyncStorage.setItem(
+      USER_PREFERENCES_KEY,
+      JSON.stringify({ weightUnit: "lbs", workoutLayout: "expanded" })
+    );
     const workout = makeSampleWorkout();
-    const { getByTestId } = renderScreen(workout);
+    const { getByTestId, queryByTestId } = renderScreen(workout);
 
     await waitFor(() => {
-      expect(getByTestId("session-weight-input-0-0").props.value).toBe("135");
-      expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
-      expect(getByTestId("session-notes-input-0").props.value).toBe(
-        "Control the eccentric"
+      expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+        "2 sets • 135–145 lbs"
       );
     });
+    expect(queryByTestId("exercise-details-sheet")).toBeNull();
+    expect(queryByTestId("session-weight-input-0-0")).toBeNull();
+    expect(queryByTestId("session-exercise-chevron-0")).toBeNull();
   });
 
   it("allows frictionless one-tap Finish in Compact mode without checkboxes, persists startedAt/completedAt, and displays start -> end time range + duration", async () => {
@@ -337,14 +348,16 @@ describe("LiftingWorkoutScreen", () => {
     }
   });
 
-  it("supports inline multi-band stacking, flipped set headers, mode-toggle state preservation, compact multi-band summaries, and saves updates to template", async () => {
+  it("supports multi-band stacking, flipped set headers, mode-toggle state preservation, live summary and header set count updates, and saves updates to template and session log", async () => {
     const workout = makeSampleWorkout();
     await saveLiftingWorkouts([workout]);
 
     const { getByTestId, getByText, toJSON, mockNavigation } =
       renderScreen(workout);
 
-    // Expand exercise inline
+    expect(getByText("2 sets")).toBeTruthy();
+
+    // Tap exercise card to open ExerciseDetailsBottomSheet
     fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Verify set header order aligns with Set | Reps | Weight / Band | Mode Toggle | Remove
@@ -376,32 +389,36 @@ describe("LiftingWorkoutScreen", () => {
     );
 
     // Edit set 1 weight & reps
-    fireEvent.changeText(getByTestId("session-weight-input-0-0"), "140");
-    fireEvent.changeText(getByTestId("session-reps-input-0-0"), "10");
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "140");
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-0"), "10");
 
     // Switch set 2 to resistance band and stack orange + purple (deselecting default red)
-    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
-    fireEvent.press(getByTestId("session-band-pill-0-1"));
-    fireEvent.press(getByTestId("session-band-color-0-1-orange"));
-    fireEvent.press(getByTestId("session-band-color-0-1-purple"));
-    fireEvent.press(getByTestId("session-band-color-0-1-red"));
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));
+    fireEvent.press(getByTestId("exercise-details-set-band-color-1-red"));
 
     // Toggling back to weight restores previously entered "145", and back to band restores ["orange", "purple"]
-    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
-    expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
-    fireEvent.press(getByTestId("session-resistance-toggle-0-1"));
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(getByTestId("exercise-details-set-weight-input-1").props.value).toBe("145");
+    fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
 
     // Add a 3rd set -> inherits band mode, ["orange", "purple"], and 8 reps from set 2
-    fireEvent.press(getByTestId("session-add-set-0"));
-    expect(getByTestId("session-band-pill-0-2")).toBeTruthy();
+    fireEvent.press(getByTestId("exercise-details-add-set-btn"));
+    expect(getByTestId("exercise-details-set-band-pill-2")).toBeTruthy();
 
-    // Compact summary reflects weighted + multi-band summary ("Orange + Purple")
+    // Live updates: closed card summary and header set count reflect edits immediately
     expect(getByTestId("session-exercise-summary-0").props.children).toBe(
       "3 sets • 140 lbs + Orange + Purple"
     );
+    expect(getByText("3 sets")).toBeTruthy();
 
     // Update note
-    fireEvent.changeText(getByTestId("session-notes-input-0"), "New PR!");
+    fireEvent.changeText(getByTestId("exercise-details-notes-input"), "New PR!");
+
+    // Close sheet via checkmark
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
 
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
@@ -520,9 +537,10 @@ describe("LiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("header-back-button"));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
 
-    // Edit a set then press back: prompts confirmation
+    // Edit a set in the sheet then press back: prompts confirmation
     fireEvent.press(getByTestId("session-exercise-row-0"));
-    fireEvent.changeText(getByTestId("session-weight-input-0-0"), "155");
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "155");
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
     fireEvent.press(getByTestId("header-back-button"));
 
     await waitFor(() => {
@@ -540,9 +558,6 @@ describe("LiftingWorkoutScreen", () => {
 
     const { getByTestId, getByText, mockNavigation } = renderScreen(workout);
 
-    // Expand exercise to inspect live weights & baseline hints
-    fireEvent.press(getByTestId("session-exercise-row-0"));
-
     // Tap manual Deload button in header
     fireEvent.press(getByTestId("lifting-manual-deload-btn"));
     expect(getByTestId("deload-prompt-modal")).toBeTruthy();
@@ -552,17 +567,18 @@ describe("LiftingWorkoutScreen", () => {
 
     await waitFor(() => {
       expect(getByTestId("deload-comeback-banner")).toBeTruthy();
-      expect(getByTestId("session-weight-input-0-0").props.value).toBe("120");
-      expect(getByTestId("session-weight-input-0-1").props.value).toBe("130");
+      expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+        "2 sets • 120–130 lbs"
+      );
     });
 
-    // Baseline indicator shown alongside current target and aligned under Weight column
-    const baselineHint = getByTestId("session-baseline-hint-0-0");
-    expect(baselineHint).toBeTruthy();
-    expect(StyleSheet.flatten(baselineHint.props.style).marginRight).toBe(
-      SET_ROW_COL_MODE_WIDTH + Spacing.xs + SET_ROW_COL_ACTION_WIDTH + Spacing.xs
-    );
+    // Open exercise sheet to inspect live deloaded weights & baseline hints
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+    expect(getByTestId("exercise-details-set-weight-input-0").props.value).toBe("120");
+    expect(getByTestId("exercise-details-set-weight-input-1").props.value).toBe("130");
+    expect(getByTestId("exercise-details-baseline-hint-0")).toBeTruthy();
     expect(getByText(/Baseline: 135 lbs/)).toBeTruthy();
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
 
     expect(logEventSpy).toHaveBeenCalledWith(
       "deload_applied",
@@ -577,15 +593,17 @@ describe("LiftingWorkoutScreen", () => {
     // Step up +5%: 90% -> 95% (135 * 0.95 = 128.25 -> 125; 145 * 0.95 = 137.75 -> 135)
     fireEvent.press(getByTestId("deload-step-up-btn"));
     await waitFor(() => {
-      expect(getByTestId("session-weight-input-0-0").props.value).toBe("125");
-      expect(getByTestId("session-weight-input-0-1").props.value).toBe("135");
+      expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+        "2 sets • 125–135 lbs"
+      );
     });
 
     // One-tap Restore Original Weights: restores 135 and 145
     fireEvent.press(getByTestId("deload-restore-btn"));
     await waitFor(() => {
-      expect(getByTestId("session-weight-input-0-0").props.value).toBe("135");
-      expect(getByTestId("session-weight-input-0-1").props.value).toBe("145");
+      expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+        "2 sets • 135–145 lbs"
+      );
     });
 
     // Frictionless finish -> credits Comeback Deload Recovery and navigates to unified Completion screen
@@ -676,8 +694,9 @@ describe("LiftingWorkoutScreen", () => {
     const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
 
     fireEvent.press(getByTestId("session-exercise-row-0"));
-    fireEvent.changeText(getByTestId("session-reps-input-0-0"), "0");
-    fireEvent.changeText(getByTestId("session-reps-input-0-1"), "0");
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-0"), "0");
+    fireEvent.changeText(getByTestId("exercise-details-set-reps-input-1"), "0");
+    fireEvent.press(getByTestId("exercise-details-done-btn"));
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
 
     await waitFor(() => {
@@ -728,12 +747,13 @@ describe("LiftingWorkoutScreen", () => {
     await saveLiftingWorkouts([deloadedWorkout]);
 
     const { getByTestId, mockNavigation } = renderScreen(deloadedWorkout);
-    fireEvent.press(getByTestId("session-exercise-row-0"));
 
     // Manual step-up: 90% -> 95%
     fireEvent.press(getByTestId("deload-step-up-btn"));
     await waitFor(() => {
-      expect(getByTestId("session-weight-input-0-0").props.value).toBe("125");
+      expect(getByTestId("session-exercise-summary-0").props.children).toBe(
+        "2 sets • 125–135 lbs"
+      );
     });
 
     fireEvent.press(getByTestId("finish-lifting-workout-btn"));
@@ -812,7 +832,6 @@ describe("LiftingWorkoutScreen", () => {
             exercise_count: 1,
             total_sets: 2,
             from_routine: false,
-            layout: "compact",
           }
         );
       });
@@ -902,211 +921,6 @@ describe("LiftingWorkoutScreen", () => {
     expect(stats.totalRoutineCyclesCompleted).toBe(1);
     expect(stats.routineCyclesCompletedById?.rt_lift_1).toBe(1);
     expect(stats.unlockedBadgeIds).toContain("routine_full_circle");
-  });
-
-  it("adjusts keyboard viewport on iOS and Android show/hide while subtracting docked footer height", () => {
-    const originalOS = Platform.OS;
-    const listeners: Record<string, ((e: any) => void)[]> = {};
-    const addListenerSpy = jest
-      .spyOn(Keyboard, "addListener")
-      .mockImplementation((eventName: string, cb: (e: any) => void) => {
-        listeners[eventName] = listeners[eventName] ?? [];
-        listeners[eventName].push(cb);
-        return {
-          remove: jest.fn(() => {
-            listeners[eventName] = (listeners[eventName] ?? []).filter(
-              (fn) => fn !== cb
-            );
-          }),
-        } as unknown as ReturnType<typeof Keyboard.addListener>;
-      });
-
-    try {
-      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
-      const iosView = renderScreen(makeSampleWorkout());
-      fireEvent(iosView.getByTestId("lifting-session-footer"), "layout", {
-        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
-      });
-      act(() => {
-        (listeners.keyboardWillShow ?? []).forEach((cb) =>
-          cb({ endCoordinates: { height: 300, screenY: 544 } })
-        );
-      });
-      expect(
-        StyleSheet.flatten(
-          iosView.getByTestId("active-lifting-keyboard-viewport").props.style
-        )
-      ).toMatchObject({ paddingBottom: 220 });
-      act(() => {
-        (listeners.keyboardWillHide ?? []).forEach((cb) =>
-          cb({ endCoordinates: { height: 0, screenY: 844 } })
-        );
-      });
-      expect(
-        StyleSheet.flatten(
-          iosView.getByTestId("active-lifting-keyboard-viewport").props.style
-        ).paddingBottom ?? 0
-      ).toBe(0);
-      iosView.unmount();
-
-      Object.defineProperty(Platform, "OS", {
-        configurable: true,
-        value: "android",
-      });
-      const androidView = renderScreen(makeSampleWorkout());
-      fireEvent(androidView.getByTestId("lifting-session-footer"), "layout", {
-        nativeEvent: { layout: { x: 0, y: 760, width: 390, height: 80 } },
-      });
-      act(() => {
-        (listeners.keyboardDidShow ?? []).forEach((cb) =>
-          cb({ endCoordinates: { height: 280, screenY: 564 } })
-        );
-      });
-      expect(
-        StyleSheet.flatten(
-          androidView.getByTestId("active-lifting-keyboard-viewport").props.style
-        )
-      ).toMatchObject({ paddingBottom: 200 });
-      act(() => {
-        (listeners.keyboardDidHide ?? []).forEach((cb) =>
-          cb({ endCoordinates: { height: 0, screenY: 844 } })
-        );
-      });
-      expect(
-        StyleSheet.flatten(
-          androidView.getByTestId("active-lifting-keyboard-viewport").props.style
-        ).paddingBottom ?? 0
-      ).toBe(0);
-      androidView.unmount();
-    } finally {
-      Object.defineProperty(Platform, "OS", {
-        configurable: true,
-        value: originalOS,
-      });
-      addListenerSpy.mockRestore();
-    }
-  });
-
-  it("animates exercise accordion body and chevron rotation in Compact mode while preserving multi-open behavior and 16px Add Set styling", () => {
-    const workout = makeMultiSummaryWorkout();
-    const { getByTestId, queryByTestId } = renderScreen(workout);
-
-    // Initially collapsed: chevrons at 0deg, bodies not mounted
-    const chevron0Collapsed = StyleSheet.flatten(
-      getByTestId("session-exercise-chevron-0").props.style
-    );
-    expect(chevron0Collapsed.transform).toEqual([{ rotate: "0deg" }]);
-    expect(queryByTestId("session-exercise-body-0")).toBeNull();
-    expect(queryByTestId("session-exercise-body-1")).toBeNull();
-
-    // Expand exercise 0
-    fireEvent.press(getByTestId("session-exercise-row-0"));
-    const chevron0Expanded = StyleSheet.flatten(
-      getByTestId("session-exercise-chevron-0").props.style
-    );
-    expect(chevron0Expanded.transform).toEqual([{ rotate: "180deg" }]);
-    const body0 = getByTestId("session-exercise-body-0");
-    const body0Style = StyleSheet.flatten(body0.props.style);
-    expect(body0Style.opacity).toBe(1);
-    expect(body0Style.maxHeight).toBeUndefined();
-    expect(body0.props.onLayout).toBeUndefined();
-
-    // Verify Add Set button uses 16px corners, consistent touch-target height, and balanced alignment
-    const addSetStyle = StyleSheet.flatten(
-      getByTestId("session-add-set-0").props.style
-    );
-    expect(addSetStyle.borderRadius).toBe(16);
-    expect(addSetStyle.minHeight).toBeGreaterThanOrEqual(44);
-    expect(addSetStyle.alignSelf).toBe("stretch");
-
-    // Expand exercise 1 while exercise 0 stays open (multi-open preserved)
-    fireEvent.press(getByTestId("session-exercise-row-1"));
-    expect(getByTestId("session-exercise-body-0")).toBeTruthy();
-    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
-    expect(
-      StyleSheet.flatten(getByTestId("session-exercise-chevron-1").props.style)
-        .transform
-    ).toEqual([{ rotate: "180deg" }]);
-
-    // Collapse exercise 0: chevron returns to 0deg, body 0 unmounts, exercise 1 stays open
-    fireEvent.press(getByTestId("session-exercise-row-0"));
-    expect(
-      StyleSheet.flatten(getByTestId("session-exercise-chevron-0").props.style)
-        .transform
-    ).toEqual([{ rotate: "0deg" }]);
-    expect(queryByTestId("session-exercise-body-0")).toBeNull();
-    expect(getByTestId("session-exercise-body-1")).toBeTruthy();
-  });
-
-  it("drives accordion collapse with a single withTiming animation and unmounts body cleanly once finished", () => {
-    const workout = makeSampleWorkout();
-    const pendingCallbacks: Array<(finished?: boolean) => void> = [];
-    const withTimingSpy = jest
-      .spyOn(Reanimated, "withTiming")
-      .mockImplementation((toValue, _config, callback) => {
-        if (callback) {
-          pendingCallbacks.push(callback);
-        }
-        return toValue;
-      });
-
-    try {
-      const { getByTestId, queryByTestId } = renderScreen(workout);
-
-      // Expand exercise 0
-      fireEvent.press(getByTestId("session-exercise-row-0"));
-      expect(getByTestId("session-exercise-body-0")).toBeTruthy();
-      withTimingSpy.mockClear();
-      pendingCallbacks.length = 0;
-
-      // Collapse exercise 0: only one withTiming(0) call should fire with a completion callback
-      fireEvent.press(getByTestId("session-exercise-row-0"));
-      expect(withTimingSpy).toHaveBeenCalledTimes(1);
-      expect(withTimingSpy.mock.calls[0][0]).toBe(0);
-      expect(pendingCallbacks).toHaveLength(1);
-      // Body remains mounted while collapse animation is in flight
-      expect(getByTestId("session-exercise-body-0")).toBeTruthy();
-
-      // Complete the animation -> body unmounts cleanly
-      act(() => {
-        pendingCallbacks[0](true);
-      });
-      expect(queryByTestId("session-exercise-body-0")).toBeNull();
-    } finally {
-      withTimingSpy.mockRestore();
-    }
-  });
-
-  it("allows typing into Reps and Weight inputs, adding sets, and opening the band picker inside an expanded accordion without height clamping", () => {
-    const workout = makeSampleWorkout();
-    const { getByTestId } = renderScreen(workout);
-
-    // Expand exercise 0 in Compact mode
-    fireEvent.press(getByTestId("session-exercise-row-0"));
-    const body = getByTestId("session-exercise-body-0");
-    expect(StyleSheet.flatten(body.props.style).maxHeight).toBeUndefined();
-    expect(body.props.onLayout).toBeUndefined();
-
-    // Type into Reps and Weight inputs cleanly
-    fireEvent.changeText(getByTestId("session-reps-input-0-0"), "12");
-    fireEvent.changeText(getByTestId("session-weight-input-0-0"), "205");
-    expect(getByTestId("session-reps-input-0-0").props.value).toBe("12");
-    expect(getByTestId("session-weight-input-0-0").props.value).toBe("205");
-
-    // Add a set and confirm body remains unconstrained
-    fireEvent.press(getByTestId("session-add-set-0"));
-    expect(getByTestId("session-reps-input-0-2")).toBeTruthy();
-    expect(
-      StyleSheet.flatten(getByTestId("session-exercise-body-0").props.style).maxHeight
-    ).toBeUndefined();
-
-    // Switch set 0 to band mode and open the band picker without height clamping
-    fireEvent.press(getByTestId("session-resistance-toggle-0-0"));
-    fireEvent.press(getByTestId("session-band-pill-0-0"));
-    expect(getByTestId("session-band-picker-0-0")).toBeTruthy();
-    expect(
-      StyleSheet.flatten(getByTestId("session-exercise-body-0").props.style).maxHeight
-    ).toBeUndefined();
   });
 
   it("renders dynamic top and bottom ScrollShadows on the active lifting session ScrollView", () => {

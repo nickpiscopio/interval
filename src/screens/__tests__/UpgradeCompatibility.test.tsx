@@ -186,12 +186,11 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
   });
 
   it("defaults preferences to lbs, preserves pre-feature stats & unlocked badges, and returns empty collections for new lifting/routine/body-weight stores", async () => {
-    // 1. Preferences default to lbs, ["bodyweight", "dumbbells"], and "compact" when @interval_user_preferences is absent
+    // 1. Preferences default to lbs and ["bodyweight", "dumbbells"] when @interval_user_preferences is absent
     const prefs = await getUserPreferences();
     expect(prefs).toEqual({
       weightUnit: "lbs",
       selectedEquipment: ["bodyweight", "dumbbells"],
-      workoutLayout: "compact",
     });
 
     // 2. Pre-feature UserStats load with all legacy values preserved and new lifting counters defaulted to 0
@@ -235,18 +234,18 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
     expect(deloadCheck.shouldPrompt).toBe(false);
   });
 
-  it("upgrades legacy UserPreferences without selectedEquipment or workoutLayout cleanly while preserving weightUnit", async () => {
+  it("upgrades legacy UserPreferences without selectedEquipment and ignores retired workoutLayout cleanly while preserving weightUnit", async () => {
     await AsyncStorage.setItem(
       "@interval_user_preferences",
-      JSON.stringify({ weightUnit: "kg" })
+      JSON.stringify({ weightUnit: "kg", workoutLayout: "expanded" })
     );
 
     const prefs = await getUserPreferences();
     expect(prefs).toEqual({
       weightUnit: "kg",
       selectedEquipment: ["bodyweight", "dumbbells"],
-      workoutLayout: "compact",
     });
+    expect("workoutLayout" in prefs).toBe(false);
   });
 });
 

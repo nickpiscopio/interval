@@ -7,17 +7,14 @@ import Colors from "../constants/Colors";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import FontSize, { FONT_FAMILY } from "../constants/FontSize";
 import { WeightUnit } from "../utils/weightUnits";
-import { WorkoutLayout } from "../services/preferencesService";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
 
 export interface SettingsBottomSheetProps {
   visible: boolean;
   weightUnit: WeightUnit;
-  workoutLayout?: WorkoutLayout;
   acceptedDate?: string | null;
   onChangeWeightUnit: (unit: WeightUnit) => void;
-  onChangeWorkoutLayout?: (layout: WorkoutLayout) => void;
   onOpenLegalReview: () => void;
   onClose: () => void;
 }
@@ -25,10 +22,8 @@ export interface SettingsBottomSheetProps {
 export function SettingsBottomSheet({
   visible,
   weightUnit,
-  workoutLayout = "compact",
   acceptedDate,
   onChangeWeightUnit,
-  onChangeWorkoutLayout,
   onOpenLegalReview,
   onClose,
 }: SettingsBottomSheetProps) {
@@ -37,13 +32,6 @@ export function SettingsBottomSheet({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void logEvent("weight_unit_changed", { unit: nextUnit });
     onChangeWeightUnit(nextUnit);
-  }
-
-  function handleSelectLayout(nextLayout: WorkoutLayout) {
-    if (nextLayout === workoutLayout) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    void logEvent("workout_layout_changed", { layout: nextLayout });
-    onChangeWorkoutLayout?.(nextLayout);
   }
 
   function handleOpenLegal() {
@@ -131,67 +119,6 @@ export function SettingsBottomSheet({
                   ]}
                 >
                   {t("settings.unitKg")}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Workout View Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>
-              {t("settings.workoutLayoutLabel")}
-            </Text>
-            <Text style={styles.sectionDescription}>
-              {t("settings.workoutLayoutDescription")}
-            </Text>
-
-            <View
-              testID="settings-workout-layout-toggle"
-              style={styles.segmentedControl}
-              accessibilityRole="radiogroup"
-              accessibilityLabel={t("settings.workoutLayoutLabel")}
-            >
-              <TouchableOpacity
-                testID="settings-layout-compact"
-                accessibilityRole="radio"
-                accessibilityLabel={t("settings.layoutCompact")}
-                accessibilityState={{ selected: workoutLayout === "compact" }}
-                style={[
-                  styles.segmentOption,
-                  workoutLayout === "compact" && styles.segmentOptionActive,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => handleSelectLayout("compact")}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    workoutLayout === "compact" && styles.segmentTextActive,
-                  ]}
-                >
-                  {t("settings.layoutCompact")}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="settings-layout-expanded"
-                accessibilityRole="radio"
-                accessibilityLabel={t("settings.layoutExpanded")}
-                accessibilityState={{ selected: workoutLayout === "expanded" }}
-                style={[
-                  styles.segmentOption,
-                  workoutLayout === "expanded" && styles.segmentOptionActive,
-                ]}
-                activeOpacity={0.8}
-                onPress={() => handleSelectLayout("expanded")}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    workoutLayout === "expanded" && styles.segmentTextActive,
-                  ]}
-                >
-                  {t("settings.layoutExpanded")}
                 </Text>
               </TouchableOpacity>
             </View>

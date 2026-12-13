@@ -171,7 +171,6 @@ describe("analyticsService", () => {
         creation_mode: "ai",
       });
       await logEvent("weight_unit_changed", { unit: "kg" });
-      await logEvent("workout_layout_changed", { layout: "expanded" });
       await logEvent("routine_started", {
         workout_type: "lifting",
         slot_count: 3,
@@ -188,7 +187,6 @@ describe("analyticsService", () => {
         exercise_count: 4,
         total_sets: 12,
         from_routine: true,
-        layout: "compact",
       });
       await logEvent("lifting_workout_deleted", { count: 2 });
       await logEvent("analytics_range_changed", { range: "6M" });
@@ -208,7 +206,7 @@ describe("analyticsService", () => {
         deload_percent: 20,
       });
 
-      expect(firebaseLogEvent).toHaveBeenCalledTimes(14);
+      expect(firebaseLogEvent).toHaveBeenCalledTimes(13);
       expect(firebaseLogEvent).toHaveBeenCalledWith(
         expect.anything(),
         "workout_chooser_selected",
