@@ -44,11 +44,10 @@ import { usePreferences } from "../context/PreferencesContext";
 import { logEvent } from "../services/analyticsService";
 import { formatWeightValue, WeightUnit } from "../utils/weightUnits";
 import {
-  exerciseSetsToEditableSets,
-  formatCompactExerciseSummary,
+  formatExerciseSummary,
   parseRepsInput,
-  serializeEditableSet,
-  serializeEditableSets,
+  serializeDraftExercise,
+  workoutToDraftExercises,
 } from "../utils/liftingSetHelpers";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import {
@@ -65,19 +64,6 @@ import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 type ActiveExercise = EditableExerciseDraft;
-
-function buildInitialActiveExercises(
-  workout: LiftingWorkout,
-  unit: WeightUnit
-): ActiveExercise[] {
-  return workout.exercises.map((ex) => ({
-    id: ex.id,
-    exerciseId: ex.exerciseId,
-    name: ex.name,
-    notes: ex.notes ?? "",
-    sets: exerciseSetsToEditableSets(ex, unit),
-  }));
-}
 
 export default function LiftingWorkoutScreen({
   route,
@@ -96,7 +82,7 @@ export default function LiftingWorkoutScreen({
 
   const startedAtRef = useRef<number>(Date.now());
   const [exercises, setExercises] = useState<ActiveExercise[]>(() =>
-    buildInitialActiveExercises(workout, weightUnit)
+    workoutToDraftExercises(workout, weightUnit)
   );
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(
     null
@@ -125,7 +111,7 @@ export default function LiftingWorkoutScreen({
   useEffect(() => {
     if (!hasUserEditedRef.current && hydratedUnitRef.current !== weightUnit) {
       hydratedUnitRef.current = weightUnit;
-      setExercises(buildInitialActiveExercises(workout, weightUnit));
+      setExercises(workoutToDraftExercises(workout, weightUnit));
     }
   }, [workout, weightUnit]);
 
@@ -191,19 +177,7 @@ export default function LiftingWorkoutScreen({
     return {
       ...workout,
       deloadState: activeDeloadState,
-      exercises: exercises.map((ex) => {
-        const sets = serializeEditableSets(ex.sets, weightUnit);
-        const firstBandSet = sets.find((s) => s.resistanceType === "band");
-        return {
-          id: ex.id,
-          exerciseId: ex.exerciseId,
-          name: ex.name,
-          notes: ex.notes.trim() || undefined,
-          usedBand: Boolean(firstBandSet),
-          bandColor: firstBandSet?.bandColor,
-          sets,
-        };
-      }),
+      exercises: exercises.map((ex) => serializeDraftExercise(ex, weightUnit)),
     };
   }
 
@@ -301,8 +275,8 @@ export default function LiftingWorkoutScreen({
 
       let loggedSetCount = 0;
       const loggedExercises: LoggedLiftingExercise[] = exercises.map((ex) => {
-        const sets = ex.sets.map((s) => {
-          const serialized = serializeEditableSet(s, weightUnit);
+        const serializedExercise = serializeDraftExercise(ex, weightUnit);
+        const sets = serializedExercise.sets.map((serialized) => {
           const completed = serialized.reps > 0;
           if (completed) {
             loggedSetCount += 1;
@@ -312,14 +286,8 @@ export default function LiftingWorkoutScreen({
             completed,
           };
         });
-        const firstBandSet = sets.find((s) => s.resistanceType === "band");
         return {
-          id: ex.id,
-          exerciseId: ex.exerciseId,
-          name: ex.name,
-          notes: ex.notes.trim() || undefined,
-          usedBand: Boolean(firstBandSet),
-          bandColor: firstBandSet?.bandColor,
+          ...serializedExercise,
           sets,
         };
       });
@@ -528,7 +496,7 @@ export default function LiftingWorkoutScreen({
           )}
 
           {exercises.map((exercise, exIndex) => {
-            const compactSummary = formatCompactExerciseSummary(
+            const exerciseSummary = formatExerciseSummary(
               exercise.sets,
               weightUnit
             );
@@ -542,7 +510,7 @@ export default function LiftingWorkoutScreen({
                 <TouchableOpacity
                   testID={`session-exercise-row-${exIndex}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${exercise.name}, ${compactSummary}`}
+                  accessibilityLabel={`${exercise.name}, ${exerciseSummary}`}
                   accessibilityHint={t("lifting.editExerciseHint")}
                   activeOpacity={0.7}
                   style={styles.cardRow}
@@ -554,10 +522,10 @@ export default function LiftingWorkoutScreen({
                     </Text>
                     <Text
                       testID={`session-exercise-summary-${exIndex}`}
-                      style={styles.compactSummaryText}
+                      style={styles.summaryText}
                       numberOfLines={1}
                     >
-                      {compactSummary}
+                      {exerciseSummary}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -742,7 +710,7 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
   },
-  compactSummaryText: {
+  summaryText: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,

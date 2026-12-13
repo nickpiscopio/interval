@@ -621,27 +621,26 @@ describe("CreateLiftingWorkoutScreen", () => {
     focusSpy.mockRestore();
   });
 
-  it("formats animated top card rgba colors in fixed-point notation when collapse progress approaches 1", () => {
-    const withTimingSpy = jest
-      .spyOn(Reanimated, "withTiming")
-      .mockImplementation(() => 1 - 9.85285e-7);
-    try {
-      const { getByTestId } = renderScreen();
-      fireEvent.scroll(getByTestId("lifting-exercises-reorderable-list"), {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 24 },
-          contentSize: { width: 375, height: 1200 },
-          layoutMeasurement: { width: 375, height: 500 },
-        },
-      });
-      const nameFieldStyle = StyleSheet.flatten(
-        getByTestId("lifting-header-name-field").props.style
-      );
-      expect(nameFieldStyle.borderColor).toBe("rgba(209, 213, 219, 0.000)");
-      expect(nameFieldStyle.backgroundColor).toBe("rgba(255, 255, 255, 0.000)");
-    } finally {
-      withTimingSpy.mockRestore();
-    }
+  it("interpolates animated top card colors from design tokens to transparent when collapsed", () => {
+    const { getByTestId } = renderScreen();
+    const expandedStyle = StyleSheet.flatten(
+      getByTestId("lifting-header-name-field").props.style
+    );
+    expect(expandedStyle.borderColor).toBe(Colors.borderInput);
+    expect(expandedStyle.backgroundColor).toBe(Colors.surface.card);
+
+    fireEvent.scroll(getByTestId("lifting-exercises-reorderable-list"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 375, height: 1200 },
+        layoutMeasurement: { width: 375, height: 500 },
+      },
+    });
+    const collapsedStyle = StyleSheet.flatten(
+      getByTestId("lifting-header-name-field").props.style
+    );
+    expect(collapsedStyle.borderColor).toBe(Colors.transparent);
+    expect(collapsedStyle.backgroundColor).toBe(Colors.transparent);
   });
 
   it("hydrates legacy exercise-level band sets into per-set Band mode when editing", async () => {

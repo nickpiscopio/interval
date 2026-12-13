@@ -19,7 +19,7 @@ import { BandColor } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
 import { formatWeight, WeightUnit } from "../utils/weightUnits";
 import {
-  EditableLiftingSet,
+  EditableExerciseDraft,
   appendEditableSet,
   removeEditableSet,
   toggleEditableSetBandColor,
@@ -40,13 +40,7 @@ import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
-export interface EditableExerciseDraft {
-  id: string;
-  exerciseId?: string;
-  name: string;
-  notes: string;
-  sets: EditableLiftingSet[];
-}
+export type { EditableExerciseDraft } from "../utils/liftingSetHelpers";
 
 export interface ExerciseDetailsBottomSheetProps {
   visible: boolean;
@@ -85,37 +79,48 @@ export function ExerciseDetailsBottomSheet({
   onDuplicate,
 }: ExerciseDetailsBottomSheetProps) {
   const insets = useSafeAreaInsets();
+  const [prevSyncKey, setPrevSyncKey] = useState<string | null>(
+    visible && exercise ? exercise.id : null
+  );
   const [viewMode, setViewMode] = useState<"edit" | "library">("edit");
   const [draft, setDraft] = useState<EditableExerciseDraft | null>(exercise);
   const [nameError, setNameError] = useState<string | null>(null);
-  const draftRef = useRef<EditableExerciseDraft | null>(exercise);
+
+  const currentSyncKey = visible && exercise ? exercise.id : null;
+  if (currentSyncKey !== prevSyncKey) {
+    setPrevSyncKey(currentSyncKey);
+    if (visible && exercise) {
+      setDraft(exercise);
+    }
+    setNameError(null);
+    setViewMode("edit");
+  }
+
+  const activeDraft =
+    visible && exercise
+      ? draft && draft.id === exercise.id
+        ? draft
+        : exercise
+      : null;
+  const isSheetOpen = Boolean(visible && activeDraft);
+
+  const draftRef = useRef<EditableExerciseDraft | null>(activeDraft);
   const initialNameRef = useRef<string>(exercise?.name ?? "");
   const hasClosedRef = useRef<boolean>(false);
 
-  draftRef.current = draft;
-
-  useEffect(() => {
-    if (!visible) {
-      setViewMode("edit");
-      setNameError(null);
-    }
-  }, [visible]);
+  draftRef.current = activeDraft;
 
   useEffect(() => {
     if (visible && exercise) {
       hasClosedRef.current = false;
-      setDraft(exercise);
-      draftRef.current = exercise;
       initialNameRef.current = exercise.name;
-      setNameError(null);
-      setViewMode("edit");
     }
-    // Sync when opening or switching to a different exercise (e.g., after Duplicate).
+    // Sync open refs when opening or switching to a different exercise (e.g., after Duplicate).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, exercise?.id]);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!isSheetOpen) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (viewMode === "library") {
         setViewMode("edit");
@@ -124,11 +129,7 @@ export function ExerciseDetailsBottomSheet({
       return false;
     });
     return () => subscription.remove();
-  }, [visible, viewMode]);
-
-  if (!visible || !exercise || !draft) {
-    return null;
-  }
+  }, [isSheetOpen, viewMode]);
 
   const isEditorMode = mode === "editor";
 
@@ -268,16 +269,16 @@ export function ExerciseDetailsBottomSheet({
 
   const headerTitle = isEditorMode
     ? t("lifting.exerciseDetailsTitle")
-    : draft.name;
+    : activeDraft?.name ?? "";
 
   return (
     <BottomSheetFrame
-      visible={visible}
+      visible={isSheetOpen}
       onClose={handleBackdropOrBackDismiss}
       snapPoints={SHEET_SNAP_POINTS}
-      noPadding={viewMode === "library"}
+      noPadding={isSheetOpen && viewMode === "library"}
     >
-      {viewMode === "library" ? (
+      {!isSheetOpen || !activeDraft ? null : viewMode === "library" ? (
         <ExercisePickerView
           onBack={() => setViewMode("edit")}
           onSelect={handleSelectLibraryExercise}
@@ -288,7 +289,7 @@ export function ExerciseDetailsBottomSheet({
           style={styles.sheetScroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom + Spacing.lg, 24) },
+            { paddingBottom: Math.max(insets.bottom + Spacing.lg, Spacing.lg) },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -361,7 +362,7 @@ export function ExerciseDetailsBottomSheet({
                   styles.editorTextInput,
                   nameError ? styles.editorTextInputError : null,
                 ]}
-                value={draft.name}
+                value={activeDraft.name}
                 onChangeText={handleNameChange}
                 placeholder={t("lifting.exerciseNamePlaceholder")}
                 placeholderTextColor={Colors.textScale.muted}
@@ -397,7 +398,7 @@ export function ExerciseDetailsBottomSheet({
           </View>
 
           {/* Sets Rows */}
-          {draft.sets.map((set, setIndex) => {
+          {activeDraft.sets.map((set, setIndex) => {
             const baselineWeightLbs = baselineWeightsLbs?.[setIndex];
             const showBaselineHint =
               !isEditorMode &&
@@ -414,7 +415,7 @@ export function ExerciseDetailsBottomSheet({
                   bandColors={set.bandColors}
                   repsText={set.repsText}
                   weightUnit={weightUnit}
-                  canRemove={draft.sets.length > 1}
+                  canRemove={activeDraft.sets.length > 1}
                   onToggleResistanceType={() =>
                     handleToggleSetResistanceType(setIndex)
                   }
@@ -477,7 +478,7 @@ export function ExerciseDetailsBottomSheet({
               placeholderTextColor={Colors.textScale.muted}
               multiline
               scrollEnabled={false}
-              value={draft.notes}
+              value={activeDraft.notes}
               onChangeText={handleNotesChange}
             />
           </View>
@@ -547,7 +548,7 @@ const styles = StyleSheet.create({
     marginRight: -10,
   },
   nameSection: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   inputLabelRow: {
     flexDirection: "row",
@@ -569,8 +570,8 @@ const styles = StyleSheet.create({
   libraryPickerBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 4,
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
   },
   libraryPickerIcon: {
     transform: [{ translateY: 0 }, { translateX: -1 }],
@@ -646,14 +647,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "stretch",
-    gap: Spacing.xs,
+    gap: Spacing.sm,
     minHeight: TOUCH_TARGET.min,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.tintActive,
     marginTop: Spacing.xs,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   addSetText: {
     fontSize: FontSize.sm,
@@ -663,10 +664,10 @@ const styles = StyleSheet.create({
     textAlignVertical: "center",
   },
   notesSection: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   notesInput: {
-    minHeight: 56,
+    minHeight: Spacing["4xl"],
     textAlignVertical: "top",
   },
   actionsRow: {

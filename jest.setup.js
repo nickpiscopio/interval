@@ -267,6 +267,14 @@ jest.mock("react-native-reanimated", () => {
     }
   };
   const setGestureState = jest.fn();
+  const interpolateColor = (value, inputRange, outputRange) => {
+    if (!Array.isArray(inputRange) || !Array.isArray(outputRange) || outputRange.length === 0) {
+      return "transparent";
+    }
+    if (value <= inputRange[0]) return outputRange[0];
+    if (value >= inputRange[inputRange.length - 1]) return outputRange[outputRange.length - 1];
+    return outputRange[0];
+  };
   const isSharedValue = (value) =>
     Boolean(value && typeof value === "object" && "value" in value);
 
@@ -297,6 +305,7 @@ jest.mock("react-native-reanimated", () => {
     useEvent,
     useComposedEventHandler,
     setGestureState,
+    interpolateColor,
     isSharedValue,
   };
 });

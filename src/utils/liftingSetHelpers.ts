@@ -3,6 +3,7 @@ import {
   DEFAULT_BAND_COLOR,
   LiftingExercise,
   LiftingSet,
+  LiftingWorkout,
   SetResistanceType,
   generateLiftingId,
   isValidBandColor,
@@ -17,6 +18,14 @@ export interface EditableLiftingSet {
   weightText: string;
   bandColors: BandColor[];
   repsText: string;
+}
+
+export interface EditableExerciseDraft {
+  id: string;
+  exerciseId?: string;
+  name: string;
+  notes: string;
+  sets: EditableLiftingSet[];
 }
 
 export function parseWeightInput(raw: string): number {
@@ -186,6 +195,36 @@ export function serializeEditableSets(
   return sets.map((set) => serializeEditableSet(set, unit));
 }
 
+export function workoutToDraftExercises(
+  workout: LiftingWorkout,
+  unit: WeightUnit
+): EditableExerciseDraft[] {
+  return workout.exercises.map((ex) => ({
+    id: ex.id,
+    exerciseId: ex.exerciseId,
+    name: ex.name,
+    notes: ex.notes ?? "",
+    sets: exerciseSetsToEditableSets(ex, unit),
+  }));
+}
+
+export function serializeDraftExercise(
+  draft: EditableExerciseDraft,
+  unit: WeightUnit
+): LiftingExercise {
+  const sets = serializeEditableSets(draft.sets, unit);
+  const firstBandSet = sets.find((s) => s.resistanceType === "band");
+  return {
+    id: draft.id,
+    exerciseId: draft.exerciseId,
+    name: draft.name.trim(),
+    notes: draft.notes.trim() || undefined,
+    usedBand: Boolean(firstBandSet),
+    bandColor: firstBandSet?.bandColor,
+    sets,
+  };
+}
+
 function formatBandColorsSummary(colors: BandColor[]): string {
   const normalized = normalizeBandColors(colors);
   if (normalized.length === 1) {
@@ -209,7 +248,7 @@ function areBandColorArraysEqual(a: BandColor[], b: BandColor[]): boolean {
   return true;
 }
 
-export function formatCompactExerciseSummary(
+export function formatExerciseSummary(
   sets: EditableLiftingSet[],
   weightUnit: WeightUnit
 ): string {

@@ -6,9 +6,9 @@ import {
   ExerciseDetailsBottomSheet,
 } from "../ExerciseDetailsBottomSheet";
 import * as SetResistanceRowModule from "../SetResistanceRow";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import Colors from "../../constants/Colors";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 const sampleExercise: EditableExerciseDraft = {
   id: "lex_1",
@@ -56,28 +56,71 @@ function setupBackHandlerMock() {
 }
 
 describe("ExerciseDetailsBottomSheet", () => {
-  it("returns null when not visible or exercise is null", () => {
-    const { toJSON } = render(
-      <ExerciseDetailsBottomSheet
-        visible={false}
-        mode="editor"
-        exercise={sampleExercise}
-        weightUnit="lbs"
-        onClose={jest.fn()}
-      />
-    );
-    expect(toJSON()).toBeNull();
+  it("keeps BottomSheetFrame mounted when not visible or exercise is null, and runs dismiss on close without unmounting", () => {
+    const presentSpy = jest.spyOn(BottomSheetModal.prototype, "present");
+    const dismissSpy = jest.spyOn(BottomSheetModal.prototype, "dismiss");
 
-    const { toJSON: nullEx } = render(
-      <ExerciseDetailsBottomSheet
-        visible={true}
-        mode="editor"
-        exercise={null}
-        weightUnit="lbs"
-        onClose={jest.fn()}
-      />
-    );
-    expect(nullEx()).toBeNull();
+    try {
+      const { getByTestId, queryByTestId, rerender } = render(
+        <ExerciseDetailsBottomSheet
+          visible={false}
+          mode="editor"
+          exercise={sampleExercise}
+          weightUnit="lbs"
+          onClose={jest.fn()}
+        />
+      );
+      expect(getByTestId("bottom-sheet-modal")).toBeTruthy();
+      expect(queryByTestId("exercise-details-sheet")).toBeNull();
+      expect(presentSpy).not.toHaveBeenCalled();
+
+      // Opening presents immediately with the exercise draft (no empty flash)
+      rerender(
+        <ExerciseDetailsBottomSheet
+          visible={true}
+          mode="editor"
+          exercise={sampleExercise}
+          weightUnit="lbs"
+          onClose={jest.fn()}
+        />
+      );
+      expect(getByTestId("bottom-sheet-modal")).toBeTruthy();
+      expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+      expect(getByTestId("exercise-details-name-input").props.value).toBe(
+        "Barbell Bench Press"
+      );
+      expect(presentSpy).toHaveBeenCalledTimes(1);
+
+      // Closing keeps BottomSheetFrame mounted so BottomSheetModal.dismiss() runs
+      rerender(
+        <ExerciseDetailsBottomSheet
+          visible={false}
+          mode="editor"
+          exercise={null}
+          weightUnit="lbs"
+          onClose={jest.fn()}
+        />
+      );
+      expect(getByTestId("bottom-sheet-modal")).toBeTruthy();
+      expect(queryByTestId("exercise-details-sheet")).toBeNull();
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+
+      // Visible=true with exercise=null keeps frame mounted without rendering form
+      rerender(
+        <ExerciseDetailsBottomSheet
+          visible={true}
+          mode="editor"
+          exercise={null}
+          weightUnit="lbs"
+          onClose={jest.fn()}
+        />
+      );
+      expect(getByTestId("bottom-sheet-modal")).toBeTruthy();
+      expect(queryByTestId("exercise-details-sheet")).toBeNull();
+    } finally {
+      presentSpy.mockRestore();
+      dismissSpy.mockRestore();
+    }
   });
 
   it("renders editor mode with Exercise Details header, checkmark, Name + Library row, scrollable explicit snapPoints, BottomSheetTextInput in SetResistanceRow, sets, notes, and Delete/Duplicate actions", () => {
@@ -133,6 +176,17 @@ describe("ExerciseDetailsBottomSheet", () => {
       expect(setRowSpy.mock.calls[0][0].TextInputComponent).toBe(
         BottomSheetTextInput
       );
+
+      // ADR 0016 §4 & §6 spacing on Add Set button
+      const addSetBtnStyle = StyleSheet.flatten(
+        getByTestId("exercise-details-add-set-btn").props.style
+      );
+      expect(addSetBtnStyle).toMatchObject({
+        gap: Spacing.sm,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.md,
+        marginBottom: Spacing.lg,
+      });
 
       // Edit weight, add set, edit notes
       fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "205");

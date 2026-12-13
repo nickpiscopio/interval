@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -39,9 +40,9 @@ import { usePreferences } from "../context/PreferencesContext";
 import { WeightUnit } from "../utils/weightUnits";
 import {
   createDefaultEditableSet,
-  exerciseSetsToEditableSets,
-  formatCompactExerciseSummary,
-  serializeEditableSets,
+  formatExerciseSummary,
+  serializeDraftExercise,
+  workoutToDraftExercises,
 } from "../utils/liftingSetHelpers";
 import ReorderableList, {
   ReorderableListRef,
@@ -72,19 +73,6 @@ const HEADER_COLLAPSE_SCROLL_DELTA = 8;
 const HEADER_ANIMATION_DURATION_MS = 200;
 
 type DraftExercise = EditableExerciseDraft;
-
-function workoutToDraftExercises(
-  workout: LiftingWorkout,
-  unit: WeightUnit
-): DraftExercise[] {
-  return workout.exercises.map((ex) => ({
-    id: ex.id,
-    exerciseId: ex.exerciseId,
-    name: ex.name,
-    notes: ex.notes ?? "",
-    sets: exerciseSetsToEditableSets(ex, unit),
-  }));
-}
 
 function createBlankDraftExercise(): DraftExercise {
   return {
@@ -140,8 +128,8 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
   drag,
   onPress,
 }: ExerciseSummaryCardProps) {
-  const compactSummary = useMemo(
-    () => formatCompactExerciseSummary(exercise.sets, weightUnit),
+  const exerciseSummary = useMemo(
+    () => formatExerciseSummary(exercise.sets, weightUnit),
     [exercise.sets, weightUnit]
   );
 
@@ -149,7 +137,7 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
     <Pressable
       testID={`exercise-card-${exIndex}`}
       accessibilityRole="button"
-      accessibilityLabel={`${exercise.name}, ${compactSummary}`}
+      accessibilityLabel={`${exercise.name}, ${exerciseSummary}`}
       accessibilityHint={t("lifting.editExerciseHint")}
       style={({ pressed }) => [
         styles.card,
@@ -198,7 +186,7 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
             ellipsizeMode="tail"
             style={styles.summaryCardMeta}
           >
-            {compactSummary}
+            {exerciseSummary}
           </Text>
         </View>
       </View>
@@ -463,19 +451,7 @@ export default function CreateLiftingWorkoutScreen({
 
     const validExercises: LiftingExercise[] = exercises
       .filter((ex) => ex.name.trim().length > 0)
-      .map((ex) => {
-        const sets = serializeEditableSets(ex.sets, weightUnit);
-        const firstBandSet = sets.find((s) => s.resistanceType === "band");
-        return {
-          id: ex.id,
-          exerciseId: ex.exerciseId,
-          name: ex.name.trim(),
-          notes: ex.notes.trim() || undefined,
-          usedBand: Boolean(firstBandSet),
-          bandColor: firstBandSet?.bandColor,
-          sets,
-        };
-      });
+      .map((ex) => serializeDraftExercise(ex, weightUnit));
 
     if (validExercises.length === 0) {
       showAlert({
@@ -629,12 +605,19 @@ export default function CreateLiftingWorkoutScreen({
   const nameFieldAnimatedStyle = useAnimatedStyle(() => {
     const p = Math.max(0, Math.min(1, collapseProgress.value));
     const expandedRatio = 1 - p;
-    const alpha = expandedRatio.toFixed(3);
     return {
       minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
       borderWidth: expandedRatio,
-      borderColor: `rgba(209, 213, 219, ${alpha})`,
-      backgroundColor: `rgba(255, 255, 255, ${alpha})`,
+      borderColor: interpolateColor(
+        p,
+        [0, 1],
+        [Colors.borderInput, Colors.transparent]
+      ),
+      backgroundColor: interpolateColor(
+        p,
+        [0, 1],
+        [Colors.surface.card, Colors.transparent]
+      ),
       borderRadius: RADIUS.md * expandedRatio,
       paddingHorizontal: Spacing.md + (Spacing.xs - Spacing.md) * p,
     };
@@ -686,7 +669,6 @@ export default function CreateLiftingWorkoutScreen({
               activeOpacity={0.6}
               onPress={handleBackPress}
               style={styles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons
                 name="arrow-back"
@@ -940,7 +922,7 @@ const styles = StyleSheet.create({
   },
   summaryCardTextCol: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xs,
   },
   summaryCardName: {
     fontSize: FontSize.base,

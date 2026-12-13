@@ -1,14 +1,16 @@
-import { LiftingExercise } from "../../model/LiftingWorkout";
+import { LiftingExercise, LiftingWorkout } from "../../model/LiftingWorkout";
 import {
   appendEditableSet,
   createDefaultEditableSet,
   exerciseSetsToEditableSets,
-  formatCompactExerciseSummary,
+  formatExerciseSummary,
+  serializeDraftExercise,
   serializeEditableSet,
   serializeEditableSets,
   toggleEditableSetBandColor,
   toggleEditableSetResistanceType,
   updateEditableSetField,
+  workoutToDraftExercises,
 } from "../liftingSetHelpers";
 
 describe("liftingSetHelpers", () => {
@@ -175,9 +177,9 @@ describe("liftingSetHelpers", () => {
     expect(kgWeight.weightLbs).toBeCloseTo(220.46, 1);
   });
 
-  it("formats compact exercise summaries for uniform weight, bodyweight, uniform band, and mixed sets", () => {
+  it("formats exercise summaries for uniform weight, bodyweight, uniform band, and mixed sets", () => {
     expect(
-      formatCompactExerciseSummary(
+      formatExerciseSummary(
         [
           { id: "1", resistanceType: "weight", weightText: "185", bandColors: ["red"], repsText: "10" },
           { id: "2", resistanceType: "weight", weightText: "185", bandColors: ["red"], repsText: "10" },
@@ -188,7 +190,7 @@ describe("liftingSetHelpers", () => {
     ).toBe("3 × 10 • 185 lbs");
 
     expect(
-      formatCompactExerciseSummary(
+      formatExerciseSummary(
         [
           { id: "1", resistanceType: "weight", weightText: "", bandColors: ["red"], repsText: "10" },
           { id: "2", resistanceType: "weight", weightText: "0", bandColors: ["red"], repsText: "10" },
@@ -198,7 +200,7 @@ describe("liftingSetHelpers", () => {
     ).toBe("2 × 10 • Bodyweight");
 
     expect(
-      formatCompactExerciseSummary(
+      formatExerciseSummary(
         [
           { id: "1", resistanceType: "band", weightText: "", bandColors: ["red"], repsText: "15" },
           { id: "2", resistanceType: "band", weightText: "", bandColors: ["red"], repsText: "15" },
@@ -208,7 +210,7 @@ describe("liftingSetHelpers", () => {
     ).toBe("2 × 15 • Red Band");
 
     expect(
-      formatCompactExerciseSummary(
+      formatExerciseSummary(
         [
           { id: "1", resistanceType: "weight", weightText: "25", bandColors: ["red"], repsText: "10" },
           { id: "2", resistanceType: "band", weightText: "", bandColors: ["blue"], repsText: "12" },
@@ -216,5 +218,87 @@ describe("liftingSetHelpers", () => {
         "lbs"
       )
     ).toBe("2 sets • 25 lbs + Blue Band");
+  });
+
+  it("converts workouts to editable exercise drafts and serializes drafts back to LiftingExercise", () => {
+    const workout: LiftingWorkout = {
+      id: "lift_1",
+      name: "Upper Body",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          exerciseId: "bench_press",
+          name: "Bench Press",
+          notes: "Control eccentric",
+          sets: [
+            { id: "s1", weightLbs: 185, reps: 8, resistanceType: "weight" },
+            {
+              id: "s2",
+              weightLbs: 0,
+              reps: 12,
+              resistanceType: "band",
+              bandColor: "orange",
+              bandColors: ["orange", "blue"],
+            },
+          ],
+        },
+      ],
+    };
+
+    const drafts = workoutToDraftExercises(workout, "lbs");
+    expect(drafts).toEqual([
+      {
+        id: "ex_1",
+        exerciseId: "bench_press",
+        name: "Bench Press",
+        notes: "Control eccentric",
+        sets: [
+          {
+            id: "s1",
+            resistanceType: "weight",
+            weightText: "185",
+            bandColors: ["red"],
+            repsText: "8",
+          },
+          {
+            id: "s2",
+            resistanceType: "band",
+            weightText: "",
+            bandColors: ["orange", "blue"],
+            repsText: "12",
+          },
+        ],
+      },
+    ]);
+
+    const serialized = serializeDraftExercise(
+      {
+        ...drafts[0],
+        name: "  Bench Press  ",
+        notes: "   ",
+      },
+      "lbs"
+    );
+    expect(serialized).toEqual({
+      id: "ex_1",
+      exerciseId: "bench_press",
+      name: "Bench Press",
+      notes: undefined,
+      usedBand: true,
+      bandColor: "orange",
+      sets: [
+        { id: "s1", weightLbs: 185, reps: 8, resistanceType: "weight" },
+        {
+          id: "s2",
+          weightLbs: 0,
+          reps: 12,
+          resistanceType: "band",
+          bandColor: "orange",
+          bandColors: ["orange", "blue"],
+        },
+      ],
+    });
   });
 });
