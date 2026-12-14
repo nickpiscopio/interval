@@ -251,6 +251,7 @@ export default function CreateLiftingWorkoutScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
@@ -611,7 +612,11 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View testID="lifting-editor-header" style={editorHeaderStyles.topCard}>
+      <View
+        testID="lifting-editor-header"
+        onLayout={handleHeaderLayout}
+        style={editorHeaderStyles.topCard}
+      >
         <Pressable
           testID="lifting-header-expand-trigger"
           disabled={!isHeaderCollapsed}
