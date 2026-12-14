@@ -1,6 +1,6 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { AppState, StyleSheet } from "react-native";
+import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -20,6 +20,10 @@ import {
 import { USER_PREFERENCES_KEY } from "../../services/preferencesService";
 import * as badgeService from "../../services/badgeService";
 import { getUserStats } from "../../services/badgeService";
+import {
+  clearActiveWorkoutCheckpoint,
+  getActiveWorkoutCheckpoint,
+} from "../../services/workoutCheckpointService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 import Spacing from "../../constants/Spacing";
@@ -998,5 +1002,122 @@ describe("LiftingWorkoutScreen", () => {
       dateNowSpy.mockRestore();
       recordSpy.mockRestore();
     }
+  });
+
+  it("persists a Weight Lifting checkpoint on mount, updates it on edits and AppState background transitions", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const workout = makeSampleWorkout();
+    const appStateListeners: Array<(state: string) => void> = [];
+    const addEventListenerSpy = jest
+      .spyOn(AppState, "addEventListener")
+      .mockImplementation((type: any, listener: any) => {
+        if (type === "change") {
+          appStateListeners.push(listener);
+        }
+        return { remove: jest.fn() };
+      });
+
+    try {
+      const { getByTestId } = renderScreen(workout, {
+        routineId: "rt_lift",
+        routineSlotId: "slot_lift",
+      });
+
+      await waitFor(async () => {
+        const checkpoint = await getActiveWorkoutCheckpoint();
+        expect(checkpoint).toEqual(
+          expect.objectContaining({
+            type: "lifting",
+            workout,
+            routineId: "rt_lift",
+            routineSlotId: "slot_lift",
+            weightUnit: "lbs",
+            hasSteppedUpThisSession: false,
+            wasBackgrounded: false,
+          })
+        );
+      });
+
+      // Edit first exercise reps in the bottom sheet
+      fireEvent.press(getByTestId("session-exercise-row-0"));
+      const repsInput = getByTestId("exercise-details-set-reps-input-0");
+      fireEvent.changeText(repsInput, "12");
+
+      await waitFor(async () => {
+        const checkpoint = await getActiveWorkoutCheckpoint();
+        expect(checkpoint?.type).toBe("lifting");
+        if (checkpoint?.type === "lifting") {
+          expect(checkpoint.exercises[0].sets[0].repsText).toBe("12");
+        }
+      });
+
+      // Transition to background
+      await act(async () => {
+        appStateListeners.forEach((listener) => listener("background"));
+      });
+
+      await waitFor(async () => {
+        const checkpoint = await getActiveWorkoutCheckpoint();
+        expect(checkpoint?.wasBackgrounded).toBe(true);
+      });
+    } finally {
+      addEventListenerSpy.mockRestore();
+      await clearActiveWorkoutCheckpoint();
+    }
+  });
+
+  it("clears the Weight Lifting checkpoint on Finish Workout", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+
+    const { getByTestId, mockNavigation } = renderScreen(workout);
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).not.toBeNull();
+    });
+
+    fireEvent.press(getByTestId("finish-lifting-workout-btn"));
+
+    await waitFor(() => {
+      expect(mockNavigation.replace).toHaveBeenCalledWith(
+        "Completion",
+        expect.anything()
+      );
+    });
+    expect(await getActiveWorkoutCheckpoint()).toBeNull();
+  });
+
+  it("clears the Weight Lifting checkpoint on intentional exit (without edits and after confirming leave alert)", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const workout = makeSampleWorkout();
+
+    // Case 1: exit immediately with no edits
+    const first = renderScreen(workout);
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).not.toBeNull();
+    });
+    fireEvent.press(first.getByTestId("header-back-button"));
+    expect(first.mockNavigation.goBack).toHaveBeenCalled();
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+    });
+    first.unmount();
+
+    // Case 2: edit exercise, press back, confirm Leave
+    const second = renderScreen(workout);
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).not.toBeNull();
+    });
+    fireEvent.press(second.getByTestId("session-exercise-row-0"));
+    fireEvent.changeText(second.getByTestId("exercise-details-set-reps-input-0"), "10");
+    fireEvent.press(second.getByTestId("exercise-details-done-btn"));
+
+    fireEvent.press(second.getByTestId("header-back-button"));
+    fireEvent.press(second.getByText("Leave"));
+    expect(second.mockNavigation.goBack).toHaveBeenCalled();
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+    });
   });
 });

@@ -30,6 +30,10 @@ import { ScreenHeader } from "../components/ScreenHeader";
 import { useTimerVoiceControl } from "../hooks/useTimerVoiceControl";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
+import {
+  clearActiveWorkoutCheckpoint,
+  saveActiveWorkoutCheckpoint,
+} from "../services/workoutCheckpointService";
 
 const KEEP_AWAKE_TAG = "timer-running";
 const COMPLETION_INTEGRITY_THRESHOLD = 0.85;
@@ -194,6 +198,23 @@ export default function TimerScreen({
     }
   }
 
+  function persistTimerCheckpoint(wasBackgrounded: boolean): void {
+    const totalCreditedMs = creditedMsRef.current.reduce(
+      (sum, ms) => sum + ms,
+      0
+    );
+    void saveActiveWorkoutCheckpoint({
+      type: "timer",
+      timer,
+      ...(routineId ? { routineId } : {}),
+      ...(routineSlotId ? { routineSlotId } : {}),
+      startedAt: startedAtRef.current,
+      lastActiveAt: Date.now(),
+      wasBackgrounded,
+      creditedSeconds: Math.round(totalCreditedMs / 1000),
+    });
+  }
+
   // Initialize flat list of intervals
   useEffect(() => {
     const list: Interval[] = [];
@@ -211,6 +232,8 @@ export default function TimerScreen({
     creditedMsRef.current = list.map(() => 0);
     startedAtRef.current = Date.now();
     setFlatIntervals(list);
+
+    persistTimerCheckpoint(false);
 
     isPausedRef.current = false;
     if (list.length > 0) {
@@ -295,6 +318,7 @@ export default function TimerScreen({
               COMPLETION_INTEGRITY_THRESHOLD;
 
           const completedAt = Date.now();
+          void clearActiveWorkoutCheckpoint();
           navigation.replace("Completion", {
             timer,
             performedSeconds,
@@ -400,8 +424,10 @@ export default function TimerScreen({
       if (!isPausedRef.current) {
         pauseTimer();
       }
+      persistTimerCheckpoint(true);
     },
     onReturnActive: () => {
+      persistTimerCheckpoint(false);
       if (isPausedRef.current && activeAlertRef.current === "none") {
         showPausedAlert();
       }
@@ -480,6 +506,7 @@ export default function TimerScreen({
               performed_seconds: performedSeconds,
               completion_pct: completionPct,
             });
+            void clearActiveWorkoutCheckpoint();
 
             if (navigation.canGoBack?.()) {
               navigation.goBack();

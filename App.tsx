@@ -17,9 +17,11 @@ import { initAnalytics } from "./src/services/analyticsService";
 import {
   initCrashlytics,
   logBreadcrumb,
+  recordNonFatalError,
   setTelemetryAttribute,
 } from "./src/services/crashlyticsService";
 import { warmupTimerNameModel } from "./src/services/timerNameService";
+import { recoverKilledWorkoutSession } from "./src/services/workoutCheckpointService";
 
 export const LLM_WARMUP_DELAY_MS = 1500;
 
@@ -58,6 +60,9 @@ export default function App() {
     void initCrashlytics();
     void setTelemetryAttribute("locale", getLocale());
     logBreadcrumb("startup.app_mounted");
+    void recoverKilledWorkoutSession().catch((error) => {
+      recordNonFatalError(error, "startup.recoverKilledWorkoutSession");
+    });
   }, []);
 
   useEffect(() => {
