@@ -310,6 +310,64 @@ describe("CreateTimerScreen", () => {
     }
   });
 
+  it("suppresses background header collapse and keyboard dismissal while Interval Edit Bottom Sheet is open for new and existing intervals", () => {
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    try {
+      const existingTimer: Timer = {
+        id: "timer-sheet-kbd-1",
+        name: "HIIT Session",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "i1", name: "Warmup", duration: 30, color: "#1ACC6C" },
+        ],
+      };
+
+      const { getByTestId, queryByTestId, getByText } = renderCreateTimerScreen(
+        { timer: existingTimer }
+      );
+      const list = getByTestId("interval-list");
+
+      // 1. New interval via + FAB
+      fireEvent.press(getByTestId("btn-add-interval"));
+      const newNameInput = getByTestId("edit-interval-name-input");
+      fireEvent(newNameInput, "focus");
+      // Simulate keyboard opening shrinking the background list viewport and emitting a scroll shift
+      fireEvent.scroll(list, makeScrollEvent(120, 900, 300));
+
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      fireEvent.changeText(newNameInput, "Sprint");
+      expect(dismissSpy).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId("edit-interval-done-btn"));
+      expect(getByText("Sprint")).toBeTruthy();
+
+      // 2. Existing interval card
+      fireEvent.press(getByText("Warmup"));
+      const existingNameInput = getByTestId("edit-interval-name-input");
+      fireEvent(existingNameInput, "focus");
+      fireEvent.scroll(list, makeScrollEvent(240, 900, 300));
+
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      fireEvent.changeText(existingNameInput, "Dynamic Warmup");
+      expect(dismissSpy).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId("edit-interval-done-btn"));
+      expect(getByText("Dynamic Warmup")).toBeTruthy();
+
+      // 3. Once the sheet closes, normal downward scroll collapses the header again
+      fireEvent.scroll(list, makeScrollEvent(300, 900, 400));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      expect(queryByTestId("input-timer-name")).toBeNull();
+    } finally {
+      dismissSpy.mockRestore();
+    }
+  });
+
   it("sanitizes newlines from the 2-line Timer name input and dismisses keyboard", () => {
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
     const { getByTestId } = renderCreateTimerScreen();

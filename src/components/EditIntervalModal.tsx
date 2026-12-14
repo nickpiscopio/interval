@@ -3,14 +3,12 @@ import {
   StyleSheet,
   View,
   Text,
+  ScrollView,
   TouchableOpacity,
   BackHandler,
   Keyboard,
 } from "react-native";
-import {
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-} from "@gorhom/bottom-sheet";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer, AudioPlayer, setAudioModeAsync } from "expo-audio";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -260,13 +258,14 @@ export function EditIntervalModal({
           onSelect={handleSelectExercise}
         />
       ) : (
-        <BottomSheetScrollView
+        <ScrollView
           testID="edit-interval-sheet"
           style={styles.sheetScroll}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: Math.max(insets.bottom + Spacing.lg, 24) },
           ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Header Bar */}
@@ -436,7 +435,7 @@ export function EditIntervalModal({
               <Ionicons name="copy-outline" size={22} color={Colors.neutralAction.text} />
             </TouchableOpacity>
           </View>
-        </BottomSheetScrollView>
+        </ScrollView>
       )}
     </BottomSheetFrame>
   );

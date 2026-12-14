@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Keyboard, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import {
@@ -9,13 +9,19 @@ import {
   useCollapsibleEditorHeader,
 } from "../useCollapsibleEditorHeader";
 
-function HeaderHarness({ onCollapse }: { onCollapse?: () => void }) {
+function HeaderHarness({
+  onCollapse,
+  paused = false,
+}: {
+  onCollapse?: () => void;
+  paused?: boolean;
+}) {
   const {
     isHeaderCollapsed,
     handleListScroll,
     handleHeaderLayout,
     handleExpandAndFocus,
-  } = useCollapsibleEditorHeader({ onCollapse });
+  } = useCollapsibleEditorHeader({ onCollapse, paused });
 
   return (
     <View>
@@ -134,5 +140,43 @@ describe("useCollapsibleEditorHeader", () => {
     // Overflow of 110px would have passed default 80px delta, but is <= measured 120px + 8px -> stays expanded
     fireEvent.scroll(list, makeScrollEvent(80, 510, 400));
     expect(getByTestId("collapsed-state").props.children).toBe("false");
+  });
+
+  it("suppresses scroll reactions and keyboard dismissal while paused, then resumes cleanly when unpaused", () => {
+    const onCollapse = jest.fn();
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+
+    try {
+      const { getByTestId, rerender } = render(
+        <HeaderHarness onCollapse={onCollapse} paused={true} />
+      );
+      const list = getByTestId("list");
+
+      // Keyboard-driven layout shift with large downward offset and overflow while paused
+      fireEvent.scroll(list, makeScrollEvent(120, 900, 300));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+      expect(onCollapse).not.toHaveBeenCalled();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Unpause: anchor/lastY were synced to 120, so a tiny 2px jitter does not spuriously collapse
+      rerender(<HeaderHarness onCollapse={onCollapse} paused={false} />);
+      fireEvent.scroll(list, makeScrollEvent(122, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Intentional downward scroll past threshold collapses normally once unpaused
+      fireEvent.scroll(list, makeScrollEvent(150, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+      expect(onCollapse).toHaveBeenCalledTimes(1);
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+
+      // Pause again while collapsed: layout shift to y=0 does not expand while paused
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      rerender(<HeaderHarness onCollapse={onCollapse} paused={true} />);
+      fireEvent.scroll(list, makeScrollEvent(0, 900, 300));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+    } finally {
+      dismissSpy.mockRestore();
+    }
   });
 });

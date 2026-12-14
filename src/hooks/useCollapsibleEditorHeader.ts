@@ -71,6 +71,7 @@ export function sanitizeEditorNameInput(text: string): string {
 export interface UseCollapsibleEditorHeaderOptions {
   onCollapse?: () => void;
   estimatedHeightDelta?: number;
+  paused?: boolean;
 }
 
 export function useCollapsibleEditorHeader(
@@ -84,6 +85,9 @@ export function useCollapsibleEditorHeader(
 
   const onCollapseRef = useRef(options?.onCollapse);
   onCollapseRef.current = options?.onCollapse;
+
+  const pausedRef = useRef(Boolean(options?.paused));
+  pausedRef.current = Boolean(options?.paused);
 
   const estimatedHeightDeltaRef = useRef(
     options?.estimatedHeightDelta ?? DEFAULT_HEADER_HEIGHT_DELTA
@@ -168,7 +172,7 @@ export function useCollapsibleEditorHeader(
 
       const state = scrollCollapseRef.current;
       const clampedY = Math.max(0, rawOffsetY);
-      if (Date.now() < transitionLockUntilRef.current) {
+      if (pausedRef.current || Date.now() < transitionLockUntilRef.current) {
         state.lastY = clampedY;
         state.anchorY = clampedY;
         state.direction = null;
