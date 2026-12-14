@@ -31,7 +31,8 @@
     "saveAsNew": "Save as New",
     "unsavedChangesTitle": "Unsaved Changes",
     "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
-    "discard": "Discard"
+    "discard": "Discard",
+    "savedToast": "%{name} saved."
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",
@@ -2443,6 +2444,8 @@
     "workoutColorTriggerNone": "Workout color: None",
     "workoutColorTriggerHint": "Toggle workout color options",
     "workoutColorOption": "Select workout color %{color}",
-    "workoutColorNoneOption": "No workout color"
+    "workoutColorNoneOption": "No workout color",
+    "undo": "Undo",
+    "moreOptions": "More options"
   }
 }

@@ -22,19 +22,24 @@ interface UseUnsavedChangesGuardOptions {
   navigation: NavigationGuardLike;
   hasUnsavedChanges: boolean;
   onSave: () => Promise<boolean> | boolean;
+  autoSaveOnBack?: boolean;
 }
 
 export function useUnsavedChangesGuard({
   navigation,
   hasUnsavedChanges,
   onSave,
+  autoSaveOnBack = false,
 }: UseUnsavedChangesGuardOptions) {
   const { showAlert } = useAlert();
   const allowNextExitRef = useRef(false);
+  const isAutoSavingRef = useRef(false);
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
   const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
+  const autoSaveOnBackRef = useRef(autoSaveOnBack);
+  autoSaveOnBackRef.current = autoSaveOnBack;
 
   const allowNextExit = useCallback(() => {
     allowNextExitRef.current = true;
@@ -52,6 +57,28 @@ export function useUnsavedChangesGuard({
       }
 
       e.preventDefault();
+
+      if (autoSaveOnBackRef.current) {
+        if (isAutoSavingRef.current) {
+          return;
+        }
+        isAutoSavingRef.current = true;
+        void Promise.resolve(onSaveRef.current())
+          .then((didSave) => {
+            if (didSave) {
+              allowNextExitRef.current = true;
+              if (typeof navigation.dispatch === "function") {
+                navigation.dispatch(e.data.action);
+              } else {
+                navigation.goBack();
+              }
+            }
+          })
+          .finally(() => {
+            isAutoSavingRef.current = false;
+          });
+        return;
+      }
 
       showAlert({
         title: t("common.unsavedChangesTitle"),
