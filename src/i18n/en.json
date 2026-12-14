@@ -240,6 +240,7 @@
     "newBadgeUnlocked": "New Award Unlocked!",
     "newAchievementUnlocked": "New Achievement Unlocked",
     "newAchievementsUnlocked": "New Achievements Unlocked",
+    "achievedOn": "Achieved %{date}",
     "restartWorkout": "Restart Workout",
     "rateApp": "Rate the App",
     "doneButton": "Back to Timers",

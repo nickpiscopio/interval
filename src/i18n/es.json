@@ -240,6 +240,7 @@
     "newBadgeUnlocked": "¡Nueva Insignia Desbloqueada!",
     "newAchievementUnlocked": "Nuevo Logro Desbloqueado",
     "newAchievementsUnlocked": "Nuevos Logros Desbloqueados",
+    "achievedOn": "Logrado el %{date}",
     "restartWorkout": "Reiniciar Entrenamiento",
     "rateApp": "Calificar la App",
     "doneButton": "Volver a Temporizadores",
