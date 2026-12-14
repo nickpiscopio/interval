@@ -1649,6 +1649,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(StyleSheet.flatten(undoBtn.props.style)).toMatchObject({
         width: 44,
         height: 44,
+        shadowColor: "#000000",
+        elevation: 6,
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("btn-add-lifting-exercise").props.style)
+      ).toMatchObject({
+        shadowColor: "#000000",
+        elevation: 6,
       });
       const fabRow = getByTestId("lifting-add-exercise-fab-container");
       const fabRowStyle = StyleSheet.flatten(fabRow.props.style);

@@ -79,6 +79,10 @@ describe("EditorFabRow", () => {
       height: PRIMARY_FAB_SIZE,
       borderRadius: RADIUS.md,
       backgroundColor: Colors.primary,
+      shadowColor: "#000000",
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
     });
 
     rerender(
@@ -115,6 +119,9 @@ describe("EditorFabRow", () => {
       backgroundColor: Colors.surface.card,
       borderWidth: 1,
       borderColor: Colors.borderDefault,
+      shadowColor: "#000000",
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
       elevation: SHADOWS.fab.elevation,
     });
 
