@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Modal, StyleSheet, View } from "react-native";
 import { fireEvent, render, within } from "@testing-library/react-native";
 
 import { EditorKebabMenu } from "../EditorKebabMenu";
@@ -52,6 +52,105 @@ describe("EditorKebabMenu", () => {
     expect(queryByTestId("routine-kebab-menu")).toBeNull();
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
+
+  it("renders the kebab menu modal with statusBarTranslucent enabled so window coordinates match across Android and iOS", () => {
+    const { UNSAFE_getByType } = render(
+      <EditorKebabMenu
+        onDelete={jest.fn()}
+        deleteLabel="Delete Routine"
+      />
+    );
+
+    const modal = UNSAFE_getByType(Modal);
+    expect(modal.props.transparent).toBe(true);
+    expect(modal.props.statusBarTranslucent).toBe(true);
+  });
+
+  it("anchors the menu directly below the measured trigger button in both expanded and collapsed header positions", () => {
+    const measureSpy = jest
+      .spyOn(View.prototype, "measureInWindow")
+      .mockImplementation((callback) => {
+        callback(315, 60, 44, 44);
+      });
+
+    try {
+      const { getByTestId } = render(
+        <EditorKebabMenu
+          onDelete={jest.fn()}
+          deleteLabel="Delete Timer"
+          triggerTestID="btn-timer-menu"
+          menuTestID="timer-kebab-menu"
+        />
+      );
+
+      // Expanded header: trigger at y=60, height=44 -> menu top = 60 + 44 + 4 = 108
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      expect(
+        StyleSheet.flatten(getByTestId("timer-kebab-menu").props.style)
+      ).toMatchObject({
+        top: 108,
+        right: 16,
+      });
+
+      // Dismiss and simulate collapsed header: trigger at y=48, height=44 -> menu top = 48 + 44 + 4 = 96
+      fireEvent.press(getByTestId("editor-kebab-menu-backdrop"));
+      measureSpy.mockImplementation((callback) => {
+        callback(315, 48, 44, 44);
+      });
+
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      expect(
+        StyleSheet.flatten(getByTestId("timer-kebab-menu").props.style)
+      ).toMatchObject({
+        top: 96,
+        right: 16,
+      });
+    } finally {
+      measureSpy.mockRestore();
+    }
+  });
+
+  it("falls back to a safe top offset when trigger measurement is unavailable or invalid", () => {
+    // 1. Measurement callback never fires (default Jest host View behavior)
+    const { getByTestId } = render(
+      <EditorKebabMenu
+        onDelete={jest.fn()}
+        deleteLabel="Delete Workout"
+        triggerTestID="btn-lifting-menu"
+        menuTestID="lifting-kebab-menu"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-lifting-menu"));
+    // Mocked insets.top (44) + Spacing.sm (8) + TOUCH_TARGET.min (48) = 100
+    expect(
+      StyleSheet.flatten(getByTestId("lifting-kebab-menu").props.style)
+    ).toMatchObject({
+      top: 100,
+      right: 16,
+    });
+
+    fireEvent.press(getByTestId("editor-kebab-menu-backdrop"));
+
+    // 2. Measurement returns invalid (zero-height) bounds -> uses fallback instead of 0 + 0 + 4
+    const measureSpy = jest
+      .spyOn(View.prototype, "measureInWindow")
+      .mockImplementation((callback) => {
+        callback(0, 0, 0, 0);
+      });
+
+    try {
+      fireEvent.press(getByTestId("btn-lifting-menu"));
+      expect(
+        StyleSheet.flatten(getByTestId("lifting-kebab-menu").props.style)
+      ).toMatchObject({
+        top: 100,
+        right: 16,
+      });
+    } finally {
+      measureSpy.mockRestore();
+    }
+  });
 });
 
 describe("EditorFabRow", () => {
@@ -79,6 +178,10 @@ describe("EditorFabRow", () => {
       height: PRIMARY_FAB_SIZE,
       borderRadius: RADIUS.md,
       backgroundColor: Colors.primary,
+      shadowColor: "#000000",
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
     });
 
     rerender(
@@ -115,6 +218,9 @@ describe("EditorFabRow", () => {
       backgroundColor: Colors.surface.card,
       borderWidth: 1,
       borderColor: Colors.borderDefault,
+      shadowColor: "#000000",
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
       elevation: SHADOWS.fab.elevation,
     });
 
