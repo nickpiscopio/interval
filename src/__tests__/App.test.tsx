@@ -6,7 +6,21 @@ import * as SplashScreen from "expo-splash-screen";
 import App from "../../App";
 import useCachedResources from "../hooks/useCachedResources";
 import { warmupTimerNameModel } from "../services/timerNameService";
-import { recordExerciseSearch } from "../services/badgeService";
+import {
+  getUnpresentedBadgeUnlocks,
+  getUserStats,
+  recordExerciseSearch,
+} from "../services/badgeService";
+import { getLiftingSessions, saveLiftingWorkouts } from "../services/liftingService";
+import { getRoutineById, upsertRoutine } from "../services/routineService";
+import {
+  getActiveWorkoutCheckpoint,
+  saveActiveWorkoutCheckpoint,
+} from "../services/workoutCheckpointService";
+import { workoutToDraftExercises } from "../utils/liftingSetHelpers";
+import { LiftingWorkout } from "../model/LiftingWorkout";
+import { Routine } from "../model/Routine";
+import { Timer } from "../model/Timer";
 import { resetAchievementAlertState } from "../services/achievementAlertBus";
 import {
   logBreadcrumb,
@@ -404,5 +418,134 @@ describe("App startup", () => {
       globalWithIdle.requestIdleCallback = originalRequestIdle;
       globalWithIdle.cancelIdleCallback = originalCancelIdle;
     }
+  });
+
+  it("recovers a killed >10 minute Timer session on cold launch without popping instant achievement alerts", async () => {
+    const timer: Timer = {
+      id: "timer-cold-launch",
+      name: "Evening HIIT",
+      rounds: 3,
+      intervals: [
+        { id: "i1", name: "Sprint", duration: 240, color: "#10B981" },
+        { id: "i2", name: "Rest", duration: 60, color: "#6B7280" },
+      ],
+    };
+    const routine: Routine = {
+      id: "rt-cold-launch",
+      name: "Weekly Mix",
+      headIndex: 0,
+      createdAt: 1_700_000_000_000,
+      slots: [
+        { slotId: "slot-a", workoutId: timer.id, workoutType: "timer" },
+        { slotId: "slot-b", workoutId: "other-timer", workoutType: "timer" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const startedAt = Date.now() - 14 * 60 * 1000;
+    const lastActiveAt = startedAt + 12 * 60 * 1000;
+    await saveActiveWorkoutCheckpoint({
+      type: "timer",
+      timer,
+      routineId: routine.id,
+      routineSlotId: "slot-a",
+      startedAt,
+      lastActiveAt,
+      wasBackgrounded: true,
+      creditedSeconds: 720,
+    });
+
+    const { queryByTestId } = render(<App />);
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+      const stats = await getUserStats();
+      expect(stats.totalWorkouts).toBe(1);
+      expect(stats.currentStreak).toBe(1);
+    });
+
+    const updatedRoutine = await getRoutineById(routine.id);
+    expect(updatedRoutine?.headIndex).toBe(1);
+
+    const unpresented = await getUnpresentedBadgeUnlocks();
+    expect(unpresented.map((entry) => entry.badgeId)).toContain("first_step_hero");
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+  });
+
+  it("recovers a killed >10 minute Weight Lifting session on cold launch, logging the session and queuing unpresented badges", async () => {
+    const workout: LiftingWorkout = {
+      id: "lift-cold-launch",
+      name: "Lower Strength",
+      createdAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+      exercises: [
+        {
+          id: "ex-squat",
+          name: "Back Squat",
+          sets: [{ id: "s1", reps: 5, weightLbs: 225, resistanceType: "weight" }],
+        },
+      ],
+    };
+    await saveLiftingWorkouts([workout]);
+
+    const startedAt = Date.now() - 20 * 60 * 1000;
+    const lastActiveAt = startedAt + 16 * 60 * 1000;
+    await saveActiveWorkoutCheckpoint({
+      type: "lifting",
+      workout,
+      exercises: workoutToDraftExercises(workout, "lbs"),
+      weightUnit: "lbs",
+      hasSteppedUpThisSession: false,
+      startedAt,
+      lastActiveAt,
+      wasBackgrounded: true,
+    });
+
+    const { queryByTestId } = render(<App />);
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+      const sessions = await getLiftingSessions();
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].workoutId).toBe(workout.id);
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalLiftingWorkouts).toBe(1);
+    expect(stats.totalWorkouts).toBe(1);
+
+    const unpresented = await getUnpresentedBadgeUnlocks();
+    expect(unpresented.map((entry) => entry.badgeId)).toContain("lifting_1");
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+  });
+
+  it("silently discards a killed <=10 minute checkpoint on cold launch", async () => {
+    const timer: Timer = {
+      id: "timer-short",
+      name: "Quick Stretch",
+      rounds: 1,
+      intervals: [{ id: "i1", name: "Stretch", duration: 300, color: "#10B981" }],
+    };
+    const startedAt = Date.now() - 20 * 60 * 1000;
+    const lastActiveAt = startedAt + 5 * 60 * 1000; // 5 minutes active before background/kill
+
+    await saveActiveWorkoutCheckpoint({
+      type: "timer",
+      timer,
+      startedAt,
+      lastActiveAt,
+      wasBackgrounded: true,
+      creditedSeconds: 300,
+    });
+
+    render(<App />);
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+    });
+
+    const stats = await getUserStats();
+    expect(stats.totalWorkouts).toBe(0);
+    expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
   });
 });
