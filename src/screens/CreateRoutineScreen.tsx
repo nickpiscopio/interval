@@ -336,8 +336,20 @@ export default function CreateRoutineScreen({
 
   async function persistRoutine(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = options.onDiscard
+      ? [
+          {
+            text: t("common.discard"),
+            style: "destructive" as const,
+            onPress: options.onDiscard,
+          },
+          { text: t("common.ok"), style: "default" as const },
+        ]
+      : [{ text: t("common.ok"), style: "default" as const }];
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -346,7 +358,7 @@ export default function CreateRoutineScreen({
           title: t("routines.validationTitle"),
           message: t("routines.validationNameRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -358,7 +370,7 @@ export default function CreateRoutineScreen({
           title: t("routines.validationTitle"),
           message: t("routines.validationSlotsRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -505,7 +517,8 @@ export default function CreateRoutineScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistRoutine({ silent: false }),
+    onSave: (context) =>
+      persistRoutine({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 

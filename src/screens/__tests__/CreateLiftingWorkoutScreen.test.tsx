@@ -1089,7 +1089,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].name).toBe("Pull Base Updated");
     });
 
-    it("shows validation alert and stays on screen when auto-save on back fails validation", async () => {
+    it("shows validation alert with Discard + OK when auto-save on back fails validation, staying on OK and exiting without saving on Discard", async () => {
       const {
         getByTestId,
         getByText,
@@ -1115,10 +1115,78 @@ describe("CreateLiftingWorkoutScreen", () => {
         expect(
           getByText("Please add at least one exercise with a name.")
         ).toBeTruthy();
+        expect(getByText("Discard")).toBeTruthy();
+        expect(getByText("OK")).toBeTruthy();
       });
       expect(queryByTestId("toast-banner")).toBeNull();
       expect(mockNavigation.dispatch).not.toHaveBeenCalled();
       expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+
+      // Tapping OK dismisses the alert and keeps the draft intact on screen
+      fireEvent.press(getByText("OK"));
+      expect(queryByText("Missing Information")).toBeNull();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Empty Exercises"
+      );
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+      // Pressing Back again and tapping Discard exits without creating a workout
+      emitBeforeRemove(action);
+      await waitFor(() => {
+        expect(getByText("Discard")).toBeTruthy();
+      });
+      fireEvent.press(getByText("Discard"));
+
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+
+    it("discards invalid edits in edit mode on Back without modifying the previously saved Weight Lifting Workout", async () => {
+      const existingWorkout: LiftingWorkout = {
+        id: "lift_keep_intact",
+        name: "Original Push",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            usedBand: false,
+            sets: [{ id: "s_1", reps: 8, weightLbs: 135 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existingWorkout]);
+
+      const {
+        getByTestId,
+        getByText,
+        queryByTestId,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existingWorkout);
+
+      // Clear workout name so the draft becomes invalid
+      fireEvent.changeText(getByTestId("lifting-workout-name-input"), "   ");
+
+      const action = { type: "GO_BACK" };
+      emitBeforeRemove(action);
+
+      await waitFor(() => {
+        expect(
+          getByText("Please enter a name for your lifting workout.")
+        ).toBeTruthy();
+        expect(getByText("Discard")).toBeTruthy();
+      });
+
+      fireEvent.press(getByText("Discard"));
+
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(queryByTestId("toast-banner")).toBeNull();
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Original Push");
+      expect(saved[0].exercises).toHaveLength(1);
     });
 
     it("auto-saves valid unsaved changes on AppState background/inactive without creating duplicate Weight Lifting Workouts on subsequent saves or back press", async () => {

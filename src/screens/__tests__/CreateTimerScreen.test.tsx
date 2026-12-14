@@ -310,24 +310,136 @@ describe("CreateTimerScreen", () => {
     }
   });
 
-  it("validates empty timer name on start and on back press with dirty draft", async () => {
-    const { getByText, getByTestId, emitBeforeRemove, mockNavigation } =
-      renderCreateTimerScreen();
+  it("shows OK only on Play with empty timer name, and offers Discard + OK on Back with dirty invalid draft", async () => {
+    const {
+      getByText,
+      queryByText,
+      getByTestId,
+      emitBeforeRemove,
+      mockNavigation,
+    } = renderCreateTimerScreen();
 
-    // Pressing Play with empty name shows validation alert
+    // Pressing Play with empty name shows validation alert with OK only (no Discard)
     fireEvent.press(getByTestId("btn-start-timer"));
     expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+    expect(queryByText("Discard")).toBeNull();
     fireEvent.press(getByText("OK"));
 
     // Make draft dirty (increment rounds) while name remains empty, then press Back
     fireEvent.press(getByTestId("btn-rounds-increment"));
-    const evt = emitBeforeRemove({ type: "GO_BACK" });
+    const action = { type: "GO_BACK" };
+    const evt = emitBeforeRemove(action);
     expect(evt.preventDefault).toHaveBeenCalledTimes(1);
 
     await waitFor(() => {
       expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+      expect(getByText("OK")).toBeTruthy();
     });
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+    // Tapping OK dismisses the alert and keeps the user on the editor with draft intact
+    fireEvent.press(getByText("OK"));
+    expect(queryByText("Please enter a name for your timer.")).toBeNull();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+    expect(getByTestId("timer-total-time-badge").props.accessibilityLabel).toBe(
+      "Total Time: 3m"
+    );
+
+    // Pressing Back again and tapping Discard exits without saving
+    emitBeforeRemove(action);
+    await waitFor(() => {
+      expect(getByText("Discard")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Discard"));
+
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+    expect(await AsyncStorage.getItem("@hiit_timers")).toBeNull();
+  });
+
+  it("discards invalid edits in edit mode on Back without modifying the previously saved timer", async () => {
+    const existingTimer: Timer = {
+      id: "timer_keep_intact",
+      name: "Original HIIT",
+      rounds: 3,
+      createdAt: 1000,
+      intervals: [
+        {
+          id: "int_1",
+          name: "Work",
+          duration: 30,
+          color: INTERVAL_COLORS[0],
+        },
+      ],
+    };
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existingTimer]));
+
+    const {
+      getByPlaceholderText,
+      getByText,
+      queryByTestId,
+      emitBeforeRemove,
+      mockNavigation,
+    } = renderCreateTimerScreen({ timer: existingTimer });
+
+    // Clear the timer name so the draft becomes invalid
+    fireEvent.changeText(getByPlaceholderText("Morning Blast"), "   ");
+
+    const action = { type: "GO_BACK" };
+    emitBeforeRemove(action);
+
+    await waitFor(() => {
+      expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+    });
+
+    fireEvent.press(getByText("Discard"));
+
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+    expect(queryByTestId("toast-banner")).toBeNull();
+    const stored = JSON.parse((await AsyncStorage.getItem("@hiit_timers")) || "[]");
+    expect(stored).toHaveLength(1);
+    expect(stored[0].name).toBe("Original HIIT");
+  });
+
+  it("discards invalid draft in import mode on Back without saving the import", async () => {
+    const importedTimer: Timer = {
+      id: "import_timer_1",
+      name: "Shared Sprint",
+      rounds: 2,
+      createdAt: 0,
+      intervals: [
+        {
+          id: "int_1",
+          name: "Sprint",
+          duration: 20,
+          color: INTERVAL_COLORS[0],
+        },
+      ],
+    };
+
+    const {
+      getByPlaceholderText,
+      getByText,
+      emitBeforeRemove,
+      mockNavigation,
+    } = renderCreateTimerScreen({ timer: importedTimer });
+
+    // Clear name in import mode and press Back
+    fireEvent.changeText(getByPlaceholderText("Morning Blast"), "");
+
+    const action = { type: "GO_BACK" };
+    emitBeforeRemove(action);
+
+    await waitFor(() => {
+      expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+    });
+
+    fireEvent.press(getByText("Discard"));
+
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+    expect(await AsyncStorage.getItem("@hiit_timers")).toBeNull();
   });
 
   it("auto-saves valid timer to AsyncStorage, shows saved toast, and navigates back", async () => {

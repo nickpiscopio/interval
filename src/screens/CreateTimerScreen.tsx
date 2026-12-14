@@ -625,8 +625,20 @@ export default function CreateTimerScreen({
   // Persist Timer draft silently (background) or with toast (back press)
   async function persistTimerDraft(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = options.onDiscard
+      ? [
+          {
+            text: t("common.discard"),
+            style: "destructive" as const,
+            onPress: options.onDiscard,
+          },
+          { text: t("common.ok"), style: "default" as const },
+        ]
+      : [{ text: t("common.ok"), style: "default" as const }];
 
     const trimmedName = timerName.trim();
     if (!trimmedName) {
@@ -635,7 +647,7 @@ export default function CreateTimerScreen({
           title: t("common.appName"),
           message: t("createTimer.validationNameRequired"),
           icon: "error",
-          buttons: [{ text: t("common.ok"), style: "default" }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -647,7 +659,7 @@ export default function CreateTimerScreen({
           title: t("common.appName"),
           message: t("createTimer.validationIntervalRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok"), style: "default" }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -721,7 +733,8 @@ export default function CreateTimerScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistTimerDraft({ silent: false }),
+    onSave: (context) =>
+      persistTimerDraft({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 
