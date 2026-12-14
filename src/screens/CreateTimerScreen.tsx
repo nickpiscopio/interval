@@ -187,6 +187,7 @@ export default function CreateTimerScreen({
     nameFieldAnimatedStyle,
   } = useCollapsibleEditorHeader({
     onCollapse: () => setIsColorTrayOpen(false),
+    paused: showEditIntervalModal,
   });
 
   // Initialize form if in edit/import mode

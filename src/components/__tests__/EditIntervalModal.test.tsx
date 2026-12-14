@@ -798,6 +798,80 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(selectedColor.props.accessibilityRole).toBe("button");
     expect(selectedColor.props.accessibilityState).toEqual({ selected: true });
   });
+
+  it("keeps edit mode compact and content-sized with keyboard-safe ScrollView and uninterrupted typing, while expanding to 90% only for Library", () => {
+    const { Keyboard } = require("react-native");
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const onUpdate = jest.fn();
+
+    try {
+      const { getByTestId, getByText, rerender } = render(
+        <EditIntervalModal
+          visible={true}
+          interval={interval}
+          onClose={jest.fn()}
+          onUpdate={onUpdate}
+          onDelete={jest.fn()}
+          onDuplicate={jest.fn()}
+        />
+      );
+
+      // Edit mode is compact and content-sized (dynamic sizing enabled, no 90% snap point)
+      const modal = getByTestId("bottom-sheet-modal");
+      expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+      expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+      // Edit-mode scroll container handles taps cleanly while keyboard is open
+      const sheetScroll = getByTestId("edit-interval-sheet");
+      expect(sheetScroll.props.keyboardShouldPersistTaps).toBe("handled");
+
+      // Typing in the name input for an existing interval updates uninterrupted without dismissing keyboard
+      const nameInput = getByTestId("edit-interval-name-input");
+      fireEvent(nameInput, "focus");
+      fireEvent.changeText(nameInput, "Burpees");
+      fireEvent.changeText(nameInput, "Burpees Fast");
+      expect(onUpdate).toHaveBeenCalledWith({ name: "Burpees" });
+      expect(onUpdate).toHaveBeenCalledWith({ name: "Burpees Fast" });
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Also works for a newly created interval (empty initial name)
+      rerender(
+        <EditIntervalModal
+          visible={true}
+          interval={{ id: "new-int", name: "", duration: -1, color: "#1ACC6C" }}
+          sequenceNumber={2}
+          onClose={jest.fn()}
+          onUpdate={onUpdate}
+          onDelete={jest.fn()}
+          onDuplicate={jest.fn()}
+        />
+      );
+      const newNameInput = getByTestId("edit-interval-name-input");
+      fireEvent(newNameInput, "focus");
+      fireEvent.changeText(newNameInput, "Mountain Climbers");
+      expect(onUpdate).toHaveBeenCalledWith({ name: "Mountain Climbers" });
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Opening Exercise Library expands to 90% with edge-to-edge padding
+      fireEvent.press(getByText("Library"));
+      const libraryModal = getByTestId("bottom-sheet-modal");
+      expect(libraryModal.props.sheetProps.enableDynamicSizing).toBe(false);
+      expect(libraryModal.props.sheetProps.snapPoints).toEqual(["90%"]);
+      const libraryContentStyle = styleOf(getByTestId("bottom-sheet-content"));
+      expect(libraryContentStyle.paddingHorizontal).toBe(0);
+
+      // Returning from Library restores compact dynamic-sized edit mode
+      fireEvent.press(getByTestId("exercise-picker-back-btn"));
+      const restoredModal = getByTestId("bottom-sheet-modal");
+      expect(restoredModal.props.sheetProps.enableDynamicSizing).toBe(true);
+      expect(restoredModal.props.sheetProps.snapPoints).toBeUndefined();
+      expect(getByTestId("edit-interval-sheet").props.keyboardShouldPersistTaps).toBe(
+        "handled"
+      );
+    } finally {
+      dismissSpy.mockRestore();
+    }
+  });
 });
 
 
