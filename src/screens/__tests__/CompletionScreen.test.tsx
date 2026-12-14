@@ -1120,4 +1120,198 @@ describe("CompletionScreen", () => {
       recordSpy.mockRestore();
     }
   });
+
+  describe("unpresented achievements on Completion screen", () => {
+    it("drains queued unpresented achievements in HIIT Timer mode, deduplicates against current-session unlocks, opens inspection modal on tap, and does not repeat on next visit", async () => {
+      const prevLocale = getLocale();
+      setLocale("en");
+      try {
+        // Pre-unlock all badges except first_step_hero so current workout unlocks only first_step_hero
+        await saveUserStats({
+          ...DEFAULT_USER_STATS,
+          totalWorkouts: 0,
+          unlockedBadgeIds: BADGE_CATALOG.filter(
+            (b) => b.id !== "first_step_hero"
+          ).map((b) => b.id),
+        });
+
+        const dec14 = new Date(2026, 11, 14, 9, 30, 0).getTime();
+        await badgeService.enqueueUnpresentedBadgeUnlocks([
+          // Duplicate of current-session unlock (should be deduplicated without achieved date)
+          { badgeId: "first_step_hero", unlockedAt: dec14 },
+          // Previously unpresented achievement (should appear with Achieved Dec 14, 2026)
+          { badgeId: "ten_minute_tornado", unlockedAt: dec14 },
+        ]);
+
+        const { getByText, getAllByText, getByTestId, queryByTestId, unmount } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getAllByText("First Step Hero").length).toBeGreaterThanOrEqual(1);
+          expect(getByText("Ten-Minute Tornado")).toBeTruthy();
+          expect(getByText("Double-digit endurance!")).toBeTruthy();
+          expect(getByText("Achieved Dec 14, 2026")).toBeTruthy();
+        });
+
+        // Current-session unlock should NOT show an achieved-date line
+        expect(queryByTestId("unpresented-badge-date-first_step_hero")).toBeNull();
+        expect(getByTestId("unpresented-badge-date-ten_minute_tornado")).toBeTruthy();
+
+        // Dismiss auto-opened modal for newly unlocked badge, then tap previously unpresented line item
+        fireEvent.press(getByTestId("completion-modal-continue-btn"));
+        expect(queryByTestId("completion-modal-content")).toBeNull();
+
+        fireEvent.press(getByText("Ten-Minute Tornado"));
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("modal-badge-medal-ten_minute_tornado")).toBeTruthy();
+        });
+
+        // Queue is now empty
+        expect(await badgeService.getUnpresentedBadgeUnlocks()).toEqual([]);
+
+        unmount();
+
+        // Second Completion screen visit should NOT repeat Ten-Minute Tornado
+        const secondRender = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(secondRender.getByTestId("centered-trophy-row")).toBeTruthy();
+        });
+        expect(secondRender.queryByText("Ten-Minute Tornado")).toBeNull();
+        expect(secondRender.queryByText("Achieved Dec 14, 2026")).toBeNull();
+      } finally {
+        setLocale(prevLocale);
+      }
+    });
+
+    it("drains queued unpresented achievements in Weight Lifting mode, deduplicates against route unlockedBadges, opens modal on tap, and does not repeat", async () => {
+      const prevLocale = getLocale();
+      setLocale("en");
+      try {
+        const dec14 = new Date(2026, 11, 14, 18, 0, 0).getTime();
+        const firstLiftingBadge = BADGE_CATALOG.find(
+          (b) => b.id === "first_step_hero"
+        )!;
+
+        await badgeService.enqueueUnpresentedBadgeUnlocks([
+          // Duplicate of current-session lifting unlock
+          { badgeId: "first_step_hero", unlockedAt: dec14 },
+          // Previously unpresented achievement
+          { badgeId: "weekend_warrior", unlockedAt: dec14 },
+          // Unknown badge ID should be safely ignored
+          { badgeId: "nonexistent_badge_id", unlockedAt: dec14 },
+        ]);
+
+        const liftingWorkout = {
+          id: "lift_1",
+          name: "Push Day",
+          createdAt: 1700000000000,
+          updatedAt: 1700000000000,
+          exercises: [
+            {
+              id: "ex_1",
+              name: "Bench Press",
+              sets: [{ id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" as const }],
+            },
+          ],
+        };
+        const liftingSession = {
+          id: "lsess_unpresented",
+          workoutId: "lift_1",
+          workoutName: "Push Day",
+          startedAt: 1700000000000,
+          completedAt: 1700001800000,
+          durationSeconds: 1800,
+          totalVolumeLbs: 1080,
+          exercises: [
+            {
+              id: "ex_1",
+              name: "Bench Press",
+              sets: [
+                {
+                  id: "s1",
+                  reps: 8,
+                  weightLbs: 135,
+                  resistanceType: "weight" as const,
+                  completed: true,
+                },
+              ],
+            },
+          ],
+        };
+
+        const { getByText, getByTestId, queryByTestId, unmount } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession,
+                liftingWorkout,
+                unlockedBadges: [firstLiftingBadge],
+                userStats: { ...DEFAULT_USER_STATS, totalWorkouts: 2, currentStreak: 2 },
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByText("Weekend Warrior")).toBeTruthy();
+          expect(getByText("No days off for greatness!")).toBeTruthy();
+          expect(getByText("Achieved Dec 14, 2026")).toBeTruthy();
+        });
+
+        // Deduplicated current-session badge has no achieved-date line
+        expect(queryByTestId("unpresented-badge-date-first_step_hero")).toBeNull();
+        expect(getByTestId("unpresented-badge-date-weekend_warrior")).toBeTruthy();
+
+        // Dismiss auto-opened modal for current-session badge, then inspect previously unpresented badge
+        fireEvent.press(getByTestId("completion-modal-continue-btn"));
+        expect(queryByTestId("completion-modal-content")).toBeNull();
+
+        fireEvent.press(getByText("Weekend Warrior"));
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("modal-badge-medal-weekend_warrior")).toBeTruthy();
+        });
+
+        expect(await badgeService.getUnpresentedBadgeUnlocks()).toEqual([]);
+
+        unmount();
+
+        // Next lifting Completion screen with no new unlocks shows centered trophy and no repeated badge
+        const secondRender = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession,
+                liftingWorkout,
+                unlockedBadges: [],
+                userStats: { ...DEFAULT_USER_STATS, totalWorkouts: 3, currentStreak: 2 },
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(secondRender.getByTestId("centered-trophy-row")).toBeTruthy();
+        });
+        expect(secondRender.queryByText("Weekend Warrior")).toBeNull();
+      } finally {
+        setLocale(prevLocale);
+      }
+    });
+  });
 });
