@@ -1,0 +1,277 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Keyboard,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleSheet,
+  TextInput,
+} from "react-native";
+import {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import Colors from "../constants/Colors";
+import FontSize from "../constants/FontSize";
+import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+
+export const PRIMARY_FAB_SIZE = 56;
+export const UNDO_FAB_SIZE = 44;
+export const FAB_ROW_GAP = 12;
+export const HEADER_COLLAPSE_SCROLL_DELTA = 8;
+export const HEADER_ANIMATION_DURATION_MS = 200;
+export const EDITOR_NAME_MAX_LINES = 2;
+export const EDITOR_NAME_INPUT_MAX_HEIGHT =
+  FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
+
+export interface EditorHeaderMetrics {
+  expandedTopPadding: number;
+  collapsedTopPadding: number;
+  expandedBottomPadding: number;
+  collapsedBottomPadding: number;
+  fabBottomOffset: number;
+  listBottomPadding: number;
+}
+
+export function getEditorHeaderMetrics(insets: {
+  top: number;
+  bottom: number;
+}): EditorHeaderMetrics {
+  const expandedTopPadding = Math.max(insets.top, Spacing.md) + Spacing.sm;
+  const collapsedTopPadding = Math.max(insets.top, Spacing.sm) + Spacing.xs;
+  const expandedBottomPadding = Spacing.md;
+  const collapsedBottomPadding = Spacing.sm;
+  const fabBottomOffset = Math.max(insets.bottom, Spacing.md) + Spacing.sm;
+  const listBottomPadding = fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
+
+  return {
+    expandedTopPadding,
+    collapsedTopPadding,
+    expandedBottomPadding,
+    collapsedBottomPadding,
+    fabBottomOffset,
+    listBottomPadding,
+  };
+}
+
+/**
+ * Strips newline characters from a 2-line wrapping header name input so the Done
+ * key never introduces manual line breaks.
+ */
+export function sanitizeEditorNameInput(text: string): string {
+  return text.replace(/[\r\n]+/g, " ");
+}
+
+export interface UseCollapsibleEditorHeaderOptions {
+  onCollapse?: () => void;
+}
+
+export function useCollapsibleEditorHeader(
+  options?: UseCollapsibleEditorHeaderOptions
+) {
+  const insets = useSafeAreaInsets();
+  const metrics = useMemo(
+    () => getEditorHeaderMetrics({ top: insets.top, bottom: insets.bottom }),
+    [insets.bottom, insets.top]
+  );
+
+  const onCollapseRef = useRef(options?.onCollapse);
+  onCollapseRef.current = options?.onCollapse;
+
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const scrollCollapseRef = useRef<{
+    isCollapsed: boolean;
+    lastY: number;
+    anchorY: number;
+    direction: "down" | "up" | null;
+  }>({
+    isCollapsed: false,
+    lastY: 0,
+    anchorY: 0,
+    direction: null,
+  });
+
+  const collapseProgress = useSharedValue(0);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pendingFocusRef = useRef(false);
+
+  const setHeaderCollapsed = useCallback(
+    (collapsed: boolean) => {
+      if (scrollCollapseRef.current.isCollapsed === collapsed) return;
+      scrollCollapseRef.current.isCollapsed = collapsed;
+      setIsHeaderCollapsed(collapsed);
+      collapseProgress.value = withTiming(collapsed ? 1 : 0, {
+        duration: HEADER_ANIMATION_DURATION_MS,
+      });
+      if (collapsed) {
+        Keyboard.dismiss();
+        onCollapseRef.current?.();
+      }
+    },
+    [collapseProgress]
+  );
+
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } =
+        event.nativeEvent;
+      const rawOffsetY = contentOffset.y;
+      const maxScrollY =
+        contentSize?.height && layoutMeasurement?.height
+          ? Math.max(0, contentSize.height - layoutMeasurement.height)
+          : null;
+      if (maxScrollY !== null && maxScrollY > 0 && rawOffsetY > maxScrollY) {
+        return;
+      }
+
+      const state = scrollCollapseRef.current;
+      const clampedY = Math.max(0, rawOffsetY);
+      if (clampedY <= 0) {
+        state.lastY = 0;
+        state.anchorY = 0;
+        state.direction = null;
+        setHeaderCollapsed(false);
+        return;
+      }
+
+      const stepDelta = clampedY - state.lastY;
+      if (stepDelta !== 0) {
+        const nextDirection: "down" | "up" = stepDelta > 0 ? "down" : "up";
+        const targetCollapsed = nextDirection === "down";
+        if (state.direction !== nextDirection) {
+          state.anchorY = state.lastY;
+          state.direction = nextDirection;
+        }
+        const travel = Math.abs(clampedY - state.anchorY);
+        if (
+          state.isCollapsed !== targetCollapsed &&
+          travel > HEADER_COLLAPSE_SCROLL_DELTA
+        ) {
+          setHeaderCollapsed(targetCollapsed);
+          state.anchorY = clampedY;
+        }
+      }
+
+      state.lastY = clampedY;
+    },
+    [setHeaderCollapsed]
+  );
+
+  const handleExpandAndFocus = useCallback(() => {
+    const state = scrollCollapseRef.current;
+    if (!state.isCollapsed) return;
+    pendingFocusRef.current = true;
+    state.anchorY = state.lastY;
+    state.direction = null;
+    setHeaderCollapsed(false);
+  }, [setHeaderCollapsed]);
+
+  useEffect(() => {
+    if (!isHeaderCollapsed && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      nameInputRef.current?.focus();
+    }
+  }, [isHeaderCollapsed]);
+
+  const {
+    expandedTopPadding,
+    collapsedTopPadding,
+    expandedBottomPadding,
+    collapsedBottomPadding,
+  } = metrics;
+
+  const topCardAnimatedStyle = useAnimatedStyle(() => {
+    const p = collapseProgress.value;
+    return {
+      paddingTop:
+        expandedTopPadding + (collapsedTopPadding - expandedTopPadding) * p,
+      paddingBottom:
+        expandedBottomPadding +
+        (collapsedBottomPadding - expandedBottomPadding) * p,
+    };
+  }, [
+    expandedTopPadding,
+    collapsedTopPadding,
+    expandedBottomPadding,
+    collapsedBottomPadding,
+  ]);
+
+  const nameFieldAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const expandedRatio = 1 - p;
+    const alpha = expandedRatio.toFixed(3);
+    return {
+      minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
+      borderWidth: expandedRatio,
+      borderColor: `rgba(209, 213, 219, ${alpha})`,
+      backgroundColor: `rgba(255, 255, 255, ${alpha})`,
+      borderRadius: RADIUS.md * expandedRatio,
+      paddingHorizontal: Spacing.md + (Spacing.xs - Spacing.md) * p,
+    };
+  });
+
+  return {
+    isHeaderCollapsed,
+    collapseProgress,
+    nameInputRef,
+    metrics,
+    setHeaderCollapsed,
+    handleListScroll,
+    handleExpandAndFocus,
+    topCardAnimatedStyle,
+    nameFieldAnimatedStyle,
+  };
+}
+
+export const editorHeaderStyles = StyleSheet.create({
+  topCard: {
+    backgroundColor: Colors.surface.card,
+    borderBottomLeftRadius: RADIUS.md,
+    borderBottomRightRadius: RADIUS.md,
+    zIndex: 10,
+    ...SHADOWS.card,
+  },
+  topCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.screen,
+    gap: Spacing.sm,
+  },
+  backButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -10,
+    backgroundColor: Colors.transparent,
+  },
+  nameFieldContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  collapsedNameText: {
+    fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.lg,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+  },
+  collapsedNamePlaceholder: {
+    color: Colors.textScale.muted,
+    fontFamily: FontSize.fontFamily.medium,
+  },
+  headerTextInput: {
+    backgroundColor: Colors.transparent,
+    borderWidth: 0,
+    borderColor: Colors.transparent,
+    paddingHorizontal: 0,
+    paddingVertical: Spacing.sm,
+    minHeight: TOUCH_TARGET.min,
+    maxHeight: EDITOR_NAME_INPUT_MAX_HEIGHT,
+    fontSize: FontSize.base,
+    lineHeight: FontSize.lineHeight.md,
+    fontFamily: FontSize.fontFamily.regular,
+    color: Colors.textScale.primary,
+  },
+});
