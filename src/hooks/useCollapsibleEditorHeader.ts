@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
@@ -23,6 +24,8 @@ export const UNDO_FAB_SIZE = 44;
 export const FAB_ROW_GAP = 12;
 export const HEADER_COLLAPSE_SCROLL_DELTA = 8;
 export const HEADER_ANIMATION_DURATION_MS = 200;
+export const HEADER_TRANSITION_LOCKOUT_MS = HEADER_ANIMATION_DURATION_MS + 100;
+export const DEFAULT_HEADER_HEIGHT_DELTA = 80;
 export const EDITOR_NAME_MAX_LINES = 2;
 export const EDITOR_NAME_INPUT_MAX_HEIGHT =
   FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
@@ -67,6 +70,7 @@ export function sanitizeEditorNameInput(text: string): string {
 
 export interface UseCollapsibleEditorHeaderOptions {
   onCollapse?: () => void;
+  estimatedHeightDelta?: number;
 }
 
 export function useCollapsibleEditorHeader(
@@ -80,6 +84,28 @@ export function useCollapsibleEditorHeader(
 
   const onCollapseRef = useRef(options?.onCollapse);
   onCollapseRef.current = options?.onCollapse;
+
+  const estimatedHeightDeltaRef = useRef(
+    options?.estimatedHeightDelta ?? DEFAULT_HEADER_HEIGHT_DELTA
+  );
+  estimatedHeightDeltaRef.current =
+    options?.estimatedHeightDelta ?? DEFAULT_HEADER_HEIGHT_DELTA;
+
+  const headerHeightsRef = useRef<{
+    expanded: number | null;
+    collapsed: number | null;
+  }>({
+    expanded: null,
+    collapsed: null,
+  });
+
+  const getHeaderHeightDelta = useCallback(() => {
+    const { expanded, collapsed } = headerHeightsRef.current;
+    if (expanded !== null && collapsed !== null && expanded > collapsed) {
+      return expanded - collapsed;
+    }
+    return estimatedHeightDeltaRef.current;
+  }, []);
 
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
   const scrollCollapseRef = useRef<{
@@ -97,11 +123,14 @@ export function useCollapsibleEditorHeader(
   const collapseProgress = useSharedValue(0);
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const pendingFocusRef = useRef(false);
+  const transitionLockUntilRef = useRef(0);
 
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
       if (scrollCollapseRef.current.isCollapsed === collapsed) return;
       scrollCollapseRef.current.isCollapsed = collapsed;
+      transitionLockUntilRef.current =
+        Date.now() + HEADER_TRANSITION_LOCKOUT_MS;
       setIsHeaderCollapsed(collapsed);
       collapseProgress.value = withTiming(collapsed ? 1 : 0, {
         duration: HEADER_ANIMATION_DURATION_MS,
@@ -113,6 +142,16 @@ export function useCollapsibleEditorHeader(
     },
     [collapseProgress]
   );
+
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent?.layout?.height;
+    if (!Number.isFinite(height) || height <= 0) return;
+    if (scrollCollapseRef.current.isCollapsed) {
+      headerHeightsRef.current.collapsed = height;
+    } else {
+      headerHeightsRef.current.expanded = height;
+    }
+  }, []);
 
   const handleListScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -129,6 +168,13 @@ export function useCollapsibleEditorHeader(
 
       const state = scrollCollapseRef.current;
       const clampedY = Math.max(0, rawOffsetY);
+      if (Date.now() < transitionLockUntilRef.current) {
+        state.lastY = clampedY;
+        state.anchorY = clampedY;
+        state.direction = null;
+        return;
+      }
+
       if (clampedY <= 0) {
         state.lastY = 0;
         state.anchorY = 0;
@@ -146,9 +192,15 @@ export function useCollapsibleEditorHeader(
           state.direction = nextDirection;
         }
         const travel = Math.abs(clampedY - state.anchorY);
+        const requiredOverflow =
+          getHeaderHeightDelta() + HEADER_COLLAPSE_SCROLL_DELTA;
+        const canCollapse =
+          !targetCollapsed ||
+          (maxScrollY !== null && maxScrollY > requiredOverflow);
         if (
           state.isCollapsed !== targetCollapsed &&
-          travel > HEADER_COLLAPSE_SCROLL_DELTA
+          travel > HEADER_COLLAPSE_SCROLL_DELTA &&
+          canCollapse
         ) {
           setHeaderCollapsed(targetCollapsed);
           state.anchorY = clampedY;
@@ -157,7 +209,7 @@ export function useCollapsibleEditorHeader(
 
       state.lastY = clampedY;
     },
-    [setHeaderCollapsed]
+    [getHeaderHeightDelta, setHeaderCollapsed]
   );
 
   const handleExpandAndFocus = useCallback(() => {
@@ -226,6 +278,7 @@ export function useCollapsibleEditorHeader(
     nameInputRef,
     metrics,
     setHeaderCollapsed,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,

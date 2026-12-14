@@ -21,6 +21,7 @@ import LinkingConfiguration from "../../navigation/LinkingConfiguration";
 import { buildTimerShareDeepLink } from "../../utils/timerSharing";
 import {
   EDITOR_NAME_MAX_LINES,
+  HEADER_TRANSITION_LOCKOUT_MS,
   PRIMARY_FAB_SIZE,
   UNDO_FAB_SIZE,
 } from "../../hooks/useCollapsibleEditorHeader";
@@ -157,106 +158,154 @@ describe("CreateTimerScreen", () => {
   });
 
   it("collapses and expands top header smoothly on scroll, shows shortened Rounds + Total Time + Play left of kebab when contracted, auto-closes color tray, and expands on tap", () => {
-    const existingTimer: Timer = {
-      id: "timer-collapse-1",
-      name: "Very Long Descriptive HIIT Timer Name That Wraps Across Two Lines",
-      rounds: 3,
-      createdAt: 1700000000000,
-      intervals: [
-        { id: "c1", name: "High Interval", duration: 30, color: "#1ACC6C" },
-        { id: "c2", name: "Low Interval", duration: 15, color: "#3B82F6" },
-      ],
-    };
+    let now = 1_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const existingTimer: Timer = {
+        id: "timer-collapse-1",
+        name: "Very Long Descriptive HIIT Timer Name That Wraps Across Two Lines",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "c1", name: "High Interval", duration: 30, color: "#1ACC6C" },
+          { id: "c2", name: "Low Interval", duration: 15, color: "#3B82F6" },
+        ],
+      };
 
-    const { getByTestId, queryByTestId, getByText } = renderCreateTimerScreen({
-      timer: existingTimer,
-    });
+      const { getByTestId, queryByTestId, getByText } = renderCreateTimerScreen({
+        timer: existingTimer,
+      });
 
-    // Open color tray while expanded; tray renders at the bottom of the top header card below bottom row
-    fireEvent.press(getByTestId("workout-color-trigger"));
-    const headerCard = getByTestId("timer-editor-header");
-    expect(getByTestId("workout-color-tray")).toBeTruthy();
-    expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
-    const headerChildren = React.Children.toArray(headerCard.props.children);
-    const expandedChildren = headerChildren.flatMap((child: any) =>
-      child?.type === React.Fragment
-        ? React.Children.toArray(child.props.children)
-        : [child]
-    );
-    const bottomRowIdx = expandedChildren.findIndex(
-      (child: any) => child?.props?.testID === "timer-header-bottom-row"
-    );
-    const colorTrayIdx = expandedChildren.findIndex(
-      (child: any) => child?.props?.onSelect !== undefined && child?.props?.isOpen === true
-    );
-    expect(bottomRowIdx).toBeGreaterThan(-1);
-    expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
+      // Open color tray while expanded; tray renders at the bottom of the top header card below bottom row
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      const headerCard = getByTestId("timer-editor-header");
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      const headerChildren = React.Children.toArray(headerCard.props.children);
+      const expandedChildren = headerChildren.flatMap((child: any) =>
+        child?.type === React.Fragment
+          ? React.Children.toArray(child.props.children)
+          : [child]
+      );
+      const bottomRowIdx = expandedChildren.findIndex(
+        (child: any) => child?.props?.testID === "timer-header-bottom-row"
+      );
+      const colorTrayIdx = expandedChildren.findIndex(
+        (child: any) =>
+          child?.props?.onSelect !== undefined && child?.props?.isOpen === true
+      );
+      expect(bottomRowIdx).toBeGreaterThan(-1);
+      expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
 
-    // Scroll down past collapse hysteresis delta (> 8px)
-    const list = getByTestId("interval-list");
-    fireEvent.scroll(list, makeScrollEvent(40));
+      // Scroll down past collapse hysteresis delta (> 8px)
+      const list = getByTestId("interval-list");
+      fireEvent.scroll(list, makeScrollEvent(40));
 
-    // Contracted state: 2-line read-only name, color tray closed, expanded bottom row hidden
-    const collapsedName = getByTestId("timer-header-collapsed-name");
-    expect(collapsedName.props.numberOfLines).toBe(EDITOR_NAME_MAX_LINES);
-    expect(collapsedName.props.children).toBe(existingTimer.name);
-    expect(queryByTestId("workout-color-tray")).toBeNull();
-    expect(queryByTestId("timer-header-bottom-row")).toBeNull();
+      // Contracted state: 2-line read-only name, color tray closed, expanded bottom row hidden
+      const collapsedName = getByTestId("timer-header-collapsed-name");
+      expect(collapsedName.props.numberOfLines).toBe(EDITOR_NAME_MAX_LINES);
+      expect(collapsedName.props.children).toBe(existingTimer.name);
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(queryByTestId("timer-header-bottom-row")).toBeNull();
 
-    // Shortened Rounds ("3 rds") paired with Total Time badge
-    const collapsedMeta = getByTestId("timer-header-collapsed-meta");
-    expect(within(collapsedMeta).getByText("3 rds")).toBeTruthy();
-    expect(
-      within(collapsedMeta).getByTestId("timer-total-time-badge")
-    ).toBeTruthy();
-    expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
+      // Shortened Rounds ("3 rds") paired with Total Time badge
+      const collapsedMeta = getByTestId("timer-header-collapsed-meta");
+      expect(within(collapsedMeta).getByText("3 rds")).toBeTruthy();
+      expect(
+        within(collapsedMeta).getByTestId("timer-total-time-badge")
+      ).toBeTruthy();
+      expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
 
-    // Play button is visible in top row to the left of kebab menu with >= 44px touch target via hitSlop
-    const headerRow = getByTestId("timer-header-content");
-    const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
-    expect(compactPlayBtn).toBeTruthy();
-    const compactPlayStyle = StyleSheet.flatten(compactPlayBtn.props.style);
-    const compactHitSlop = compactPlayBtn.props.hitSlop ?? {
-      top: 0,
-      bottom: 0,
-      left: 0,
-      right: 0,
-    };
-    expect(
-      (compactPlayStyle.width ?? 0) +
-        (compactHitSlop.left ?? 0) +
-        (compactHitSlop.right ?? 0)
-    ).toBeGreaterThanOrEqual(44);
-    expect(
-      (compactPlayStyle.height ?? 0) +
-        (compactHitSlop.top ?? 0) +
-        (compactHitSlop.bottom ?? 0)
-    ).toBeGreaterThanOrEqual(44);
-    expect(within(headerRow).getByTestId("btn-timer-menu")).toBeTruthy();
-    const rowChildren = headerRow.props.children.filter(Boolean);
-    const playIdx = rowChildren.findIndex(
-      (child: any) => child?.props?.testID === "btn-start-timer"
-    );
-    const kebabIdx = rowChildren.findIndex(
-      (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
-    );
-    expect(playIdx).toBeGreaterThan(-1);
-    expect(kebabIdx).toBeGreaterThan(playIdx);
+      // Play button is visible in top row to the left of kebab menu with >= 44px touch target via hitSlop
+      const headerRow = getByTestId("timer-header-content");
+      const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
+      expect(compactPlayBtn).toBeTruthy();
+      const compactPlayStyle = StyleSheet.flatten(compactPlayBtn.props.style);
+      const compactHitSlop = compactPlayBtn.props.hitSlop ?? {
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+      };
+      expect(
+        (compactPlayStyle.width ?? 0) +
+          (compactHitSlop.left ?? 0) +
+          (compactHitSlop.right ?? 0)
+      ).toBeGreaterThanOrEqual(44);
+      expect(
+        (compactPlayStyle.height ?? 0) +
+          (compactHitSlop.top ?? 0) +
+          (compactHitSlop.bottom ?? 0)
+      ).toBeGreaterThanOrEqual(44);
+      expect(within(headerRow).getByTestId("btn-timer-menu")).toBeTruthy();
+      const rowChildren = headerRow.props.children.filter(Boolean);
+      const playIdx = rowChildren.findIndex(
+        (child: any) => child?.props?.testID === "btn-start-timer"
+      );
+      const kebabIdx = rowChildren.findIndex(
+        (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
+      );
+      expect(playIdx).toBeGreaterThan(-1);
+      expect(kebabIdx).toBeGreaterThan(playIdx);
 
-    // Tapping contracted header expands back to editable input
-    fireEvent.press(getByTestId("timer-header-expand-trigger"));
-    expect(getByTestId("input-timer-name")).toBeTruthy();
-    expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      // Tapping contracted header expands back to editable input
+      fireEvent.press(getByTestId("timer-header-expand-trigger"));
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
 
-    // Check singular shortened rounds ("1 rd") when rounds === 1
-    fireEvent.press(getByTestId("btn-rounds-decrement"));
-    fireEvent.press(getByTestId("btn-rounds-decrement"));
-    fireEvent.scroll(list, makeScrollEvent(80));
-    expect(getByText("1 rd")).toBeTruthy();
+      // Check singular shortened rounds ("1 rd") when rounds === 1
+      fireEvent.press(getByTestId("btn-rounds-decrement"));
+      fireEvent.press(getByTestId("btn-rounds-decrement"));
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, makeScrollEvent(80));
+      expect(getByText("1 rd")).toBeTruthy();
 
-    // Scrolling back to top expands header
-    fireEvent.scroll(list, makeScrollEvent(0));
-    expect(getByTestId("input-timer-name")).toBeTruthy();
+      // Scrolling back to top expands header after transition settles
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, makeScrollEvent(0));
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
+
+  it("keeps the header expanded on short lists without enough overflow and resists layout-induced scroll bounce after collapse/expand", () => {
+    let now = 2_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const { getByTestId, queryByTestId } = renderCreateTimerScreen();
+      const list = getByTestId("interval-list");
+
+      // Short list (overflow = 50px <= header height delta + threshold) stays expanded on scroll
+      fireEvent.scroll(list, makeScrollEvent(30, 450, 400));
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+
+      // Long list (overflow = 500px) collapses smoothly once
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      expect(queryByTestId("input-timer-name")).toBeNull();
+
+      // Immediate layout-induced scroll clamp to 0 as viewport grows taller does not bounce back to expanded
+      now += 50;
+      fireEvent.scroll(list, makeScrollEvent(0, 900, 480));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      expect(queryByTestId("input-timer-name")).toBeNull();
+
+      // After transition lockout elapses, scrolling back up expands once and resists immediate downward bounce
+      now += HEADER_TRANSITION_LOCKOUT_MS;
+      fireEvent.scroll(list, makeScrollEvent(50, 900, 480));
+      fireEvent.scroll(list, makeScrollEvent(20, 900, 480));
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+
+      now += 50;
+      fireEvent.scroll(list, makeScrollEvent(65, 900, 400));
+      expect(getByTestId("input-timer-name")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 
   it("sanitizes newlines from the 2-line Timer name input and dismisses keyboard", () => {

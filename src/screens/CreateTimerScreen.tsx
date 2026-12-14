@@ -180,6 +180,7 @@ export default function CreateTimerScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
@@ -957,6 +958,7 @@ export default function CreateTimerScreen({
       ) : (
         <Animated.View
           testID="timer-editor-header"
+          onLayout={handleHeaderLayout}
           style={[editorHeaderStyles.topCard, topCardAnimatedStyle]}
         >
           <Pressable

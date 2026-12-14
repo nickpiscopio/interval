@@ -175,6 +175,7 @@ export default function CreateRoutineScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
@@ -659,7 +660,11 @@ export default function CreateRoutineScreen({
     <View testID="routine-editor-container" style={styles.container}>
       <StatusBar style="dark" />
 
-      <View testID="routine-editor-header" style={editorHeaderStyles.topCard}>
+      <View
+        testID="routine-editor-header"
+        onLayout={handleHeaderLayout}
+        style={editorHeaderStyles.topCard}
+      >
         <Pressable
           testID="routine-header-expand-trigger"
           disabled={!isHeaderCollapsed}
