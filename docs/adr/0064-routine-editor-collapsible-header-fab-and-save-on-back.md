@@ -1,7 +1,7 @@
 # ADR 0064: Routine Editor Collapsible Header Card, Add-Workout FAB, and Save-on-Back
 
 ## Status
-Accepted
+Accepted (amended by [ADR 0065](./0065-lifting-workout-collapsible-header-and-exercise-details-sheet.md) and [ADR 0066](./0066-unified-editor-chrome-autosave-undo-and-session-recovery.md))
 
 ## Context
 `CreateRoutineScreen` (used across Create, Edit, and Import Routine flows) previously rendered four fixed or in-list chrome elements: a static `ScreenHeader` title ("Create Routine" / "Edit Routine" / "Import Routine"), a separate in-list Routine name input with label, an inline "Add Workout" button in the list footer, and a docked bottom Save bar with a primary Save button—plus top and bottom scroll shadow overlays.

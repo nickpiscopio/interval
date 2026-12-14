@@ -1,5 +1,5 @@
 import React from "react";
-import { Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+import { AppState, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
 import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -9,6 +9,7 @@ import * as Reanimated from "react-native-reanimated";
 
 import CreateRoutineScreen from "../CreateRoutineScreen";
 import { AlertProvider } from "../../context/AlertContext";
+import { ToastProvider } from "../../context/ToastContext";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
@@ -20,6 +21,7 @@ import { AchievementAlertProvider } from "../../context/AchievementAlertContext"
 import { resetAchievementAlertState } from "../../services/achievementAlertBus";
 import * as analyticsService from "../../services/analyticsService";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS } from "../../constants/Spacing";
 
 const sampleTimer: Timer = {
@@ -49,7 +51,9 @@ const renderScreen = (props: any) =>
   render(
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AlertProvider>
-        <CreateRoutineScreen {...props} />
+        <ToastProvider>
+          <CreateRoutineScreen {...props} />
+        </ToastProvider>
       </AlertProvider>
     </GestureHandlerRootView>
   );
@@ -128,13 +132,13 @@ function createGuardNav(options?: { canGoBack?: boolean }) {
   return { navigation, emitBeforeRemove, executedActions };
 }
 
-function pressBackAndSave(
-  getByTestId: (id: string) => any
-) {
+function pressBackToAutoSave(getByTestId: (id: string) => any) {
   fireEvent.press(getByTestId("btn-back-create-routine"));
-  fireEvent.press(
-    within(getByTestId("custom-alert-buttons")).getByText("Save")
-  );
+}
+
+function openKebabAndPressDelete(getByTestId: (id: string) => any) {
+  fireEvent.press(getByTestId("btn-routine-menu"));
+  fireEvent.press(getByTestId("btn-delete-routine"));
 }
 
 describe("CreateRoutineScreen", () => {
@@ -145,37 +149,39 @@ describe("CreateRoutineScreen", () => {
     await saveLiftingWorkouts([sampleLifting]);
   });
 
-  it("validates missing name and empty slots when saving from the back prompt", async () => {
+  it("validates missing name and empty slots when auto-saving on back press", async () => {
     const { navigation } = createGuardNav();
-    const { getByTestId, getByText } = renderScreen({
+    const { getByTestId, getByText, queryByTestId } = renderScreen({
       navigation,
       route: { params: undefined },
     });
 
-    // Whitespace-only name -> dirty draft -> Save shows missing-name validation and stays on screen
+    // Whitespace-only name -> dirty draft -> Back shows missing-name validation and stays on screen
     fireEvent.changeText(getByTestId("input-routine-name"), "   ");
-    pressBackAndSave(getByTestId);
+    pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(getByText("Please enter a name for your routine.")).toBeTruthy();
     });
+    expect(queryByTestId("toast-banner")).toBeNull();
     fireEvent.press(getByText("OK"));
     expect(navigation.dispatch).not.toHaveBeenCalled();
 
-    // Valid name with zero slots -> Save shows missing-slots validation and stays on screen
+    // Valid name with zero slots -> Back shows missing-slots validation and stays on screen
     fireEvent.changeText(getByTestId("input-routine-name"), "Hybrid Split");
-    pressBackAndSave(getByTestId);
+    pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(
         getByText("Please add at least one workout to your routine.")
       ).toBeTruthy();
     });
+    expect(queryByTestId("toast-banner")).toBeNull();
     expect(navigation.dispatch).not.toHaveBeenCalled();
   });
 
-  it("creates a routine with mixed Timers, Weight Lifting Workouts, and duplicate slots via Back -> Save, and logs routine_created", async () => {
+  it("creates a routine with mixed Timers, Weight Lifting Workouts, and duplicate slots via silent Back auto-save, shows saved toast, and logs routine_created", async () => {
     const logEventSpy = jest.spyOn(analyticsService, "logEvent");
     const { navigation } = createGuardNav();
-    const { getByTestId } = renderScreen({
+    const { getByTestId, getByText, queryByText } = renderScreen({
       navigation,
       route: { params: undefined },
     });
@@ -197,11 +203,15 @@ describe("CreateRoutineScreen", () => {
     await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
     fireEvent.press(getByTestId("pick-lifting-lift_1"));
 
-    pressBackAndSave(getByTestId);
+    pressBackToAutoSave(getByTestId);
 
     await waitFor(() => {
       expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
     });
+
+    // No unsaved-changes modal; saved toast is displayed
+    expect(queryByText("Unsaved Changes")).toBeNull();
+    expect(getByText("Push HIIT Push saved.")).toBeTruthy();
 
     const saved = await getRoutines();
     expect(saved).toHaveLength(1);
@@ -227,7 +237,7 @@ describe("CreateRoutineScreen", () => {
     });
   });
 
-  it("edits an existing routine in rotated order, allows removing a slot, resets headIndex to 0 via Back -> Save, and supports deletion", async () => {
+  it("edits an existing routine in rotated order, allows removing a slot, resets headIndex to 0 via silent Back auto-save, and supports deletion via kebab menu", async () => {
     const existing: Routine = {
       id: "r_edit",
       name: "Old Split",
@@ -252,14 +262,15 @@ describe("CreateRoutineScreen", () => {
       expect(getByTestId("routine-slot-row-slot_a")).toBeTruthy();
     });
 
-    // Remove slot_a, rename, save via Back -> Save
+    // Remove slot_a, rename, save via silent Back auto-save
     fireEvent.press(getByTestId("btn-remove-slot-slot_a"));
     fireEvent.changeText(getByTestId("input-routine-name"), "Updated Split");
-    pressBackAndSave(getByTestId);
+    pressBackToAutoSave(getByTestId);
 
     await waitFor(() =>
       expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" })
     );
+    expect(getByText("Updated Split saved.")).toBeTruthy();
 
     const afterSave = await getRoutines();
     expect(afterSave).toHaveLength(1);
@@ -267,9 +278,9 @@ describe("CreateRoutineScreen", () => {
     expect(afterSave[0].headIndex).toBe(0);
     expect(afterSave[0].slots.map((s) => s.slotId)).toEqual(["slot_b"]);
 
-    // Delete routine
+    // Delete routine via Edit-mode kebab menu
     navigation.navigate.mockClear();
-    fireEvent.press(getByTestId("btn-delete-routine"));
+    openKebabAndPressDelete(getByTestId);
     await waitFor(() => expect(getByText("Delete")).toBeTruthy());
     fireEvent.press(getByText("Delete"));
 
@@ -566,7 +577,7 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("btn-remove-slot-slot_1").props.accessibilityRole).toBe(
       "button"
     );
-    expect(getByTestId("btn-delete-routine").props.accessibilityRole).toBe(
+    expect(getByTestId("btn-routine-menu").props.accessibilityRole).toBe(
       "button"
     );
 
@@ -611,10 +622,10 @@ describe("CreateRoutineScreen", () => {
       });
 
       await waitFor(() => {
-        expect(getByTestId("btn-delete-routine")).toBeTruthy();
+        expect(getByTestId("btn-routine-menu")).toBeTruthy();
       });
 
-      fireEvent.press(getByTestId("btn-delete-routine"));
+      openKebabAndPressDelete(getByTestId);
       await waitFor(() => expect(getByText("Delete")).toBeTruthy());
       fireEvent.press(getByText("Delete"));
 
@@ -690,7 +701,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.changeText(getByTestId("input-routine-name"), "First Routine");
     fireEvent.press(getByTestId("btn-add-routine-slot"));
     fireEvent.press(await findByTestId("pick-lifting-lift_1"));
-    pressBackAndSave(getByTestId);
+    pressBackToAutoSave(getByTestId);
 
     await waitFor(() => {
       expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
@@ -713,10 +724,10 @@ describe("CreateRoutineScreen", () => {
     });
 
     await waitFor(() => {
-      expect(getEditByTestId("btn-delete-routine")).toBeTruthy();
+      expect(getEditByTestId("btn-routine-menu")).toBeTruthy();
     });
     fireEvent.changeText(getEditByTestId("input-routine-name"), "Renamed Routine");
-    pressBackAndSave(getEditByTestId);
+    pressBackToAutoSave(getEditByTestId);
 
     await waitFor(() => {
       expect(editGuard.navigation.dispatch).toHaveBeenCalledWith({
@@ -728,7 +739,7 @@ describe("CreateRoutineScreen", () => {
     expect(statsAfterEdit.totalRoutinesCreated).toBe(1);
     resetAchievementAlertState();
   });
-  it("renders Delete Routine inside the top card matching Edit HIIT Timer destructive styling in edit mode only, omits the bottom Save footer, and hides delete in create and import modes", async () => {
+  it("tucks Delete Routine inside an Edit-mode-only top-right kebab menu, omits the bottom Save footer, and hides the kebab menu in Create and Import modes", async () => {
     const existing: Routine = {
       id: "r_hdr",
       name: "Header Delete",
@@ -741,19 +752,17 @@ describe("CreateRoutineScreen", () => {
       route: { params: { routine: existing } },
     });
     const header = editScreen.getByTestId("routine-editor-header");
-    const deleteBtn = within(header).getByTestId("btn-delete-routine");
-    expect(deleteBtn).toBeTruthy();
-    const deleteBtnStyle = StyleSheet.flatten(deleteBtn.props.style);
-    expect(deleteBtnStyle).toMatchObject({
-      width: 44,
-      height: 44,
-      borderRadius: RADIUS.md,
-      borderWidth: 1,
-      borderColor: Colors.destructive,
-      backgroundColor: Colors.destructiveSurface,
-    });
-    const trashIcon = within(deleteBtn).getByTestId("icon-trash-outline");
-    expect(trashIcon).toBeTruthy();
+    const menuTrigger = within(header).getByTestId("btn-routine-menu");
+    expect(menuTrigger).toBeTruthy();
+    expect(within(menuTrigger).getByTestId("icon-ellipsis-vertical")).toBeTruthy();
+    // Destructive Delete action is hidden until kebab menu is opened
+    expect(editScreen.queryByTestId("btn-delete-routine")).toBeNull();
+
+    fireEvent.press(menuTrigger);
+    expect(editScreen.getByTestId("routine-kebab-menu")).toBeTruthy();
+    const deleteItem = editScreen.getByTestId("btn-delete-routine");
+    expect(deleteItem).toBeTruthy();
+    expect(within(deleteItem).getByTestId("icon-trash-outline")).toBeTruthy();
 
     expect(editScreen.queryByTestId("routine-editor-footer")).toBeNull();
     expect(editScreen.queryByTestId("btn-save-routine")).toBeNull();
@@ -764,6 +773,7 @@ describe("CreateRoutineScreen", () => {
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: undefined },
     });
+    expect(createScreen.queryByTestId("btn-routine-menu")).toBeNull();
     expect(createScreen.queryByTestId("btn-delete-routine")).toBeNull();
     expect(createScreen.queryByTestId("routine-editor-footer")).toBeNull();
     expect(createScreen.queryByTestId("btn-save-routine")).toBeNull();
@@ -780,6 +790,7 @@ describe("CreateRoutineScreen", () => {
       navigation: { goBack: jest.fn(), navigate: jest.fn() },
       route: { params: { importedRoutine } },
     });
+    expect(importScreen.queryByTestId("btn-routine-menu")).toBeNull();
     expect(importScreen.queryByTestId("btn-delete-routine")).toBeNull();
     expect(importScreen.queryByTestId("routine-editor-footer")).toBeNull();
     expect(importScreen.queryByTestId("btn-save-routine")).toBeNull();
@@ -807,7 +818,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
   });
 
-  it("collapses the top card into single-line bold text and dismisses the keyboard on downward scroll (> 8px), shows muted placeholder when empty, and expands on upward scroll", () => {
+  it("collapses the top card into 2-line bold text and dismisses the keyboard on downward scroll (> 8px), supports 2-line expanded name input where Done dismisses keyboard, shows muted placeholder when empty, and expands on upward scroll", () => {
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
     const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
     const { getByTestId, queryByTestId } = renderScreen({
@@ -826,8 +837,12 @@ describe("CreateRoutineScreen", () => {
     expect(expandedNameFieldStyle.borderRadius).toBe(RADIUS.md);
     expect(expandedNameFieldStyle.paddingHorizontal).toBe(Spacing.md);
 
-    // Starts active/expanded on mount
-    expect(getByTestId("input-routine-name")).toBeTruthy();
+    // Starts active/expanded on mount with 2-line wrapping input where Done dismisses keyboard
+    const initialInput = getByTestId("input-routine-name");
+    expect(initialInput).toBeTruthy();
+    expect(initialInput.props.multiline).toBe(true);
+    expect(initialInput.props.blurOnSubmit).toBe(true);
+    expect(initialInput.props.returnKeyType).toBe("done");
     expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
 
     // Small downward scroll (<= 8px) stays active/expanded
@@ -854,7 +869,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("input-routine-name")).toBeNull();
     const emptyCollapsedText = getByTestId("routine-header-collapsed-name");
     expect(emptyCollapsedText.props.children).toBe("e.g. Push / Pull / Legs");
-    expect(emptyCollapsedText.props.numberOfLines).toBe(1);
+    expect(emptyCollapsedText.props.numberOfLines).toBe(2);
     expect(emptyCollapsedText.props.ellipsizeMode).toBe("tail");
     expect(StyleSheet.flatten(emptyCollapsedText.props.style).color).toBe(
       Colors.textScale.muted
@@ -881,11 +896,17 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("input-routine-name")).toBeTruthy();
     expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
 
-    // Enter a Routine name and scroll down again -> displays truncated bold Routine name
+    // Pressing Done / newline in name input strips newlines and dismisses keyboard
     fireEvent.changeText(
       getByTestId("input-routine-name"),
+      "Upper Lower\nFull Body Conditioning Split"
+    );
+    expect(getByTestId("input-routine-name").props.value).toBe(
       "Upper Lower Full Body Conditioning Split"
     );
+    expect(dismissSpy).toHaveBeenCalledTimes(2);
+
+    // Scroll down again -> displays 2-line bold Routine name
     fireEvent.scroll(list, {
       nativeEvent: {
         contentOffset: { x: 0, y: 48 },
@@ -893,13 +914,13 @@ describe("CreateRoutineScreen", () => {
         layoutMeasurement: { width: 375, height: 500 },
       },
     });
-    expect(dismissSpy).toHaveBeenCalledTimes(2);
+    expect(dismissSpy).toHaveBeenCalledTimes(3);
     expect(queryByTestId("input-routine-name")).toBeNull();
     const namedCollapsedText = getByTestId("routine-header-collapsed-name");
     expect(namedCollapsedText.props.children).toBe(
       "Upper Lower Full Body Conditioning Split"
     );
-    expect(namedCollapsedText.props.numberOfLines).toBe(1);
+    expect(namedCollapsedText.props.numberOfLines).toBe(2);
     expect(namedCollapsedText.props.ellipsizeMode).toBe("tail");
     const namedStyle = StyleSheet.flatten(namedCollapsedText.props.style);
     expect(namedStyle.color).toBe(Colors.textScale.primary);
@@ -908,7 +929,7 @@ describe("CreateRoutineScreen", () => {
     dismissSpy.mockRestore();
   });
 
-  it("formats animated top card rgba colors in fixed-point notation when collapse progress approaches 1", () => {
+  it("interpolates animated top card colors using design tokens without scientific notation when collapse progress approaches 1", () => {
     const withTimingSpy = jest
       .spyOn(Reanimated, "withTiming")
       .mockImplementation(() => 1 - 9.85285e-7);
@@ -932,8 +953,12 @@ describe("CreateRoutineScreen", () => {
       const nameFieldStyle = StyleSheet.flatten(
         getByTestId("routine-header-name-field").props.style
       );
-      expect(nameFieldStyle.borderColor).toBe("rgba(209, 213, 219, 0.000)");
-      expect(nameFieldStyle.backgroundColor).toBe("rgba(255, 255, 255, 0.000)");
+      expect([Colors.borderInput, Colors.transparent]).toContain(
+        nameFieldStyle.borderColor
+      );
+      expect([Colors.surface.card, Colors.transparent]).toContain(
+        nameFieldStyle.backgroundColor
+      );
       expect(String(nameFieldStyle.borderColor)).not.toMatch(/e-/i);
       expect(String(nameFieldStyle.backgroundColor)).not.toMatch(/e-/i);
     } finally {
@@ -983,7 +1008,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
     expect(focusSpy).toHaveBeenCalledTimes(1);
 
-    // Collapse again and verify Delete button still triggers delete confirmation while collapsed
+    // Collapse again and verify kebab menu Delete still triggers delete confirmation while collapsed
     fireEvent.scroll(list, {
       nativeEvent: {
         contentOffset: { x: 0, y: 80 },
@@ -992,7 +1017,7 @@ describe("CreateRoutineScreen", () => {
       },
     });
     expect(queryByTestId("input-routine-name")).toBeNull();
-    fireEvent.press(getByTestId("btn-delete-routine"));
+    openKebabAndPressDelete(getByTestId);
     await waitFor(() => expect(getByText("Delete")).toBeTruthy());
     fireEvent.press(getByText("Cancel"));
 
@@ -1063,7 +1088,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(
       await waitFor(() => backView.getByTestId("pick-lifting-lift_1"))
     );
-    pressBackAndSave(backView.getByTestId);
+    pressBackToAutoSave(backView.getByTestId);
     await waitFor(() =>
       expect(backGuard.navigation.dispatch).toHaveBeenCalledWith({
         type: "GO_BACK",
@@ -1085,7 +1110,7 @@ describe("CreateRoutineScreen", () => {
     fireEvent.press(
       await waitFor(() => rootView.getByTestId("pick-lifting-lift_1"))
     );
-    pressBackAndSave(rootView.getByTestId);
+    pressBackToAutoSave(rootView.getByTestId);
     await waitFor(() =>
       expect(rootGuard.executedActions).toEqual([
         {
@@ -1264,8 +1289,8 @@ describe("CreateRoutineScreen", () => {
     }
   });
 
-  describe("unsaved-changes back guard", () => {
-    it("allows navigating back immediately without prompting when clean in create and edit modes", async () => {
+  describe("silent auto-save on back press, undo, background persistence, and section header parity", () => {
+    it("allows navigating back immediately without saving or showing a toast when clean in create and edit modes", async () => {
       const createGuard = createGuardNav();
       const createView = renderScreen({
         navigation: createGuard.navigation,
@@ -1276,9 +1301,9 @@ describe("CreateRoutineScreen", () => {
         type: "GO_BACK",
       });
       expect(createView.queryByText("Unsaved Changes")).toBeNull();
+      expect(createView.queryByTestId("toast-banner")).toBeNull();
       const createEvt = createGuard.emitBeforeRemove({ type: "GO_BACK" });
       expect(createEvt.preventDefault).not.toHaveBeenCalled();
-      expect(createView.queryByText("Unsaved Changes")).toBeNull();
       createView.unmount();
 
       const existing: Routine = {
@@ -1305,64 +1330,13 @@ describe("CreateRoutineScreen", () => {
       expect(editGuard.navigation.dispatch).toHaveBeenCalledWith({
         type: "GO_BACK",
       });
+      expect(editView.queryByTestId("toast-banner")).toBeNull();
       const editEvt = editGuard.emitBeforeRemove({ type: "POP" });
       expect(editEvt.preventDefault).not.toHaveBeenCalled();
       expect(editView.queryByText("Unsaved Changes")).toBeNull();
     });
 
-    it("prompts with X, destructive Discard, and Save when dirty; X and backdrop stay; Discard leaves without saving", async () => {
-      const { navigation, emitBeforeRemove } = createGuardNav();
-      const { getByTestId, getByText, queryByText } = renderScreen({
-        navigation,
-        route: { params: undefined },
-      });
-
-      fireEvent.changeText(getByTestId("input-routine-name"), "Dirty Split");
-
-      const action = { type: "GO_BACK" };
-      const evt = emitBeforeRemove(action);
-      expect(evt.preventDefault).toHaveBeenCalledTimes(1);
-
-      expect(getByText("Unsaved Changes")).toBeTruthy();
-      expect(getByTestId("custom-alert-close-button")).toBeTruthy();
-      const alertButtons = within(getByTestId("custom-alert-buttons"));
-      expect(
-        StyleSheet.flatten(alertButtons.getByLabelText("Discard").props.style)
-          .backgroundColor
-      ).toBe(Colors.destructive);
-      expect(
-        StyleSheet.flatten(alertButtons.getByLabelText("Save").props.style)
-          .backgroundColor
-      ).toBe(Colors.primary);
-
-      // X dismisses and stays with edits intact
-      fireEvent.press(getByTestId("custom-alert-close-button"));
-      await waitFor(() => {
-        expect(queryByText("Unsaved Changes")).toBeNull();
-      });
-      expect(navigation.dispatch).not.toHaveBeenCalled();
-      expect(getByTestId("input-routine-name").props.value).toBe("Dirty Split");
-
-      // Backdrop dismisses and stays
-      const evt2 = emitBeforeRemove(action);
-      expect(evt2.preventDefault).toHaveBeenCalledTimes(1);
-      fireEvent.press(getByTestId("custom-alert-backdrop"));
-      await waitFor(() => {
-        expect(queryByText("Unsaved Changes")).toBeNull();
-      });
-      expect(navigation.dispatch).not.toHaveBeenCalled();
-
-      // Discard leaves without saving
-      const evt3 = emitBeforeRemove(action);
-      expect(evt3.preventDefault).toHaveBeenCalledTimes(1);
-      fireEvent.press(
-        within(getByTestId("custom-alert-buttons")).getByText("Discard")
-      );
-      expect(navigation.dispatch).toHaveBeenCalledWith(action);
-      expect(await getRoutines()).toHaveLength(0);
-    });
-
-    it("saves changes directly and exits when tapping Save from the unsaved-changes alert", async () => {
+    it("auto-saves silently on system/hardware back without showing an unsaved-changes modal and displays the saved toast", async () => {
       const existing: Routine = {
         id: "r_direct_save",
         name: "Old Routine",
@@ -1375,7 +1349,7 @@ describe("CreateRoutineScreen", () => {
       await upsertRoutine(existing);
 
       const { navigation, emitBeforeRemove } = createGuardNav();
-      const { getByTestId } = renderScreen({
+      const { getByTestId, getByText, queryByText } = renderScreen({
         navigation,
         route: { params: { routine: existing } },
       });
@@ -1392,14 +1366,12 @@ describe("CreateRoutineScreen", () => {
       const action = { type: "GO_BACK" };
       const evt = emitBeforeRemove(action);
       expect(evt.preventDefault).toHaveBeenCalledTimes(1);
-
-      fireEvent.press(
-        within(getByTestId("custom-alert-buttons")).getByText("Save")
-      );
+      expect(queryByText("Unsaved Changes")).toBeNull();
 
       await waitFor(() => {
         expect(navigation.dispatch).toHaveBeenCalledWith(action);
       });
+      expect(getByText("Updated Routine saved.")).toBeTruthy();
 
       const saved = await getRoutines();
       expect(saved).toHaveLength(1);
@@ -1407,9 +1379,9 @@ describe("CreateRoutineScreen", () => {
       expect(saved[0].name).toBe("Updated Routine");
     });
 
-    it("dismisses unsaved alert, shows validation alert, and stays on screen when Save fails validation", async () => {
+    it("shows validation alert and stays on screen when auto-save on back fails validation", async () => {
       const { navigation, emitBeforeRemove } = createGuardNav();
-      const { getByTestId, getByText, queryByText } = renderScreen({
+      const { getByTestId, getByText, queryByText, queryByTestId } = renderScreen({
         navigation,
         route: { params: undefined },
       });
@@ -1421,21 +1393,18 @@ describe("CreateRoutineScreen", () => {
       const evt = emitBeforeRemove(action);
       expect(evt.preventDefault).toHaveBeenCalledTimes(1);
 
-      fireEvent.press(
-        within(getByTestId("custom-alert-buttons")).getByText("Save")
-      );
-
       await waitFor(() => {
         expect(queryByText("Unsaved Changes")).toBeNull();
         expect(
           getByText("Please add at least one workout to your routine.")
         ).toBeTruthy();
       });
+      expect(queryByTestId("toast-banner")).toBeNull();
       expect(navigation.dispatch).not.toHaveBeenCalled();
       expect(navigation.navigate).not.toHaveBeenCalled();
     });
 
-    it("always prompts Save or Discard on header back and hardware back in Import mode even without edits", async () => {
+    it("auto-saves an unmodified shared Routine on header back in Import mode with a saved toast and resets to Root when there is no back stack", async () => {
       const importedRoutine: DecodedSharedRoutine = {
         name: "Unmodified Shared Split",
         slots: [{ slotId: "imp_slot_1", workoutType: "timer", refIndex: 0 }],
@@ -1449,28 +1418,6 @@ describe("CreateRoutineScreen", () => {
         bundledLiftingWorkouts: [],
       };
 
-      // Case 1: Discard via hardware back exits without persisting
-      const discardGuard = createGuardNav();
-      const discardView = renderScreen({
-        navigation: discardGuard.navigation,
-        route: { params: { importedRoutine } },
-      });
-
-      const hwAction = { type: "POP" };
-      const hwEvt = discardGuard.emitBeforeRemove(hwAction);
-      expect(hwEvt.preventDefault).toHaveBeenCalledTimes(1);
-      expect(discardView.getByText("Unsaved Changes")).toBeTruthy();
-
-      fireEvent.press(
-        within(discardView.getByTestId("custom-alert-buttons")).getByText(
-          "Discard"
-        )
-      );
-      expect(discardGuard.navigation.dispatch).toHaveBeenCalledWith(hwAction);
-      expect(await getRoutines()).toHaveLength(0);
-      discardView.unmount();
-
-      // Case 2: Save via header Back when there is no back stack persists as-is and navigates to Root
       const saveGuard = createGuardNav({ canGoBack: false });
       const saveView = renderScreen({
         navigation: saveGuard.navigation,
@@ -1478,12 +1425,8 @@ describe("CreateRoutineScreen", () => {
       });
 
       fireEvent.press(saveView.getByTestId("btn-back-create-routine"));
-      expect(saveView.getByText("Unsaved Changes")).toBeTruthy();
-      expect(saveGuard.executedActions).toEqual([]);
+      expect(saveView.queryByText("Unsaved Changes")).toBeNull();
 
-      fireEvent.press(
-        within(saveView.getByTestId("custom-alert-buttons")).getByText("Save")
-      );
       await waitFor(() => {
         expect(saveGuard.executedActions).toEqual([
           {
@@ -1492,6 +1435,7 @@ describe("CreateRoutineScreen", () => {
           },
         ]);
       });
+      expect(saveView.getByText("Unmodified Shared Split saved.")).toBeTruthy();
       expect(saveGuard.navigation.navigate).not.toHaveBeenCalled();
       expect(Haptics.notificationAsync).toHaveBeenCalledWith(
         Haptics.NotificationFeedbackType.Success
@@ -1500,6 +1444,170 @@ describe("CreateRoutineScreen", () => {
       expect(saved).toHaveLength(1);
       expect(saved[0].name).toBe("Unmodified Shared Split");
       saveView.unmount();
+    });
+
+    it("shows a 44x44 floating Undo button left of the + FAB only after edits and steps back one change at a time", async () => {
+      const { navigation } = createGuardNav();
+      const { getByTestId, queryByTestId, getAllByTestId } = renderScreen({
+        navigation,
+        route: { params: undefined },
+      });
+
+      // Hidden initially when no edits have been made
+      expect(queryByTestId("btn-undo-routine")).toBeNull();
+
+      // Edit 1: enter name
+      fireEvent.changeText(getByTestId("input-routine-name"), "Push Pull");
+      expect(getByTestId("btn-undo-routine")).toBeTruthy();
+      expect(
+        StyleSheet.flatten(getByTestId("btn-undo-routine").props.style)
+      ).toMatchObject({ width: 44, height: 44 });
+
+      // Edit 2: add Push Day slot
+      fireEvent.press(getByTestId("btn-add-routine-slot"));
+      await waitFor(() => expect(getByTestId("pick-lifting-lift_1")).toBeTruthy());
+      fireEvent.press(getByTestId("pick-lifting-lift_1"));
+      expect(getAllByTestId(/^routine-slot-row-/)).toHaveLength(1);
+
+      // Edit 3: add HIIT Blast slot
+      fireEvent.press(getByTestId("btn-add-routine-slot"));
+      await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
+      fireEvent.press(getByTestId("pick-timer-timer_1"));
+      expect(getAllByTestId(/^routine-slot-row-/)).toHaveLength(2);
+
+      // Undo 1 -> removes HIIT Blast
+      fireEvent.press(getByTestId("btn-undo-routine"));
+      expect(getAllByTestId(/^routine-slot-row-/)).toHaveLength(1);
+      expect(getByTestId("input-routine-name").props.value).toBe("Push Pull");
+
+      // Undo 2 -> removes Push Day
+      fireEvent.press(getByTestId("btn-undo-routine"));
+      expect(queryByTestId("empty-routine-slots")).toBeTruthy();
+      expect(getByTestId("input-routine-name").props.value).toBe("Push Pull");
+
+      // Undo 3 -> clears name back to initial empty state and hides Undo button
+      fireEvent.press(getByTestId("btn-undo-routine"));
+      expect(getByTestId("input-routine-name").props.value).toBe("");
+      expect(queryByTestId("btn-undo-routine")).toBeNull();
+    });
+
+    it("auto-saves valid unsaved changes on AppState background/inactive without creating duplicate Routines on subsequent saves or back press", async () => {
+      const appStateListeners: ((state: any) => void)[] = [];
+      const appStateSpy = jest
+        .spyOn(AppState, "addEventListener")
+        .mockImplementation((event: any, cb: any) => {
+          if (event === "change") {
+            appStateListeners.push(cb);
+          }
+          return {
+            remove: jest.fn(() => {
+              const idx = appStateListeners.indexOf(cb);
+              if (idx >= 0) appStateListeners.splice(idx, 1);
+            }),
+          } as any;
+        });
+
+      try {
+        const { navigation } = createGuardNav();
+        const { getByTestId, queryByTestId } = renderScreen({
+          navigation,
+          route: { params: undefined },
+        });
+
+        // Invalid draft (name only, 0 slots) -> backgrounding does not save or show alert
+        fireEvent.changeText(getByTestId("input-routine-name"), "Incomplete");
+        await act(async () => {
+          appStateListeners.forEach((cb) => cb("background"));
+        });
+        expect(await getRoutines()).toHaveLength(0);
+
+        // Add a slot -> valid draft -> backgrounding saves silently (no toast)
+        fireEvent.press(getByTestId("btn-add-routine-slot"));
+        await waitFor(() =>
+          expect(getByTestId("pick-lifting-lift_1")).toBeTruthy()
+        );
+        fireEvent.press(getByTestId("pick-lifting-lift_1"));
+
+        await act(async () => {
+          appStateListeners.forEach((cb) => cb("background"));
+        });
+
+        await waitFor(async () => {
+          const stored = await getRoutines();
+          expect(stored).toHaveLength(1);
+          expect(stored[0].name).toBe("Incomplete");
+        });
+        expect(queryByTestId("toast-banner")).toBeNull();
+
+        const [{ id: persistedId }] = await getRoutines();
+
+        // Further edit + inactive -> overwrites same record without duplicating
+        fireEvent.changeText(
+          getByTestId("input-routine-name"),
+          "Complete Split"
+        );
+        await act(async () => {
+          appStateListeners.forEach((cb) => cb("inactive"));
+        });
+
+        await waitFor(async () => {
+          const stored = await getRoutines();
+          expect(stored).toHaveLength(1);
+          expect(stored[0].id).toBe(persistedId);
+          expect(stored[0].name).toBe("Complete Split");
+        });
+
+        // Pressing Back with no further edits exits silently without duplicating or showing toast
+        fireEvent.press(getByTestId("btn-back-create-routine"));
+        expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+        expect(queryByTestId("toast-banner")).toBeNull();
+        expect(await getRoutines()).toHaveLength(1);
+      } finally {
+        appStateSpy.mockRestore();
+      }
+    });
+
+    it("matches RoutineDetailScreen section heading and subtitle typography and spacing for Workouts in Order and reorder hint", async () => {
+      const existing: Routine = {
+        id: "r_heading_parity",
+        name: "Parity Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_a", workoutType: "lifting", workoutId: "lift_1" },
+          { slotId: "slot_b", workoutType: "timer", workoutId: "timer_1" },
+        ],
+      };
+      await upsertRoutine(existing);
+
+      const { getByTestId } = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: { routine: existing } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-reorder-hint")).toBeTruthy();
+      });
+
+      const headingStyle = StyleSheet.flatten(
+        getByTestId("routine-workouts-heading").props.style
+      );
+      expect(headingStyle).toMatchObject({
+        fontSize: FontSize.base,
+        fontFamily: FontSize.fontFamily.bold,
+        color: Colors.textScale.heading,
+      });
+
+      const hintStyle = StyleSheet.flatten(
+        getByTestId("routine-reorder-hint").props.style
+      );
+      expect(hintStyle).toMatchObject({
+        fontSize: FontSize.xs,
+        fontFamily: FontSize.fontFamily.regular,
+        color: Colors.textScale.secondary,
+        marginTop: 2,
+        lineHeight: FontSize.lineHeight.xs,
+      });
     });
   });
 
@@ -1555,8 +1663,8 @@ describe("CreateRoutineScreen", () => {
       expect(getAllByText("Push Day")).toHaveLength(2);
       expect(getByText("HIIT Blast")).toBeTruthy();
 
-      // Save unmodified imported Routine via Back -> Save
-      pressBackAndSave(getByTestId);
+      // Save unmodified imported Routine via silent Back auto-save
+      pressBackToAutoSave(getByTestId);
 
       await waitFor(() => {
         expect(executedActions).toEqual([

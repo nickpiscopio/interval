@@ -11,6 +11,10 @@ import {
   recordExerciseSearch,
   recordExerciseInspection,
   DEFAULT_USER_STATS,
+  enqueueUnpresentedBadgeUnlocks,
+  getUnpresentedBadgeUnlocks,
+  drainUnpresentedBadgeUnlocks,
+  clearUnpresentedBadgeUnlocks,
 } from "../badgeService";
 import { saveRoutines } from "../routineService";
 import { subscribeBadgeUnlocks, setWorkoutSessionActive } from "../achievementAlertBus";
@@ -1210,6 +1214,55 @@ describe("badgeService", () => {
       const fifth = await recordShare(activityTypes[4]);
       expect(fifth.stats.totalShares).toBe(5);
       expect(fifth.newlyUnlocked.some((b) => b.id === "hype_machine")).toBe(true);
+    });
+  });
+
+  describe("unpresented badge unlock queue", () => {
+    it("persists enqueued badge unlocks with unlockedAt timestamps, deduplicates by badgeId, and drains once", async () => {
+      const dec14 = new Date(2026, 11, 14, 9, 30, 0).getTime();
+      const dec15 = new Date(2026, 11, 15, 10, 0, 0).getTime();
+
+      expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
+
+      await enqueueUnpresentedBadgeUnlocks([
+        { badgeId: "first_step_hero", unlockedAt: dec14 },
+        { badgeId: "ten_minute_tornado", unlockedAt: dec14 },
+      ]);
+      // Re-enqueuing an already-queued badge preserves its original timestamp and adds new ones
+      await enqueueUnpresentedBadgeUnlocks([
+        { badgeId: "first_step_hero", unlockedAt: dec15 },
+        { badgeId: "weekend_warrior", unlockedAt: dec15 },
+      ]);
+
+      expect(await getUnpresentedBadgeUnlocks()).toEqual([
+        { badgeId: "first_step_hero", unlockedAt: dec14 },
+        { badgeId: "ten_minute_tornado", unlockedAt: dec14 },
+        { badgeId: "weekend_warrior", unlockedAt: dec15 },
+      ]);
+
+      const drained = await drainUnpresentedBadgeUnlocks();
+      expect(drained).toEqual([
+        { badgeId: "first_step_hero", unlockedAt: dec14 },
+        { badgeId: "ten_minute_tornado", unlockedAt: dec14 },
+        { badgeId: "weekend_warrior", unlockedAt: dec15 },
+      ]);
+
+      // Second drain returns empty because queue was cleared on drain
+      expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
+      expect(await drainUnpresentedBadgeUnlocks()).toEqual([]);
+    });
+
+    it("clears queued unpresented badges via clearUnpresentedBadgeUnlocks and recovers from malformed storage", async () => {
+      const dec14 = new Date(2026, 11, 14, 9, 30, 0).getTime();
+      await enqueueUnpresentedBadgeUnlocks([
+        { badgeId: "first_step_hero", unlockedAt: dec14 },
+      ]);
+
+      await clearUnpresentedBadgeUnlocks();
+      expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
+
+      await AsyncStorage.setItem("@interval_unpresented_badges", "not-valid-json{");
+      expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
     });
   });
 });

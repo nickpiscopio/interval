@@ -23,6 +23,11 @@ export interface WorkoutCompletionOptions extends BadgeRecordOptions {
   completedAt?: number;
 }
 
+export interface UnpresentedBadgeUnlock {
+  badgeId: string;
+  unlockedAt: number;
+}
+
 function logUnlockedBadges(newlyUnlocked: Badge[]): void {
   newlyUnlocked.forEach((badge) => {
     void logEvent("badge_unlocked", {
@@ -34,6 +39,7 @@ function logUnlockedBadges(newlyUnlocked: Badge[]): void {
 
 const USER_STATS_KEY = "@interval_user_stats";
 const UNLOCKED_TIMESTAMPS_KEY = "@interval_badge_timestamps";
+const UNPRESENTED_BADGES_KEY = "@interval_unpresented_badges";
 
 export const DEFAULT_USER_STATS: UserStats = {
   currentStreak: 0,
@@ -220,6 +226,75 @@ export async function saveBadgeTimestamps(timestamps: Record<string, number>): P
     recordNonFatalError(error, "storage.saveBadgeTimestamps");
     console.warn("Failed to save badge timestamps:", error);
   }
+}
+
+function isValidUnpresentedEntry(entry: unknown): entry is UnpresentedBadgeUnlock {
+  if (!entry || typeof entry !== "object") return false;
+  const candidate = entry as Record<string, unknown>;
+  return (
+    typeof candidate.badgeId === "string" &&
+    candidate.badgeId.length > 0 &&
+    typeof candidate.unlockedAt === "number" &&
+    Number.isFinite(candidate.unlockedAt)
+  );
+}
+
+export async function getUnpresentedBadgeUnlocks(): Promise<UnpresentedBadgeUnlock[]> {
+  try {
+    const raw = await AsyncStorage.getItem(UNPRESENTED_BADGES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isValidUnpresentedEntry);
+  } catch (error) {
+    recordNonFatalError(error, "storage.getUnpresentedBadgeUnlocks");
+    return [];
+  }
+}
+
+export async function enqueueUnpresentedBadgeUnlocks(
+  entries: UnpresentedBadgeUnlock[]
+): Promise<UnpresentedBadgeUnlock[]> {
+  const validIncoming = entries.filter(isValidUnpresentedEntry);
+  const existing = await getUnpresentedBadgeUnlocks();
+  if (validIncoming.length === 0) {
+    return existing;
+  }
+
+  const seen = new Set(existing.map((item) => item.badgeId));
+  const merged = [...existing];
+  for (const entry of validIncoming) {
+    if (!seen.has(entry.badgeId)) {
+      seen.add(entry.badgeId);
+      merged.push({ badgeId: entry.badgeId, unlockedAt: entry.unlockedAt });
+    }
+  }
+
+  try {
+    await AsyncStorage.setItem(UNPRESENTED_BADGES_KEY, JSON.stringify(merged));
+  } catch (error) {
+    recordNonFatalError(error, "storage.enqueueUnpresentedBadgeUnlocks");
+    console.warn("Failed to save unpresented badge unlocks:", error);
+  }
+
+  return merged;
+}
+
+export async function clearUnpresentedBadgeUnlocks(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(UNPRESENTED_BADGES_KEY);
+  } catch (error) {
+    recordNonFatalError(error, "storage.clearUnpresentedBadgeUnlocks");
+    console.warn("Failed to clear unpresented badge unlocks:", error);
+  }
+}
+
+export async function drainUnpresentedBadgeUnlocks(): Promise<UnpresentedBadgeUnlock[]> {
+  const queued = await getUnpresentedBadgeUnlocks();
+  if (queued.length > 0) {
+    await clearUnpresentedBadgeUnlocks();
+  }
+  return queued;
 }
 
 interface StreakAndTimingUpdate {

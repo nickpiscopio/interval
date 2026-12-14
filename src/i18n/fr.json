@@ -31,7 +31,8 @@
     "saveAsNew": "Enregistrer comme Nouveau",
     "unsavedChangesTitle": "Modifications Non Enregistrées",
     "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous enregistrer avant de quitter ?",
-    "discard": "Ignorer"
+    "discard": "Ignorer",
+    "savedToast": "%{name} enregistré."
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",
@@ -95,6 +96,8 @@
     "copySuffix": "(Copie)",
     "delete": "Supprimer",
     "rounds": "Tours",
+    "roundsShort": "%{count} trs",
+    "roundsShortSingular": "1 tr",
     "intervals": "Intervalles",
     "addInterval": "Ajouter un Intervalle",
     "reorderTitle": "Réorganiser les Intervalles",
@@ -239,6 +242,7 @@
     "newBadgeUnlocked": "Nouveau Trophée Débloqué !",
     "newAchievementUnlocked": "Nouveau Succès Débloqué",
     "newAchievementsUnlocked": "Nouveaux Succès Débloqués",
+    "achievedOn": "Obtenu le %{date}",
     "restartWorkout": "Recommencer l'Entraînement",
     "rateApp": "Noter l'Application",
     "doneButton": "Retour aux Minuteurs",
@@ -2442,6 +2446,8 @@
     "workoutColorTriggerNone": "Couleur de l'entraînement : Aucune",
     "workoutColorTriggerHint": "Afficher ou masquer les options de couleur",
     "workoutColorOption": "Sélectionner la couleur d'entraînement %{color}",
-    "workoutColorNoneOption": "Aucune couleur d'entraînement"
+    "workoutColorNoneOption": "Aucune couleur d'entraînement",
+    "undo": "Annuler",
+    "moreOptions": "Plus d'options"
   }
 }

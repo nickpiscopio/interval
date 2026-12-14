@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,6 +43,10 @@ import { useWorkoutSessionGuard } from "../context/AchievementAlertContext";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { logEvent } from "../services/analyticsService";
+import {
+  clearActiveWorkoutCheckpoint,
+  saveActiveWorkoutCheckpoint,
+} from "../services/workoutCheckpointService";
 import { formatWeightValue, WeightUnit } from "../utils/weightUnits";
 import {
   formatExerciseSummary,
@@ -93,6 +98,74 @@ export default function LiftingWorkoutScreen({
   >(workout.deloadState);
   const [showManualDeloadModal, setShowManualDeloadModal] = useState(false);
   const hasSteppedUpThisSessionRef = useRef(false);
+  const sessionEndedRef = useRef(false);
+  const checkpointSnapshotRef = useRef({
+    exercises,
+    weightUnit,
+    activeDeloadState,
+  });
+  checkpointSnapshotRef.current = {
+    exercises,
+    weightUnit,
+    activeDeloadState,
+  };
+
+  function persistLiftingCheckpoint(wasBackgrounded: boolean): void {
+    if (sessionEndedRef.current) {
+      return;
+    }
+    const snapshot = checkpointSnapshotRef.current;
+    void saveActiveWorkoutCheckpoint({
+      type: "lifting",
+      workout,
+      exercises: snapshot.exercises,
+      weightUnit: snapshot.weightUnit,
+      ...(snapshot.activeDeloadState
+        ? { activeDeloadState: snapshot.activeDeloadState }
+        : {}),
+      hasSteppedUpThisSession: hasSteppedUpThisSessionRef.current,
+      ...(routineId ? { routineId } : {}),
+      ...(routineSlotId ? { routineSlotId } : {}),
+      startedAt: startedAtRef.current,
+      lastActiveAt: Date.now(),
+      wasBackgrounded,
+    });
+  }
+
+  useEffect(() => {
+    persistLiftingCheckpoint(false);
+    // Persist initial snapshot and live edits/deload updates
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout, exercises, weightUnit, activeDeloadState, routineId, routineSlotId]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "background" || nextState === "inactive") {
+        persistLiftingCheckpoint(true);
+      } else if (nextState === "active") {
+        persistLiftingCheckpoint(false);
+      }
+    });
+    return () => {
+      subscription?.remove?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout, routineId, routineSlotId]);
+
+  // Clear active workout checkpoint when leaving the screen via swipe-back,
+  // Android hardware back, or any navigation removal.
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("beforeRemove", () => {
+      if (sessionEndedRef.current) {
+        return;
+      }
+      sessionEndedRef.current = true;
+      void clearActiveWorkoutCheckpoint();
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [navigation]);
 
   useEffect(() => {
     void logEvent("lifting_session_started", {
@@ -154,6 +227,8 @@ export default function LiftingWorkoutScreen({
 
   function handleBackPress() {
     if (!hasUserEditedRef.current) {
+      sessionEndedRef.current = true;
+      void clearActiveWorkoutCheckpoint();
       navigation.goBack();
       return;
     }
@@ -167,7 +242,11 @@ export default function LiftingWorkoutScreen({
         {
           text: t("lifting.leaveSessionConfirm"),
           style: "destructive",
-          onPress: () => navigation.goBack(),
+          onPress: () => {
+            sessionEndedRef.current = true;
+            void clearActiveWorkoutCheckpoint();
+            navigation.goBack();
+          },
         },
       ],
     });
@@ -350,6 +429,8 @@ export default function LiftingWorkoutScreen({
       const mergedBadges = Array.from(mergedMap.values());
 
       setIsSessionActive(false);
+      sessionEndedRef.current = true;
+      await clearActiveWorkoutCheckpoint();
 
       void logEvent("lifting_session_completed", {
         workout_id: workout.id,

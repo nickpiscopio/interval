@@ -10,6 +10,7 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
+import { ToastProvider } from "./src/context/ToastContext";
 import { PreferencesProvider } from "./src/context/PreferencesContext";
 import { AchievementAlertProvider } from "./src/context/AchievementAlertContext";
 import { getLocale } from "./src/i18n";
@@ -17,9 +18,11 @@ import { initAnalytics } from "./src/services/analyticsService";
 import {
   initCrashlytics,
   logBreadcrumb,
+  recordNonFatalError,
   setTelemetryAttribute,
 } from "./src/services/crashlyticsService";
 import { warmupTimerNameModel } from "./src/services/timerNameService";
+import { recoverKilledWorkoutSession } from "./src/services/workoutCheckpointService";
 
 export const LLM_WARMUP_DELAY_MS = 1500;
 
@@ -58,6 +61,9 @@ export default function App() {
     void initCrashlytics();
     void setTelemetryAttribute("locale", getLocale());
     logBreadcrumb("startup.app_mounted");
+    void recoverKilledWorkoutSession().catch((error) => {
+      recordNonFatalError(error, "startup.recoverKilledWorkoutSession");
+    });
   }, []);
 
   useEffect(() => {
@@ -125,10 +131,12 @@ export default function App() {
           <BottomSheetModalProvider>
             <PreferencesProvider>
               <AlertProvider>
-                <AchievementAlertProvider>
-                  <Navigation />
-                  <StatusBar style="dark" />
-                </AchievementAlertProvider>
+                <ToastProvider>
+                  <AchievementAlertProvider>
+                    <Navigation />
+                    <StatusBar style="dark" />
+                  </AchievementAlertProvider>
+                </ToastProvider>
               </AlertProvider>
             </PreferencesProvider>
           </BottomSheetModalProvider>

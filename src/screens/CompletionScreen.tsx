@@ -25,7 +25,13 @@ import {
   buildPostLiftingShareMessage,
   buildPostWorkoutShareMessage,
 } from "../utils/timerSharing";
-import { recordWorkoutCompletion, recordShare, getUserStats } from "../services/badgeService";
+import {
+  recordWorkoutCompletion,
+  recordShare,
+  getUserStats,
+  drainUnpresentedBadgeUnlocks,
+  UnpresentedBadgeUnlock,
+} from "../services/badgeService";
 import { recordRoutineSlotCompletion } from "../services/routineService";
 import {
   consumeDeferredBadgeUnlocks,
@@ -36,11 +42,11 @@ import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
 import { Badge, UserStats } from "../model/Badge";
 import { Routine } from "../model/Routine";
-import { getLocalizedBadge } from "../constants/badges";
+import { BADGE_CATALOG, getLocalizedBadge } from "../constants/badges";
 import { resolveSoundSource } from "../constants/Sounds";
 import { usePreferences } from "../context/PreferencesContext";
 import { formatWeight } from "../utils/weightUnits";
-import { t } from "../i18n";
+import { t, getLocale } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -48,6 +54,51 @@ import BadgeMedal from "../components/BadgeMedal";
 import { PrimaryButton } from "../components/PrimaryButton";
 
 const MAX_MODAL_WIDTH = 340;
+
+interface PresentedBadgeItem {
+  badge: Badge;
+  achievedAt?: number;
+}
+
+function formatAchievedDate(timestampMs: number): string {
+  const locale = getLocale() || "en-US";
+  return new Date(timestampMs).toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function resolveUnpresentedBadgeItems(
+  entries: UnpresentedBadgeUnlock[]
+): PresentedBadgeItem[] {
+  const items: PresentedBadgeItem[] = [];
+  for (const entry of entries) {
+    const badgeDef = BADGE_CATALOG.find((b) => b.id === entry.badgeId);
+    if (!badgeDef) continue;
+    const localized = getLocalizedBadge(badgeDef);
+    items.push({
+      badge: { ...localized, unlockedAt: entry.unlockedAt },
+      achievedAt: entry.unlockedAt,
+    });
+  }
+  return items;
+}
+
+function mergePresentedBadges(
+  primaryItems: PresentedBadgeItem[],
+  secondaryItems: PresentedBadgeItem[]
+): PresentedBadgeItem[] {
+  const seen = new Set<string>();
+  const merged: PresentedBadgeItem[] = [];
+  for (const item of [...primaryItems, ...secondaryItems]) {
+    if (!seen.has(item.badge.id)) {
+      seen.add(item.badge.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 
 function formatClockTime(timestampMs: number): string {
   return new Date(timestampMs).toLocaleTimeString(undefined, {
@@ -92,17 +143,19 @@ export default function CompletionScreen({
   const routineId = params.routineId;
   const routineSlotId = params.routineSlotId;
 
-  const initialLiftingBadges = useMemo(() => {
+  const initialLiftingBadges = useMemo<PresentedBadgeItem[]>(() => {
     if (!isLiftingMode || !params.unlockedBadges?.length) {
       return [];
     }
-    return params.unlockedBadges.map(getLocalizedBadge);
+    return params.unlockedBadges.map((badge) => ({
+      badge: getLocalizedBadge(badge),
+    }));
   }, [isLiftingMode, params]);
 
-  const [newlyUnlockedBadges, setNewlyUnlockedBadges] =
-    useState<Badge[]>(initialLiftingBadges);
+  const [presentedBadges, setPresentedBadges] =
+    useState<PresentedBadgeItem[]>(initialLiftingBadges);
   const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(
-    initialLiftingBadges[0] ?? null
+    initialLiftingBadges[0]?.badge ?? null
   );
   const [userStats, setUserStats] = useState<UserStats | null>(
     isLiftingMode && params.userStats ? params.userStats : null
@@ -185,15 +238,38 @@ export default function CompletionScreen({
 
   // Record workout completion and check for new badges (HIIT mode) or hydrate stats (Lifting mode)
   useEffect(() => {
+    let isCancelled = false;
+
     if (isLiftingMode) {
       if (!params.userStats) {
         getUserStats()
-          .then((stats) => setUserStats(stats))
+          .then((stats) => {
+            if (!isCancelled) {
+              setUserStats(stats);
+            }
+          })
           .catch((error) => {
             recordNonFatalError(error, "completion.loadLiftingStats");
           });
       }
-      return;
+
+      drainUnpresentedBadgeUnlocks()
+        .then((unpresentedEntries) => {
+          if (isCancelled || unpresentedEntries.length === 0) return;
+          const unpresentedItems = resolveUnpresentedBadgeItems(unpresentedEntries);
+          if (unpresentedItems.length > 0) {
+            setPresentedBadges((prev) =>
+              mergePresentedBadges(prev, unpresentedItems)
+            );
+          }
+        })
+        .catch((error) => {
+          recordNonFatalError(error, "completion.drainUnpresentedLifting");
+        });
+
+      return () => {
+        isCancelled = true;
+      };
     }
 
     if (!timer) {
@@ -213,13 +289,23 @@ export default function CompletionScreen({
         const deferredBadges = consumeDeferredBadgeUnlocks();
 
         if (!qualifiesForCredit) {
-          const stats = await getUserStats();
+          const [stats, unpresentedEntries] = await Promise.all([
+            getUserStats(),
+            drainUnpresentedBadgeUnlocks(),
+          ]);
+          if (isCancelled) return;
           setUserStats(stats);
-          if (deferredBadges.length > 0) {
-            const localizedDeferred = deferredBadges.map(getLocalizedBadge);
-            setNewlyUnlockedBadges(localizedDeferred);
-            setActiveModalBadge(localizedDeferred[0]);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          const localizedDeferred: PresentedBadgeItem[] = deferredBadges.map(
+            (badge) => ({ badge: getLocalizedBadge(badge) })
+          );
+          const unpresentedItems = resolveUnpresentedBadgeItems(unpresentedEntries);
+          const merged = mergePresentedBadges(localizedDeferred, unpresentedItems);
+          if (merged.length > 0) {
+            setPresentedBadges(merged);
+            if (localizedDeferred.length > 0) {
+              setActiveModalBadge(localizedDeferred[0].badge);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            }
           }
           return;
         }
@@ -247,21 +333,25 @@ export default function CompletionScreen({
             ? recordWorkoutCompletion(activeTimer, displaySeconds, completionOptions)
             : recordWorkoutCompletion(activeTimer, displaySeconds)
         );
+        const unpresentedEntries = await drainUnpresentedBadgeUnlocks();
+        if (isCancelled) return;
         setUserStats(stats);
 
-        const combinedById = new Map<string, Badge>();
-        for (const badge of [...newlyUnlocked, ...deferredBadges]) {
-          if (!combinedById.has(badge.id)) {
-            combinedById.set(badge.id, badge);
-          }
-        }
-        const combinedUnlocked = Array.from(combinedById.values());
+        const currentSessionItems: PresentedBadgeItem[] = mergePresentedBadges(
+          [...newlyUnlocked, ...deferredBadges].map((badge) => ({
+            badge: getLocalizedBadge(badge),
+          })),
+          []
+        );
+        const unpresentedItems = resolveUnpresentedBadgeItems(unpresentedEntries);
+        const merged = mergePresentedBadges(currentSessionItems, unpresentedItems);
 
-        if (combinedUnlocked.length > 0) {
-          const localizedList = combinedUnlocked.map(getLocalizedBadge);
-          setNewlyUnlockedBadges(localizedList);
-          setActiveModalBadge(localizedList[0]);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (merged.length > 0) {
+          setPresentedBadges(merged);
+          if (currentSessionItems.length > 0) {
+            setActiveModalBadge(currentSessionItems[0].badge);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          }
         }
       } catch (error) {
         recordNonFatalError(error, "completion.processCompletion");
@@ -269,6 +359,10 @@ export default function CompletionScreen({
       }
     }
     processCompletion();
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   // Handle native sharing triggers
@@ -287,7 +381,7 @@ export default function CompletionScreen({
             0
           ),
           currentStreak: userStats?.currentStreak,
-          newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
+          newlyUnlockedBadgeNames: presentedBadges.map((item) => item.badge.name),
         });
         shareTitle = t("completion.shareWorkoutTitle", {
           name: workoutDisplayName,
@@ -297,7 +391,7 @@ export default function CompletionScreen({
           timer,
           durationSeconds: displaySeconds,
           currentStreak: userStats?.currentStreak,
-          newlyUnlockedBadgeNames: newlyUnlockedBadges.map((b) => b.name),
+          newlyUnlockedBadgeNames: presentedBadges.map((item) => item.badge.name),
         });
         shareTitle = t("completion.shareWorkoutTitle", { name: timer.name });
       } else {
@@ -320,17 +414,12 @@ export default function CompletionScreen({
         setUserStats(stats);
         if (newlyUnlocked.length > 0) {
           const localizedList = newlyUnlocked.map(getLocalizedBadge);
-          setNewlyUnlockedBadges((prev) => {
-            const seen = new Set(prev.map((b) => b.id));
-            const next = [...prev];
-            for (const item of localizedList) {
-              if (!seen.has(item.id)) {
-                seen.add(item.id);
-                next.push(item);
-              }
-            }
-            return next;
-          });
+          setPresentedBadges((prev) =>
+            mergePresentedBadges(
+              prev,
+              localizedList.map((badge) => ({ badge }))
+            )
+          );
           setActiveModalBadge(localizedList[0]);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
@@ -374,7 +463,12 @@ export default function CompletionScreen({
         setUserStats(stats);
         if (newlyUnlocked.length > 0) {
           const localizedList = newlyUnlocked.map(getLocalizedBadge);
-          setNewlyUnlockedBadges((prev) => [...prev, ...localizedList]);
+          setPresentedBadges((prev) =>
+            mergePresentedBadges(
+              prev,
+              localizedList.map((badge) => ({ badge }))
+            )
+          );
           setActiveModalBadge(localizedList[0]);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
@@ -394,7 +488,7 @@ export default function CompletionScreen({
   }, [displaySeconds, isLiftingMode, completedSetsCount, timer?.rounds]);
 
   const unlockedTitle =
-    newlyUnlockedBadges.length === 1
+    presentedBadges.length === 1
       ? t("completion.newAchievementUnlocked")
       : t("completion.newAchievementsUnlocked");
 
@@ -411,7 +505,7 @@ export default function CompletionScreen({
         activeOpacity={0.8}
         onPress={() => {
           void logEvent("completion_awards_tapped", {
-            newly_unlocked_count: newlyUnlockedBadges.length,
+            newly_unlocked_count: presentedBadges.length,
           });
           navigation.navigate("Awards");
         }}
@@ -561,7 +655,7 @@ export default function CompletionScreen({
       </View>
 
       {/* Newly Unlocked Badges Section or Centered Trophy Button */}
-      {newlyUnlockedBadges.length > 0 ? (
+      {presentedBadges.length > 0 ? (
         <View style={styles.unlockedSection}>
           <View testID="unlocked-section-header" style={styles.unlockedSectionHeader}>
             <View style={styles.unlockedSectionTitleRow}>
@@ -579,7 +673,7 @@ export default function CompletionScreen({
             ]}
             showsVerticalScrollIndicator={false}
           >
-            {newlyUnlockedBadges.map((badge) => (
+            {presentedBadges.map(({ badge, achievedAt }) => (
               <TouchableOpacity
                 key={badge.id}
                 accessibilityRole="button"
@@ -598,6 +692,16 @@ export default function CompletionScreen({
                 <View style={{ flex: 1 }}>
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
+                  {achievedAt !== undefined && (
+                    <Text
+                      testID={`unpresented-badge-date-${badge.id}`}
+                      style={styles.unlockedBadgeDate}
+                    >
+                      {t("completion.achievedOn", {
+                        date: formatAchievedDate(achievedAt),
+                      })}
+                    </Text>
+                  )}
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={Colors.textScale.muted} />
               </TouchableOpacity>
@@ -930,6 +1034,13 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Regular",
     color: Colors.textScale.secondary,
+  },
+  unlockedBadgeDate: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.textScale.muted,
+    marginTop: Spacing.xs / 2,
   },
   actionsContainer: {
     position: "absolute",

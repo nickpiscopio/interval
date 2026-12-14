@@ -31,7 +31,8 @@
     "saveAsNew": "Save as New",
     "unsavedChangesTitle": "Unsaved Changes",
     "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
-    "discard": "Discard"
+    "discard": "Discard",
+    "savedToast": "%{name} saved."
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",
@@ -95,6 +96,8 @@
     "copySuffix": "(Copy)",
     "delete": "Delete",
     "rounds": "Rounds",
+    "roundsShort": "%{count} rds",
+    "roundsShortSingular": "1 rd",
     "intervals": "Intervals",
     "addInterval": "Add Interval",
     "reorderTitle": "Reorder Intervals",
@@ -239,6 +242,7 @@
     "newBadgeUnlocked": "New Award Unlocked!",
     "newAchievementUnlocked": "New Achievement Unlocked",
     "newAchievementsUnlocked": "New Achievements Unlocked",
+    "achievedOn": "Achieved %{date}",
     "restartWorkout": "Restart Workout",
     "rateApp": "Rate the App",
     "doneButton": "Back to Timers",
@@ -2442,6 +2446,8 @@
     "workoutColorTriggerNone": "Workout color: None",
     "workoutColorTriggerHint": "Toggle workout color options",
     "workoutColorOption": "Select workout color %{color}",
-    "workoutColorNoneOption": "No workout color"
+    "workoutColorNoneOption": "No workout color",
+    "undo": "Undo",
+    "moreOptions": "More options"
   }
 }
