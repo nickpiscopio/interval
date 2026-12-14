@@ -239,6 +239,7 @@
     "newBadgeUnlocked": "Nouveau Trophée Débloqué !",
     "newAchievementUnlocked": "Nouveau Succès Débloqué",
     "newAchievementsUnlocked": "Nouveaux Succès Débloqués",
+    "achievedOn": "Obtenu le %{date}",
     "restartWorkout": "Recommencer l'Entraînement",
     "rateApp": "Noter l'Application",
     "doneButton": "Retour aux Minuteurs",
