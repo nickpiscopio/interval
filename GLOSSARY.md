@@ -164,7 +164,7 @@ An optional visual grouping color assigned to a Timer or Weight Lifting Workout 
 _Avoid_: Routine Slot Color, Tag Color, Category Color
 
 **Silent Auto-Save & Step-by-Step Undo**:
-The template-editing persistence model shared across the Timer, Routine, and Weight Lifting Workout editors in which valid edits save automatically on back navigation (showing a brief `"{name} saved."` toast) and on app backgrounding or inactivity without Save/Discard dialogs, paired with a contextual floating Undo button that steps backward one logical change at a time.
+The template-editing persistence model shared across the Timer, Routine, and Weight Lifting Workout editors in which valid edits save automatically on back navigation (showing a brief `"{name} saved."` toast) and on app backgrounding or inactivity without Save/Discard dialogs, while invalid modified drafts missing required fields present a validation alert with both **Discard** (destructive, exits without saving) and **OK** (stays to fix the missing info), paired with a contextual floating Undo button that steps backward one logical change at a time.
 _Avoid_: Explicit Save Bar, Save/Discard Modal, Save-as-New Prompt, Redo Stack
 
 **Active Workout Checkpoint**:

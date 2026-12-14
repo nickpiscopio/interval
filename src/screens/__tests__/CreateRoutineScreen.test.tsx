@@ -150,33 +150,93 @@ describe("CreateRoutineScreen", () => {
     await saveLiftingWorkouts([sampleLifting]);
   });
 
-  it("validates missing name and empty slots when auto-saving on back press", async () => {
+  it("validates missing name and empty slots on back press with Discard + OK options", async () => {
     const { navigation } = createGuardNav();
-    const { getByTestId, getByText, queryByTestId } = renderScreen({
+    const { getByTestId, getByText, queryByText, queryByTestId } = renderScreen({
       navigation,
       route: { params: undefined },
     });
 
-    // Whitespace-only name -> dirty draft -> Back shows missing-name validation and stays on screen
+    // Whitespace-only name -> dirty draft -> Back shows missing-name validation with Discard and OK
     fireEvent.changeText(getByTestId("input-routine-name"), "   ");
     pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+      expect(getByText("OK")).toBeTruthy();
     });
     expect(queryByTestId("toast-banner")).toBeNull();
     fireEvent.press(getByText("OK"));
+    expect(queryByText("Please enter a name for your routine.")).toBeNull();
     expect(navigation.dispatch).not.toHaveBeenCalled();
 
-    // Valid name with zero slots -> Back shows missing-slots validation and stays on screen
+    // Valid name with zero slots -> Back shows missing-slots validation with Discard and OK
     fireEvent.changeText(getByTestId("input-routine-name"), "Hybrid Split");
     pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(
         getByText("Please add at least one workout to your routine.")
       ).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+      expect(getByText("OK")).toBeTruthy();
     });
     expect(queryByTestId("toast-banner")).toBeNull();
     expect(navigation.dispatch).not.toHaveBeenCalled();
+
+    // Tapping OK keeps the draft intact on screen
+    fireEvent.press(getByText("OK"));
+    expect(getByTestId("input-routine-name").props.value).toBe("Hybrid Split");
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+
+    // Pressing Back again and tapping Discard exits without creating a routine
+    pressBackToAutoSave(getByTestId);
+    await waitFor(() => {
+      expect(getByText("Discard")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Discard"));
+    expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(await getRoutines()).toHaveLength(0);
+  });
+
+  it("discards invalid edits in edit mode on Back without modifying the previously saved routine", async () => {
+    const existingRoutine: Routine = {
+      id: "routine_keep_intact",
+      name: "Original Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "timer", workoutId: sampleTimer.id },
+      ],
+    };
+    await upsertRoutine(existingRoutine);
+
+    const { navigation } = createGuardNav();
+    const { getByTestId, getByText, queryByTestId } = renderScreen({
+      navigation,
+      route: { params: { routine: existingRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getByText("HIIT Blast")).toBeTruthy();
+    });
+
+    // Clear routine name so the draft becomes invalid
+    fireEvent.changeText(getByTestId("input-routine-name"), "");
+    pressBackToAutoSave(getByTestId);
+
+    await waitFor(() => {
+      expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+    });
+
+    fireEvent.press(getByText("Discard"));
+
+    expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(queryByTestId("toast-banner")).toBeNull();
+    const stored = await getRoutines();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].name).toBe("Original Split");
+    expect(stored[0].slots).toHaveLength(1);
   });
 
   it("creates a routine with mixed Timers, Weight Lifting Workouts, and duplicate slots via silent Back auto-save, shows saved toast, and logs routine_created", async () => {

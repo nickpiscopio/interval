@@ -18,10 +18,14 @@ export interface NavigationGuardLike {
   goBack: () => void;
 }
 
+export interface SaveOnBackContext {
+  onDiscard: () => void;
+}
+
 interface UseUnsavedChangesGuardOptions {
   navigation: NavigationGuardLike;
   hasUnsavedChanges: boolean;
-  onSave: () => Promise<boolean> | boolean;
+  onSave: (context?: SaveOnBackContext) => Promise<boolean> | boolean;
   autoSaveOnBack?: boolean;
 }
 
@@ -58,20 +62,24 @@ export function useUnsavedChangesGuard({
 
       e.preventDefault();
 
+      const proceedWithExit = () => {
+        allowNextExitRef.current = true;
+        if (typeof navigation.dispatch === "function") {
+          navigation.dispatch(e.data.action);
+        } else {
+          navigation.goBack();
+        }
+      };
+
       if (autoSaveOnBackRef.current) {
         if (isAutoSavingRef.current) {
           return;
         }
         isAutoSavingRef.current = true;
-        void Promise.resolve(onSaveRef.current())
+        void Promise.resolve(onSaveRef.current({ onDiscard: proceedWithExit }))
           .then((didSave) => {
             if (didSave) {
-              allowNextExitRef.current = true;
-              if (typeof navigation.dispatch === "function") {
-                navigation.dispatch(e.data.action);
-              } else {
-                navigation.goBack();
-              }
+              proceedWithExit();
             }
           })
           .finally(() => {
@@ -90,14 +98,7 @@ export function useUnsavedChangesGuard({
           {
             text: t("common.discard"),
             style: "destructive",
-            onPress: () => {
-              allowNextExitRef.current = true;
-              if (typeof navigation.dispatch === "function") {
-                navigation.dispatch(e.data.action);
-              } else {
-                navigation.goBack();
-              }
-            },
+            onPress: proceedWithExit,
           },
           {
             text: t("common.save"),
@@ -105,12 +106,7 @@ export function useUnsavedChangesGuard({
             onPress: () => {
               void Promise.resolve(onSaveRef.current()).then((didSave) => {
                 if (didSave) {
-                  allowNextExitRef.current = true;
-                  if (typeof navigation.dispatch === "function") {
-                    navigation.dispatch(e.data.action);
-                  } else {
-                    navigation.goBack();
-                  }
+                  proceedWithExit();
                 }
               });
             },
