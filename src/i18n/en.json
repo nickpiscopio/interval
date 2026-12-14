@@ -96,6 +96,8 @@
     "copySuffix": "(Copy)",
     "delete": "Delete",
     "rounds": "Rounds",
+    "roundsShort": "%{count} rds",
+    "roundsShortSingular": "1 rd",
     "intervals": "Intervals",
     "addInterval": "Add Interval",
     "reorderTitle": "Reorder Intervals",

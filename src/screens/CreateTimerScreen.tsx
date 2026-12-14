@@ -1,22 +1,35 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
+  Pressable,
   StyleSheet,
-  View,
   Text,
+  TextInput,
   TouchableOpacity,
+  View,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { ScrollShadow } from "../components/ScrollShadow";
-import { useScrollShadow } from "../hooks/useScrollShadow";
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import Animated from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+
+import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
+import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
+import {
+  EDITOR_NAME_MAX_LINES,
+  editorHeaderStyles,
+  sanitizeEditorNameInput,
+  useCollapsibleEditorHeader,
+} from "../hooks/useCollapsibleEditorHeader";
 import ReorderableList, {
   ReorderableListRef,
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
-
+import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { EditorFabRow } from "../components/EditorFabRow";
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
 import {
@@ -28,28 +41,33 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
-import {
-  KeyboardViewport,
-  KeyboardViewportTextInput,
-} from "../components/KeyboardViewport";
-import { ScreenHeader } from "../components/ScreenHeader";
+import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
 import { t } from "../i18n";
 import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
-import {
-  cloneTimerAsNew,
-  resolveSaveAsNewName,
-} from "../utils/workoutCopyHelpers";
-import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
+import Spacing, {
+  RADIUS,
+  REORDER_SPRING_CONFIG,
+  SHADOWS,
+  TOUCH_TARGET,
+} from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
 const STORAGE_KEY = "@hiit_timers";
+
+interface TimerDraftSnapshot {
+  name: string;
+  rounds: number;
+  workoutColor: string | undefined;
+  intervals: Interval[];
+}
 
 function serializeTimerDraft(
   name: string,
@@ -95,6 +113,7 @@ export default function CreateTimerScreen({
   navigation,
 }: RootStackScreenProps<"CreateTimer">) {
   const { showAlert } = useAlert();
+  const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const listRef = useRef<ReorderableListRef>(null);
 
@@ -105,6 +124,7 @@ export default function CreateTimerScreen({
       editTimer.id.startsWith("ai_") &&
       !editTimer.createdAt
   );
+  const isEditMode = Boolean(editTimer && !isImportMode);
 
   // Form State
   const [timerName, setTimerName] = useState("");
@@ -116,20 +136,64 @@ export default function CreateTimerScreen({
   const [isAiGenerated, setIsAiGenerated] = useState<boolean>(false);
   const [intervals, setIntervals] = useState<Interval[]>([
     { id: "init_1", name: "High Interval", duration: 30, color: "#1ACC6C" },
-    { id: "init_2", name: "Low Interval", duration: 15, color: "#3B82F6" }
+    { id: "init_2", name: "Low Interval", duration: 15, color: "#3B82F6" },
   ]);
   const [editingInterval, setEditingInterval] = useState<Interval | null>(null);
-  const [isAddingNewInterval, setIsAddingNewInterval] = useState<boolean>(false);
-  const [showEditIntervalModal, setShowEditIntervalModal] = useState<boolean>(false);
+  const [isAddingNewInterval, setIsAddingNewInterval] =
+    useState<boolean>(false);
+  const [showEditIntervalModal, setShowEditIntervalModal] =
+    useState<boolean>(false);
   const editingIntervalRef = useRef<Interval | null>(null);
   const isAddingNewIntervalRef = useRef<boolean>(false);
   const isClosingModalRef = useRef<boolean>(false);
-  const scrollShadow = useScrollShadow();
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
 
+  // Refs for stable persistence across background auto-save & back press
+  const persistedTimerIdRef = useRef<string | null>(editTimer?.id ?? null);
+  const persistedCreatedAtRef = useRef<number | null>(
+    editTimer?.createdAt ?? null
+  );
+  const hasPersistedInitialImportRef = useRef<boolean>(false);
+  const isSavingRef = useRef<boolean>(false);
+
+  // Refs for grouping EditIntervalModal edits into a single undo step
+  const draftRef = useRef<TimerDraftSnapshot>({
+    name: timerName,
+    rounds,
+    workoutColor,
+    intervals,
+  });
+  draftRef.current = {
+    name: timerName,
+    rounds,
+    workoutColor,
+    intervals,
+  };
+  const intervalModalEntrySnapshotRef = useRef<TimerDraftSnapshot | null>(null);
+  const hasPushedModalSnapshotRef = useRef<boolean>(false);
+
+  const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
+    useEditorUndoHistory<TimerDraftSnapshot>();
+
+  const {
+    isHeaderCollapsed,
+    nameInputRef,
+    metrics,
+    handleListScroll,
+    handleExpandAndFocus,
+    topCardAnimatedStyle,
+    nameFieldAnimatedStyle,
+  } = useCollapsibleEditorHeader({
+    onCollapse: () => setIsColorTrayOpen(false),
+  });
+
   // Initialize form if in edit/import mode
   useEffect(() => {
+    persistedTimerIdRef.current = editTimer?.id ?? null;
+    persistedCreatedAtRef.current = editTimer?.createdAt ?? null;
+    hasPersistedInitialImportRef.current = false;
+
     if (editTimer) {
       const initName = editTimer.name ?? "";
       const initRounds =
@@ -166,32 +230,99 @@ export default function CreateTimerScreen({
       setIsColorTrayOpen(false);
       setIsAiGenerated(false);
       const initial: Interval[] = [
-        { id: generateIntervalId(), name: "High Interval", duration: 30, color: "#1ACC6C" },
-        { id: generateIntervalId(), name: "Low Interval", duration: 15, color: "#3B82F6" }
+        {
+          id: generateIntervalId(),
+          name: "High Interval",
+          duration: 30,
+          color: "#1ACC6C",
+        },
+        {
+          id: generateIntervalId(),
+          name: "Low Interval",
+          duration: 15,
+          color: "#3B82F6",
+        },
       ];
       setIntervals(initial);
       setInitialSnapshot(serializeTimerDraft("", 3, initial, undefined));
     }
-  }, [editTimer]);
+    resetHistory();
+  }, [editTimer, resetHistory]);
 
   const hasUnsavedChanges =
-    initialSnapshot !== null &&
-    serializeTimerDraft(timerName, rounds, intervals, workoutColor) !==
-      initialSnapshot;
+    (isImportMode && !hasPersistedInitialImportRef.current) ||
+    (initialSnapshot !== null &&
+      serializeTimerDraft(timerName, rounds, intervals, workoutColor) !==
+        initialSnapshot);
 
-  const isSaved = Boolean(editTimer && editTimer.createdAt && !isImportMode);
-  const fallbackTitle = isSaved ? t("createTimer.titleEdit") : t("createTimer.titleCreate");
-  const headerTitle = timerName.trim().length > 0 ? timerName.trim() : fallbackTitle;
   const totalTimeSeconds =
     rounds *
     intervals.reduce((sum, interval) => sum + Math.max(0, interval.duration), 0);
   const formattedTotalTime = formatSeconds(totalTimeSeconds);
+  const shortRoundsText =
+    rounds === 1
+      ? t("createTimer.roundsShortSingular")
+      : t("createTimer.roundsShort", { count: rounds });
+
+  const handleNameChange = useCallback(
+    (nextText: string) => {
+      const hasNewline = /[\r\n]/.test(nextText);
+      const sanitized = hasNewline
+        ? sanitizeEditorNameInput(nextText)
+        : nextText;
+      if (hasNewline) {
+        Keyboard.dismiss();
+      }
+      if (sanitized === timerName) return;
+      pushSnapshot(
+        { name: timerName, rounds, workoutColor, intervals },
+        { coalesceKey: "name" }
+      );
+      setTimerName(sanitized);
+    },
+    [intervals, pushSnapshot, rounds, timerName, workoutColor]
+  );
+
+  const handleSelectColor = useCallback(
+    (nextColor: string | undefined) => {
+      if (nextColor !== workoutColor) {
+        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        setWorkoutColor(nextColor);
+      }
+      setIsColorTrayOpen(false);
+    },
+    [intervals, pushSnapshot, rounds, timerName, workoutColor]
+  );
+
+  const handleDecrementRounds = useCallback(() => {
+    const nextRounds = Math.max(1, rounds - 1);
+    if (nextRounds === rounds) return;
+    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    setRounds(nextRounds);
+  }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
+
+  const handleIncrementRounds = useCallback(() => {
+    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    setRounds(rounds + 1);
+  }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
+
+  const handleUndo = useCallback(() => {
+    const previous = popSnapshot();
+    if (!previous) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTimerName(previous.name);
+    setRounds(previous.rounds);
+    setWorkoutColor(previous.workoutColor);
+    setIntervals(previous.intervals);
+  }, [popSnapshot]);
 
   // Action: Open Edit Modal for Interval
   function handleSelectInterval(interval: Interval) {
     isClosingModalRef.current = false;
     isAddingNewIntervalRef.current = false;
     editingIntervalRef.current = interval;
+    intervalModalEntrySnapshotRef.current = draftRef.current;
+    hasPushedModalSnapshotRef.current = false;
     setIsAddingNewInterval(false);
     setEditingInterval(interval);
     setShowEditIntervalModal(true);
@@ -203,11 +334,16 @@ export default function CreateTimerScreen({
       id: generateIntervalId(),
       name: "",
       duration: -1,
-      color: INTERVAL_COLOR_PALETTE[intervals.length % INTERVAL_COLOR_PALETTE.length]
+      color:
+        INTERVAL_COLOR_PALETTE[
+          intervals.length % INTERVAL_COLOR_PALETTE.length
+        ],
     };
     isClosingModalRef.current = false;
     isAddingNewIntervalRef.current = true;
     editingIntervalRef.current = newInterval;
+    intervalModalEntrySnapshotRef.current = null;
+    hasPushedModalSnapshotRef.current = false;
     setIsAddingNewInterval(true);
     setEditingInterval(newInterval);
     setShowEditIntervalModal(true);
@@ -219,11 +355,19 @@ export default function CreateTimerScreen({
     if (!current) return;
     const updatedInterval = { ...current, ...fields };
     editingIntervalRef.current = updatedInterval;
-    const isNameOnlyUpdate = Object.keys(fields).length === 1 && "name" in fields;
+    const isNameOnlyUpdate =
+      Object.keys(fields).length === 1 && "name" in fields;
     if (!isNameOnlyUpdate) {
       setEditingInterval(updatedInterval);
     }
     if (!isAddingNewIntervalRef.current && !isNameOnlyUpdate) {
+      if (
+        !hasPushedModalSnapshotRef.current &&
+        intervalModalEntrySnapshotRef.current
+      ) {
+        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        hasPushedModalSnapshotRef.current = true;
+      }
       setIntervals((prev) =>
         prev.map((int) => (int.id === current.id ? updatedInterval : int))
       );
@@ -234,7 +378,9 @@ export default function CreateTimerScreen({
     const seqNum = addingNew
       ? intervals.length + 1
       : Math.max(1, intervals.findIndex((int) => int.id === interval.id) + 1);
-    const defaultName = t("createTimer.defaultIntervalName", { number: seqNum });
+    const defaultName = t("createTimer.defaultIntervalName", {
+      number: seqNum,
+    });
     const resolvedName = interval.name.trim() || defaultName;
     const resolvedDuration = interval.duration < 0 ? 30 : interval.duration;
     return { resolvedName, resolvedDuration };
@@ -271,6 +417,8 @@ export default function CreateTimerScreen({
     if (!currentEditing) {
       editingIntervalRef.current = null;
       isAddingNewIntervalRef.current = false;
+      intervalModalEntrySnapshotRef.current = null;
+      hasPushedModalSnapshotRef.current = false;
       setShowEditIntervalModal(false);
       setIsAddingNewInterval(false);
       return;
@@ -285,6 +433,8 @@ export default function CreateTimerScreen({
       if (resolvedDuration <= 0) {
         editingIntervalRef.current = null;
         isAddingNewIntervalRef.current = false;
+        intervalModalEntrySnapshotRef.current = null;
+        hasPushedModalSnapshotRef.current = false;
         setShowEditIntervalModal(false);
         setEditingInterval(null);
         setIsAddingNewInterval(false);
@@ -295,15 +445,43 @@ export default function CreateTimerScreen({
         name: resolvedName,
         duration: resolvedDuration,
       };
+      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
       setIntervals((prev) =>
         prev.some((int) => int.id === finalInterval.id)
-          ? prev.map((int) => (int.id === finalInterval.id ? finalInterval : int))
+          ? prev.map((int) =>
+              int.id === finalInterval.id ? finalInterval : int
+            )
           : [...prev, finalInterval]
       );
       setTimeout(() => {
         listRef.current?.scrollToEnd({ animated: true });
       }, 50);
     } else {
+      const entryInterval = intervalModalEntrySnapshotRef.current?.intervals.find(
+        (int) => int.id === currentEditing.id
+      );
+      const nextDuration =
+        resolvedDuration > 0
+          ? resolvedDuration
+          : (entryInterval?.duration ?? currentEditing.duration);
+      const didMutate =
+        entryInterval !== undefined &&
+        (resolvedName !== entryInterval.name ||
+          nextDuration !== entryInterval.duration ||
+          (currentEditing.color ?? "") !== (entryInterval.color ?? "") ||
+          (currentEditing.sound ?? "") !== (entryInterval.sound ?? "") ||
+          (currentEditing.exerciseId ?? "") !==
+            (entryInterval.exerciseId ?? ""));
+
+      if (
+        didMutate &&
+        !hasPushedModalSnapshotRef.current &&
+        intervalModalEntrySnapshotRef.current
+      ) {
+        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        hasPushedModalSnapshotRef.current = true;
+      }
+
       setIntervals((prev) =>
         prev.map((int) =>
           int.id === currentEditing.id
@@ -311,7 +489,8 @@ export default function CreateTimerScreen({
                 ...int,
                 ...currentEditing,
                 name: resolvedName,
-                duration: resolvedDuration > 0 ? resolvedDuration : int.duration,
+                duration:
+                  resolvedDuration > 0 ? resolvedDuration : int.duration,
               }
             : int
         )
@@ -320,6 +499,8 @@ export default function CreateTimerScreen({
 
     editingIntervalRef.current = null;
     isAddingNewIntervalRef.current = false;
+    intervalModalEntrySnapshotRef.current = null;
+    hasPushedModalSnapshotRef.current = false;
     setShowEditIntervalModal(false);
     setEditingInterval(null);
     setIsAddingNewInterval(false);
@@ -360,9 +541,12 @@ export default function CreateTimerScreen({
         exerciseId: currentEditing.exerciseId,
         sound: currentEditing.sound,
       };
+      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
       setIntervals((prev) => [...prev, committedInterval, duplicated]);
       editingIntervalRef.current = duplicated;
       isAddingNewIntervalRef.current = false;
+      intervalModalEntrySnapshotRef.current = null;
+      hasPushedModalSnapshotRef.current = false;
       setEditingInterval(duplicated);
       setIsAddingNewInterval(false);
       setTimeout(() => {
@@ -388,8 +572,11 @@ export default function CreateTimerScreen({
       duration: resolvedDuration,
     };
     updated.splice(index + 1, 0, duplicated);
+    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
     setIntervals(updated);
     editingIntervalRef.current = duplicated;
+    intervalModalEntrySnapshotRef.current = null;
+    hasPushedModalSnapshotRef.current = false;
     setEditingInterval(duplicated);
     setTimeout(() => {
       try {
@@ -406,6 +593,8 @@ export default function CreateTimerScreen({
       isClosingModalRef.current = true;
       editingIntervalRef.current = null;
       isAddingNewIntervalRef.current = false;
+      intervalModalEntrySnapshotRef.current = null;
+      hasPushedModalSnapshotRef.current = false;
       setShowEditIntervalModal(false);
       setEditingInterval(null);
       setIsAddingNewInterval(false);
@@ -422,82 +611,65 @@ export default function CreateTimerScreen({
     }
     const currentEditing = editingIntervalRef.current || editingInterval;
     if (!currentEditing) return;
+    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
     const updated = intervals.filter((int) => int.id !== currentEditing.id);
     setIntervals(updated);
     isClosingModalRef.current = true;
     editingIntervalRef.current = null;
+    intervalModalEntrySnapshotRef.current = null;
+    hasPushedModalSnapshotRef.current = false;
     setShowEditIntervalModal(false);
     setEditingInterval(null);
   }
 
-  async function persistTimer(
-    timerToSave: Timer,
-    savedTimers: Timer[],
-    existingIndex: number,
-    skipNavigate = false
-  ): Promise<boolean> {
-    try {
-      const nextTimers = [...savedTimers];
-      if (existingIndex >= 0) {
-        // Update existing timer
-        nextTimers[existingIndex] = timerToSave;
-      } else {
-        // Create new timer
-        nextTimers.push(timerToSave);
-      }
-
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextTimers));
-      void logEvent("timer_saved", {
-        mode: existingIndex >= 0 ? "edit" : "create",
-        is_ai_generated: Boolean(timerToSave.isAiGenerated),
-        interval_count: timerToSave.intervals.length,
-        rounds: timerToSave.rounds,
-        total_seconds: totalTimeSeconds,
-      });
-      if (!skipNavigate) {
-        allowNextExit();
-        navigation.popToTop();
-      }
-      return true;
-    } catch (e) {
-      recordNonFatalError(e, "storage.saveTimer");
-      console.error(e);
-      showAlert({
-        title: t("common.appName"),
-        message: t("createTimer.saveError"),
-        icon: "error",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return false;
-    }
-  }
-
-  // Save Timer to local database
-  async function saveTimer(options?: {
-    directOverwrite?: boolean;
-    skipNavigate?: boolean;
+  // Persist Timer draft silently (background) or with toast (back press)
+  async function persistTimerDraft(options: {
+    silent: boolean;
   }): Promise<boolean> {
-    if (!timerName.trim()) {
-      showAlert({
-        title: t("common.appName"),
-        message: t("createTimer.validationNameRequired"),
-        icon: "error",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+    if (isSavingRef.current) return false;
+
+    const trimmedName = timerName.trim();
+    if (!trimmedName) {
+      if (!options.silent) {
+        showAlert({
+          title: t("common.appName"),
+          message: t("createTimer.validationNameRequired"),
+          icon: "error",
+          buttons: [{ text: t("common.ok"), style: "default" }],
+        });
+      }
       return false;
     }
 
+    if (intervals.length === 0) {
+      if (!options.silent) {
+        showAlert({
+          title: t("common.appName"),
+          message: t("createTimer.validationIntervalRequired"),
+          icon: "warning",
+          buttons: [{ text: t("common.ok"), style: "default" }],
+        });
+      }
+      return false;
+    }
+
+    isSavingRef.current = true;
     try {
       const data = await AsyncStorage.getItem(STORAGE_KEY);
       const savedTimers: Timer[] = data ? JSON.parse(data) : [];
 
+      const timerId = persistedTimerIdRef.current || `timer_${Date.now()}`;
+      const createdAt = persistedCreatedAtRef.current || Date.now();
+      persistedTimerIdRef.current = timerId;
+      persistedCreatedAtRef.current = createdAt;
+
       const normalizedColor = normalizeWorkoutColor(workoutColor);
       const timerToSave: Timer = {
-        id: editTimer?.id || `timer_${Date.now()}`,
-        name: timerName.trim(),
+        id: timerId,
+        name: trimmedName,
         rounds,
         intervals,
-        createdAt: editTimer?.createdAt || Date.now(),
+        createdAt,
         isAiGenerated: isAiGenerated ? true : undefined,
         ...(normalizedColor ? { color: normalizedColor } : {}),
       };
@@ -505,74 +677,57 @@ export default function CreateTimerScreen({
       const existingIndex = savedTimers.findIndex(
         (item) => item.id === timerToSave.id
       );
-
-      if (
-        existingIndex >= 0 &&
-        editTimer &&
-        !isImportMode &&
-        !options?.directOverwrite
-      ) {
-        const originalName = editTimer.name ?? "";
-        showAlert({
-          title: t("common.saveChangesTitle"),
-          message: t("createTimer.saveOverwriteMessage", {
-            name: originalName || timerToSave.name,
-          }),
-          icon: "help",
-          showCloseButton: true,
-          cancelable: true,
-          buttons: [
-            {
-              text: t("common.overwrite"),
-              style: "destructive",
-              onPress: () => {
-                void persistTimer(timerToSave, savedTimers, existingIndex);
-              },
-            },
-            {
-              text: t("common.saveAsNew"),
-              style: "default",
-              onPress: () => {
-                const resolvedName = resolveSaveAsNewName(
-                  timerName,
-                  originalName,
-                  savedTimers.map((item) => item.name),
-                  t("createTimer.copySuffix")
-                );
-                const clonedTimer = cloneTimerAsNew(timerToSave, {
-                  name: resolvedName,
-                });
-                void persistTimer(clonedTimer, savedTimers, -1);
-              },
-            },
-          ],
-        });
-        return false;
+      const nextTimers = [...savedTimers];
+      if (existingIndex >= 0) {
+        nextTimers[existingIndex] = timerToSave;
+      } else {
+        nextTimers.push(timerToSave);
       }
 
-      return await persistTimer(
-        timerToSave,
-        savedTimers,
-        existingIndex,
-        options?.skipNavigate
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextTimers));
+      hasPersistedInitialImportRef.current = true;
+      setInitialSnapshot(
+        serializeTimerDraft(timerName, rounds, intervals, workoutColor)
       );
+
+      if (!options.silent) {
+        void logEvent("timer_saved", {
+          mode: existingIndex >= 0 ? "edit" : "create",
+          is_ai_generated: Boolean(timerToSave.isAiGenerated),
+          interval_count: timerToSave.intervals.length,
+          rounds: timerToSave.rounds,
+          total_seconds: totalTimeSeconds,
+        });
+        showToast(t("common.savedToast", { name: trimmedName }));
+      }
+      return true;
     } catch (e) {
       recordNonFatalError(e, "storage.saveTimer");
       console.error(e);
-      showAlert({
-        title: t("common.appName"),
-        message: t("createTimer.saveError"),
-        icon: "error",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+      if (!options.silent) {
+        showAlert({
+          title: t("common.appName"),
+          message: t("createTimer.saveError"),
+          icon: "error",
+          buttons: [{ text: t("common.ok"), style: "default" }],
+        });
+      }
       return false;
+    } finally {
+      isSavingRef.current = false;
     }
   }
 
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => saveTimer({ directOverwrite: true, skipNavigate: true }),
+    onSave: () => persistTimerDraft({ silent: false }),
+    autoSaveOnBack: true,
+  });
+
+  useEditorAutoSaveOnBackground({
+    hasUnsavedChanges,
+    onAutoSave: () => persistTimerDraft({ silent: true }),
   });
 
   // Start workout directly without saving
@@ -589,11 +744,14 @@ export default function CreateTimerScreen({
 
     const normalizedColor = normalizeWorkoutColor(workoutColor);
     const unsavedTimer: Timer = {
-      id: editTimer?.id || "temp_timer",
+      id: persistedTimerIdRef.current || editTimer?.id || "temp_timer",
       name: timerName.trim(),
       rounds,
       intervals,
-      createdAt: isImportMode ? 0 : editTimer?.createdAt || Date.now(),
+      createdAt:
+        isImportMode && !hasPersistedInitialImportRef.current
+          ? 0
+          : persistedCreatedAtRef.current || editTimer?.createdAt || Date.now(),
       isAiGenerated: isAiGenerated ? true : undefined,
       ...(normalizedColor ? { color: normalizedColor } : {}),
     };
@@ -605,7 +763,9 @@ export default function CreateTimerScreen({
   function deleteTimer() {
     showAlert({
       title: t("createTimer.deleteConfirmTitle"),
-      message: t("createTimer.deleteConfirmMessage", { name: timerName || t("createTimer.titleCreate") }),
+      message: t("createTimer.deleteConfirmMessage", {
+        name: timerName || t("createTimer.titleCreate"),
+      }),
       icon: "warning",
       buttons: [
         { text: t("common.cancel"), style: "cancel" },
@@ -613,13 +773,19 @@ export default function CreateTimerScreen({
           text: t("common.delete"),
           style: "destructive",
           onPress: async () => {
-            if (!editTimer) return;
+            const targetId = persistedTimerIdRef.current ?? editTimer?.id;
+            if (!targetId) return;
             try {
               const data = await AsyncStorage.getItem(STORAGE_KEY);
               if (data) {
                 const savedTimers: Timer[] = JSON.parse(data);
-                const filtered = savedTimers.filter((t) => t.id !== editTimer.id);
-                await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+                const filtered = savedTimers.filter(
+                  (item) => item.id !== targetId
+                );
+                await AsyncStorage.setItem(
+                  STORAGE_KEY,
+                  JSON.stringify(filtered)
+                );
                 void logEvent("timer_deleted", { count: 1 });
               }
               allowNextExit();
@@ -640,7 +806,20 @@ export default function CreateTimerScreen({
     setIsReorderMode(false);
   }
 
-  const renderIntervalItem = React.useCallback(
+  const handleReorderIntervals = useCallback(
+    ({ data }: { data: Interval[] }) => {
+      const changed =
+        data.length !== intervals.length ||
+        data.some((item, idx) => item.id !== intervals[idx]?.id);
+      if (changed) {
+        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        setIntervals(data);
+      }
+    },
+    [intervals, pushSnapshot, rounds, timerName, workoutColor]
+  );
+
+  const renderIntervalItem = useCallback(
     ({ item, drag, isActive }: ReorderableListRenderItemParams<Interval>) => {
       return (
         <TouchableOpacity
@@ -697,245 +876,333 @@ export default function CreateTimerScreen({
           <View style={styles.intervalInfo}>
             <Text style={styles.intervalName}>{item.name}</Text>
           </View>
-          <Text style={styles.intervalDuration}>{formatSeconds(item.duration)}</Text>
+          <Text style={styles.intervalDuration}>
+            {formatSeconds(item.duration)}
+          </Text>
         </TouchableOpacity>
       );
     },
     [isReorderMode, canReorder]
   );
 
+  const listHeader = useMemo(
+    () => (
+      <View testID="interval-list-header" style={styles.intervalListHeader}>
+        <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
+      </View>
+    ),
+    []
+  );
+
+  const trimmedDisplayName = timerName.trim();
+
   return (
-    <KeyboardViewport
-      testID="create-timer-keyboard-viewport"
-      style={styles.container}
-      scrollTargetRef={listRef}
-    >
-      {/* Header Container */}
-      <View>
-        {/* Custom In-Screen Navigation Header */}
-        {isReorderMode ? (
-          <View
-            testID="interval-reorder-header"
-            style={[styles.header, { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs }]}
-          >
-            <TouchableOpacity
-              testID="btn-close-reorder"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.cancel")}
-              activeOpacity={0.6}
-              onPress={exitReorderMode}
-              style={styles.backButton}
-            >
-              <Ionicons name="close" size={26} color={Colors.textScale.primary} />
-            </TouchableOpacity>
-            <Text
-              accessibilityRole="header"
-              style={styles.reorderHeaderTitle}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {t("createTimer.reorderTitle")}
-            </Text>
-            <TouchableOpacity
-              testID="btn-done-reorder"
-              accessibilityRole="button"
-              accessibilityLabel={t("createTimer.doneReorder")}
-              style={styles.doneReorderButton}
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                exitReorderMode();
-              }}
-            >
-              <Text style={styles.doneReorderText}>{t("createTimer.doneReorder")}</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <ScreenHeader
-            title={headerTitle}
-            onBack={() => navigation.goBack()}
-          />
-        )}
+    <View testID="timer-editor-container" style={styles.container}>
+      <StatusBar style="dark" />
 
-        {/* Header Banner */}
-        {isImportMode && (
-          <View style={styles.importBanner}>
-            <Ionicons name="download-outline" size={16} color={Colors.white} />
-            <Text style={styles.importBannerText}>{t("createTimer.importBanner")}</Text>
-          </View>
-        )}
-
-        {/* Fixed Intervals Section Header (kept outside ReorderableList for stable drag offsets) */}
-        <View testID="interval-list-header" style={styles.intervalListHeader}>
-          <Text style={styles.sectionTitle}>{t("createTimer.intervals")}</Text>
-          {!isReorderMode && (
-            <TouchableOpacity
-              testID="btn-add-interval"
-              accessibilityRole="button"
-              accessibilityLabel={t("createTimer.addInterval")}
-              style={styles.addIntervalLink}
-              onPress={addInterval}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name="add-circle"
-                size={18}
-                color={Colors.primary}
-                style={styles.addIntervalIcon}
-              />
-              <Text style={styles.addIntervalLinkText}>{t("createTimer.addInterval")}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* Interval Reorderable List Area */}
-      <View style={styles.listContainer}>
-        <ReorderableList
-          testID="interval-list"
-          ref={listRef}
-          data={intervals}
-          keyExtractor={(item) => item.id}
-          animationConfig={REORDER_SPRING_CONFIG}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="none"
-          onDragEnd={({ data }) => {
-            setIntervals(data);
-          }}
-          onScrollStateChange={scrollShadow.onScrollStateChange}
-          scrollEventThrottle={16}
-          renderItem={renderIntervalItem}
-          contentContainerStyle={styles.scrollContent}
-        />
-        <ScrollShadow
-          edge="top"
-          visible={scrollShadow.showTopShadow}
-          testID="timer-editor-header-shadow"
-        />
-      </View>
-
-      {/* Bottom Docked Timer Details Card */}
-      {!isReorderMode && (
+      {/* Top Header: Contextual Reorder Mode Header or Unified Collapsible Top Header Card */}
+      {isReorderMode ? (
         <View
-          testID="bottom-docked-container"
-          pointerEvents="box-none"
-          style={[styles.bottomContainer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}
+          testID="interval-reorder-header"
+          style={[
+            styles.reorderHeader,
+            { paddingTop: Math.max(insets.top, Spacing.md) + Spacing.xs },
+          ]}
         >
-        <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitle}>{t("createTimer.titleDetails")}</Text>
-            <View
-              testID="timer-total-time-badge"
-              accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
-              style={styles.totalTimeBadge}
-            >
-              <Ionicons name="time-outline" size={12} color="#1D4ED8" />
-              <Text style={styles.totalTimeBadgeText}>{formattedTotalTime}</Text>
-            </View>
-          </View>
-
-          <View
-            testID="timer-details-input-row"
-            style={[
-              styles.editorInputRow,
-              isColorTrayOpen && styles.editorInputRowTrayOpen,
-            ]}
+          <TouchableOpacity
+            testID="btn-close-reorder"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.cancel")}
+            activeOpacity={0.6}
+            onPress={exitReorderMode}
+            style={editorHeaderStyles.backButton}
           >
-            <View testID="timer-name-group" style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("createTimer.timerNameLabel")}</Text>
-              <View testID="timer-name-row" style={styles.timerNameRow}>
+            <Ionicons name="close" size={26} color={Colors.textScale.primary} />
+          </TouchableOpacity>
+          <Text
+            accessibilityRole="header"
+            style={styles.reorderHeaderTitle}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {t("createTimer.reorderTitle")}
+          </Text>
+          <TouchableOpacity
+            testID="btn-done-reorder"
+            accessibilityRole="button"
+            accessibilityLabel={t("createTimer.doneReorder")}
+            style={styles.doneReorderButton}
+            activeOpacity={0.7}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              exitReorderMode();
+            }}
+          >
+            <Text style={styles.doneReorderText}>
+              {t("createTimer.doneReorder")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <Animated.View
+          testID="timer-editor-header"
+          style={[editorHeaderStyles.topCard, topCardAnimatedStyle]}
+        >
+          <Pressable
+            testID="timer-header-expand-trigger"
+            disabled={!isHeaderCollapsed}
+            onPress={handleExpandAndFocus}
+          >
+            <View
+              testID="timer-header-content"
+              style={editorHeaderStyles.topCardRow}
+            >
+              <TouchableOpacity
+                testID="btn-back-create-timer"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.back")}
+                activeOpacity={0.6}
+                onPress={() => navigation.goBack()}
+                style={editorHeaderStyles.backButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={24}
+                  color={Colors.textScale.primary}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
+              </TouchableOpacity>
+
+              <Animated.View
+                testID="timer-header-name-field"
+                style={[
+                  editorHeaderStyles.nameFieldContainer,
+                  nameFieldAnimatedStyle,
+                ]}
+              >
+                {isHeaderCollapsed ? (
+                  <Text
+                    testID="timer-header-collapsed-name"
+                    numberOfLines={EDITOR_NAME_MAX_LINES}
+                    ellipsizeMode="tail"
+                    style={[
+                      editorHeaderStyles.collapsedNameText,
+                      !trimmedDisplayName &&
+                        editorHeaderStyles.collapsedNamePlaceholder,
+                    ]}
+                  >
+                    {trimmedDisplayName || t("createTimer.timerNamePlaceholder")}
+                  </Text>
+                ) : (
+                  <TextInput
+                    ref={nameInputRef}
+                    testID="input-timer-name"
+                    accessibilityLabel={t("createTimer.timerNameLabel")}
+                    style={editorHeaderStyles.headerTextInput}
+                    value={timerName}
+                    onChangeText={handleNameChange}
+                    placeholder={t("createTimer.timerNamePlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    multiline
+                    blurOnSubmit
+                    returnKeyType="done"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                  />
+                )}
+              </Animated.View>
+
+              {!isHeaderCollapsed ? (
                 <WorkoutColorTrigger
                   color={workoutColor}
                   isOpen={isColorTrayOpen}
                   onToggle={() => setIsColorTrayOpen((prev) => !prev)}
                 />
-                <KeyboardViewportTextInput
-                  accessibilityLabel={t("createTimer.timerNameLabel")}
-                  style={[styles.editorTextInput, styles.timerNameInput]}
-                  value={timerName}
-                  onChangeText={setTimerName}
-                  placeholder={t("createTimer.timerNamePlaceholder")}
-                  placeholderTextColor="#9CA3AF"
+              ) : (
+                <TouchableOpacity
+                  testID="btn-start-timer"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.play", {
+                    defaultValue: "Start",
+                  })}
+                  onPress={startTimer}
+                  style={styles.compactStartButton}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="play" size={18} color={Colors.white} />
+                </TouchableOpacity>
+              )}
+
+              {isEditMode ? (
+                <EditorKebabMenu
+                  onDelete={deleteTimer}
+                  deleteLabel={t("createTimer.deleteConfirmTitle")}
+                  triggerTestID="btn-timer-menu"
+                  menuTestID="timer-kebab-menu"
+                  deleteItemTestID="btn-delete-timer"
                 />
-              </View>
+              ) : null}
             </View>
 
-            <View testID="timer-rounds-group" style={[styles.inputGroup, { flex: 0.55 }]}>
-              <Text style={styles.inputLabel}>{t("createTimer.rounds")}</Text>
-              <View testID="timer-rounds-control" style={styles.roundsControl}>
-                <TouchableOpacity
-                  testID="btn-rounds-decrement"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("accessibility.decreaseRounds")}
-                  accessibilityState={{ disabled: rounds <= 1 }}
-                  onPress={() => setRounds(Math.max(1, rounds - 1))}
-                  style={styles.roundButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="remove" size={16} color="#4B5563" />
-                </TouchableOpacity>
-                <Text style={styles.roundsValue}>{rounds}</Text>
-                <TouchableOpacity
-                  testID="btn-rounds-increment"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("accessibility.increaseRounds")}
-                  onPress={() => setRounds(rounds + 1)}
-                  style={styles.roundButton}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons name="add" size={16} color="#4B5563" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-
-          <WorkoutColorTray
-            color={workoutColor}
-            isOpen={isColorTrayOpen}
-            onSelect={(nextColor) => {
-              setWorkoutColor(nextColor);
-              setIsColorTrayOpen(false);
-            }}
-            style={styles.colorTray}
-          />
-
-          {/* Timer Icon-Only Actions */}
-          <View style={styles.timerActions}>
-            {editTimer && !isImportMode && (
-              <TouchableOpacity
-                testID="btn-delete-timer"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.delete")}
-                onPress={deleteTimer}
-                style={styles.deleteIconButton}
+            {isHeaderCollapsed ? (
+              <View
+                testID="timer-header-collapsed-meta"
+                style={styles.collapsedMetaRow}
               >
-                <Ionicons name="trash-outline" size={22} color="#E63946" />
-              </TouchableOpacity>
-            )}
-            <View style={styles.actionSpacer} />
-            <TouchableOpacity
-              testID="btn-save-timer"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.save")}
-              onPress={() => {
-                void saveTimer();
-              }}
-              style={styles.saveIconButton}
-            >
-              <Ionicons name="save-outline" size={22} color="#4B5563" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              testID="btn-start-timer"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.play", { defaultValue: "Start" })}
-              onPress={startTimer}
-              style={styles.startIconButton}
-            >
-              <Ionicons name="play" size={22} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+                <View
+                  testID="timer-rounds-compact"
+                  style={styles.compactRoundsBadge}
+                >
+                  <Ionicons
+                    name="repeat"
+                    size={12}
+                    color={Colors.textScale.secondary}
+                  />
+                  <Text style={styles.compactRoundsText}>{shortRoundsText}</Text>
+                </View>
+
+                <View
+                  testID="timer-total-time-badge"
+                  accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
+                  style={styles.totalTimeBadge}
+                >
+                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
+                  <Text style={styles.totalTimeBadgeText}>
+                    {formattedTotalTime}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </Pressable>
+
+          {!isHeaderCollapsed ? (
+            <>
+              <WorkoutColorTray
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onSelect={handleSelectColor}
+                style={styles.headerColorTray}
+              />
+
+              <View
+                testID="timer-header-bottom-row"
+                style={styles.expandedBottomRow}
+              >
+                <View
+                  testID="timer-rounds-control"
+                  style={styles.roundsControl}
+                >
+                  <TouchableOpacity
+                    testID="btn-rounds-decrement"
+                    accessibilityRole="button"
+                    accessibilityLabel={t("accessibility.decreaseRounds")}
+                    accessibilityState={{ disabled: rounds <= 1 }}
+                    onPress={handleDecrementRounds}
+                    style={styles.roundButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="remove" size={16} color="#4B5563" />
+                  </TouchableOpacity>
+                  <View style={styles.roundsValueGroup}>
+                    <Text style={styles.roundsValue}>{rounds}</Text>
+                    <Text style={styles.roundsUnitLabel}>
+                      {t("createTimer.rounds")}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    testID="btn-rounds-increment"
+                    accessibilityRole="button"
+                    accessibilityLabel={t("accessibility.increaseRounds")}
+                    onPress={handleIncrementRounds}
+                    style={styles.roundButton}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="add" size={16} color="#4B5563" />
+                  </TouchableOpacity>
+                </View>
+
+                <View
+                  testID="timer-total-time-badge"
+                  accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
+                  style={styles.totalTimeBadge}
+                >
+                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
+                  <Text style={styles.totalTimeBadgeText}>
+                    {formattedTotalTime}
+                  </Text>
+                </View>
+
+                <View style={styles.actionSpacer} />
+
+                <TouchableOpacity
+                  testID="btn-start-timer"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.play", {
+                    defaultValue: "Start",
+                  })}
+                  onPress={startTimer}
+                  style={styles.startIconButton}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="play" size={20} color={Colors.white} />
+                </TouchableOpacity>
+              </View>
+            </>
+          ) : null}
+        </Animated.View>
+      )}
+
+      {/* Import Banner */}
+      {isImportMode && (
+        <View testID="timer-import-banner" style={styles.importBanner}>
+          <Ionicons name="download-outline" size={16} color={Colors.white} />
+          <Text style={styles.importBannerText}>
+            {t("createTimer.importBanner")}
+          </Text>
         </View>
+      )}
+
+      {/* Interval Reorderable List Area */}
+      <KeyboardViewport
+        testID="create-timer-keyboard-viewport"
+        style={styles.flex}
+        scrollTargetRef={listRef}
+      >
+        <View testID="timer-editor-list-container" style={styles.listContainer}>
+          <ReorderableList
+            testID="interval-list"
+            ref={listRef}
+            data={intervals}
+            keyExtractor={(item) => item.id}
+            animationConfig={REORDER_SPRING_CONFIG}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="none"
+            onDragEnd={handleReorderIntervals}
+            onScroll={handleListScroll}
+            scrollEventThrottle={16}
+            renderItem={renderIntervalItem}
+            ListHeaderComponent={listHeader}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: metrics.listBottomPadding },
+            ]}
+          />
         </View>
+      </KeyboardViewport>
+
+      {/* Floating Undo + Add Interval FAB Row */}
+      {!isReorderMode && (
+        <EditorFabRow
+          bottomOffset={metrics.fabBottomOffset}
+          canUndo={canUndo}
+          onUndo={handleUndo}
+          onAdd={addInterval}
+          addAccessibilityLabel={t("createTimer.addInterval")}
+          addTestID="btn-add-interval"
+          containerTestID="timer-add-interval-fab-container"
+          undoTestID="btn-undo-timer"
+        />
       )}
 
       {/* Edit Interval Bottom Sheet Modal */}
@@ -946,8 +1213,12 @@ export default function CreateTimerScreen({
           isAddingNewInterval
             ? intervals.length + 1
             : editingInterval
-            ? Math.max(1, intervals.findIndex((int) => int.id === editingInterval.id) + 1)
-            : 1
+              ? Math.max(
+                  1,
+                  intervals.findIndex((int) => int.id === editingInterval.id) +
+                    1
+                )
+              : 1
         }
         onClose={handleCloseIntervalModal}
         onUpdate={updateInterval}
@@ -955,7 +1226,7 @@ export default function CreateTimerScreen({
         onDuplicate={duplicateSelectedInterval}
         onSelectExercise={handlePickExercise}
       />
-    </KeyboardViewport>
+    </View>
   );
 }
 
@@ -964,20 +1235,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
-  header: {
+  flex: {
+    flex: 1,
+  },
+  reorderHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.screen,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
   },
   reorderHeaderTitle: {
     fontSize: FontSize.lg,
@@ -1004,6 +1271,109 @@ const styles = StyleSheet.create({
     color: Colors.white,
     includeFontPadding: false,
   },
+  headerColorTray: {
+    marginHorizontal: Spacing.screen,
+    marginTop: Spacing.sm,
+  },
+  expandedBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  collapsedMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm,
+    paddingRight: Spacing.screen,
+    marginTop: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  compactRoundsBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.surface.screen,
+    borderWidth: 1,
+    borderColor: Colors.borderDefault,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  compactRoundsText: {
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.textScale.secondary,
+  },
+  roundsControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: Colors.borderInput,
+    borderRadius: RADIUS.md,
+    minHeight: TOUCH_TARGET.icon,
+    backgroundColor: Colors.surface.screen,
+    overflow: "hidden",
+  },
+  roundButton: {
+    width: 36,
+    alignSelf: "stretch",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  roundsValueGroup: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+    paddingHorizontal: Spacing.xs,
+  },
+  roundsValue: {
+    fontSize: FontSize.sm,
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: "Poppins-Bold",
+    color: Colors.textScale.primary,
+    textAlign: "center",
+  },
+  roundsUnitLabel: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.textScale.secondary,
+  },
+  totalTimeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.surface.tintActive,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  totalTimeBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#1D4ED8",
+  },
+  actionSpacer: {
+    flex: 1,
+  },
+  startIconButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  compactStartButton: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   listContainer: {
     flex: 1,
     position: "relative",
@@ -1024,37 +1394,17 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xl + RADIUS.md,
+    paddingTop: Spacing.md,
   },
   intervalListHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md + Spacing.xs,
-    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     paddingBottom: Spacing.sm,
-    backgroundColor: Colors.surface.screen,
   },
   sectionTitle: {
-    fontSize: FontSize.md,
+    fontSize: FontSize.base,
     lineHeight: FontSize.lineHeight.md,
-    fontFamily: "Poppins-Bold",
-    color: Colors.textScale.primary,
-  },
-  addIntervalLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  addIntervalIcon: {
-    transform: [{ translateY: -1 }],
-  },
-  addIntervalLinkText: {
-    fontSize: FontSize.sm,
-    fontFamily: "Poppins-Bold",
-    fontWeight: "700",
-    color: Colors.primary,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.heading,
   },
   intervalItem: {
     flexDirection: "row",
@@ -1094,147 +1444,5 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Medium",
     color: Colors.textScale.secondary,
     marginRight: Spacing.xs,
-  },
-  bottomContainer: {
-    backgroundColor: "transparent",
-    marginTop: -RADIUS.md,
-    zIndex: 1,
-    paddingHorizontal: Spacing.md,
-    paddingTop: 0,
-  },
-  card: {
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    ...SHADOWS.card,
-  },
-  cardHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Spacing.sm,
-  },
-  cardTitle: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
-    color: Colors.textScale.heading,
-  },
-  totalTimeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surface.tintActive,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: RADIUS.sm,
-    gap: 4,
-  },
-  totalTimeBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#1D4ED8",
-  },
-  editorInputRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  editorInputRowTrayOpen: {
-    marginBottom: 0,
-  },
-  timerNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  timerNameInput: {
-    flex: 1,
-  },
-  colorTray: {
-    marginBottom: Spacing.md,
-  },
-  inputGroup: {
-    flex: 1,
-  },
-  inputLabel: {
-    fontSize: FontSize.xs,
-    lineHeight: FontSize.lineHeight.xs,
-    fontFamily: "Poppins-Bold",
-    color: Colors.textScale.secondary,
-    marginBottom: Spacing.inputLabelGap,
-  },
-  editorTextInput: {
-    minHeight: TOUCH_TARGET.min,
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Regular",
-    color: Colors.textScale.primary,
-    backgroundColor: Colors.surface.screen,
-  },
-  roundsControl: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-    borderRadius: RADIUS.md,
-    minHeight: TOUCH_TARGET.min,
-    backgroundColor: Colors.surface.screen,
-    overflow: "hidden",
-  },
-  roundButton: {
-    flex: 1,
-    alignSelf: "stretch",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  roundsValue: {
-    fontSize: FontSize.sm,
-    lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
-    color: Colors.textScale.primary,
-    paddingHorizontal: Spacing.sm,
-    textAlign: "center",
-  },
-  timerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  actionSpacer: {
-    flex: 1,
-  },
-  deleteIconButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: Colors.destructive,
-    backgroundColor: Colors.destructiveSurface,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  saveIconButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: Colors.neutralAction.border,
-    backgroundColor: Colors.neutralAction.surface,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  startIconButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
   },
 });
