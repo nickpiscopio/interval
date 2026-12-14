@@ -31,7 +31,8 @@
     "saveAsNew": "Enregistrer comme Nouveau",
     "unsavedChangesTitle": "Modifications Non Enregistrées",
     "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous enregistrer avant de quitter ?",
-    "discard": "Ignorer"
+    "discard": "Ignorer",
+    "savedToast": "%{name} enregistré."
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",
@@ -2443,6 +2444,8 @@
     "workoutColorTriggerNone": "Couleur de l'entraînement : Aucune",
     "workoutColorTriggerHint": "Afficher ou masquer les options de couleur",
     "workoutColorOption": "Sélectionner la couleur d'entraînement %{color}",
-    "workoutColorNoneOption": "Aucune couleur d'entraînement"
+    "workoutColorNoneOption": "Aucune couleur d'entraînement",
+    "undo": "Annuler",
+    "moreOptions": "Plus d'options"
   }
 }

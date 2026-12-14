@@ -31,7 +31,8 @@
     "saveAsNew": "Guardar como Nuevo",
     "unsavedChangesTitle": "Cambios Sin Guardar",
     "unsavedChangesMessage": "Tienes cambios sin guardar. ¿Quieres guardarlos antes de salir?",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "savedToast": "%{name} guardado."
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
@@ -2443,6 +2444,8 @@
     "workoutColorTriggerNone": "Color del entrenamiento: Ninguno",
     "workoutColorTriggerHint": "Mostrar u ocultar opciones de color del entrenamiento",
     "workoutColorOption": "Seleccionar color del entrenamiento %{color}",
-    "workoutColorNoneOption": "Sin color de entrenamiento"
+    "workoutColorNoneOption": "Sin color de entrenamiento",
+    "undo": "Deshacer",
+    "moreOptions": "Más opciones"
   }
 }

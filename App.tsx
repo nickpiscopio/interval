@@ -10,6 +10,7 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
+import { ToastProvider } from "./src/context/ToastContext";
 import { PreferencesProvider } from "./src/context/PreferencesContext";
 import { AchievementAlertProvider } from "./src/context/AchievementAlertContext";
 import { getLocale } from "./src/i18n";
@@ -130,10 +131,12 @@ export default function App() {
           <BottomSheetModalProvider>
             <PreferencesProvider>
               <AlertProvider>
-                <AchievementAlertProvider>
-                  <Navigation />
-                  <StatusBar style="dark" />
-                </AchievementAlertProvider>
+                <ToastProvider>
+                  <AchievementAlertProvider>
+                    <Navigation />
+                    <StatusBar style="dark" />
+                  </AchievementAlertProvider>
+                </ToastProvider>
               </AlertProvider>
             </PreferencesProvider>
           </BottomSheetModalProvider>

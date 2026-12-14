@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   StyleSheet,
   Text,
@@ -10,21 +8,26 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { CommonActions } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "../components/ScrollShadow";
+import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { EditorFabRow } from "../components/EditorFabRow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
+import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
+import {
+  EDITOR_NAME_MAX_LINES,
+  editorHeaderStyles,
+  sanitizeEditorNameInput,
+  useCollapsibleEditorHeader,
+} from "../hooks/useCollapsibleEditorHeader";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import {
@@ -54,6 +57,7 @@ import type { DecodedSharedRoutine } from "../utils/timerSharing";
 import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
 import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
@@ -72,9 +76,6 @@ import Spacing, {
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
 const PICKER_SHEET_SNAP_POINTS = ["90%"];
-const PRIMARY_FAB_SIZE = 56;
-const HEADER_COLLAPSE_SCROLL_DELTA = 8;
-const HEADER_ANIMATION_DURATION_MS = 200;
 
 interface DraftRoutineSlot extends RoutineSlot {
   workoutName: string;
@@ -135,8 +136,8 @@ export default function CreateRoutineScreen({
   route,
   navigation,
 }: RootStackScreenProps<"CreateRoutine">) {
-  const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
+  const { showToast } = useToast();
   const existingRoutine = route.params?.routine;
   const importedRoutine = route.params?.importedRoutine;
   const isImportMode = Boolean(importedRoutine);
@@ -159,100 +160,29 @@ export default function CreateRoutineScreen({
     isImportMode || existingRoutine ? null : serializeRoutineDraft("", [])
   );
   const [isPickerVisible, setIsPickerVisible] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
-  const scrollCollapseRef = useRef<{
-    isCollapsed: boolean;
-    lastY: number;
-    anchorY: number;
-    direction: "down" | "up" | null;
-  }>({
-    isCollapsed: false,
-    lastY: 0,
-    anchorY: 0,
-    direction: null,
-  });
-  const collapseProgress = useSharedValue(0);
-  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const pendingFocusRef = useRef<boolean>(false);
+  const isSavingRef = useRef<boolean>(false);
+  const persistedRoutineIdRef = useRef<string | null>(
+    isEditing && existingRoutine ? existingRoutine.id : null
+  );
+  const persistedCreatedAtRef = useRef<number | null>(
+    isEditing && existingRoutine ? existingRoutine.createdAt : null
+  );
+  const hasPersistedInitialImportRef = useRef<boolean>(false);
+  const hasRecordedCreatedBadgeRef = useRef<boolean>(isEditing);
   const pickerScrollShadow = useScrollShadow();
 
-  const setHeaderCollapsed = useCallback(
-    (collapsed: boolean) => {
-      if (scrollCollapseRef.current.isCollapsed === collapsed) return;
-      scrollCollapseRef.current.isCollapsed = collapsed;
-      setIsHeaderCollapsed(collapsed);
-      collapseProgress.value = withTiming(collapsed ? 1 : 0, {
-        duration: HEADER_ANIMATION_DURATION_MS,
-      });
-      if (collapsed) {
-        Keyboard.dismiss();
-      }
-    },
-    [collapseProgress]
-  );
+  const {
+    isHeaderCollapsed,
+    nameInputRef,
+    metrics,
+    handleListScroll,
+    handleExpandAndFocus,
+    topCardAnimatedStyle,
+    nameFieldAnimatedStyle,
+  } = useCollapsibleEditorHeader();
 
-  const handleListScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } =
-        event.nativeEvent;
-      const rawOffsetY = contentOffset.y;
-      const maxScrollY =
-        contentSize?.height && layoutMeasurement?.height
-          ? Math.max(0, contentSize.height - layoutMeasurement.height)
-          : null;
-      if (maxScrollY !== null && maxScrollY > 0 && rawOffsetY > maxScrollY) {
-        return;
-      }
-
-      const state = scrollCollapseRef.current;
-      const clampedY = Math.max(0, rawOffsetY);
-      if (clampedY <= 0) {
-        state.lastY = 0;
-        state.anchorY = 0;
-        state.direction = null;
-        setHeaderCollapsed(false);
-        return;
-      }
-
-      const stepDelta = clampedY - state.lastY;
-      if (stepDelta !== 0) {
-        const nextDirection: "down" | "up" = stepDelta > 0 ? "down" : "up";
-        const targetCollapsed = nextDirection === "down";
-        if (state.direction !== nextDirection) {
-          state.anchorY = state.lastY;
-          state.direction = nextDirection;
-        }
-        const travel = Math.abs(clampedY - state.anchorY);
-        if (
-          state.isCollapsed !== targetCollapsed &&
-          travel > HEADER_COLLAPSE_SCROLL_DELTA
-        ) {
-          setHeaderCollapsed(targetCollapsed);
-          state.anchorY = clampedY;
-        }
-      }
-
-      state.lastY = clampedY;
-    },
-    [setHeaderCollapsed]
-  );
-
-  const handleExpandAndFocus = useCallback(() => {
-    const state = scrollCollapseRef.current;
-    if (!state.isCollapsed) return;
-    pendingFocusRef.current = true;
-    state.anchorY = state.lastY;
-    state.direction = null;
-    setHeaderCollapsed(false);
-  }, [setHeaderCollapsed]);
-
-  useEffect(() => {
-    if (!isHeaderCollapsed && pendingFocusRef.current) {
-      pendingFocusRef.current = false;
-      nameInputRef.current?.focus();
-    }
-  }, [isHeaderCollapsed]);
+  const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
+    useEditorUndoHistory<{ name: string; slots: DraftRoutineSlot[] }>();
 
   const handleOpenPicker = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -322,19 +252,36 @@ export default function CreateRoutineScreen({
         setInitialSnapshot(
           serializeRoutineDraft(existingRoutine.name, initialDraftSlots)
         );
+        resetHistory();
       }
     }
     void loadAvailableWorkouts();
     return () => {
       mounted = false;
     };
-  }, [existingRoutine]);
+  }, [existingRoutine, isImportMode, resetHistory]);
 
   const hasAvailableWorkouts = timers.length > 0 || liftingWorkouts.length > 0;
   const hasUnsavedChanges =
-    isImportMode ||
+    (isImportMode && !hasPersistedInitialImportRef.current) ||
     (initialSnapshot !== null &&
       serializeRoutineDraft(name, slots) !== initialSnapshot);
+
+  const handleNameChange = useCallback(
+    (nextText: string) => {
+      const hasNewline = /[\r\n]/.test(nextText);
+      const sanitized = hasNewline
+        ? sanitizeEditorNameInput(nextText)
+        : nextText;
+      if (hasNewline) {
+        Keyboard.dismiss();
+      }
+      if (sanitized === name) return;
+      pushSnapshot({ name, slots }, { coalesceKey: "name" });
+      setName(sanitized);
+    },
+    [name, pushSnapshot, slots]
+  );
 
   function handleAddSlot(
     workoutType: RoutineWorkoutType,
@@ -343,6 +290,7 @@ export default function CreateRoutineScreen({
     workoutColor?: string
   ) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    pushSnapshot({ name, slots });
     setSlots((prev) => [
       ...prev,
       {
@@ -356,40 +304,76 @@ export default function CreateRoutineScreen({
     handleClosePicker();
   }
 
-  function handleRemoveSlot(slotId: string) {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
-  }
+  const handleRemoveSlot = useCallback(
+    (slotId: string) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      pushSnapshot({ name, slots });
+      setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
+    },
+    [name, pushSnapshot, slots]
+  );
 
-  async function handleSave(): Promise<boolean> {
-    if (isSaving) return false;
+  const handleReorderSlots = useCallback(
+    ({ data }: { data: DraftRoutineSlot[] }) => {
+      const changed =
+        data.length !== slots.length ||
+        data.some((item, idx) => item.slotId !== slots[idx]?.slotId);
+      if (changed) {
+        pushSnapshot({ name, slots });
+        setSlots(data);
+      }
+    },
+    [name, pushSnapshot, slots]
+  );
+
+  const handleUndo = useCallback(() => {
+    const previous = popSnapshot();
+    if (!previous) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setName(previous.name);
+    setSlots(previous.slots);
+  }, [popSnapshot]);
+
+  async function persistRoutine(options: {
+    silent: boolean;
+  }): Promise<boolean> {
+    if (isSavingRef.current) return false;
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok") }],
-      });
+      if (!options.silent) {
+        showAlert({
+          title: t("routines.validationTitle"),
+          message: t("routines.validationNameRequired"),
+          icon: "warning",
+          buttons: [{ text: t("common.ok") }],
+        });
+      }
       return false;
     }
 
     if (slots.length === 0) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationSlotsRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok") }],
-      });
+      if (!options.silent) {
+        showAlert({
+          title: t("routines.validationTitle"),
+          message: t("routines.validationSlotsRequired"),
+          icon: "warning",
+          buttons: [{ text: t("common.ok") }],
+        });
+      }
       return false;
     }
 
-    setIsSaving(true);
+    isSavingRef.current = true;
     try {
       let persistedSlots: RoutineSlot[];
+      let nextDraftSlots = slots;
 
-      if (isImportMode && importedRoutine) {
+      if (
+        isImportMode &&
+        importedRoutine &&
+        !hasPersistedInitialImportRef.current
+      ) {
         const now = Date.now();
         const remappedTimerIds = new Map<number, string>();
         const remappedLiftingIds = new Map<number, string>();
@@ -441,7 +425,7 @@ export default function CreateRoutineScreen({
           await saveLiftingWorkouts([...existingLifting, ...newLiftingToSave]);
         }
 
-        persistedSlots = slots.map((s) => {
+        nextDraftSlots = slots.map((s) => {
           let resolvedWorkoutId = s.workoutId;
           if (s.bundledRefIndex !== undefined) {
             resolvedWorkoutId =
@@ -450,11 +434,19 @@ export default function CreateRoutineScreen({
                 : (remappedLiftingIds.get(s.bundledRefIndex) ?? s.workoutId);
           }
           return {
-            slotId: s.slotId,
-            workoutType: s.workoutType,
+            ...s,
             workoutId: resolvedWorkoutId,
+            bundledRefIndex: undefined,
           };
         });
+
+        persistedSlots = nextDraftSlots.map((s) => ({
+          slotId: s.slotId,
+          workoutType: s.workoutType,
+          workoutId: s.workoutId,
+        }));
+        hasPersistedInitialImportRef.current = true;
+        setSlots(nextDraftSlots);
       } else {
         persistedSlots = slots.map((s) => ({
           slotId: s.slotId,
@@ -463,43 +455,63 @@ export default function CreateRoutineScreen({
         }));
       }
 
+      const routineId = persistedRoutineIdRef.current ?? generateRoutineId();
+      const createdAt = persistedCreatedAtRef.current ?? Date.now();
+      persistedRoutineIdRef.current = routineId;
+      persistedCreatedAtRef.current = createdAt;
+
       const routineToSave: Routine = {
-        id: isEditing && existingRoutine ? existingRoutine.id : generateRoutineId(),
+        id: routineId,
         name: trimmedName,
-        createdAt: isEditing && existingRoutine ? existingRoutine.createdAt : Date.now(),
-        lastPerformedAt: isEditing && existingRoutine ? existingRoutine.lastPerformedAt : undefined,
+        createdAt,
+        lastPerformedAt:
+          isEditing && existingRoutine
+            ? existingRoutine.lastPerformedAt
+            : undefined,
         headIndex: 0,
         slots: persistedSlots,
       };
 
       await upsertRoutine(routineToSave);
-      if (!isEditing) {
+      if (!hasRecordedCreatedBadgeRef.current) {
+        hasRecordedCreatedBadgeRef.current = true;
         await recordRoutineCreated();
       }
+
+      setInitialSnapshot(serializeRoutineDraft(name, nextDraftSlots));
 
       const timerCount = persistedSlots.filter(
         (s) => s.workoutType === "timer"
       ).length;
       const liftingCount = persistedSlots.length - timerCount;
 
-      void logEvent("routine_created", {
-        mode: isEditing ? "edit" : "create",
-        slot_count: persistedSlots.length,
-        timer_count: timerCount,
-        lifting_count: liftingCount,
-      });
+      if (!options.silent) {
+        void logEvent("routine_created", {
+          mode: isEditing ? "edit" : "create",
+          slot_count: persistedSlots.length,
+          timer_count: timerCount,
+          lifting_count: liftingCount,
+        });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showToast(t("common.savedToast", { name: trimmedName }));
+      }
       return true;
     } finally {
-      setIsSaving(false);
+      isSavingRef.current = false;
     }
   }
 
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: handleSave,
+    onSave: () => persistRoutine({ silent: false }),
+    autoSaveOnBack: true,
+  });
+
+  useEditorAutoSaveOnBackground({
+    hasUnsavedChanges,
+    onAutoSave: () => persistRoutine({ silent: true }),
   });
 
   function handleDelete() {
@@ -601,16 +613,20 @@ export default function CreateRoutineScreen({
         </View>
       );
     },
-    []
+    [handleRemoveSlot]
   );
 
   const listHeader = useMemo(
     () => (
       <View style={styles.formHeaderSection}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.inputLabel}>{t("routines.workoutsLabel")}</Text>
+          <Text testID="routine-workouts-heading" style={styles.sectionTitle}>
+            {t("routines.workoutsLabel")}
+          </Text>
           {slots.length > 1 && (
-            <Text style={styles.reorderHint}>{t("routines.reorderHint")}</Text>
+            <Text testID="routine-reorder-hint" style={styles.reorderHint}>
+              {t("routines.reorderHint")}
+            </Text>
           )}
         </View>
 
@@ -624,38 +640,7 @@ export default function CreateRoutineScreen({
     [slots.length]
   );
 
-  const fabBottomOffset = Math.max(insets.bottom, Spacing.md) + Spacing.sm;
-  const listBottomPadding = fabBottomOffset + PRIMARY_FAB_SIZE + Spacing.md;
-  const expandedTopPadding = Math.max(insets.top, Spacing.md) + Spacing.sm;
-  const collapsedTopPadding = Math.max(insets.top, Spacing.sm) + Spacing.xs;
-  const expandedBottomPadding = Spacing.md;
-  const collapsedBottomPadding = Spacing.sm;
   const trimmedDisplayName = name.trim();
-
-  const topCardAnimatedStyle = useAnimatedStyle(() => {
-    const p = collapseProgress.value;
-    return {
-      paddingTop:
-        expandedTopPadding + (collapsedTopPadding - expandedTopPadding) * p,
-      paddingBottom:
-        expandedBottomPadding +
-        (collapsedBottomPadding - expandedBottomPadding) * p,
-    };
-  }, [expandedTopPadding, collapsedTopPadding]);
-
-  const nameFieldAnimatedStyle = useAnimatedStyle(() => {
-    const p = Math.max(0, Math.min(1, collapseProgress.value));
-    const expandedRatio = 1 - p;
-    const alpha = expandedRatio.toFixed(3);
-    return {
-      minHeight: TOUCH_TARGET.min + (TOUCH_TARGET.icon - TOUCH_TARGET.min) * p,
-      borderWidth: expandedRatio,
-      borderColor: `rgba(209, 213, 219, ${alpha})`,
-      backgroundColor: `rgba(255, 255, 255, ${alpha})`,
-      borderRadius: RADIUS.md * expandedRatio,
-      paddingHorizontal: Spacing.md + (Spacing.xs - Spacing.md) * p,
-    };
-  });
 
   function handleBackPress() {
     if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
@@ -674,7 +659,7 @@ export default function CreateRoutineScreen({
     <View testID="routine-editor-container" style={styles.container}>
       <StatusBar style="dark" />
 
-      <View testID="routine-editor-header" style={styles.topCard}>
+      <View testID="routine-editor-header" style={editorHeaderStyles.topCard}>
         <Pressable
           testID="routine-header-expand-trigger"
           disabled={!isHeaderCollapsed}
@@ -682,7 +667,7 @@ export default function CreateRoutineScreen({
         >
           <Animated.View
             testID="routine-header-content"
-            style={[styles.topCardRow, topCardAnimatedStyle]}
+            style={[editorHeaderStyles.topCardRow, topCardAnimatedStyle]}
           >
             <TouchableOpacity
               testID="btn-back-create-routine"
@@ -690,7 +675,7 @@ export default function CreateRoutineScreen({
               accessibilityLabel={t("common.back")}
               activeOpacity={0.6}
               onPress={handleBackPress}
-              style={styles.backButton}
+              style={editorHeaderStyles.backButton}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons
@@ -704,16 +689,20 @@ export default function CreateRoutineScreen({
 
             <Animated.View
               testID="routine-header-name-field"
-              style={[styles.nameFieldContainer, nameFieldAnimatedStyle]}
+              style={[
+                editorHeaderStyles.nameFieldContainer,
+                nameFieldAnimatedStyle,
+              ]}
             >
               {isHeaderCollapsed ? (
                 <Text
                   testID="routine-header-collapsed-name"
-                  numberOfLines={1}
+                  numberOfLines={EDITOR_NAME_MAX_LINES}
                   ellipsizeMode="tail"
                   style={[
-                    styles.collapsedNameText,
-                    !trimmedDisplayName && styles.collapsedNamePlaceholder,
+                    editorHeaderStyles.collapsedNameText,
+                    !trimmedDisplayName &&
+                      editorHeaderStyles.collapsedNamePlaceholder,
                   ]}
                 >
                   {trimmedDisplayName || t("routines.namePlaceholder")}
@@ -723,31 +712,27 @@ export default function CreateRoutineScreen({
                   ref={nameInputRef}
                   testID="input-routine-name"
                   accessibilityLabel={t("routines.nameLabel")}
-                  style={styles.textInput}
+                  style={editorHeaderStyles.headerTextInput}
                   value={name}
-                  onChangeText={setName}
+                  onChangeText={handleNameChange}
                   placeholder={t("routines.namePlaceholder")}
                   placeholderTextColor={Colors.textScale.muted}
+                  multiline
+                  blurOnSubmit
                   returnKeyType="done"
+                  onSubmitEditing={() => Keyboard.dismiss()}
                 />
               )}
             </Animated.View>
 
             {isEditing ? (
-              <TouchableOpacity
-                testID="btn-delete-routine"
-                accessibilityRole="button"
-                accessibilityLabel={t("routines.deleteRoutine")}
-                style={styles.deleteIconButton}
-                activeOpacity={0.7}
-                onPress={handleDelete}
-              >
-                <Ionicons
-                  name="trash-outline"
-                  size={22}
-                  color={Colors.destructive}
-                />
-              </TouchableOpacity>
+              <EditorKebabMenu
+                onDelete={handleDelete}
+                deleteLabel={t("routines.deleteRoutine")}
+                triggerTestID="btn-routine-menu"
+                menuTestID="routine-kebab-menu"
+                deleteItemTestID="btn-delete-routine"
+              />
             ) : null}
           </Animated.View>
         </Pressable>
@@ -774,34 +759,29 @@ export default function CreateRoutineScreen({
             keyExtractor={(item) => item.slotId}
             animationConfig={REORDER_SPRING_CONFIG}
             activeScale={1.03}
-            onDragEnd={({ data }) => setSlots(data)}
+            onDragEnd={handleReorderSlots}
             onScroll={handleListScroll}
             renderItem={renderSlotItem}
             ListHeaderComponent={listHeader}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
             contentContainerStyle={{
-              paddingBottom: listBottomPadding,
+              paddingBottom: metrics.listBottomPadding,
             }}
           />
         </View>
       </KeyboardViewport>
 
-      <View
-        testID="routine-add-workout-fab-container"
-        style={[styles.fabContainer, { bottom: fabBottomOffset }]}
-      >
-        <TouchableOpacity
-          testID="btn-add-routine-slot"
-          accessibilityRole="button"
-          accessibilityLabel={t("routines.addWorkout")}
-          style={styles.primaryFab}
-          activeOpacity={0.85}
-          onPress={handleOpenPicker}
-        >
-          <Ionicons name="add" size={28} color={Colors.white} />
-        </TouchableOpacity>
-      </View>
+      <EditorFabRow
+        bottomOffset={metrics.fabBottomOffset}
+        canUndo={canUndo}
+        onUndo={handleUndo}
+        onAdd={handleOpenPicker}
+        addAccessibilityLabel={t("routines.addWorkout")}
+        addTestID="btn-add-routine-slot"
+        containerTestID="routine-add-workout-fab-container"
+        undoTestID="btn-undo-routine"
+      />
 
       <BottomSheetFrame
         visible={isPickerVisible}
@@ -948,41 +928,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
-  topCard: {
-    backgroundColor: Colors.surface.card,
-    borderBottomLeftRadius: RADIUS.md,
-    borderBottomRightRadius: RADIUS.md,
-    zIndex: 10,
-    ...SHADOWS.card,
-  },
-  topCardRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.screen,
-    gap: Spacing.sm,
-  },
-  backButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -10,
-    backgroundColor: Colors.transparent,
-  },
-  nameFieldContainer: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  collapsedNameText: {
-    fontSize: FontSize.lg,
-    lineHeight: FontSize.lineHeight.lg,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-  },
-  collapsedNamePlaceholder: {
-    color: Colors.textScale.muted,
-    fontFamily: FontSize.fontFamily.medium,
-  },
   importBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1009,30 +954,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
   },
-  inputLabel: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-    marginBottom: Spacing.inputLabelGap,
-  },
-  textInput: {
-    backgroundColor: Colors.transparent,
-    borderWidth: 0,
-    borderColor: Colors.transparent,
-    paddingHorizontal: 0,
-    minHeight: TOUCH_TARGET.min,
+  sectionTitle: {
     fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.primary,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.heading,
   },
   sectionHeaderRow: {
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   reorderHint: {
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.muted,
+    color: Colors.textScale.secondary,
     marginTop: 2,
+    lineHeight: FontSize.lineHeight.xs,
   },
   emptySlotsHint: {
     fontSize: FontSize.sm,
@@ -1083,31 +1018,6 @@ const styles = StyleSheet.create({
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
     marginRight: -Spacing.xs,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  fabContainer: {
-    position: "absolute",
-    right: Spacing.screen,
-    alignItems: "center",
-    zIndex: 20,
-  },
-  primaryFab: {
-    width: PRIMARY_FAB_SIZE,
-    height: PRIMARY_FAB_SIZE,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...SHADOWS.fab,
-  },
-  deleteIconButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: Colors.destructive,
-    backgroundColor: Colors.destructiveSurface,
     alignItems: "center",
     justifyContent: "center",
   },
