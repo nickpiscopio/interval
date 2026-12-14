@@ -15,7 +15,10 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import Animated from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -180,12 +183,14 @@ export default function CreateTimerScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
   } = useCollapsibleEditorHeader({
     onCollapse: () => setIsColorTrayOpen(false),
+    paused: showEditIntervalModal,
   });
 
   // Initialize form if in edit/import mode
@@ -625,8 +630,11 @@ export default function CreateTimerScreen({
   // Persist Timer draft silently (background) or with toast (back press)
   async function persistTimerDraft(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = timerName.trim();
     if (!trimmedName) {
@@ -635,7 +643,7 @@ export default function CreateTimerScreen({
           title: t("common.appName"),
           message: t("createTimer.validationNameRequired"),
           icon: "error",
-          buttons: [{ text: t("common.ok"), style: "default" }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -647,7 +655,7 @@ export default function CreateTimerScreen({
           title: t("common.appName"),
           message: t("createTimer.validationIntervalRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok"), style: "default" }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -721,7 +729,8 @@ export default function CreateTimerScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistTimerDraft({ silent: false }),
+    onSave: (context) =>
+      persistTimerDraft({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 
@@ -957,6 +966,7 @@ export default function CreateTimerScreen({
       ) : (
         <Animated.View
           testID="timer-editor-header"
+          onLayout={handleHeaderLayout}
           style={[editorHeaderStyles.topCard, topCardAnimatedStyle]}
         >
           <Pressable

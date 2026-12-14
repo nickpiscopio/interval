@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -14,6 +14,8 @@ import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import { t } from "../i18n";
+
+export const MEASURE_FALLBACK_TIMEOUT_MS = 100;
 
 export interface EditorKebabMenuProps {
   onDelete: () => void;
@@ -33,38 +35,101 @@ export function EditorKebabMenu({
   accessibilityLabel,
 }: EditorKebabMenuProps) {
   const insets = useSafeAreaInsets();
+  const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
+  const requestIdRef = useRef(0);
+  const measureFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [isOpen, setIsOpen] = useState(false);
+  const [measuredMenuTop, setMeasuredMenuTop] = useState<number | null>(null);
 
-  const handleClose = useCallback(() => {
-    setIsOpen(false);
+  const clearMeasureFallbackTimer = useCallback(() => {
+    if (measureFallbackTimerRef.current) {
+      clearTimeout(measureFallbackTimerRef.current);
+      measureFallbackTimerRef.current = null;
+    }
   }, []);
 
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1;
+      clearMeasureFallbackTimer();
+    };
+  }, [clearMeasureFallbackTimer]);
+
+  const handleOpen = useCallback(() => {
+    const requestId = ++requestIdRef.current;
+    clearMeasureFallbackTimer();
+
+    const triggerNode = triggerRef.current;
+    if (triggerNode && typeof triggerNode.measureInWindow === "function") {
+      let settled = false;
+      const openWithTop = (top: number | null) => {
+        if (settled || requestIdRef.current !== requestId) return;
+        settled = true;
+        clearMeasureFallbackTimer();
+        setMeasuredMenuTop(top);
+        setIsOpen(true);
+      };
+
+      measureFallbackTimerRef.current = setTimeout(() => {
+        openWithTop(null);
+      }, MEASURE_FALLBACK_TIMEOUT_MS);
+
+      triggerNode.measureInWindow((_x, y, _width, height) => {
+        if (Number.isFinite(y) && Number.isFinite(height) && height > 0) {
+          openWithTop(y + height + Spacing.xs);
+        } else {
+          openWithTop(null);
+        }
+      });
+      return;
+    }
+
+    setMeasuredMenuTop(null);
+    setIsOpen(true);
+  }, [clearMeasureFallbackTimer]);
+
+  const handleClose = useCallback(() => {
+    requestIdRef.current += 1;
+    clearMeasureFallbackTimer();
+    setIsOpen(false);
+  }, [clearMeasureFallbackTimer]);
+
   const handleDeletePress = useCallback(() => {
+    requestIdRef.current += 1;
+    clearMeasureFallbackTimer();
     setIsOpen(false);
     onDelete();
-  }, [onDelete]);
+  }, [clearMeasureFallbackTimer, onDelete]);
 
-  const menuTop = Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
+  const fallbackMenuTop =
+    Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
+  const menuTop = measuredMenuTop ?? fallbackMenuTop;
 
   return (
     <>
-      <TouchableOpacity
-        testID={triggerTestID}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? t("accessibility.moreOptions")}
-        style={styles.triggerButton}
-        activeOpacity={0.6}
-        onPress={() => setIsOpen(true)}
-      >
-        <Ionicons
-          name="ellipsis-vertical"
-          size={22}
-          color={Colors.textScale.primary}
-        />
-      </TouchableOpacity>
+      <View ref={triggerRef} collapsable={false}>
+        <TouchableOpacity
+          testID={triggerTestID}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? t("accessibility.moreOptions")}
+          accessibilityState={{ expanded: isOpen }}
+          style={styles.triggerButton}
+          activeOpacity={0.6}
+          onPress={handleOpen}
+        >
+          <Ionicons
+            name="ellipsis-vertical"
+            size={22}
+            color={Colors.textScale.primary}
+          />
+        </TouchableOpacity>
+      </View>
 
       <Modal
         transparent
+        statusBarTranslucent
         visible={isOpen}
         animationType="fade"
         onRequestClose={handleClose}

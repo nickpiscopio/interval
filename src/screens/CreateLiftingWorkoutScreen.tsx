@@ -59,7 +59,10 @@ import {
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -251,6 +254,7 @@ export default function CreateLiftingWorkoutScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
@@ -410,8 +414,11 @@ export default function CreateLiftingWorkoutScreen({
 
   async function persistWorkout(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
@@ -420,7 +427,7 @@ export default function CreateLiftingWorkoutScreen({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -436,7 +443,7 @@ export default function CreateLiftingWorkoutScreen({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -500,7 +507,8 @@ export default function CreateLiftingWorkoutScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistWorkout({ silent: false }),
+    onSave: (context) =>
+      persistWorkout({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 
@@ -611,7 +619,11 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View testID="lifting-editor-header" style={editorHeaderStyles.topCard}>
+      <View
+        testID="lifting-editor-header"
+        onLayout={handleHeaderLayout}
+        style={editorHeaderStyles.topCard}
+      >
         <Pressable
           testID="lifting-header-expand-trigger"
           disabled={!isHeaderCollapsed}

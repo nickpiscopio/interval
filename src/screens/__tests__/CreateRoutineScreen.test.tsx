@@ -23,6 +23,7 @@ import * as analyticsService from "../../services/analyticsService";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS } from "../../constants/Spacing";
+import { HEADER_TRANSITION_LOCKOUT_MS } from "../../hooks/useCollapsibleEditorHeader";
 
 const sampleTimer: Timer = {
   id: "timer_1",
@@ -149,33 +150,93 @@ describe("CreateRoutineScreen", () => {
     await saveLiftingWorkouts([sampleLifting]);
   });
 
-  it("validates missing name and empty slots when auto-saving on back press", async () => {
+  it("validates missing name and empty slots on back press with Discard + OK options", async () => {
     const { navigation } = createGuardNav();
-    const { getByTestId, getByText, queryByTestId } = renderScreen({
+    const { getByTestId, getByText, queryByText, queryByTestId } = renderScreen({
       navigation,
       route: { params: undefined },
     });
 
-    // Whitespace-only name -> dirty draft -> Back shows missing-name validation and stays on screen
+    // Whitespace-only name -> dirty draft -> Back shows missing-name validation with Discard and OK
     fireEvent.changeText(getByTestId("input-routine-name"), "   ");
     pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+      expect(getByText("OK")).toBeTruthy();
     });
     expect(queryByTestId("toast-banner")).toBeNull();
     fireEvent.press(getByText("OK"));
+    expect(queryByText("Please enter a name for your routine.")).toBeNull();
     expect(navigation.dispatch).not.toHaveBeenCalled();
 
-    // Valid name with zero slots -> Back shows missing-slots validation and stays on screen
+    // Valid name with zero slots -> Back shows missing-slots validation with Discard and OK
     fireEvent.changeText(getByTestId("input-routine-name"), "Hybrid Split");
     pressBackToAutoSave(getByTestId);
     await waitFor(() => {
       expect(
         getByText("Please add at least one workout to your routine.")
       ).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+      expect(getByText("OK")).toBeTruthy();
     });
     expect(queryByTestId("toast-banner")).toBeNull();
     expect(navigation.dispatch).not.toHaveBeenCalled();
+
+    // Tapping OK keeps the draft intact on screen
+    fireEvent.press(getByText("OK"));
+    expect(getByTestId("input-routine-name").props.value).toBe("Hybrid Split");
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+
+    // Pressing Back again and tapping Discard exits without creating a routine
+    pressBackToAutoSave(getByTestId);
+    await waitFor(() => {
+      expect(getByText("Discard")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Discard"));
+    expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(await getRoutines()).toHaveLength(0);
+  });
+
+  it("discards invalid edits in edit mode on Back without modifying the previously saved routine", async () => {
+    const existingRoutine: Routine = {
+      id: "routine_keep_intact",
+      name: "Original Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "timer", workoutId: sampleTimer.id },
+      ],
+    };
+    await upsertRoutine(existingRoutine);
+
+    const { navigation } = createGuardNav();
+    const { getByTestId, getByText, queryByTestId } = renderScreen({
+      navigation,
+      route: { params: { routine: existingRoutine } },
+    });
+
+    await waitFor(() => {
+      expect(getByText("HIIT Blast")).toBeTruthy();
+    });
+
+    // Clear routine name so the draft becomes invalid
+    fireEvent.changeText(getByTestId("input-routine-name"), "");
+    pressBackToAutoSave(getByTestId);
+
+    await waitFor(() => {
+      expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+      expect(getByText("Discard")).toBeTruthy();
+    });
+
+    fireEvent.press(getByText("Discard"));
+
+    expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(queryByTestId("toast-banner")).toBeNull();
+    const stored = await getRoutines();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].name).toBe("Original Split");
+    expect(stored[0].slots).toHaveLength(1);
   });
 
   it("creates a routine with mixed Timers, Weight Lifting Workouts, and duplicate slots via silent Back auto-save, shows saved toast, and logs routine_created", async () => {
@@ -425,7 +486,8 @@ describe("CreateRoutineScreen", () => {
     expect(addFabStyle.height).toBe(56);
     expect(addFabStyle.borderRadius).toBe(RADIUS.md);
     expect(addFabStyle.backgroundColor).toBe(Colors.primary);
-    expect(addFabStyle.shadowColor).toBe(SHADOWS.fab.shadowColor);
+    expect(addFabStyle.shadowColor).toBe("#000000");
+    expect(addFabStyle.shadowOpacity).toBe(SHADOWS.fab.shadowOpacity);
     expect(addFabStyle.elevation).toBe(SHADOWS.fab.elevation);
     expect(within(addFab).getByTestId("icon-add")).toBeTruthy();
 
@@ -819,114 +881,167 @@ describe("CreateRoutineScreen", () => {
   });
 
   it("collapses the top card into 2-line bold text and dismisses the keyboard on downward scroll (> 8px), supports 2-line expanded name input where Done dismisses keyboard, shows muted placeholder when empty, and expands on upward scroll", () => {
+    let now = 1_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
-    const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
-    const { getByTestId, queryByTestId } = renderScreen({
-      navigation: mockNav,
-      route: { params: undefined },
-    });
+    try {
+      const mockNav: any = { goBack: jest.fn(), navigate: jest.fn() };
+      const { getByTestId, queryByTestId } = renderScreen({
+        navigation: mockNav,
+        route: { params: undefined },
+      });
 
-    const list = getByTestId("routine-slots-reorderable-list");
-    const expandedPaddingBottom = StyleSheet.flatten(
-      getByTestId("routine-header-content").props.style
-    ).paddingBottom;
-    const expandedNameFieldStyle = StyleSheet.flatten(
-      getByTestId("routine-header-name-field").props.style
-    );
-    expect(expandedNameFieldStyle.borderWidth).toBe(1);
-    expect(expandedNameFieldStyle.borderRadius).toBe(RADIUS.md);
-    expect(expandedNameFieldStyle.paddingHorizontal).toBe(Spacing.md);
+      const list = getByTestId("routine-slots-reorderable-list");
+      const expandedPaddingBottom = StyleSheet.flatten(
+        getByTestId("routine-header-content").props.style
+      ).paddingBottom;
+      const expandedNameFieldStyle = StyleSheet.flatten(
+        getByTestId("routine-header-name-field").props.style
+      );
+      expect(expandedNameFieldStyle.borderWidth).toBe(1);
+      expect(expandedNameFieldStyle.borderRadius).toBe(RADIUS.md);
+      expect(expandedNameFieldStyle.paddingHorizontal).toBe(Spacing.md);
 
-    // Starts active/expanded on mount with 2-line wrapping input where Done dismisses keyboard
-    const initialInput = getByTestId("input-routine-name");
-    expect(initialInput).toBeTruthy();
-    expect(initialInput.props.multiline).toBe(true);
-    expect(initialInput.props.blurOnSubmit).toBe(true);
-    expect(initialInput.props.returnKeyType).toBe("done");
-    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      // Starts active/expanded on mount with 2-line wrapping input where Done dismisses keyboard
+      const initialInput = getByTestId("input-routine-name");
+      expect(initialInput).toBeTruthy();
+      expect(initialInput.props.multiline).toBe(true);
+      expect(initialInput.props.blurOnSubmit).toBe(true);
+      expect(initialInput.props.returnKeyType).toBe("done");
+      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
 
-    // Small downward scroll (<= 8px) stays active/expanded
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 8 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(getByTestId("input-routine-name")).toBeTruthy();
-    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
-    expect(dismissSpy).not.toHaveBeenCalled();
+      // Small downward scroll (<= 8px) stays active/expanded
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 8 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("input-routine-name")).toBeTruthy();
+      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
 
-    // Downward scroll past 8px collapses with muted placeholder when Routine name is empty
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 24 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(dismissSpy).toHaveBeenCalledTimes(1);
-    expect(queryByTestId("input-routine-name")).toBeNull();
-    const emptyCollapsedText = getByTestId("routine-header-collapsed-name");
-    expect(emptyCollapsedText.props.children).toBe("e.g. Push / Pull / Legs");
-    expect(emptyCollapsedText.props.numberOfLines).toBe(2);
-    expect(emptyCollapsedText.props.ellipsizeMode).toBe("tail");
-    expect(StyleSheet.flatten(emptyCollapsedText.props.style).color).toBe(
-      Colors.textScale.muted
-    );
-    const collapsedPaddingBottom = StyleSheet.flatten(
-      getByTestId("routine-header-content").props.style
-    ).paddingBottom;
-    expect(collapsedPaddingBottom).toBeLessThan(expandedPaddingBottom);
-    const collapsedNameFieldStyle = StyleSheet.flatten(
-      getByTestId("routine-header-name-field").props.style
-    );
-    expect(collapsedNameFieldStyle.borderWidth).toBe(0);
-    expect(collapsedNameFieldStyle.borderRadius).toBe(0);
-    expect(collapsedNameFieldStyle.paddingHorizontal).toBe(Spacing.xs);
+      // Downward scroll past 8px collapses with muted placeholder when Routine name is empty
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 24 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(queryByTestId("input-routine-name")).toBeNull();
+      const emptyCollapsedText = getByTestId("routine-header-collapsed-name");
+      expect(emptyCollapsedText.props.children).toBe("e.g. Push / Pull / Legs");
+      expect(emptyCollapsedText.props.numberOfLines).toBe(2);
+      expect(emptyCollapsedText.props.ellipsizeMode).toBe("tail");
+      expect(StyleSheet.flatten(emptyCollapsedText.props.style).color).toBe(
+        Colors.textScale.muted
+      );
+      const collapsedPaddingBottom = StyleSheet.flatten(
+        getByTestId("routine-header-content").props.style
+      ).paddingBottom;
+      expect(collapsedPaddingBottom).toBeLessThan(expandedPaddingBottom);
+      const collapsedNameFieldStyle = StyleSheet.flatten(
+        getByTestId("routine-header-name-field").props.style
+      );
+      expect(collapsedNameFieldStyle.borderWidth).toBe(0);
+      expect(collapsedNameFieldStyle.borderRadius).toBe(0);
+      expect(collapsedNameFieldStyle.paddingHorizontal).toBe(Spacing.xs);
 
-    // Upward scroll expands the top card back to editable state
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 10 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(getByTestId("input-routine-name")).toBeTruthy();
-    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      // Upward scroll after transition settles expands the top card back to editable state
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 10 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("input-routine-name")).toBeTruthy();
+      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
 
-    // Pressing Done / newline in name input strips newlines and dismisses keyboard
-    fireEvent.changeText(
-      getByTestId("input-routine-name"),
-      "Upper Lower\nFull Body Conditioning Split"
-    );
-    expect(getByTestId("input-routine-name").props.value).toBe(
-      "Upper Lower Full Body Conditioning Split"
-    );
-    expect(dismissSpy).toHaveBeenCalledTimes(2);
+      // Pressing Done / newline in name input strips newlines and dismisses keyboard
+      fireEvent.changeText(
+        getByTestId("input-routine-name"),
+        "Upper Lower\nFull Body Conditioning Split"
+      );
+      expect(getByTestId("input-routine-name").props.value).toBe(
+        "Upper Lower Full Body Conditioning Split"
+      );
+      expect(dismissSpy).toHaveBeenCalledTimes(2);
 
-    // Scroll down again -> displays 2-line bold Routine name
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 48 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(dismissSpy).toHaveBeenCalledTimes(3);
-    expect(queryByTestId("input-routine-name")).toBeNull();
-    const namedCollapsedText = getByTestId("routine-header-collapsed-name");
-    expect(namedCollapsedText.props.children).toBe(
-      "Upper Lower Full Body Conditioning Split"
-    );
-    expect(namedCollapsedText.props.numberOfLines).toBe(2);
-    expect(namedCollapsedText.props.ellipsizeMode).toBe("tail");
-    const namedStyle = StyleSheet.flatten(namedCollapsedText.props.style);
-    expect(namedStyle.color).toBe(Colors.textScale.primary);
-    expect(namedStyle.fontFamily).toBe("Poppins-Bold");
+      // Scroll down again after transition settles -> displays 2-line bold Routine name
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 48 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(dismissSpy).toHaveBeenCalledTimes(3);
+      expect(queryByTestId("input-routine-name")).toBeNull();
+      const namedCollapsedText = getByTestId("routine-header-collapsed-name");
+      expect(namedCollapsedText.props.children).toBe(
+        "Upper Lower Full Body Conditioning Split"
+      );
+      expect(namedCollapsedText.props.numberOfLines).toBe(2);
+      expect(namedCollapsedText.props.ellipsizeMode).toBe("tail");
+      const namedStyle = StyleSheet.flatten(namedCollapsedText.props.style);
+      expect(namedStyle.color).toBe(Colors.textScale.primary);
+      expect(namedStyle.fontFamily).toBe("Poppins-Bold");
+    } finally {
+      dismissSpy.mockRestore();
+      dateNowSpy.mockRestore();
+    }
+  });
 
-    dismissSpy.mockRestore();
+  it("keeps the Routine header expanded on short lists and ignores layout-induced scroll bounce during collapse/expand transitions", () => {
+    let now = 2_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const { getByTestId, queryByTestId } = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: undefined },
+      });
+      const list = getByTestId("routine-slots-reorderable-list");
+
+      // Short list (overflow = 40px) does not collapse
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 24 },
+          contentSize: { width: 375, height: 540 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("input-routine-name")).toBeTruthy();
+      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+
+      // Long list collapses once and ignores immediate layout-induced bounce to 0
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 48 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
+
+      now += 50;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 560 },
+        },
+      });
+      expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
+      expect(queryByTestId("input-routine-name")).toBeNull();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 
   it("interpolates animated top card colors using design tokens without scientific notation when collapse progress approaches 1", () => {
@@ -1003,20 +1118,27 @@ describe("CreateRoutineScreen", () => {
     expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
 
     // Tap the collapsed card -> expands and immediately focuses the Routine name input
-    fireEvent.press(getByTestId("routine-header-expand-trigger"));
-    expect(getByTestId("input-routine-name")).toBeTruthy();
-    expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
-    expect(focusSpy).toHaveBeenCalledTimes(1);
+    let now = Date.now();
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      fireEvent.press(getByTestId("routine-header-expand-trigger"));
+      expect(getByTestId("input-routine-name")).toBeTruthy();
+      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(focusSpy).toHaveBeenCalledTimes(1);
 
-    // Collapse again and verify kebab menu Delete still triggers delete confirmation while collapsed
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 80 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(queryByTestId("input-routine-name")).toBeNull();
+      // Collapse again after transition settles and verify kebab menu Delete still triggers delete confirmation while collapsed
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 80 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(queryByTestId("input-routine-name")).toBeNull();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
     openKebabAndPressDelete(getByTestId);
     await waitFor(() => expect(getByText("Delete")).toBeTruthy());
     fireEvent.press(getByText("Cancel"));
@@ -1461,7 +1583,12 @@ describe("CreateRoutineScreen", () => {
       expect(getByTestId("btn-undo-routine")).toBeTruthy();
       expect(
         StyleSheet.flatten(getByTestId("btn-undo-routine").props.style)
-      ).toMatchObject({ width: 44, height: 44 });
+      ).toMatchObject({
+        width: 44,
+        height: 44,
+        shadowColor: "#000000",
+        elevation: SHADOWS.fab.elevation,
+      });
 
       // Edit 2: add Push Day slot
       fireEvent.press(getByTestId("btn-add-routine-slot"));

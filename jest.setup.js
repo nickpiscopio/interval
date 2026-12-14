@@ -564,3 +564,19 @@ jest.mock("react-native-executorch", () => {
     },
   };
 });
+
+// React Native's default Jest stub for UIManager.measureInWindow is a no-op that
+// never invokes its callback. Provide a default View.prototype.measureInWindow
+// that reports zero (unmeasured) bounds so components awaiting measurement don't
+// hang in unit tests; individual tests can spy on View.prototype.measureInWindow
+// to simulate measured coordinates, async responses, or silent timeouts.
+{
+  const { View } = require("react-native");
+  if (View && View.prototype) {
+    View.prototype.measureInWindow = function measureInWindow(callback) {
+      if (typeof callback === "function") {
+        callback(0, 0, 0, 0);
+      }
+    };
+  }
+}

@@ -18,7 +18,10 @@ import { ScrollShadow } from "../components/ScrollShadow";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -175,6 +178,7 @@ export default function CreateRoutineScreen({
     isHeaderCollapsed,
     nameInputRef,
     metrics,
+    handleHeaderLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
@@ -336,8 +340,11 @@ export default function CreateRoutineScreen({
 
   async function persistRoutine(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -346,7 +353,7 @@ export default function CreateRoutineScreen({
           title: t("routines.validationTitle"),
           message: t("routines.validationNameRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -358,7 +365,7 @@ export default function CreateRoutineScreen({
           title: t("routines.validationTitle"),
           message: t("routines.validationSlotsRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -505,7 +512,8 @@ export default function CreateRoutineScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistRoutine({ silent: false }),
+    onSave: (context) =>
+      persistRoutine({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 
@@ -659,7 +667,11 @@ export default function CreateRoutineScreen({
     <View testID="routine-editor-container" style={styles.container}>
       <StatusBar style="dark" />
 
-      <View testID="routine-editor-header" style={editorHeaderStyles.topCard}>
+      <View
+        testID="routine-editor-header"
+        onLayout={handleHeaderLayout}
+        style={editorHeaderStyles.topCard}
+      >
         <Pressable
           testID="routine-header-expand-trigger"
           disabled={!isHeaderCollapsed}

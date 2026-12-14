@@ -17,6 +17,7 @@ import { setWeightUnitPreference } from "../../services/preferencesService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 import * as SetResistanceRowModule from "../../components/SetResistanceRow";
+import { HEADER_TRANSITION_LOCKOUT_MS } from "../../hooks/useCollapsibleEditorHeader";
 
 function renderScreen(
   workout?: LiftingWorkout,
@@ -548,110 +549,164 @@ describe("CreateLiftingWorkoutScreen", () => {
   });
 
   it("collapses the top header card on downward scroll (> 8px), dismisses keyboard, auto-closes the color tray, renders 2-line collapsed name with color trigger and kebab menu visible, and expands on upward scroll or tap-to-focus", async () => {
+    let now = 1_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
     const focusSpy = jest
       .spyOn(TextInput.prototype, "focus")
       .mockImplementation(jest.fn());
-    const existing: LiftingWorkout = {
-      id: "lift_collapse",
-      name: "Upper Hypertrophy",
-      createdAt: 1000,
-      updatedAt: 1000,
-      exercises: [],
-    };
-    const { getByTestId, queryByTestId } = renderScreen(existing);
-    const list = getByTestId("lifting-exercises-reorderable-list");
+    try {
+      const existing: LiftingWorkout = {
+        id: "lift_collapse",
+        name: "Upper Hypertrophy",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [],
+      };
+      const { getByTestId, queryByTestId } = renderScreen(existing);
+      const list = getByTestId("lifting-exercises-reorderable-list");
 
-    // Open color tray inside top header card
-    fireEvent.press(getByTestId("workout-color-trigger"));
-    expect(
-      within(getByTestId("lifting-editor-header")).getByTestId("workout-color-tray")
-    ).toBeTruthy();
+      // Open color tray inside top header card
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(
+        within(getByTestId("lifting-editor-header")).getByTestId(
+          "workout-color-tray"
+        )
+      ).toBeTruthy();
 
-    // Small downward scroll (<= 8px) stays expanded
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 8 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
-    expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
-    expect(dismissSpy).not.toHaveBeenCalled();
+      // Small downward scroll (<= 8px) stays expanded
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 8 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
 
-    // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray, keeps trigger & kebab visible
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 24 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(dismissSpy).toHaveBeenCalledTimes(1);
-    expect(queryByTestId("lifting-workout-name-input")).toBeNull();
-    expect(queryByTestId("workout-color-tray")).toBeNull();
-    const collapsedName = getByTestId("lifting-header-collapsed-name");
-    expect(collapsedName.props.children).toBe("Upper Hypertrophy");
-    expect(collapsedName.props.numberOfLines).toBe(2);
-    expect(collapsedName.props.ellipsizeMode).toBe("tail");
-    expect(getByTestId("workout-color-trigger")).toBeTruthy();
-    expect(getByTestId("btn-lifting-menu")).toBeTruthy();
+      // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray, keeps trigger & kebab visible
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 24 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(queryByTestId("lifting-workout-name-input")).toBeNull();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      const collapsedName = getByTestId("lifting-header-collapsed-name");
+      expect(collapsedName.props.children).toBe("Upper Hypertrophy");
+      expect(collapsedName.props.numberOfLines).toBe(2);
+      expect(collapsedName.props.ellipsizeMode).toBe("tail");
+      expect(getByTestId("workout-color-trigger")).toBeTruthy();
+      expect(getByTestId("btn-lifting-menu")).toBeTruthy();
 
-    // Tap collapsed header expands and focuses workout name input
-    fireEvent.press(getByTestId("lifting-header-expand-trigger"));
-    expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
-    expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
-    expect(focusSpy).toHaveBeenCalledTimes(1);
+      // Tap collapsed header expands and focuses workout name input
+      fireEvent.press(getByTestId("lifting-header-expand-trigger"));
+      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
+      expect(focusSpy).toHaveBeenCalledTimes(1);
 
-    // Collapse again and expand via upward scroll
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 60 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(queryByTestId("lifting-workout-name-input")).toBeNull();
+      // Collapse again after transition settles and expand via upward scroll
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 60 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(queryByTestId("lifting-workout-name-input")).toBeNull();
 
-    // Color trigger remains interactive while collapsed
-    fireEvent.press(getByTestId("workout-color-trigger"));
-    expect(getByTestId("workout-color-tray")).toBeTruthy();
+      // Color trigger remains interactive while collapsed
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
 
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 40 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 40 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
 
-    // Clear name, collapse -> shows muted placeholder, then scroll back to top (y=0) -> expands
-    fireEvent.changeText(getByTestId("lifting-workout-name-input"), "");
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 70 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    const emptyCollapsed = getByTestId("lifting-header-collapsed-name");
-    expect(emptyCollapsed.props.children).toBe("Upper Body Push");
-    expect(StyleSheet.flatten(emptyCollapsed.props.style).color).toBe(
-      Colors.textScale.muted
-    );
-    fireEvent.scroll(list, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 0 },
-        contentSize: { width: 375, height: 1200 },
-        layoutMeasurement: { width: 375, height: 500 },
-      },
-    });
-    expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      // Clear name, collapse -> shows muted placeholder, then scroll back to top (y=0) -> expands
+      fireEvent.changeText(getByTestId("lifting-workout-name-input"), "");
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 70 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      const emptyCollapsed = getByTestId("lifting-header-collapsed-name");
+      expect(emptyCollapsed.props.children).toBe("Upper Body Push");
+      expect(StyleSheet.flatten(emptyCollapsed.props.style).color).toBe(
+        Colors.textScale.muted
+      );
+      now += HEADER_TRANSITION_LOCKOUT_MS + 10;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+    } finally {
+      dismissSpy.mockRestore();
+      focusSpy.mockRestore();
+      dateNowSpy.mockRestore();
+    }
+  });
 
-    dismissSpy.mockRestore();
-    focusSpy.mockRestore();
+  it("keeps the Weight Lifting header expanded on short lists and ignores layout-induced scroll bounce during collapse/expand transitions", () => {
+    let now = 2_000_000;
+    const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      const { getByTestId, queryByTestId } = renderScreen();
+      const list = getByTestId("lifting-exercises-reorderable-list");
+
+      // Short list (overflow = 50px) stays expanded
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 24 },
+          contentSize: { width: 375, height: 550 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
+
+      // Long list collapses once and ignores immediate layout-induced bounce to 0
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 48 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-header-collapsed-name")).toBeTruthy();
+
+      now += 50;
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 560 },
+        },
+      });
+      expect(getByTestId("lifting-header-collapsed-name")).toBeTruthy();
+      expect(queryByTestId("lifting-workout-name-input")).toBeNull();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 
   it("interpolates animated top card colors from design tokens to transparent when collapsed", () => {
@@ -1089,7 +1144,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(saved[0].name).toBe("Pull Base Updated");
     });
 
-    it("shows validation alert and stays on screen when auto-save on back fails validation", async () => {
+    it("shows validation alert with Discard + OK when auto-save on back fails validation, staying on OK and exiting without saving on Discard", async () => {
       const {
         getByTestId,
         getByText,
@@ -1115,10 +1170,78 @@ describe("CreateLiftingWorkoutScreen", () => {
         expect(
           getByText("Please add at least one exercise with a name.")
         ).toBeTruthy();
+        expect(getByText("Discard")).toBeTruthy();
+        expect(getByText("OK")).toBeTruthy();
       });
       expect(queryByTestId("toast-banner")).toBeNull();
       expect(mockNavigation.dispatch).not.toHaveBeenCalled();
       expect(mockNavigation.popToTop).not.toHaveBeenCalled();
+
+      // Tapping OK dismisses the alert and keeps the draft intact on screen
+      fireEvent.press(getByText("OK"));
+      expect(queryByText("Missing Information")).toBeNull();
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Empty Exercises"
+      );
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+
+      // Pressing Back again and tapping Discard exits without creating a workout
+      emitBeforeRemove(action);
+      await waitFor(() => {
+        expect(getByText("Discard")).toBeTruthy();
+      });
+      fireEvent.press(getByText("Discard"));
+
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+
+    it("discards invalid edits in edit mode on Back without modifying the previously saved Weight Lifting Workout", async () => {
+      const existingWorkout: LiftingWorkout = {
+        id: "lift_keep_intact",
+        name: "Original Push",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            usedBand: false,
+            sets: [{ id: "s_1", reps: 8, weightLbs: 135 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existingWorkout]);
+
+      const {
+        getByTestId,
+        getByText,
+        queryByTestId,
+        mockNavigation,
+        emitBeforeRemove,
+      } = renderScreen(existingWorkout);
+
+      // Clear workout name so the draft becomes invalid
+      fireEvent.changeText(getByTestId("lifting-workout-name-input"), "   ");
+
+      const action = { type: "GO_BACK" };
+      emitBeforeRemove(action);
+
+      await waitFor(() => {
+        expect(
+          getByText("Please enter a name for your lifting workout.")
+        ).toBeTruthy();
+        expect(getByText("Discard")).toBeTruthy();
+      });
+
+      fireEvent.press(getByText("Discard"));
+
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(action);
+      expect(queryByTestId("toast-banner")).toBeNull();
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Original Push");
+      expect(saved[0].exercises).toHaveLength(1);
     });
 
     it("auto-saves valid unsaved changes on AppState background/inactive without creating duplicate Weight Lifting Workouts on subsequent saves or back press", async () => {
@@ -1649,6 +1772,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(StyleSheet.flatten(undoBtn.props.style)).toMatchObject({
         width: 44,
         height: 44,
+        shadowColor: "#000000",
+        elevation: 6,
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("btn-add-lifting-exercise").props.style)
+      ).toMatchObject({
+        shadowColor: "#000000",
+        elevation: 6,
       });
       const fabRow = getByTestId("lifting-add-exercise-fab-container");
       const fabRowStyle = StyleSheet.flatten(fabRow.props.style);
