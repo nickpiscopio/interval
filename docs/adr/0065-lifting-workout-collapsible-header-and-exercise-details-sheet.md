@@ -1,7 +1,7 @@
 # ADR 0065: Weight Lifting Workout Collapsible Header, Save-on-Back, and Shared Exercise Details Bottom Sheet
 
 ## Status
-Accepted (amends ADR 0059 and ADR 0064)
+Accepted (amends ADR 0059 and ADR 0064; amended by [ADR 0066](./0066-unified-editor-chrome-autosave-undo-and-session-recovery.md))
 
 ## Context
 Following ADR 0064's redesign of `CreateRoutineScreen` (collapsible edge-to-edge top header card, bottom-right `+` FAB, and save-on-back), `CreateLiftingWorkoutScreen` still used a static `ScreenHeader`, an in-list Workout Name card, a top-right `+` button with a two-step chooser sheet, always-expanded inline Exercise cards, and a docked bottom "Save Workout" bar (with an "Overwrite" vs. "Save as New" prompt). Meanwhile, `LiftingWorkoutScreen` (performing a workout) used inline expandable accordion cards controlled by a `workoutLayout` (`"compact" | "expanded"`) setting introduced in ADR 0059.

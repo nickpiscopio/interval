@@ -162,3 +162,19 @@ _Avoid_: Compact Workout View, Inline Exercise Accordion, Expanded Workout Layou
 **Workout Color**:
 An optional visual grouping color assigned to a Timer or Weight Lifting Workout from the Approved Interval Color Palette (or unset/none), displayed as a left-edge color accent on workout and Routine cards and preserved across duplication and deep-link sharing.
 _Avoid_: Routine Slot Color, Tag Color, Category Color
+
+**Silent Auto-Save & Step-by-Step Undo**:
+The template-editing persistence model shared across the Timer, Routine, and Weight Lifting Workout editors in which valid edits save automatically on back navigation (showing a brief `"{name} saved."` toast) and on app backgrounding or inactivity without Save/Discard dialogs, paired with a contextual floating Undo button that steps backward one logical change at a time.
+_Avoid_: Explicit Save Bar, Save/Discard Modal, Save-as-New Prompt, Redo Stack
+
+**Active Workout Checkpoint**:
+A persisted snapshot of an in-progress HIIT Timer or Weight Lifting Workout session—capturing start time, last active timestamp, routine origin, and latest exercise or interval progress—maintained while a workout is running and cleared upon normal completion or intentional exit.
+_Avoid_: Crash Log, Draft Backup, Auto-Save State
+
+**Killed-Session Recovery**:
+The silent cold-launch recovery flow that evaluates any surviving Active Workout Checkpoint after an unexpected app termination: sessions exceeding 10 minutes of elapsed time are automatically completed (crediting daily workouts, streaks, Routine progression, and Weight Lifting Session Logs while queuing earned badges as Unpresented Achievements), whereas sessions at or under 10 minutes are discarded.
+_Avoid_: Session Resume Prompt, Crash Recovery Modal, Partial Workout Credit
+
+**Unpresented Achievement**:
+An achievement badge unlocked outside a live Completion screen presentation (such as during Killed-Session Recovery) that is queued and surfaced once as a dated line item on the user's next Completion screen before being cleared.
+_Avoid_: Pending Notification, Stale Badge, Unread Trophy
