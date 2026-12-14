@@ -960,6 +960,10 @@ describe("SelectTimerScreen", () => {
         height: 56,
         borderRadius: RADIUS.md,
         backgroundColor: Colors.primary,
+        shadowColor: "#000000",
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 6,
       })
     );
   });
