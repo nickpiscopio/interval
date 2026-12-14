@@ -152,6 +152,21 @@ export default function LiftingWorkoutScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workout, routineId, routineSlotId]);
 
+  // Clear active workout checkpoint when leaving the screen via swipe-back,
+  // Android hardware back, or any navigation removal.
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("beforeRemove", () => {
+      if (sessionEndedRef.current) {
+        return;
+      }
+      sessionEndedRef.current = true;
+      void clearActiveWorkoutCheckpoint();
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [navigation]);
+
   useEffect(() => {
     void logEvent("lifting_session_started", {
       is_ai_generated: Boolean(workout.isAiGenerated),

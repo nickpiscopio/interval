@@ -1038,9 +1038,9 @@ const styles = StyleSheet.create({
   unlockedBadgeDate: {
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
-    fontFamily: "Poppins-Medium",
+    fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.muted,
-    marginTop: 2,
+    marginTop: Spacing.xs / 2,
   },
   actionsContainer: {
     position: "absolute",

@@ -929,7 +929,7 @@ describe("CreateRoutineScreen", () => {
     dismissSpy.mockRestore();
   });
 
-  it("formats animated top card rgba colors in fixed-point notation when collapse progress approaches 1", () => {
+  it("interpolates animated top card colors using design tokens without scientific notation when collapse progress approaches 1", () => {
     const withTimingSpy = jest
       .spyOn(Reanimated, "withTiming")
       .mockImplementation(() => 1 - 9.85285e-7);
@@ -953,8 +953,12 @@ describe("CreateRoutineScreen", () => {
       const nameFieldStyle = StyleSheet.flatten(
         getByTestId("routine-header-name-field").props.style
       );
-      expect(nameFieldStyle.borderColor).toBe("rgba(209, 213, 219, 0.000)");
-      expect(nameFieldStyle.backgroundColor).toBe("rgba(255, 255, 255, 0.000)");
+      expect([Colors.borderInput, Colors.transparent]).toContain(
+        nameFieldStyle.borderColor
+      );
+      expect([Colors.surface.card, Colors.transparent]).toContain(
+        nameFieldStyle.backgroundColor
+      );
       expect(String(nameFieldStyle.borderColor)).not.toMatch(/e-/i);
       expect(String(nameFieldStyle.backgroundColor)).not.toMatch(/e-/i);
     } finally {

@@ -659,8 +659,8 @@ describe("CreateLiftingWorkoutScreen", () => {
     const expandedStyle = StyleSheet.flatten(
       getByTestId("lifting-header-name-field").props.style
     );
-    expect(expandedStyle.borderColor).toBe("rgba(209, 213, 219, 1.000)");
-    expect(expandedStyle.backgroundColor).toBe("rgba(255, 255, 255, 1.000)");
+    expect(expandedStyle.borderColor).toBe(Colors.borderInput);
+    expect(expandedStyle.backgroundColor).toBe(Colors.surface.card);
 
     fireEvent.scroll(getByTestId("lifting-exercises-reorderable-list"), {
       nativeEvent: {
@@ -672,8 +672,8 @@ describe("CreateLiftingWorkoutScreen", () => {
     const collapsedStyle = StyleSheet.flatten(
       getByTestId("lifting-header-name-field").props.style
     );
-    expect(collapsedStyle.borderColor).toBe("rgba(209, 213, 219, 0.000)");
-    expect(collapsedStyle.backgroundColor).toBe("rgba(255, 255, 255, 0.000)");
+    expect(collapsedStyle.borderColor).toBe(Colors.transparent);
+    expect(collapsedStyle.backgroundColor).toBe(Colors.transparent);
   });
 
   it("hydrates legacy exercise-level band sets into per-set Band mode when editing", async () => {

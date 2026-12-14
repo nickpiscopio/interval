@@ -1007,4 +1007,81 @@ describe("TimerScreen", () => {
     expect(mockNavigation.goBack).toHaveBeenCalled();
     expect(await getActiveWorkoutCheckpoint()).toBeNull();
   });
+
+  it("updates checkpoint creditedSeconds and lastActiveAt during active foreground progression without backgrounding", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const startMs = new Date(2026, 11, 14, 10, 0, 0).getTime();
+    jest.setSystemTime(startMs);
+
+    renderTimerScreen(mockTimer);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const initial = await getActiveWorkoutCheckpoint();
+    expect(initial?.type).toBe("timer");
+    if (initial?.type === "timer") {
+      expect(initial.creditedSeconds).toBe(0);
+      expect(initial.lastActiveAt).toBe(startMs);
+      expect(initial.wasBackgrounded).toBe(false);
+    }
+
+    // Advance 3 seconds in foreground across interval 1 (2s) and interval 2 (1s)
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const progressed = await getActiveWorkoutCheckpoint();
+    expect(progressed?.type).toBe("timer");
+    if (progressed?.type === "timer") {
+      expect(progressed.creditedSeconds).toBe(3);
+      expect(progressed.lastActiveAt).toBe(startMs + 3000);
+      expect(progressed.wasBackgrounded).toBe(false);
+    }
+  });
+
+  it("clears the active Timer checkpoint on navigation beforeRemove (swipe-back / hardware back)", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const beforeRemoveListeners: Array<(e: any) => void> = [];
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      canGoBack: jest.fn(() => true),
+      replace: jest.fn(),
+      popToTop: jest.fn(),
+      addListener: jest.fn((event: string, listener: (e: any) => void) => {
+        if (event === "beforeRemove") {
+          beforeRemoveListeners.push(listener);
+        }
+        return jest.fn();
+      }),
+    };
+
+    render(
+      <AlertProvider>
+        <TimerScreen
+          navigation={mockNavigation}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      </AlertProvider>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(await getActiveWorkoutCheckpoint()).not.toBeNull();
+    expect(beforeRemoveListeners).toHaveLength(1);
+
+    await act(async () => {
+      beforeRemoveListeners[0]({ data: { action: { type: "GO_BACK" } } });
+      await Promise.resolve();
+    });
+
+    expect(await getActiveWorkoutCheckpoint()).toBeNull();
+  });
 });

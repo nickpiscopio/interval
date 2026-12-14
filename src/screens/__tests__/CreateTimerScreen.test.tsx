@@ -172,10 +172,25 @@ describe("CreateTimerScreen", () => {
       timer: existingTimer,
     });
 
-    // Open color tray while expanded
+    // Open color tray while expanded; tray renders at the bottom of the top header card below bottom row
     fireEvent.press(getByTestId("workout-color-trigger"));
+    const headerCard = getByTestId("timer-editor-header");
     expect(getByTestId("workout-color-tray")).toBeTruthy();
     expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+    const headerChildren = React.Children.toArray(headerCard.props.children);
+    const expandedChildren = headerChildren.flatMap((child: any) =>
+      child?.type === React.Fragment
+        ? React.Children.toArray(child.props.children)
+        : [child]
+    );
+    const bottomRowIdx = expandedChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-header-bottom-row"
+    );
+    const colorTrayIdx = expandedChildren.findIndex(
+      (child: any) => child?.props?.onSelect !== undefined && child?.props?.isOpen === true
+    );
+    expect(bottomRowIdx).toBeGreaterThan(-1);
+    expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
 
     // Scroll down past collapse hysteresis delta (> 8px)
     const list = getByTestId("interval-list");
@@ -196,9 +211,27 @@ describe("CreateTimerScreen", () => {
     ).toBeTruthy();
     expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
 
-    // Play button is visible in top row to the left of kebab menu
+    // Play button is visible in top row to the left of kebab menu with >= 44px touch target via hitSlop
     const headerRow = getByTestId("timer-header-content");
-    expect(within(headerRow).getByTestId("btn-start-timer")).toBeTruthy();
+    const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
+    expect(compactPlayBtn).toBeTruthy();
+    const compactPlayStyle = StyleSheet.flatten(compactPlayBtn.props.style);
+    const compactHitSlop = compactPlayBtn.props.hitSlop ?? {
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+    };
+    expect(
+      (compactPlayStyle.width ?? 0) +
+        (compactHitSlop.left ?? 0) +
+        (compactHitSlop.right ?? 0)
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      (compactPlayStyle.height ?? 0) +
+        (compactHitSlop.top ?? 0) +
+        (compactHitSlop.bottom ?? 0)
+    ).toBeGreaterThanOrEqual(44);
     expect(within(headerRow).getByTestId("btn-timer-menu")).toBeTruthy();
     const rowChildren = headerRow.props.children.filter(Boolean);
     const playIdx = rowChildren.findIndex(

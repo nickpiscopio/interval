@@ -1120,4 +1120,57 @@ describe("LiftingWorkoutScreen", () => {
       expect(await getActiveWorkoutCheckpoint()).toBeNull();
     });
   });
+
+  it("clears the Weight Lifting checkpoint on navigation beforeRemove (swipe-back / hardware back)", async () => {
+    await clearActiveWorkoutCheckpoint();
+    const workout = makeSampleWorkout();
+    const beforeRemoveListeners: Array<(e: any) => void> = [];
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      replace: jest.fn(),
+      popToTop: jest.fn(),
+      addListener: jest.fn((event: string, listener: (e: any) => void) => {
+        if (event === "beforeRemove") {
+          beforeRemoveListeners.push(listener);
+        }
+        return jest.fn();
+      }),
+    };
+
+    render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <PreferencesProvider>
+          <AlertProvider>
+            <AchievementAlertProvider>
+              <LiftingWorkoutScreen
+                navigation={mockNavigation}
+                route={
+                  {
+                    key: "LiftingWorkout",
+                    name: "LiftingWorkout",
+                    params: { workout },
+                  } as any
+                }
+              />
+            </AchievementAlertProvider>
+          </AlertProvider>
+        </PreferencesProvider>
+      </GestureHandlerRootView>
+    );
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).not.toBeNull();
+    });
+    expect(beforeRemoveListeners).toHaveLength(1);
+
+    await act(async () => {
+      beforeRemoveListeners[0]({ data: { action: { type: "GO_BACK" } } });
+      await Promise.resolve();
+    });
+
+    await waitFor(async () => {
+      expect(await getActiveWorkoutCheckpoint()).toBeNull();
+    });
+  });
 });

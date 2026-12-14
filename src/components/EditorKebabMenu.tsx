@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.medium,
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.destructive,
   },
 });

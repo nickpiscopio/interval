@@ -896,6 +896,17 @@ export default function CreateTimerScreen({
 
   const trimmedDisplayName = timerName.trim();
 
+  const totalTimeBadge = (
+    <View
+      testID="timer-total-time-badge"
+      accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
+      style={styles.totalTimeBadge}
+    >
+      <Ionicons name="time-outline" size={12} color={Colors.primary} />
+      <Text style={styles.totalTimeBadgeText}>{formattedTotalTime}</Text>
+    </View>
+  );
+
   return (
     <View testID="timer-editor-container" style={styles.container}>
       <StatusBar style="dark" />
@@ -1028,6 +1039,7 @@ export default function CreateTimerScreen({
                   })}
                   onPress={startTimer}
                   style={styles.compactStartButton}
+                  hitSlop={Spacing.compact.chip.hitSlop}
                   activeOpacity={0.8}
                 >
                   <Ionicons name="play" size={18} color={Colors.white} />
@@ -1062,29 +1074,13 @@ export default function CreateTimerScreen({
                   <Text style={styles.compactRoundsText}>{shortRoundsText}</Text>
                 </View>
 
-                <View
-                  testID="timer-total-time-badge"
-                  accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
-                  style={styles.totalTimeBadge}
-                >
-                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
-                  <Text style={styles.totalTimeBadgeText}>
-                    {formattedTotalTime}
-                  </Text>
-                </View>
+                {totalTimeBadge}
               </View>
             ) : null}
           </Pressable>
 
           {!isHeaderCollapsed ? (
             <>
-              <WorkoutColorTray
-                color={workoutColor}
-                isOpen={isColorTrayOpen}
-                onSelect={handleSelectColor}
-                style={styles.headerColorTray}
-              />
-
               <View
                 testID="timer-header-bottom-row"
                 style={styles.expandedBottomRow}
@@ -1102,7 +1098,11 @@ export default function CreateTimerScreen({
                     style={styles.roundButton}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="remove" size={16} color="#4B5563" />
+                    <Ionicons
+                      name="remove"
+                      size={16}
+                      color={Colors.neutralAction.text}
+                    />
                   </TouchableOpacity>
                   <View style={styles.roundsValueGroup}>
                     <Text style={styles.roundsValue}>{rounds}</Text>
@@ -1118,20 +1118,15 @@ export default function CreateTimerScreen({
                     style={styles.roundButton}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="add" size={16} color="#4B5563" />
+                    <Ionicons
+                      name="add"
+                      size={16}
+                      color={Colors.neutralAction.text}
+                    />
                   </TouchableOpacity>
                 </View>
 
-                <View
-                  testID="timer-total-time-badge"
-                  accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
-                  style={styles.totalTimeBadge}
-                >
-                  <Ionicons name="time-outline" size={12} color="#1D4ED8" />
-                  <Text style={styles.totalTimeBadgeText}>
-                    {formattedTotalTime}
-                  </Text>
-                </View>
+                {totalTimeBadge}
 
                 <View style={styles.actionSpacer} />
 
@@ -1148,6 +1143,13 @@ export default function CreateTimerScreen({
                   <Ionicons name="play" size={20} color={Colors.white} />
                 </TouchableOpacity>
               </View>
+
+              <WorkoutColorTray
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onSelect={handleSelectColor}
+                style={styles.headerColorTray}
+              />
             </>
           ) : null}
         </Animated.View>
@@ -1299,7 +1301,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: RADIUS.sm,
-    gap: 4,
+    gap: Spacing.xs,
   },
   compactRoundsText: {
     fontSize: FontSize.xs,
@@ -1325,7 +1327,7 @@ const styles = StyleSheet.create({
   roundsValueGroup: {
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 4,
+    gap: Spacing.xs,
     paddingHorizontal: Spacing.xs,
   },
   roundsValue: {
@@ -1345,15 +1347,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.surface.tintActive,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
     borderRadius: RADIUS.sm,
-    gap: 4,
+    gap: Spacing.xs,
   },
   totalTimeBadgeText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#1D4ED8",
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.primary,
   },
   actionSpacer: {
     flex: 1,

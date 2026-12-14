@@ -71,6 +71,8 @@ export default function TimerScreen({
   const isPausedRef = useRef(false);
   const creditedMsRef = useRef<number[]>([]);
   const startedAtRef = useRef<number>(Date.now());
+  const sessionEndedRef = useRef(false);
+  const lastPersistedCreditedSecondsRef = useRef(0);
   const stopVoiceControlRef = useRef<() => void>(() => {});
   const activeAlertRef = useRef<"none" | "paused" | "blocking">("none");
   const isVoiceEnabledRef = useRef(false);
@@ -198,11 +200,31 @@ export default function TimerScreen({
     }
   }
 
+  // Clear active workout checkpoint when leaving the screen via swipe-back,
+  // Android hardware back, or any navigation removal.
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.("beforeRemove", () => {
+      if (sessionEndedRef.current) {
+        return;
+      }
+      sessionEndedRef.current = true;
+      void clearActiveWorkoutCheckpoint();
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [navigation]);
+
   function persistTimerCheckpoint(wasBackgrounded: boolean): void {
+    if (sessionEndedRef.current) {
+      return;
+    }
     const totalCreditedMs = creditedMsRef.current.reduce(
       (sum, ms) => sum + ms,
       0
     );
+    const creditedSeconds = Math.round(totalCreditedMs / 1000);
+    lastPersistedCreditedSecondsRef.current = creditedSeconds;
     void saveActiveWorkoutCheckpoint({
       type: "timer",
       timer,
@@ -211,7 +233,7 @@ export default function TimerScreen({
       startedAt: startedAtRef.current,
       lastActiveAt: Date.now(),
       wasBackgrounded,
-      creditedSeconds: Math.round(totalCreditedMs / 1000),
+      creditedSeconds,
     });
   }
 
@@ -231,6 +253,8 @@ export default function TimerScreen({
     flatIntervalsRef.current = list;
     creditedMsRef.current = list.map(() => 0);
     startedAtRef.current = Date.now();
+    sessionEndedRef.current = false;
+    lastPersistedCreditedSecondsRef.current = 0;
     setFlatIntervals(list);
 
     persistTimerCheckpoint(false);
@@ -287,6 +311,7 @@ export default function TimerScreen({
         const nextIdx = currentIndexRef.current + 1;
         if (nextIdx >= intervalsList.length) {
           // Workout finished!
+          sessionEndedRef.current = true;
           clearInterval(timerIdRef.current);
           progressAnim.stopAnimation();
           stopAndReleaseSound();
@@ -331,6 +356,16 @@ export default function TimerScreen({
           });
         } else {
           jumpToInterval(nextIdx);
+          persistTimerCheckpoint(false);
+        }
+      } else {
+        const totalCreditedMs = creditedMsRef.current.reduce(
+          (sum, ms) => sum + ms,
+          0
+        );
+        const creditedSeconds = Math.floor(totalCreditedMs / 1000);
+        if (creditedSeconds > lastPersistedCreditedSecondsRef.current) {
+          persistTimerCheckpoint(false);
         }
       }
     }, tickMs);
@@ -506,6 +541,7 @@ export default function TimerScreen({
               performed_seconds: performedSeconds,
               completion_pct: completionPct,
             });
+            sessionEndedRef.current = true;
             void clearActiveWorkoutCheckpoint();
 
             if (navigation.canGoBack?.()) {
