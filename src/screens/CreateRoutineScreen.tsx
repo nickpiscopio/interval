@@ -18,7 +18,10 @@ import { ScrollShadow } from "../components/ScrollShadow";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -341,16 +344,7 @@ export default function CreateRoutineScreen({
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
-    const validationButtons = options.onDiscard
-      ? [
-          {
-            text: t("common.discard"),
-            style: "destructive" as const,
-            onPress: options.onDiscard,
-          },
-          { text: t("common.ok"), style: "default" as const },
-        ]
-      : [{ text: t("common.ok"), style: "default" as const }];
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = name.trim();
     if (!trimmedName) {

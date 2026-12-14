@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef } from "react";
+import { AlertButton } from "../components/CustomAlertModal";
 import { useAlert } from "../context/AlertContext";
 import { t } from "../i18n";
+
+export function buildValidationAlertButtons(
+  onDiscard?: () => void
+): AlertButton[] {
+  if (!onDiscard) {
+    return [{ text: t("common.ok"), style: "default" }];
+  }
+  return [
+    {
+      text: t("common.discard"),
+      style: "destructive",
+      onPress: onDiscard,
+    },
+    { text: t("common.ok"), style: "default" },
+  ];
+}
 
 export interface BeforeRemoveEventLike {
   preventDefault: () => void;

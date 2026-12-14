@@ -59,7 +59,10 @@ import {
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -415,16 +418,7 @@ export default function CreateLiftingWorkoutScreen({
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
-    const validationButtons = options.onDiscard
-      ? [
-          {
-            text: t("common.discard"),
-            style: "destructive" as const,
-            onPress: options.onDiscard,
-          },
-          { text: t("common.ok"), style: "default" as const },
-        ]
-      : [{ text: t("common.ok"), style: "default" as const }];
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {

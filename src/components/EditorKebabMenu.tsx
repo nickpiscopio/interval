@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -14,6 +14,8 @@ import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import { t } from "../i18n";
+
+export const MEASURE_FALLBACK_TIMEOUT_MS = 100;
 
 export interface EditorKebabMenuProps {
   onDelete: () => void;
@@ -34,41 +36,72 @@ export function EditorKebabMenu({
 }: EditorKebabMenuProps) {
   const insets = useSafeAreaInsets();
   const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
+  const requestIdRef = useRef(0);
+  const measureFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [measuredMenuTop, setMeasuredMenuTop] = useState<number | null>(null);
 
+  const clearMeasureFallbackTimer = useCallback(() => {
+    if (measureFallbackTimerRef.current) {
+      clearTimeout(measureFallbackTimerRef.current);
+      measureFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      requestIdRef.current += 1;
+      clearMeasureFallbackTimer();
+    };
+  }, [clearMeasureFallbackTimer]);
+
   const handleOpen = useCallback(() => {
+    const requestId = ++requestIdRef.current;
+    clearMeasureFallbackTimer();
+
     const triggerNode = triggerRef.current;
     if (triggerNode && typeof triggerNode.measureInWindow === "function") {
-      let didMeasureSynchronously = false;
+      let settled = false;
+      const openWithTop = (top: number | null) => {
+        if (settled || requestIdRef.current !== requestId) return;
+        settled = true;
+        clearMeasureFallbackTimer();
+        setMeasuredMenuTop(top);
+        setIsOpen(true);
+      };
+
+      measureFallbackTimerRef.current = setTimeout(() => {
+        openWithTop(null);
+      }, MEASURE_FALLBACK_TIMEOUT_MS);
+
       triggerNode.measureInWindow((_x, y, _width, height) => {
-        didMeasureSynchronously = true;
         if (Number.isFinite(y) && Number.isFinite(height) && height > 0) {
-          setMeasuredMenuTop(y + height + Spacing.xs);
+          openWithTop(y + height + Spacing.xs);
         } else {
-          setMeasuredMenuTop(null);
+          openWithTop(null);
         }
-        setIsOpen(true);
       });
-      if (!didMeasureSynchronously) {
-        setMeasuredMenuTop(null);
-        setIsOpen(true);
-      }
       return;
     }
 
     setMeasuredMenuTop(null);
     setIsOpen(true);
-  }, []);
+  }, [clearMeasureFallbackTimer]);
 
   const handleClose = useCallback(() => {
+    requestIdRef.current += 1;
+    clearMeasureFallbackTimer();
     setIsOpen(false);
-  }, []);
+  }, [clearMeasureFallbackTimer]);
 
   const handleDeletePress = useCallback(() => {
+    requestIdRef.current += 1;
+    clearMeasureFallbackTimer();
     setIsOpen(false);
     onDelete();
-  }, [onDelete]);
+  }, [clearMeasureFallbackTimer, onDelete]);
 
   const fallbackMenuTop =
     Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
@@ -81,6 +114,7 @@ export function EditorKebabMenu({
           testID={triggerTestID}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ?? t("accessibility.moreOptions")}
+          accessibilityState={{ expanded: isOpen }}
           style={styles.triggerButton}
           activeOpacity={0.6}
           onPress={handleOpen}

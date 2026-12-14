@@ -15,7 +15,10 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import Animated from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
-import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
+import {
+  buildValidationAlertButtons,
+  useUnsavedChangesGuard,
+} from "../hooks/useUnsavedChangesGuard";
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -631,16 +634,7 @@ export default function CreateTimerScreen({
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
-    const validationButtons = options.onDiscard
-      ? [
-          {
-            text: t("common.discard"),
-            style: "destructive" as const,
-            onPress: options.onDiscard,
-          },
-          { text: t("common.ok"), style: "default" as const },
-        ]
-      : [{ text: t("common.ok"), style: "default" as const }];
+    const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = timerName.trim();
     if (!trimmedName) {

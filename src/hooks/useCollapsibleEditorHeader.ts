@@ -70,7 +70,6 @@ export function sanitizeEditorNameInput(text: string): string {
 
 export interface UseCollapsibleEditorHeaderOptions {
   onCollapse?: () => void;
-  estimatedHeightDelta?: number;
   paused?: boolean;
 }
 
@@ -89,12 +88,6 @@ export function useCollapsibleEditorHeader(
   const pausedRef = useRef(Boolean(options?.paused));
   pausedRef.current = Boolean(options?.paused);
 
-  const estimatedHeightDeltaRef = useRef(
-    options?.estimatedHeightDelta ?? DEFAULT_HEADER_HEIGHT_DELTA
-  );
-  estimatedHeightDeltaRef.current =
-    options?.estimatedHeightDelta ?? DEFAULT_HEADER_HEIGHT_DELTA;
-
   const headerHeightsRef = useRef<{
     expanded: number | null;
     collapsed: number | null;
@@ -108,7 +101,7 @@ export function useCollapsibleEditorHeader(
     if (expanded !== null && collapsed !== null && expanded > collapsed) {
       return expanded - collapsed;
     }
-    return estimatedHeightDeltaRef.current;
+    return DEFAULT_HEADER_HEIGHT_DELTA;
   }, []);
 
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);

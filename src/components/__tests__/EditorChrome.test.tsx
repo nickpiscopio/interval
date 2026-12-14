@@ -1,8 +1,11 @@
 import React from "react";
 import { Modal, StyleSheet, View } from "react-native";
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 
-import { EditorKebabMenu } from "../EditorKebabMenu";
+import {
+  EditorKebabMenu,
+  MEASURE_FALLBACK_TIMEOUT_MS,
+} from "../EditorKebabMenu";
 import { EditorFabRow } from "../EditorFabRow";
 import {
   FAB_ROW_GAP,
@@ -28,6 +31,7 @@ describe("EditorKebabMenu", () => {
     const trigger = getByTestId("btn-routine-menu");
     expect(trigger.props.accessibilityRole).toBe("button");
     expect(trigger.props.accessibilityLabel).toBe("More options");
+    expect(trigger.props.accessibilityState).toEqual({ expanded: false });
     expect(within(trigger).getByTestId("icon-ellipsis-vertical")).toBeTruthy();
 
     // Closed initially
@@ -36,6 +40,9 @@ describe("EditorKebabMenu", () => {
 
     // Tap trigger -> menu opens
     fireEvent.press(trigger);
+    expect(getByTestId("btn-routine-menu").props.accessibilityState).toEqual({
+      expanded: true,
+    });
     expect(getByTestId("routine-kebab-menu")).toBeTruthy();
     const deleteItem = getByTestId("btn-delete-routine");
     expect(deleteItem.props.accessibilityRole).toBe("button");
@@ -44,6 +51,9 @@ describe("EditorKebabMenu", () => {
     // Tap backdrop -> menu closes without calling onDelete
     fireEvent.press(getByTestId("editor-kebab-menu-backdrop"));
     expect(queryByTestId("routine-kebab-menu")).toBeNull();
+    expect(getByTestId("btn-routine-menu").props.accessibilityState).toEqual({
+      expanded: false,
+    });
     expect(onDelete).not.toHaveBeenCalled();
 
     // Reopen and tap Delete -> menu closes and calls onDelete
@@ -110,9 +120,58 @@ describe("EditorKebabMenu", () => {
     }
   });
 
-  it("falls back to a safe top offset when trigger measurement is unavailable or invalid", () => {
-    // 1. Measurement callback never fires (default Jest host View behavior)
-    const { getByTestId } = render(
+  it("waits for an async measureInWindow callback before opening so the menu does not flash at the fallback offset", () => {
+    let pendingCallback:
+      | ((x: number, y: number, width: number, height: number) => void)
+      | null = null;
+    const measureSpy = jest
+      .spyOn(View.prototype, "measureInWindow")
+      .mockImplementation((callback) => {
+        pendingCallback = callback;
+      });
+
+    jest.useFakeTimers();
+    try {
+      const { getByTestId, queryByTestId } = render(
+        <EditorKebabMenu
+          onDelete={jest.fn()}
+          deleteLabel="Delete Timer"
+          triggerTestID="btn-timer-menu"
+          menuTestID="timer-kebab-menu"
+        />
+      );
+
+      // Tap trigger: measureInWindow has not responded yet, so modal stays closed
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      expect(pendingCallback).not.toBeNull();
+      expect(queryByTestId("timer-kebab-menu")).toBeNull();
+      expect(getByTestId("btn-timer-menu").props.accessibilityState).toEqual({
+        expanded: false,
+      });
+
+      // Async native response arrives -> modal opens directly at the measured offset
+      act(() => {
+        pendingCallback?.(315, 60, 44, 44);
+      });
+
+      expect(getByTestId("btn-timer-menu").props.accessibilityState).toEqual({
+        expanded: true,
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("timer-kebab-menu").props.style)
+      ).toMatchObject({
+        top: 108,
+        right: 16,
+      });
+    } finally {
+      jest.useRealTimers();
+      measureSpy.mockRestore();
+    }
+  });
+
+  it("falls back to a safe top offset when trigger measurement is unavailable, times out, or returns invalid bounds", () => {
+    // 1. Measurement returns invalid (zero-height) bounds -> uses fallback instead of 0 + 0 + 4
+    const { getByTestId, queryByTestId } = render(
       <EditorKebabMenu
         onDelete={jest.fn()}
         deleteLabel="Delete Workout"
@@ -132,15 +191,22 @@ describe("EditorKebabMenu", () => {
 
     fireEvent.press(getByTestId("editor-kebab-menu-backdrop"));
 
-    // 2. Measurement returns invalid (zero-height) bounds -> uses fallback instead of 0 + 0 + 4
-    const measureSpy = jest
+    // 2. Measurement callback never fires -> opens at fallback after safety timeout
+    const silentMeasureSpy = jest
       .spyOn(View.prototype, "measureInWindow")
-      .mockImplementation((callback) => {
-        callback(0, 0, 0, 0);
+      .mockImplementation(() => {
+        // intentionally never invokes callback
       });
 
+    jest.useFakeTimers();
     try {
       fireEvent.press(getByTestId("btn-lifting-menu"));
+      expect(queryByTestId("lifting-kebab-menu")).toBeNull();
+
+      act(() => {
+        jest.advanceTimersByTime(MEASURE_FALLBACK_TIMEOUT_MS);
+      });
+
       expect(
         StyleSheet.flatten(getByTestId("lifting-kebab-menu").props.style)
       ).toMatchObject({
@@ -148,7 +214,8 @@ describe("EditorKebabMenu", () => {
         right: 16,
       });
     } finally {
-      measureSpy.mockRestore();
+      jest.useRealTimers();
+      silentMeasureSpy.mockRestore();
     }
   });
 });
