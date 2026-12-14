@@ -1,5 +1,5 @@
 import Colors from "../Colors";
-import Spacing, { COMPACT_CONTROL, TOUCH_TARGET } from "../Spacing";
+import Spacing, { COMPACT_CONTROL, SHADOWS, TOUCH_TARGET } from "../Spacing";
 import FontSize from "../FontSize";
 import Layout from "../Layout";
 
@@ -55,6 +55,17 @@ describe("Style Constants", () => {
     ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     expect(Spacing.compact).toBe(COMPACT_CONTROL);
+  });
+
+  it("defines SHADOWS.fab with a neutral black drop shadow and no green tint", () => {
+    expect(SHADOWS.fab).toEqual({
+      shadowColor: "#000000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
+    });
+    expect(Spacing.shadows.fab).toBe(SHADOWS.fab);
   });
 
   it("exports valid font sizes and line heights including 14px primary button title", () => {

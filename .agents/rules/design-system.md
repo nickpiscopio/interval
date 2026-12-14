@@ -86,5 +86,5 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 ## 6. Standardized Shadow Presets (`SHADOWS`)
 - **`SHADOWS.card`**: Surface cards (`shadowOffset: { width: 2, height: 2 }`, `shadowOpacity: 0.05`, `shadowRadius: 4`, `elevation: 1`).
 - **`SHADOWS.floating`**: Floating panels and pressed state elevations (`shadowOffset: { width: 4, height: 4 }`, `shadowOpacity: 0.1`, `shadowRadius: 12`, `elevation: 6`).
-- **`SHADOWS.fab`**: Floating action buttons (`shadowOffset: { width: 3, height: 3 }`, `shadowOpacity: 0.3`, `shadowRadius: 6`, `elevation: 6`).
+- **`SHADOWS.fab`**: Floating action buttons (`shadowColor: "#000000"`, `shadowOffset: { width: 0, height: 4 }`, `shadowOpacity: 0.15`, `shadowRadius: 8`, `elevation: 6`).
 - **`SHADOWS.modal`**: Modal sheets and dialogs (`shadowOffset: { width: 0, height: -4 }`, `shadowOpacity: 0.15`, `shadowRadius: 16`, `elevation: 10`).

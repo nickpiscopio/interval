@@ -485,7 +485,8 @@ describe("CreateRoutineScreen", () => {
     expect(addFabStyle.height).toBe(56);
     expect(addFabStyle.borderRadius).toBe(RADIUS.md);
     expect(addFabStyle.backgroundColor).toBe(Colors.primary);
-    expect(addFabStyle.shadowColor).toBe(SHADOWS.fab.shadowColor);
+    expect(addFabStyle.shadowColor).toBe("#000000");
+    expect(addFabStyle.shadowOpacity).toBe(SHADOWS.fab.shadowOpacity);
     expect(addFabStyle.elevation).toBe(SHADOWS.fab.elevation);
     expect(within(addFab).getByTestId("icon-add")).toBeTruthy();
 
@@ -1521,7 +1522,12 @@ describe("CreateRoutineScreen", () => {
       expect(getByTestId("btn-undo-routine")).toBeTruthy();
       expect(
         StyleSheet.flatten(getByTestId("btn-undo-routine").props.style)
-      ).toMatchObject({ width: 44, height: 44 });
+      ).toMatchObject({
+        width: 44,
+        height: 44,
+        shadowColor: "#000000",
+        elevation: SHADOWS.fab.elevation,
+      });
 
       // Edit 2: add Push Day slot
       fireEvent.press(getByTestId("btn-add-routine-slot"));

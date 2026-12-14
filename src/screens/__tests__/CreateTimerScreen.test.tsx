@@ -143,6 +143,8 @@ describe("CreateTimerScreen", () => {
     const fabStyle = StyleSheet.flatten(addFab.props.style);
     expect(fabStyle.width).toBe(PRIMARY_FAB_SIZE);
     expect(fabStyle.height).toBe(PRIMARY_FAB_SIZE);
+    expect(fabStyle.shadowColor).toBe("#000000");
+    expect(fabStyle.elevation).toBe(6);
     expect(queryByTestId("btn-undo-timer")).toBeNull();
 
     // Expanded bottom row shows Rounds stepper, Total Time badge, and Play button
@@ -1589,6 +1591,8 @@ describe("CreateTimerScreen", () => {
       const undoStyle = StyleSheet.flatten(undoBtn.props.style);
       expect(undoStyle.width).toBe(UNDO_FAB_SIZE);
       expect(undoStyle.height).toBe(UNDO_FAB_SIZE);
+      expect(undoStyle.shadowColor).toBe("#000000");
+      expect(undoStyle.elevation).toBe(6);
 
       // Step 2: Change color
       fireEvent.press(getByTestId("workout-color-trigger"));

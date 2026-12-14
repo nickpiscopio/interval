@@ -55,10 +55,10 @@ export const SHADOWS = {
     elevation: 6,
   },
   fab: {
-    shadowColor: "#059669",
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
     elevation: 6,
   },
   modal: {
