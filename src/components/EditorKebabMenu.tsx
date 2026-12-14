@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -33,7 +33,33 @@ export function EditorKebabMenu({
   accessibilityLabel,
 }: EditorKebabMenuProps) {
   const insets = useSafeAreaInsets();
+  const triggerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [measuredMenuTop, setMeasuredMenuTop] = useState<number | null>(null);
+
+  const handleOpen = useCallback(() => {
+    const triggerNode = triggerRef.current;
+    if (triggerNode && typeof triggerNode.measureInWindow === "function") {
+      let didMeasureSynchronously = false;
+      triggerNode.measureInWindow((_x, y, _width, height) => {
+        didMeasureSynchronously = true;
+        if (Number.isFinite(y) && Number.isFinite(height) && height > 0) {
+          setMeasuredMenuTop(y + height + Spacing.xs);
+        } else {
+          setMeasuredMenuTop(null);
+        }
+        setIsOpen(true);
+      });
+      if (!didMeasureSynchronously) {
+        setMeasuredMenuTop(null);
+        setIsOpen(true);
+      }
+      return;
+    }
+
+    setMeasuredMenuTop(null);
+    setIsOpen(true);
+  }, []);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -44,27 +70,32 @@ export function EditorKebabMenu({
     onDelete();
   }, [onDelete]);
 
-  const menuTop = Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
+  const fallbackMenuTop =
+    Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
+  const menuTop = measuredMenuTop ?? fallbackMenuTop;
 
   return (
     <>
-      <TouchableOpacity
-        testID={triggerTestID}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? t("accessibility.moreOptions")}
-        style={styles.triggerButton}
-        activeOpacity={0.6}
-        onPress={() => setIsOpen(true)}
-      >
-        <Ionicons
-          name="ellipsis-vertical"
-          size={22}
-          color={Colors.textScale.primary}
-        />
-      </TouchableOpacity>
+      <View ref={triggerRef} collapsable={false}>
+        <TouchableOpacity
+          testID={triggerTestID}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? t("accessibility.moreOptions")}
+          style={styles.triggerButton}
+          activeOpacity={0.6}
+          onPress={handleOpen}
+        >
+          <Ionicons
+            name="ellipsis-vertical"
+            size={22}
+            color={Colors.textScale.primary}
+          />
+        </TouchableOpacity>
+      </View>
 
       <Modal
         transparent
+        statusBarTranslucent
         visible={isOpen}
         animationType="fade"
         onRequestClose={handleClose}
