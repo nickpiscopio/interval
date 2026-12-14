@@ -411,8 +411,20 @@ export default function CreateLiftingWorkoutScreen({
 
   async function persistWorkout(options: {
     silent: boolean;
+    onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
+
+    const validationButtons = options.onDiscard
+      ? [
+          {
+            text: t("common.discard"),
+            style: "destructive" as const,
+            onPress: options.onDiscard,
+          },
+          { text: t("common.ok"), style: "default" as const },
+        ]
+      : [{ text: t("common.ok"), style: "default" as const }];
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
@@ -421,7 +433,7 @@ export default function CreateLiftingWorkoutScreen({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -437,7 +449,7 @@ export default function CreateLiftingWorkoutScreen({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
           icon: "warning",
-          buttons: [{ text: t("common.ok") }],
+          buttons: validationButtons,
         });
       }
       return false;
@@ -501,7 +513,8 @@ export default function CreateLiftingWorkoutScreen({
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: () => persistWorkout({ silent: false }),
+    onSave: (context) =>
+      persistWorkout({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
   });
 
