@@ -163,6 +163,11 @@ describe("AnalyticsTabView", () => {
     expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(20);
     expect(editIcon.props.color).toBe(Colors.textScale.secondary);
+    const deleteBtn = getByTestId(`btn-delete-body-weight-${entryId}`);
+    const deleteIcon = within(deleteBtn).getByTestId("icon-trash-outline");
+    expect(deleteIcon.props.children).toBe("trash-outline");
+    expect(deleteIcon.props.size).toBe(editIcon.props.size);
+    expect(deleteIcon.props.color).toBe(Colors.destructive);
     expect(queryByTestId("icon-mode-edit-outline")).toBeNull();
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
@@ -689,7 +689,7 @@ export function AnalyticsTabView({
                       style={styles.entryIconButton}
                       onPress={() => openEditBodyWeightForm(entry)}
                     >
-                      <MaterialCommunityIcons
+                      <Ionicons
                         testID={`icon-edit-body-weight-${entry.id}`}
                         name="pencil-outline"
                         size={20}
@@ -706,7 +706,7 @@ export function AnalyticsTabView({
                     >
                       <Ionicons
                         name="trash-outline"
-                        size={18}
+                        size={20}
                         color={Colors.destructive}
                       />
                     </TouchableOpacity>
