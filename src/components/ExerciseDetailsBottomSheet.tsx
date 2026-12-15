@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Keyboard,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -310,6 +310,7 @@ export function ExerciseDetailsBottomSheet({
                 name="checkmark-sharp"
                 size={24}
                 color={Colors.primary}
+                style={styles.doneIcon}
                 testID="exercise-details-done-icon"
               />
             </TouchableOpacity>
@@ -326,7 +327,9 @@ export function ExerciseDetailsBottomSheet({
               testID="exercise-details-scroll"
               style={styles.sheetScroll}
               contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled={true}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets={true}
               showsVerticalScrollIndicator={false}
               {...scrollShadow.scrollProps}
@@ -567,8 +570,10 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     fontSize: FontSize.lg,
+    lineHeight: FontSize.lineHeight.lg,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   doneIconButton: {
     width: TOUCH_TARGET.icon,
@@ -576,6 +581,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginRight: -10,
+  },
+  doneIcon: {
+    transform: [{ translateY: -Spacing.xxs }],
   },
   nameSection: {
     marginBottom: Spacing.lg,

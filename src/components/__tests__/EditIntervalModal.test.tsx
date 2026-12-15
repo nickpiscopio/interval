@@ -422,6 +422,30 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("normalizes header title vertical metrics and optically nudges the checkmark icon upward", () => {
+    const { getByTestId } = renderSheet();
+
+    const title = styleOf(getByTestId("edit-interval-title"));
+    expect(title).toMatchObject({
+      fontSize: FontSize.lg,
+      lineHeight: FontSize.lineHeight.lg,
+      includeFontPadding: false,
+      textAlignVertical: "center",
+    });
+
+    const doneBtn = styleOf(getByTestId("edit-interval-done-btn"));
+    expect(doneBtn).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      marginRight: -10,
+    });
+
+    const doneIcon = getByTestId("edit-interval-done-icon");
+    expect(doneIcon.props.size).toBe(24);
+    expect(doneIcon.props.color).toBe(Colors.primary);
+    expect(styleOf(doneIcon).transform).toEqual([{ translateY: -Spacing.xxs }]);
+  });
+
   it("gives the interval name input 16px horizontal inner padding", () => {
     const { getByTestId } = renderSheet();
     const nameInput = styleOf(getByTestId("edit-interval-name-input"));
