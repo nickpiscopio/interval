@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { render, fireEvent, within } from "@testing-library/react-native";
+import * as Reanimated from "react-native-reanimated";
+import { act, render, fireEvent, within } from "@testing-library/react-native";
 import {
   WorkoutColorTrigger,
   WorkoutColorTray,
@@ -206,5 +207,235 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
       borderLeftWidth: 6,
       borderLeftColor: INTERVAL_COLORS.green,
     });
+  });
+
+  it("plays a spring scale press animation and animated ring-highlight transition on the trigger", () => {
+    const withSpringSpy = jest.spyOn(Reanimated, "withSpring");
+    try {
+      const onToggle = jest.fn();
+      const { getByTestId, rerender } = render(
+        <WorkoutColorTrigger
+          color={INTERVAL_COLORS.blue}
+          isOpen={false}
+          onToggle={onToggle}
+        />
+      );
+
+      const trigger = getByTestId("workout-color-trigger");
+      const ring = getByTestId("workout-color-trigger-ring");
+      const initialStyle = StyleSheet.flatten(ring.props.style);
+      expect(initialStyle.borderColor).toBe(Colors.transparent);
+      expect(initialStyle.transform).toEqual([{ scale: 1 }]);
+
+      // Press down compresses the trigger with a spring
+      fireEvent(trigger, "pressIn");
+      expect(withSpringSpy).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.objectContaining({ damping: expect.any(Number), stiffness: expect.any(Number) })
+      );
+      const pressedTarget = withSpringSpy.mock.calls[0][0];
+      expect(pressedTarget).toBeLessThan(1);
+
+      // Release springs back to 1
+      fireEvent(trigger, "pressOut");
+      const releasedTarget = withSpringSpy.mock.calls[1][0];
+      expect(releasedTarget).toBe(1);
+
+      // External open prop change animates the ring highlight smoothly via spring
+      withSpringSpy.mockClear();
+      rerender(
+        <WorkoutColorTrigger
+          color={INTERVAL_COLORS.blue}
+          isOpen={true}
+          onToggle={onToggle}
+        />
+      );
+      expect(withSpringSpy).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ damping: expect.any(Number), stiffness: expect.any(Number) })
+      );
+
+      // External close prop change animates ring highlight back to 0
+      withSpringSpy.mockClear();
+      rerender(
+        <WorkoutColorTrigger
+          color={INTERVAL_COLORS.blue}
+          isOpen={false}
+          onToggle={onToggle}
+        />
+      );
+      expect(withSpringSpy).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ damping: expect.any(Number), stiffness: expect.any(Number) })
+      );
+    } finally {
+      withSpringSpy.mockRestore();
+    }
+  });
+
+  it("animates the swatch tray open and closed via height, opacity, and translateY before unmounting", () => {
+    const pendingCallbacks: Array<(finished?: boolean) => void> = [];
+    const withTimingSpy = jest
+      .spyOn(Reanimated, "withTiming")
+      .mockImplementation(((
+        toValue: number,
+        _config?: unknown,
+        callback?: (finished?: boolean) => void
+      ) => {
+        if (typeof callback === "function") {
+          pendingCallbacks.push(callback);
+        }
+        return toValue;
+      }) as typeof Reanimated.withTiming);
+
+    try {
+      const onSelect = jest.fn();
+      const { getByTestId, queryByTestId, rerender } = render(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={false}
+          onSelect={onSelect}
+        />
+      );
+
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(withTimingSpy).not.toHaveBeenCalled();
+
+      // Open tray: animates to 1 with height, opacity, and translateY
+      rerender(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={true}
+          onSelect={onSelect}
+        />
+      );
+
+      expect(withTimingSpy).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ duration: expect.any(Number) })
+      );
+      const openTray = getByTestId("workout-color-tray");
+      const openTrayStyle = StyleSheet.flatten(openTray.props.style);
+      expect(openTrayStyle.overflow).toBe("hidden");
+      expect(openTrayStyle.opacity).toBe(1);
+      expect(openTrayStyle.maxHeight).toBeGreaterThan(0);
+      expect(openTrayStyle.transform).toEqual([{ translateY: 0 }]);
+      expect(openTray.props.pointerEvents).toBe("auto");
+
+      // Begin closing: stays mounted while close animation is in flight, non-interactive
+      withTimingSpy.mockClear();
+      rerender(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={false}
+          onSelect={onSelect}
+        />
+      );
+
+      expect(withTimingSpy).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ duration: expect.any(Number) }),
+        expect.any(Function)
+      );
+      const closingTray = getByTestId("workout-color-tray");
+      expect(closingTray.props.pointerEvents).toBe("none");
+
+      // Completing close animation unmounts the tray
+      expect(pendingCallbacks).toHaveLength(1);
+      act(() => {
+        pendingCallbacks.shift()?.(true);
+      });
+      expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      // Re-opening mid-close ignores stale close completion callbacks
+      rerender(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={true}
+          onSelect={onSelect}
+        />
+      );
+      rerender(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={false}
+          onSelect={onSelect}
+        />
+      );
+      const staleCloseCallback = pendingCallbacks.shift();
+      rerender(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={true}
+          onSelect={onSelect}
+        />
+      );
+      act(() => {
+        staleCloseCallback?.(true);
+      });
+      expect(getByTestId("workout-color-tray")).toBeTruthy();
+    } finally {
+      withTimingSpy.mockRestore();
+    }
+  });
+
+  it("provides spring press and selection visual feedback on palette swatches and the None swatch", () => {
+    const withSpringSpy = jest.spyOn(Reanimated, "withSpring");
+    try {
+      const onSelect = jest.fn();
+      const { getByTestId } = render(
+        <WorkoutColorTray
+          color={INTERVAL_COLORS.blue}
+          isOpen={true}
+          onSelect={onSelect}
+        />
+      );
+
+      const selectedSwatch = getByTestId(
+        `workout-color-option-${INTERVAL_COLORS.blue}`
+      );
+      const unselectedSwatch = getByTestId(
+        `workout-color-option-${INTERVAL_COLORS.red}`
+      );
+      const noneSwatch = getByTestId("workout-color-option-none");
+
+      const selectedStyle = StyleSheet.flatten(selectedSwatch.props.style);
+      const unselectedStyle = StyleSheet.flatten(unselectedSwatch.props.style);
+      expect(selectedStyle.transform?.[0]).toEqual({
+        scale: expect.any(Number),
+      });
+      expect(
+        (selectedStyle.transform?.[0] as { scale: number }).scale
+      ).toBeGreaterThan(
+        (unselectedStyle.transform?.[0] as { scale: number }).scale
+      );
+
+      // Press feedback on palette swatch
+      withSpringSpy.mockClear();
+      fireEvent(unselectedSwatch, "pressIn");
+      expect(withSpringSpy).toHaveBeenCalledWith(
+        expect.any(Number),
+        expect.objectContaining({ damping: expect.any(Number), stiffness: expect.any(Number) })
+      );
+      expect(withSpringSpy.mock.calls[0][0]).toBeLessThan(1);
+
+      fireEvent(unselectedSwatch, "pressOut");
+      expect(withSpringSpy.mock.calls[1][0]).toBe(1);
+
+      fireEvent.press(unselectedSwatch);
+      expect(onSelect).toHaveBeenCalledWith(INTERVAL_COLORS.red);
+
+      // Press feedback and clear callback on None swatch
+      withSpringSpy.mockClear();
+      fireEvent(noneSwatch, "pressIn");
+      expect(withSpringSpy.mock.calls[0][0]).toBeLessThan(1);
+      fireEvent(noneSwatch, "pressOut");
+      expect(withSpringSpy.mock.calls[1][0]).toBe(1);
+
+      fireEvent.press(noneSwatch);
+      expect(onSelect).toHaveBeenCalledWith(undefined);
+    } finally {
+      withSpringSpy.mockRestore();
+    }
   });
 });

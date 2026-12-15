@@ -595,9 +595,18 @@ export default function LiftingWorkoutScreen({
                   accessibilityHint={t("lifting.editExerciseHint")}
                   activeOpacity={0.7}
                   style={styles.cardRow}
+                  hitSlop={{
+                    top: Spacing.sm,
+                    bottom: Spacing.sm,
+                    left: Spacing.md,
+                    right: Spacing.md,
+                  }}
                   onPress={() => handleOpenExerciseSheet(exercise.id)}
                 >
-                  <View style={styles.cardTextGroup}>
+                  <View
+                    testID={`session-exercise-text-${exIndex}`}
+                    style={styles.cardTextGroup}
+                  >
                     <Text style={styles.exerciseTitle} numberOfLines={1}>
                       {exercise.name}
                     </Text>
@@ -773,6 +782,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "center",
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.sm,
     ...SHADOWS.card,
@@ -780,21 +791,22 @@ const styles = StyleSheet.create({
   cardRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: TOUCH_TARGET.min,
   },
   cardTextGroup: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: 2,
   },
   exerciseTitle: {
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    includeFontPadding: false,
   },
   summaryText: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
+    includeFontPadding: false,
   },
   footer: {
     paddingHorizontal: Spacing.screen,

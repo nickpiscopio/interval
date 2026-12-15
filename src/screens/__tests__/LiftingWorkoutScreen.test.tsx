@@ -1212,4 +1212,36 @@ describe("LiftingWorkoutScreen", () => {
     });
     expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
   });
+
+  it("uses compact Timer Interval-matched card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
+    const workout = makeSampleWorkout();
+    const { getByTestId, getByText } = renderScreen(workout);
+
+    const cardStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-card-0").props.style
+    );
+    expect(cardStyle.paddingVertical).toBe(8);
+    expect(cardStyle.paddingHorizontal).toBe(16);
+    expect(cardStyle.minHeight).toBe(48);
+
+    const rowStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-row-0").props.style
+    );
+    expect(rowStyle.minHeight).toBeUndefined();
+
+    const textGroupStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-text-0").props.style
+    );
+    expect(textGroupStyle.gap).toBeLessThan(4);
+    expect(textGroupStyle.gap).toBe(2);
+
+    const titleStyle = StyleSheet.flatten(
+      getByText("Barbell Bench Press").props.style
+    );
+    const summaryStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-summary-0").props.style
+    );
+    expect(titleStyle.includeFontPadding).toBe(false);
+    expect(summaryStyle.includeFontPadding).toBe(false);
+  });
 });
