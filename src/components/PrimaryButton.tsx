@@ -10,7 +10,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { COMPACT_CONTROL, RADIUS, SHADOWS } from "../constants/Spacing";
 
 export type PrimaryButtonVariant = "primary" | "ai";
@@ -159,6 +159,7 @@ const componentStyles = StyleSheet.create({
     fontSize: FontSize.button.title,
     lineHeight: FontSize.lineHeight.sm,
     textAlign: "center",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   disabled: {
     opacity: 0.5,

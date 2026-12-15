@@ -3,6 +3,7 @@ import { StyleSheet, TextInput } from "react-native";
 
 import { View } from "./Themed";
 
+import { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing from "../constants/Spacing";
 
 export function IntervalInput({
@@ -43,6 +44,7 @@ const styles = StyleSheet.create({
   input: {
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.sm,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   interval: {
     flex: 1,

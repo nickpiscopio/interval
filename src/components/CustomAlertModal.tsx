@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import { t } from "../i18n";
 
@@ -406,6 +406,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   defaultButton: {
     backgroundColor: Colors.primary,

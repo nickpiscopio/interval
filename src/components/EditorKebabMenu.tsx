@@ -11,7 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import { t } from "../i18n";
 
@@ -180,7 +180,6 @@ const styles = StyleSheet.create({
   },
   menuCard: {
     position: "absolute",
-    minWidth: 180,
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -199,5 +198,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.destructive,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

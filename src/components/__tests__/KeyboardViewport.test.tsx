@@ -657,4 +657,29 @@ describe("KeyboardViewport", () => {
       animated: true,
     });
   });
+
+  it("KeyboardViewportTextInput defaults to vertical text centering while allowing explicit top alignment for multiline notes", () => {
+    const { getByTestId } = render(
+      <KeyboardViewport testID="kv-vertical-alignment">
+        <KeyboardViewportTextInput testID="kv-default-input" />
+        <KeyboardViewportTextInput
+          testID="kv-notes-input"
+          multiline
+          style={{ textAlignVertical: "top" }}
+        />
+      </KeyboardViewport>
+    );
+
+    const defaultStyle = StyleSheet.flatten(
+      getByTestId("kv-default-input").props.style
+    );
+    expect(defaultStyle.textAlignVertical).toBe("center");
+    expect(defaultStyle.includeFontPadding).toBe(false);
+
+    const notesStyle = StyleSheet.flatten(
+      getByTestId("kv-notes-input").props.style
+    );
+    expect(notesStyle.textAlignVertical).toBe("top");
+    expect(notesStyle.includeFontPadding).toBe(false);
+  });
 });

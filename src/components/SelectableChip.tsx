@@ -9,7 +9,7 @@ import {
 } from "react-native";
 
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
 
 export interface SelectableChipProps {
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     textAlign: "center",
     flexShrink: 0,
-    includeFontPadding: false,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   labelSelected: {
     color: Colors.primary,

@@ -1,11 +1,13 @@
 import React from "react";
-import { Keyboard, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import {
   DEFAULT_HEADER_HEIGHT_DELTA,
+  EDITOR_NAME_INPUT_MAX_HEIGHT,
   HEADER_COLLAPSE_SCROLL_DELTA,
   HEADER_TRANSITION_LOCKOUT_MS,
+  editorHeaderStyles,
   useCollapsibleEditorHeader,
 } from "../useCollapsibleEditorHeader";
 
@@ -178,5 +180,18 @@ describe("useCollapsibleEditorHeader", () => {
     } finally {
       dismissSpy.mockRestore();
     }
+  });
+
+  it("vertically centers 1-line and 2-line editor name input text on both iOS and Android", () => {
+    const containerStyle = StyleSheet.flatten(
+      editorHeaderStyles.nameFieldContainer
+    );
+    expect(containerStyle.justifyContent).toBe("center");
+
+    const inputStyle = StyleSheet.flatten(editorHeaderStyles.headerTextInput);
+    expect(inputStyle.textAlignVertical).toBe("center");
+    expect(inputStyle.includeFontPadding).toBe(false);
+    expect(inputStyle.minHeight).toBeUndefined();
+    expect(inputStyle.maxHeight).toBe(EDITOR_NAME_INPUT_MAX_HEIGHT);
   });
 });
