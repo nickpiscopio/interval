@@ -22,7 +22,7 @@
       "googleServicesFile": "./firebase/GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.plyonest.interval",
-      "buildNumber": "53"
+      "buildNumber": "54"
     },
     "android": {
       "googleServicesFile": "./firebase/google-services.json",
@@ -31,7 +31,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.plyonest.interval",
-      "versionCode": 53,
+      "versionCode": 54,
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
