@@ -8,6 +8,8 @@ import * as Haptics from "expo-haptics";
 import * as Reanimated from "react-native-reanimated";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
+import { INTERVAL_COLOR_PALETTE } from "../../model/Interval";
 import CreateLiftingWorkoutScreen from "../CreateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
@@ -455,9 +457,35 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(nameFieldIdx).toBeGreaterThan(backIdx);
     expect(kebabIdx).toBeGreaterThan(nameFieldIdx);
 
-    // Row 2: [Workout Color]
+    // Row 2: indented under name field with "Color" label above 1x8 inline palette
     const bottomRow = within(header).getByTestId("lifting-header-bottom-row");
-    expect(within(bottomRow).getByTestId("workout-color-trigger")).toBeTruthy();
+    const bottomRowStyle = StyleSheet.flatten(bottomRow.props.style);
+    expect(bottomRowStyle.paddingLeft).toBe(
+      Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm
+    );
+    expect(bottomRowStyle.paddingRight).toBe(Spacing.screen);
+
+    const colorLabel = within(bottomRow).getByTestId("lifting-header-color-label");
+    expect(colorLabel.props.children).toBe("Color");
+    const colorLabelStyle = StyleSheet.flatten(colorLabel.props.style);
+    expect(colorLabelStyle.fontSize).toBe(FontSize.xs);
+    expect(colorLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(colorLabelStyle.color).toBe(Colors.textScale.secondary);
+
+    const inlinePalette = within(bottomRow).getByTestId(
+      "lifting-workout-color-palette"
+    );
+    expect(StyleSheet.flatten(inlinePalette.props.style).flexDirection).toBe(
+      "row"
+    );
+    expect(within(inlinePalette).getByTestId("workout-color-option-none")).toBeTruthy();
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      expect(
+        within(inlinePalette).getByTestId(`workout-color-option-${hex}`)
+      ).toBeTruthy();
+    }
+    expect(within(header).queryByTestId("workout-color-trigger")).toBeNull();
+    expect(within(header).queryByTestId("workout-color-tray")).toBeNull();
 
     // Done / newline in 2-line name input strips newlines and dismisses keyboard
     fireEvent.changeText(nameInput, "Upper Body\nHypertrophy");
@@ -591,26 +619,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       const { getByTestId, queryByTestId } = renderScreen(existing);
       const list = getByTestId("lifting-exercises-reorderable-list");
 
-      // Open color tray inside top header card below Row 2
-      fireEvent.press(getByTestId("workout-color-trigger"));
+      // Expanded header renders indented Row 2 with inline palette directly inside header card
       const headerCard = getByTestId("lifting-editor-header");
       expect(within(headerCard).getByTestId("lifting-header-bottom-row")).toBeTruthy();
-      expect(within(headerCard).getByTestId("workout-color-tray")).toBeTruthy();
-      const headerChildren = React.Children.toArray(headerCard.props.children);
-      const expandedChildren = headerChildren.flatMap((child: any) =>
-        child?.type === React.Fragment
-          ? React.Children.toArray(child.props.children)
-          : [child]
-      );
-      const bottomRowIdx = expandedChildren.findIndex(
-        (child: any) => child?.props?.testID === "lifting-header-bottom-row"
-      );
-      const colorTrayIdx = expandedChildren.findIndex(
-        (child: any) =>
-          child?.props?.onSelect !== undefined && child?.props?.isOpen === true
-      );
-      expect(bottomRowIdx).toBeGreaterThan(-1);
-      expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
+      expect(
+        within(headerCard).getByTestId("lifting-workout-color-palette")
+      ).toBeTruthy();
+      expect(queryByTestId("workout-color-trigger")).toBeNull();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
 
       // Small downward scroll (<= 8px) stays expanded
       fireEvent.scroll(list, {
@@ -636,8 +652,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
       expect(queryByTestId("lifting-header-bottom-row")).toBeNull();
-      expect(queryByTestId("workout-color-trigger")).toBeNull();
-      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(queryByTestId("lifting-workout-color-palette")).toBeNull();
       const collapsedName = getByTestId("lifting-header-collapsed-name");
       expect(collapsedName.props.children).toBe("Upper Hypertrophy");
       expect(collapsedName.props.numberOfLines).toBe(2);
@@ -663,8 +678,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).toHaveBeenCalledTimes(1);
 
-      // Clear color to None, collapse again -> subhead & color dot are omitted
-      fireEvent.press(getByTestId("workout-color-trigger"));
+      // Clear color to None inline, collapse again -> subhead & color dot are omitted
       fireEvent.press(getByTestId("workout-color-option-none"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, {
@@ -1536,23 +1550,25 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
   });
 
-  describe("Workout Color dropdown", () => {
-    it("toggles the inline swatch tray, selects a color, collapses the tray, and persists color on save", async () => {
+  describe("Inline Workout Color palette", () => {
+    it("selects a color directly in one tap from the inline palette and persists color on save", async () => {
       const { getByTestId, queryByTestId, mockNavigation } = renderScreen();
 
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
-      expect(queryByTestId("workout-color-tray")).toBeNull();
-
-      fireEvent.press(getByTestId("workout-color-trigger"));
-      expect(getByTestId("workout-color-tray")).toBeTruthy();
-
-      fireEvent.press(getByTestId("workout-color-option-#F95738"));
+      expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#F95738");
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
+
+      fireEvent.press(getByTestId("workout-color-option-#F95738"));
+      expect(
+        getByTestId("workout-color-option-#F95738").props.accessibilityState
+      ).toEqual({ selected: true });
+      expect(
+        within(getByTestId("workout-color-option-#F95738")).getByTestId(
+          "icon-checkmark"
+        )
+      ).toBeTruthy();
 
       fireEvent.changeText(
         getByTestId("lifting-workout-name-input"),
@@ -1598,15 +1614,19 @@ describe("CreateLiftingWorkoutScreen", () => {
       } = renderScreen(existing);
 
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#1ACC6C");
+        getByTestId("workout-color-option-#1ACC6C").props.accessibilityState
+      ).toEqual({ selected: true });
+      expect(
+        within(getByTestId("workout-color-option-#1ACC6C")).getByTestId(
+          "icon-checkmark"
+        )
+      ).toBeTruthy();
 
-      // Changing to None marks draft dirty and auto-saves silently on back
-      fireEvent.press(getByTestId("workout-color-trigger"));
+      // Changing to None inline marks draft dirty and auto-saves silently on back
       fireEvent.press(getByTestId("workout-color-option-none"));
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
 
       const evt = emitBeforeRemove({ type: "GO_BACK" });
       expect(evt.preventDefault).toHaveBeenCalledTimes(1);
@@ -1636,16 +1656,18 @@ describe("CreateLiftingWorkoutScreen", () => {
       };
 
       const { getByTestId } = renderScreen(offPaletteWorkout);
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
     });
 
-    it("renders the bare-circle Workout Color trigger with no pill background override", () => {
+    it("renders the inline Workout Color palette borderlessly directly on the header card", () => {
       const { getByTestId } = renderScreen();
-      const triggerStyle = StyleSheet.flatten(
-        getByTestId("workout-color-trigger").props.style
+      const paletteStyle = StyleSheet.flatten(
+        getByTestId("lifting-workout-color-palette").props.style
       );
-      expect(triggerStyle.backgroundColor).toBeUndefined();
-      expect(triggerStyle.borderWidth).toBeUndefined();
+      expect(paletteStyle.backgroundColor).toBeUndefined();
+      expect(paletteStyle.borderWidth).toBeUndefined();
     });
   });
 
@@ -1851,14 +1873,11 @@ describe("CreateLiftingWorkoutScreen", () => {
         "btn-add-lifting-exercise",
       ]);
 
-      // Edit 2: select Workout Color
-      fireEvent.press(getByTestId("workout-color-trigger"));
+      // Edit 2: select Workout Color inline
       fireEvent.press(getByTestId("workout-color-option-#F95738"));
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#F95738");
+        getByTestId("workout-color-option-#F95738").props.accessibilityState
+      ).toEqual({ selected: true });
 
       // Edit 3: add Exercise 1 ("Squat")
       fireEvent.press(getByTestId("btn-add-lifting-exercise"));
@@ -1959,7 +1978,9 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Undo 6 -> reverts Workout Color back to None
       fireEvent.press(getByTestId("btn-undo-lifting"));
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
       expect(getByTestId("lifting-workout-name-input").props.value).toBe(
         "Lower Strength"
       );

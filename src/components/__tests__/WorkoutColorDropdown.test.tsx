@@ -3,8 +3,10 @@ import { StyleSheet, View } from "react-native";
 import * as Reanimated from "react-native-reanimated";
 import { act, render, fireEvent, within } from "@testing-library/react-native";
 import {
+  WorkoutColorPalette,
   WorkoutColorTrigger,
   WorkoutColorTray,
+  CollapsedWorkoutColorDot,
   getWorkoutColorAccentStyle,
 } from "../WorkoutColorDropdown";
 import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
@@ -437,5 +439,197 @@ describe("WorkoutColorTrigger & WorkoutColorTray", () => {
     } finally {
       withSpringSpy.mockRestore();
     }
+  });
+});
+
+describe("WorkoutColorPalette", () => {
+  it("renders a borderless 1x8 row of 28px swatches starting with None followed by all 7 palette colors and accessible hitSlop", () => {
+    const onSelect = jest.fn();
+    const { getByTestId } = render(
+      <WorkoutColorPalette
+        color={undefined}
+        onSelect={onSelect}
+        layout="row"
+      />
+    );
+
+    const palette = getByTestId("workout-color-palette");
+    const paletteStyle = StyleSheet.flatten(palette.props.style);
+    expect(paletteStyle.flexDirection).toBe("row");
+    expect(paletteStyle.justifyContent).toBe("space-between");
+    expect(paletteStyle.borderWidth).toBeUndefined();
+    expect(paletteStyle.borderColor).toBeUndefined();
+    expect(paletteStyle.backgroundColor).toBeUndefined();
+
+    // Verify order: None first, followed by all 7 palette colors
+    const childTestIds = React.Children.toArray(palette.props.children).map(
+      (child: any) => child?.props?.testID
+    );
+    expect(childTestIds).toEqual([
+      "workout-color-option-none",
+      ...INTERVAL_COLOR_PALETTE.map((hex) => `workout-color-option-${hex}`),
+    ]);
+
+    const noneOption = getByTestId("workout-color-option-none");
+    const noneStyle = StyleSheet.flatten(noneOption.props.style);
+    expect(noneStyle.width).toBe(28);
+    expect(noneStyle.height).toBe(28);
+    expect(noneStyle.borderRadius).toBe(RADIUS.full);
+    expect(noneStyle.borderColor).toBe(Colors.primary);
+    expect(noneOption.props.accessibilityRole).toBe("button");
+    expect(noneOption.props.accessibilityState).toEqual({ selected: true });
+    expect(
+      noneStyle.width + noneOption.props.hitSlop.left + noneOption.props.hitSlop.right
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(
+      noneStyle.height + noneOption.props.hitSlop.top + noneOption.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      const swatch = getByTestId(`workout-color-option-${hex}`);
+      const swatchStyle = StyleSheet.flatten(swatch.props.style);
+      expect(swatchStyle.width).toBe(28);
+      expect(swatchStyle.height).toBe(28);
+      expect(swatchStyle.borderRadius).toBe(RADIUS.full);
+      expect(swatchStyle.backgroundColor).toBe(hex);
+      expect(swatch.props.accessibilityRole).toBe("button");
+      expect(swatch.props.accessibilityState).toEqual({ selected: false });
+      expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+      expect(
+        swatchStyle.width + swatch.props.hitSlop.left + swatch.props.hitSlop.right
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+      expect(
+        swatchStyle.height + swatch.props.hitSlop.top + swatch.props.hitSlop.bottom
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    }
+
+    // Pressing a palette swatch calls onSelect with that color
+    fireEvent.press(getByTestId(`workout-color-option-${INTERVAL_COLORS.red}`));
+    expect(onSelect).toHaveBeenCalledWith(INTERVAL_COLORS.red);
+  });
+
+  it("renders a borderless 2x4 grid of 22px swatches with accessible hitSlop, checkmark on selected color, and None clearing", () => {
+    const onSelect = jest.fn();
+    const { getByTestId } = render(
+      <WorkoutColorPalette
+        color={INTERVAL_COLORS.blue}
+        onSelect={onSelect}
+        layout="grid"
+      />
+    );
+
+    const palette = getByTestId("workout-color-palette");
+    const paletteStyle = StyleSheet.flatten(palette.props.style);
+    expect(paletteStyle.borderWidth).toBeUndefined();
+    expect(paletteStyle.borderColor).toBeUndefined();
+    expect(paletteStyle.backgroundColor).toBeUndefined();
+
+    const row0 = getByTestId("workout-color-palette-row-0");
+    const row1 = getByTestId("workout-color-palette-row-1");
+    expect(StyleSheet.flatten(row0.props.style).flexDirection).toBe("row");
+    expect(StyleSheet.flatten(row1.props.style).flexDirection).toBe("row");
+
+    const row0Ids = React.Children.toArray(row0.props.children).map(
+      (child: any) => child?.props?.testID
+    );
+    const row1Ids = React.Children.toArray(row1.props.children).map(
+      (child: any) => child?.props?.testID
+    );
+    expect(row0Ids).toEqual([
+      "workout-color-option-none",
+      ...INTERVAL_COLOR_PALETTE.slice(0, 3).map(
+        (hex) => `workout-color-option-${hex}`
+      ),
+    ]);
+    expect(row1Ids).toEqual(
+      INTERVAL_COLOR_PALETTE.slice(3).map(
+        (hex) => `workout-color-option-${hex}`
+      )
+    );
+
+    // Every swatch in 2x4 grid is 22px visually with >= 44x44 effective touch target via hitSlop
+    const noneOption = getByTestId("workout-color-option-none");
+    const noneStyle = StyleSheet.flatten(noneOption.props.style);
+    expect(noneStyle.width).toBe(22);
+    expect(noneStyle.height).toBe(22);
+    expect(noneOption.props.accessibilityState).toEqual({ selected: false });
+    expect(
+      noneStyle.width + noneOption.props.hitSlop.left + noneOption.props.hitSlop.right
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(
+      noneStyle.height + noneOption.props.hitSlop.top + noneOption.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      const swatch = getByTestId(`workout-color-option-${hex}`);
+      const swatchStyle = StyleSheet.flatten(swatch.props.style);
+      expect(swatchStyle.width).toBe(22);
+      expect(swatchStyle.height).toBe(22);
+      expect(swatchStyle.borderRadius).toBe(RADIUS.full);
+      expect(
+        swatchStyle.width + swatch.props.hitSlop.left + swatch.props.hitSlop.right
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+      expect(
+        swatchStyle.height + swatch.props.hitSlop.top + swatch.props.hitSlop.bottom
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+      if (hex === INTERVAL_COLORS.blue) {
+        expect(swatch.props.accessibilityState).toEqual({ selected: true });
+        expect(within(swatch).getByTestId("icon-checkmark")).toBeTruthy();
+      } else {
+        expect(swatch.props.accessibilityState).toEqual({ selected: false });
+        expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+      }
+    }
+
+    fireEvent.press(noneOption);
+    expect(onSelect).toHaveBeenCalledWith(undefined);
+  });
+
+  it("normalizes off-palette colors to None and keeps CollapsedWorkoutColorDot intact", () => {
+    const onSelect = jest.fn();
+    const { getByTestId, rerender } = render(
+      <WorkoutColorPalette color="#123456" onSelect={onSelect} />
+    );
+
+    const noneOption = getByTestId("workout-color-option-none");
+    expect(noneOption.props.accessibilityState).toEqual({ selected: true });
+    expect(StyleSheet.flatten(noneOption.props.style).borderColor).toBe(
+      Colors.primary
+    );
+
+    // Lowercase valid hex normalizes and shows checkmark
+    rerender(
+      <WorkoutColorPalette
+        color={INTERVAL_COLORS.green.toLowerCase()}
+        onSelect={onSelect}
+      />
+    );
+    const greenSwatch = getByTestId(
+      `workout-color-option-${INTERVAL_COLORS.green}`
+    );
+    expect(greenSwatch.props.accessibilityState).toEqual({ selected: true });
+    expect(within(greenSwatch).getByTestId("icon-checkmark")).toBeTruthy();
+
+    // CollapsedWorkoutColorDot renders for valid palette colors and returns null for undefined/off-palette
+    const {
+      getByTestId: getDotByTestId,
+      queryByTestId: queryDotByTestId,
+      rerender: rerenderDot,
+    } = render(
+      <CollapsedWorkoutColorDot
+        color={INTERVAL_COLORS.purple}
+        testID="collapsed-dot"
+      />
+    );
+    expect(
+      StyleSheet.flatten(getDotByTestId("collapsed-dot").props.style)
+        .backgroundColor
+    ).toBe(INTERVAL_COLORS.purple);
+
+    rerenderDot(
+      <CollapsedWorkoutColorDot color="#123456" testID="collapsed-dot" />
+    );
+    expect(queryDotByTestId("collapsed-dot")).toBeNull();
   });
 });
