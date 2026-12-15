@@ -21,7 +21,11 @@ import {
 } from "../model/Interval";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
+import Spacing, {
+  COMPACT_CONTROL,
+  RADIUS,
+  TOUCH_TARGET,
+} from "../constants/Spacing";
 
 const TRIGGER_SWATCH_SIZE = 28;
 const TRIGGER_RING_BORDER = 2;
@@ -50,6 +54,19 @@ const SWATCH_HIT_SLOP = {
   bottom: Spacing.sm,
   left: Spacing.sm,
   right: Spacing.sm,
+};
+const ROW_SWATCH_SIZE = 28;
+const ROW_NONE_SLASH_WIDTH = 24;
+const ROW_CHECKMARK_SIZE = 16;
+const GRID_SWATCH_SIZE = 22;
+const GRID_NONE_SLASH_WIDTH = 20;
+const GRID_CHECKMARK_SIZE = 14;
+const GRID_SWATCH_HIT_SLOP_INSET = (TOUCH_TARGET.icon - GRID_SWATCH_SIZE) / 2;
+const GRID_SWATCH_HIT_SLOP = {
+  top: GRID_SWATCH_HIT_SLOP_INSET,
+  bottom: GRID_SWATCH_HIT_SLOP_INSET,
+  left: GRID_SWATCH_HIT_SLOP_INSET,
+  right: GRID_SWATCH_HIT_SLOP_INSET,
 };
 
 const AnimatedTouchableOpacity =
@@ -234,6 +251,7 @@ interface AnimatedSwatchOptionProps {
   accessibilityLabel: string;
   isSelected: boolean;
   onPress: () => void;
+  hitSlop?: { top: number; bottom: number; left: number; right: number };
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
@@ -243,6 +261,7 @@ function AnimatedSwatchOption({
   accessibilityLabel,
   isSelected,
   onPress,
+  hitSlop = SWATCH_HIT_SLOP,
   style,
   children,
 }: AnimatedSwatchOptionProps) {
@@ -277,11 +296,123 @@ function AnimatedSwatchOption({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[style, animatedStyle]}
-      hitSlop={SWATCH_HIT_SLOP}
+      hitSlop={hitSlop}
       activeOpacity={0.85}
     >
       {children}
     </AnimatedTouchableOpacity>
+  );
+}
+
+export type WorkoutColorPaletteLayout = "row" | "grid";
+
+export interface WorkoutColorPaletteProps {
+  color?: string;
+  onSelect: (color: string | undefined) => void;
+  layout?: WorkoutColorPaletteLayout;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export function WorkoutColorPalette({
+  color,
+  onSelect,
+  layout = "row",
+  testID = "workout-color-palette",
+  style,
+}: WorkoutColorPaletteProps) {
+  const normalizedColor = normalizeWorkoutColor(color);
+  const isNoneSelected = normalizedColor === undefined;
+  const isGrid = layout === "grid";
+
+  const hitSlop = isGrid ? GRID_SWATCH_HIT_SLOP : SWATCH_HIT_SLOP;
+  const swatchSizeStyle = isGrid ? styles.gridSwatchSize : styles.rowSwatchSize;
+  const noneSlashSizeStyle = isGrid
+    ? styles.gridNoneSlash
+    : styles.rowNoneSlash;
+  const checkmarkSize = isGrid ? GRID_CHECKMARK_SIZE : ROW_CHECKMARK_SIZE;
+
+  const renderNoneOption = () => (
+    <AnimatedSwatchOption
+      key="none"
+      testID="workout-color-option-none"
+      accessibilityLabel={t("accessibility.workoutColorNoneOption")}
+      isSelected={isNoneSelected}
+      onPress={() => onSelect(undefined)}
+      hitSlop={hitSlop}
+      style={[
+        styles.inlineNoneSwatch,
+        swatchSizeStyle,
+        isNoneSelected && styles.noneSwatchOptionSelected,
+      ]}
+    >
+      <View
+        style={[
+          styles.inlineNoneSlash,
+          noneSlashSizeStyle,
+          isNoneSelected && styles.optionNoneSlashSelected,
+        ]}
+      />
+    </AnimatedSwatchOption>
+  );
+
+  const renderColorOption = (paletteColor: string) => {
+    const isSelected = normalizedColor === paletteColor;
+    return (
+      <AnimatedSwatchOption
+        key={paletteColor}
+        testID={`workout-color-option-${paletteColor}`}
+        accessibilityLabel={t("accessibility.workoutColorOption", {
+          color: paletteColor,
+        })}
+        isSelected={isSelected}
+        onPress={() => onSelect(paletteColor)}
+        hitSlop={hitSlop}
+        style={[
+          styles.inlineColorSwatch,
+          swatchSizeStyle,
+          { backgroundColor: paletteColor },
+        ]}
+      >
+        {isSelected && (
+          <Ionicons
+            name="checkmark"
+            size={checkmarkSize}
+            color={Colors.white}
+            testID="icon-checkmark"
+          />
+        )}
+      </AnimatedSwatchOption>
+    );
+  };
+
+  if (isGrid) {
+    const firstRowColors = INTERVAL_COLOR_PALETTE.slice(0, 3);
+    const secondRowColors = INTERVAL_COLOR_PALETTE.slice(3);
+    return (
+      <View testID={testID} style={[styles.paletteGrid, style]}>
+        <View
+          testID="workout-color-palette-row-0"
+          style={styles.paletteGridRow}
+        >
+          {renderNoneOption()}
+          {firstRowColors.map(renderColorOption)}
+        </View>
+        <View
+          testID="workout-color-palette-row-1"
+          style={styles.paletteGridRow}
+        >
+          {secondRowColors.map(renderColorOption)}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View testID={testID} style={[styles.paletteRow, style]}>
+      {renderNoneOption()}
+      {INTERVAL_COLOR_PALETTE.map(renderColorOption)}
+    </View>
   );
 }
 
@@ -499,6 +630,52 @@ const styles = StyleSheet.create({
   colorSwatchOption: {
     width: 32,
     height: 32,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paletteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  paletteGrid: {
+    gap: Spacing.xs,
+  },
+  paletteGridRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  rowSwatchSize: {
+    width: ROW_SWATCH_SIZE,
+    height: ROW_SWATCH_SIZE,
+  },
+  gridSwatchSize: {
+    width: GRID_SWATCH_SIZE,
+    height: GRID_SWATCH_SIZE,
+  },
+  inlineNoneSwatch: {
+    borderRadius: RADIUS.full,
+    borderWidth: 1.5,
+    borderColor: Colors.textScale.muted,
+    backgroundColor: Colors.surface.card,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  inlineNoneSlash: {
+    height: 1.5,
+    backgroundColor: Colors.textScale.muted,
+    transform: [{ rotate: "-45deg" }],
+  },
+  rowNoneSlash: {
+    width: ROW_NONE_SLASH_WIDTH,
+  },
+  gridNoneSlash: {
+    width: GRID_NONE_SLASH_WIDTH,
+  },
+  inlineColorSwatch: {
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",

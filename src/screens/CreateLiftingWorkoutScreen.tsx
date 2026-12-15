@@ -48,8 +48,7 @@ import {
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
   CollapsedWorkoutColorDot,
-  WorkoutColorTray,
-  WorkoutColorTrigger,
+  WorkoutColorPalette,
 } from "../components/WorkoutColorDropdown";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
@@ -230,7 +229,6 @@ export default function CreateLiftingWorkoutScreen({
   const [workoutColor, setWorkoutColor] = useState<string | undefined>(
     initialColor
   );
-  const [isColorTrayOpen, setIsColorTrayOpen] = useState(false);
   const [exercises, setExercises] = useState<DraftExercise[]>(
     () => initialDraftExercises
   );
@@ -264,9 +262,7 @@ export default function CreateLiftingWorkoutScreen({
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
-  } = useCollapsibleEditorHeader({
-    onCollapse: () => setIsColorTrayOpen(false),
-  });
+  } = useCollapsibleEditorHeader();
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{
@@ -300,7 +296,6 @@ export default function CreateLiftingWorkoutScreen({
         pushSnapshot({ workoutName, workoutColor, exercises });
         setWorkoutColor(nextColor);
       }
-      setIsColorTrayOpen(false);
     },
     [exercises, pushSnapshot, workoutColor, workoutName]
   );
@@ -721,25 +716,23 @@ export default function CreateLiftingWorkoutScreen({
         </Pressable>
 
         {!isHeaderCollapsed ? (
-          <>
-            <View
-              testID="lifting-header-bottom-row"
-              style={editorHeaderStyles.expandedBottomRow}
+          <View
+            testID="lifting-header-bottom-row"
+            style={editorHeaderStyles.expandedIndentedRow}
+          >
+            <Text
+              testID="lifting-header-color-label"
+              style={editorHeaderStyles.headerSectionLabel}
             >
-              <WorkoutColorTrigger
-                color={workoutColor}
-                isOpen={isColorTrayOpen}
-                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-              />
-            </View>
-
-            <WorkoutColorTray
+              {t("createTimer.colorLabel")}
+            </Text>
+            <WorkoutColorPalette
               color={workoutColor}
-              isOpen={isColorTrayOpen}
               onSelect={handleSelectColor}
-              style={styles.headerColorTray}
+              layout="row"
+              testID="lifting-workout-color-palette"
             />
-          </>
+          </View>
         ) : null}
       </Animated.View>
 
@@ -809,9 +802,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface.screen,
-  },
-  headerColorTray: {
-    marginHorizontal: Spacing.screen,
   },
   importBanner: {
     flexDirection: "row",

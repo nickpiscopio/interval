@@ -29,6 +29,12 @@ export const DEFAULT_HEADER_HEIGHT_DELTA = 80;
 export const EDITOR_NAME_MAX_LINES = 2;
 export const EDITOR_NAME_INPUT_MAX_HEIGHT =
   FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
+export const EDITOR_HEADER_BACK_BUTTON_MARGIN_LEFT = -10;
+export const EDITOR_HEADER_CONTENT_INDENT =
+  Spacing.screen +
+  TOUCH_TARGET.icon +
+  EDITOR_HEADER_BACK_BUTTON_MARGIN_LEFT +
+  Spacing.sm;
 
 export interface EditorHeaderMetrics {
   expandedTopPadding: number;
@@ -302,7 +308,7 @@ export const editorHeaderStyles = StyleSheet.create({
     height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: -10,
+    marginLeft: EDITOR_HEADER_BACK_BUTTON_MARGIN_LEFT,
     backgroundColor: Colors.transparent,
   },
   nameFieldContainer: {
@@ -338,6 +344,18 @@ export const editorHeaderStyles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     marginTop: Spacing.sm,
     gap: Spacing.sm,
+  },
+  expandedIndentedRow: {
+    paddingLeft: EDITOR_HEADER_CONTENT_INDENT,
+    paddingRight: Spacing.screen,
+    marginTop: Spacing.sm,
+  },
+  headerSectionLabel: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.secondary,
+    marginBottom: Spacing.inputLabelGap,
   },
   collapsedSubheadRow: {
     flexDirection: "row",
