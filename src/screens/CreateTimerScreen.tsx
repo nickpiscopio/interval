@@ -1111,7 +1111,10 @@ export default function CreateTimerScreen({
                   <Text
                     testID="timer-header-rounds-label"
                     numberOfLines={1}
-                    style={styles.headerInlineLabel}
+                    style={[
+                      editorHeaderStyles.headerSectionLabel,
+                      styles.headerInlineLabel,
+                    ]}
                   >
                     {t("createTimer.rounds")}
                   </Text>
@@ -1163,7 +1166,10 @@ export default function CreateTimerScreen({
                   <Text
                     testID="timer-header-color-label"
                     numberOfLines={1}
-                    style={styles.headerInlineLabel}
+                    style={[
+                      editorHeaderStyles.headerSectionLabel,
+                      styles.headerInlineLabel,
+                    ]}
                   >
                     {t("createTimer.colorLabel")}
                   </Text>
@@ -1334,11 +1340,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.inputLabelGap,
   },
   headerInlineLabel: {
-    fontSize: FontSize.xs,
-    lineHeight: FontSize.lineHeight.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.secondary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
+    marginBottom: 0,
   },
   compactRoundsBadge: {
     flexDirection: "row",

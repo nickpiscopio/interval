@@ -349,6 +349,7 @@ export const editorHeaderStyles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   collapsedSubheadRow: {
     flexDirection: "row",

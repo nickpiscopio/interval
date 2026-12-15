@@ -48,61 +48,6 @@ const GRID_SWATCH_HIT_SLOP = {
 const AnimatedTouchableOpacity =
   Animated.createAnimatedComponent(TouchableOpacity);
 
-interface SpringConfig {
-  damping: number;
-  stiffness: number;
-  mass: number;
-}
-
-interface UseSpringPressStateOptions {
-  active: boolean;
-  pressScaleTarget: number;
-  pressSpring: SpringConfig;
-  releaseSpring: SpringConfig;
-  stateSpring: SpringConfig;
-}
-
-function useSpringPressState({
-  active,
-  pressScaleTarget,
-  pressSpring,
-  releaseSpring,
-  stateSpring,
-}: UseSpringPressStateOptions) {
-  const pressScale = useSharedValue(1);
-  const stateProgress = useSharedValue(active ? 1 : 0);
-  const lastStateTargetRef = useRef<0 | 1>(active ? 1 : 0);
-
-  const animateState = useCallback(
-    (target: 0 | 1) => {
-      if (lastStateTargetRef.current !== target) {
-        lastStateTargetRef.current = target;
-        stateProgress.value = withSpring(target, stateSpring);
-      }
-    },
-    [stateProgress, stateSpring]
-  );
-
-  useEffect(() => {
-    animateState(active ? 1 : 0);
-  }, [active, animateState]);
-
-  const handlePressIn = useCallback(() => {
-    pressScale.value = withSpring(pressScaleTarget, pressSpring);
-  }, [pressScale, pressScaleTarget, pressSpring]);
-
-  const handlePressOut = useCallback(() => {
-    pressScale.value = withSpring(1, releaseSpring);
-  }, [pressScale, releaseSpring]);
-
-  return {
-    pressScale,
-    stateProgress,
-    handlePressIn,
-    handlePressOut,
-  };
-}
-
 export function getWorkoutColorAccentStyle(
   color?: string
 ): ViewStyle | undefined {
@@ -152,18 +97,25 @@ function AnimatedSwatchOption({
   style,
   children,
 }: AnimatedSwatchOptionProps) {
-  const {
-    pressScale,
-    stateProgress: selectionProgress,
-    handlePressIn,
-    handlePressOut,
-  } = useSpringPressState({
-    active: isSelected,
-    pressScaleTarget: SWATCH_PRESS_SCALE,
-    pressSpring: SWATCH_PRESS_SPRING,
-    releaseSpring: SWATCH_RELEASE_SPRING,
-    stateSpring: SWATCH_SELECTION_SPRING,
-  });
+  const pressScale = useSharedValue(1);
+  const selectionProgress = useSharedValue(isSelected ? 1 : 0);
+  const lastSelectedTargetRef = useRef<0 | 1>(isSelected ? 1 : 0);
+
+  useEffect(() => {
+    const target: 0 | 1 = isSelected ? 1 : 0;
+    if (lastSelectedTargetRef.current !== target) {
+      lastSelectedTargetRef.current = target;
+      selectionProgress.value = withSpring(target, SWATCH_SELECTION_SPRING);
+    }
+  }, [isSelected, selectionProgress]);
+
+  const handlePressIn = useCallback(() => {
+    pressScale.value = withSpring(SWATCH_PRESS_SCALE, SWATCH_PRESS_SPRING);
+  }, [pressScale]);
+
+  const handlePressOut = useCallback(() => {
+    pressScale.value = withSpring(1, SWATCH_RELEASE_SPRING);
+  }, [pressScale]);
 
   const animatedStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(1, selectionProgress.value));
