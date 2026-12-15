@@ -8,6 +8,7 @@ import {
 import * as SetResistanceRowModule from "../SetResistanceRow";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import Colors from "../../constants/Colors";
+import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 const sampleExercise: EditableExerciseDraft = {
@@ -676,5 +677,75 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(
       getByTestId("exercise-details-scroll").props.automaticallyAdjustKeyboardInsets
     ).toBe(true);
+  });
+
+  it("normalizes header title vertical metrics and optically nudges the checkmark icon in both editor and 2-line perform modes", () => {
+    const editor = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(StyleSheet.flatten(editor.getByTestId("exercise-details-header").props.style)).toMatchObject({
+      alignItems: "center",
+    });
+    const editorTitle = editor.getByTestId("exercise-details-title");
+    expect(editorTitle.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(editorTitle.props.style)).toMatchObject({
+      flex: 1,
+      fontSize: FontSize.lg,
+      lineHeight: FontSize.lineHeight.lg,
+      includeFontPadding: false,
+      textAlignVertical: "center",
+    });
+    expect(StyleSheet.flatten(editor.getByTestId("exercise-details-done-btn").props.style)).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      marginRight: -10,
+    });
+    const editorIcon = editor.getByTestId("exercise-details-done-icon");
+    expect(editorIcon.props.size).toBe(24);
+    expect(editorIcon.props.color).toBe(Colors.primary);
+    expect(StyleSheet.flatten(editorIcon.props.style).transform).toEqual([
+      { translateY: -Spacing.xxs },
+    ]);
+
+    const perform = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="perform"
+        exercise={{
+          ...sampleExercise,
+          name: "Single-Arm Dumbbell Overhead Triceps Extension",
+        }}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    const performTitle = perform.getByTestId("exercise-details-title");
+    expect(performTitle.props.children).toBe(
+      "Single-Arm Dumbbell Overhead Triceps Extension"
+    );
+    expect(performTitle.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(performTitle.props.style)).toMatchObject({
+      flex: 1,
+      fontSize: FontSize.lg,
+      lineHeight: FontSize.lineHeight.lg,
+      includeFontPadding: false,
+      textAlignVertical: "center",
+    });
+    expect(StyleSheet.flatten(perform.getByTestId("exercise-details-done-btn").props.style)).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      marginRight: -10,
+    });
+    expect(
+      StyleSheet.flatten(perform.getByTestId("exercise-details-done-icon").props.style).transform
+    ).toEqual([{ translateY: -Spacing.xxs }]);
   });
 });
