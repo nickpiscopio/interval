@@ -332,4 +332,23 @@ export const editorHeaderStyles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.primary,
   },
+  expandedBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  collapsedSubheadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginTop: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  collapsedColorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: RADIUS.full,
+  },
 });

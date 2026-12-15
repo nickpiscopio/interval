@@ -623,19 +623,19 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
+      <Animated.View
         testID="lifting-editor-header"
         onLayout={handleHeaderLayout}
-        style={editorHeaderStyles.topCard}
+        style={[editorHeaderStyles.topCard, topCardAnimatedStyle]}
       >
         <Pressable
           testID="lifting-header-expand-trigger"
           disabled={!isHeaderCollapsed}
           onPress={handleExpandAndFocus}
         >
-          <Animated.View
+          <View
             testID="lifting-header-content"
-            style={[editorHeaderStyles.topCardRow, topCardAnimatedStyle]}
+            style={editorHeaderStyles.topCardRow}
           >
             <TouchableOpacity
               testID="btn-back-create-lifting"
@@ -663,18 +663,39 @@ export default function CreateLiftingWorkoutScreen({
               ]}
             >
               {isHeaderCollapsed ? (
-                <Text
-                  testID="lifting-header-collapsed-name"
-                  numberOfLines={EDITOR_NAME_MAX_LINES}
-                  ellipsizeMode="tail"
-                  style={[
-                    editorHeaderStyles.collapsedNameText,
-                    !trimmedDisplayName &&
-                      editorHeaderStyles.collapsedNamePlaceholder,
-                  ]}
-                >
-                  {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
-                </Text>
+                <>
+                  <Text
+                    testID="lifting-header-collapsed-name"
+                    numberOfLines={EDITOR_NAME_MAX_LINES}
+                    ellipsizeMode="tail"
+                    style={[
+                      editorHeaderStyles.collapsedNameText,
+                      !trimmedDisplayName &&
+                        editorHeaderStyles.collapsedNamePlaceholder,
+                    ]}
+                  >
+                    {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
+                  </Text>
+
+                  {workoutColor ? (
+                    <View
+                      testID="lifting-header-collapsed-meta"
+                      style={editorHeaderStyles.collapsedSubheadRow}
+                    >
+                      <View
+                        testID="lifting-header-collapsed-color-dot"
+                        accessibilityLabel={t(
+                          "accessibility.workoutColorTriggerSelected",
+                          { color: workoutColor }
+                        )}
+                        style={[
+                          editorHeaderStyles.collapsedColorDot,
+                          { backgroundColor: workoutColor },
+                        ]}
+                      />
+                    </View>
+                  ) : null}
+                </>
               ) : (
                 <TextInput
                   ref={nameInputRef}
@@ -693,12 +714,6 @@ export default function CreateLiftingWorkoutScreen({
               )}
             </Animated.View>
 
-            <WorkoutColorTrigger
-              color={workoutColor}
-              isOpen={isColorTrayOpen}
-              onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-            />
-
             {isEditMode ? (
               <EditorKebabMenu
                 onDelete={handleDelete}
@@ -708,16 +723,31 @@ export default function CreateLiftingWorkoutScreen({
                 deleteItemTestID="btn-delete-lifting-workout"
               />
             ) : null}
-          </Animated.View>
+          </View>
         </Pressable>
 
-        <WorkoutColorTray
-          color={workoutColor}
-          isOpen={isColorTrayOpen}
-          onSelect={handleSelectColor}
-          style={styles.headerColorTray}
-        />
-      </View>
+        {!isHeaderCollapsed ? (
+          <>
+            <View
+              testID="lifting-header-bottom-row"
+              style={editorHeaderStyles.expandedBottomRow}
+            >
+              <WorkoutColorTrigger
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+              />
+            </View>
+
+            <WorkoutColorTray
+              color={workoutColor}
+              isOpen={isColorTrayOpen}
+              onSelect={handleSelectColor}
+              style={styles.headerColorTray}
+            />
+          </>
+        ) : null}
+      </Animated.View>
 
       {isImportMode && (
         <View testID="lifting-import-banner" style={styles.importBanner}>
@@ -787,9 +817,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.screen,
   },
   headerColorTray: {
-    marginTop: 0,
     marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.md,
   },
   importBanner: {
     flexDirection: "row",
