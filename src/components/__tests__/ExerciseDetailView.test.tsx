@@ -90,7 +90,7 @@ describe("ExerciseDetailView Component", () => {
     });
   });
 
-  it("applies 16px top and horizontal padding only when inSheetPadding is true", () => {
+  it("uses flexShrink by default for dynamic sizing, applies 16px padding and flex: 1 when inSheetPadding is true, and avoids duplicate scroll bottom padding", () => {
     const { getByTestId, rerender } = render(
       <ExerciseDetailView
         exercise={mockExercise}
@@ -102,9 +102,15 @@ describe("ExerciseDetailView Component", () => {
     const defaultStyle = StyleSheet.flatten(
       getByTestId("exercise-detail-sheet-container").props.style
     );
-    expect(defaultStyle.flex).toBe(1);
+    expect(defaultStyle.flexShrink).toBe(1);
+    expect(defaultStyle.flex).toBeUndefined();
     expect(defaultStyle.paddingTop).toBeUndefined();
     expect(defaultStyle.paddingHorizontal).toBeUndefined();
+
+    const scrollContentStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-scroll").props.contentContainerStyle
+    );
+    expect(scrollContentStyle.paddingBottom ?? 0).toBe(0);
 
     rerender(
       <ExerciseDetailView
