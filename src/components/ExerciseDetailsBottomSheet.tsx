@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Keyboard,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -326,7 +326,9 @@ export function ExerciseDetailsBottomSheet({
               testID="exercise-details-scroll"
               style={styles.sheetScroll}
               contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled={true}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets={true}
               showsVerticalScrollIndicator={false}
               {...scrollShadow.scrollProps}

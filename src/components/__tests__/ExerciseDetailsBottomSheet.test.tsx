@@ -1,6 +1,15 @@
 import React from "react";
 import { BackHandler, Dimensions, Keyboard, StyleSheet } from "react-native";
-import { render, fireEvent, act, within } from "@testing-library/react-native";
+import * as GestureHandler from "react-native-gesture-handler";
+import {
+  render as rtlRender,
+  fireEvent,
+  act,
+  within,
+} from "@testing-library/react-native";
+
+const render = (ui: React.ReactElement) =>
+  rtlRender(ui, { wrapper: GestureHandler.GestureHandlerRootView });
 import {
   EditableExerciseDraft,
   ExerciseDetailsBottomSheet,
@@ -347,12 +356,12 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
   });
 
-  it("uses native ScrollView and native TextInput without gesture-contending bottom-sheet wrappers while preserving keyboard interaction", () => {
+  it("uses gesture-handler ScrollView with nested scrolling and native TextInput while preserving keyboard interaction", () => {
     const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
 
     try {
-      const { getByTestId } = render(
+      const { getByTestId, UNSAFE_getByType } = render(
         <ExerciseDetailsBottomSheet
           visible={true}
           mode="editor"
@@ -362,10 +371,22 @@ describe("ExerciseDetailsBottomSheet", () => {
         />
       );
 
-      // Native ScrollView with keyboardShouldPersistTaps="handled"
+      // Gesture-handler ScrollView with nested scrolling and keyboard-friendly props
+      const ghScrollView = UNSAFE_getByType(GestureHandler.ScrollView);
+      expect(ghScrollView.props).toMatchObject({
+        testID: "exercise-details-scroll",
+        nestedScrollEnabled: true,
+        keyboardShouldPersistTaps: "handled",
+        keyboardDismissMode: "on-drag",
+        automaticallyAdjustKeyboardInsets: true,
+      });
+
       const scrollView = getByTestId("exercise-details-scroll");
-      expect(scrollView.type).toBe("RCTScrollView");
+      expect(scrollView.props.nestedScrollEnabled).toBe(true);
       expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
+      expect(scrollView.props.keyboardDismissMode).toBe("on-drag");
+      expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBe(true);
+      expect(scrollView.props.disableScrollViewPanResponder).toBe(true);
       expect(scrollView.props.scrollEnabled).not.toBe(false);
 
       // SetResistanceRow uses its default native TextInput (no BottomSheetTextInput wrapper)
@@ -662,7 +683,50 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("enables automaticallyAdjustKeyboardInsets on the native ScrollView for keyboard avoidance", () => {
+  it("pins the header outside the gesture-handler scroll container and toggles the top scroll shadow in perform mode", () => {
+    const { getByTestId, queryByTestId, UNSAFE_getByType } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="perform"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        baselineWeightsLbs={[200, 200]}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(UNSAFE_getByType(GestureHandler.ScrollView)).toBeTruthy();
+
+    const sheet = getByTestId("exercise-details-sheet");
+    const scrollView = getByTestId("exercise-details-scroll");
+
+    expect(within(sheet).getByTestId("exercise-details-header")).toBeTruthy();
+    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+    expect(within(scrollView).getByTestId("exercise-details-baseline-hint-0")).toBeTruthy();
+    expect(within(scrollView).getByTestId("exercise-details-notes-input")).toBeTruthy();
+
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 20 },
+        contentSize: { width: 360, height: 800 },
+        layoutMeasurement: { width: 360, height: 480 },
+      },
+    });
+    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 360, height: 800 },
+        layoutMeasurement: { width: 360, height: 480 },
+      },
+    });
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+  });
+
+  it("enables automaticallyAdjustKeyboardInsets on the gesture-handler ScrollView for keyboard avoidance", () => {
     const { getByTestId } = render(
       <ExerciseDetailsBottomSheet
         visible={true}
