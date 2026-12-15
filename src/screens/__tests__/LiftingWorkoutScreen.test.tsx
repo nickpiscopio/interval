@@ -1,6 +1,6 @@
 import React from "react";
 import { AppState, StyleSheet } from "react-native";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -398,6 +398,11 @@ describe("LiftingWorkoutScreen", () => {
 
     // Switch set 2 to resistance band and stack orange + purple (deselecting default red)
     fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-1")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));

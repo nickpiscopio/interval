@@ -1228,7 +1228,7 @@ export default function SelectTimerScreen({
                   }}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                  <MaterialIcons name="swap-vert" size={26} color={Colors.textScale.primary} />
+                  <Ionicons name="swap-vertical" size={22} color={Colors.textScale.primary} />
                 </TouchableOpacity>
               )}
 
