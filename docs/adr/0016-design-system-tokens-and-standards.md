@@ -56,3 +56,11 @@ We decided to establish a comprehensive, single-source-of-truth design system co
 7. **Standardized Loading Indicator System**:
    - **Full Viewport Replacement**: Centered loading indicator (`ActivityIndicator size="large" color={Colors.primary}`).
    - **Minimum Display Duration**: 2000 ms floor to eliminate screen micro-flicker and provide stable visual feedback.
+
+8. **Single Icon Library Policy (`Ionicons`)**:
+   - **Standard Library**: `Ionicons` (from `@expo/vector-icons`) is the sole standard icon library across all screens and components so outline stroke weights and visual balance stay consistent everywhere. Paired action icons (such as `pencil-outline` edit and `trash-outline` delete in Analytics) must use `Ionicons` with matching sizes.
+   - **Explicit Allowlisted Exceptions**:
+     - `ResistanceBandIcon` (`src/components/ResistanceBandIcon.tsx`): Custom SVG icon preserved for Fitness Band Tracking across creating, editing, and performing Weight Lifting Workouts.
+     - `WorkoutsTabIcon` (`src/components/WorkoutsTabIcon.tsx`): Custom SVG icon preserved for the Workouts tab in the Floating Navigation Bar.
+     - `MaterialIcons` `drag-indicator`: 6-dot drag grip icon permitted exclusively for drag-and-drop reorder handles in `CreateRoutineScreen`, `CreateTimerScreen`, `CreateLiftingWorkoutScreen`, and `SelectTimerScreen`.
+   - **Automated Enforcement**: Enforced repository-wide by `src/__tests__/IconStandardizationCompliance.test.ts`, which fails CI if any non-allowlisted icon library or non-grip `MaterialIcons` glyph is imported or rendered in source files.

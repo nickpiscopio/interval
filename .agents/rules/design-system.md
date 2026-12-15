@@ -88,3 +88,12 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 - **`SHADOWS.floating`**: Floating panels and pressed state elevations (`shadowOffset: { width: 4, height: 4 }`, `shadowOpacity: 0.1`, `shadowRadius: 12`, `elevation: 6`).
 - **`SHADOWS.fab`**: Floating action buttons (`shadowColor: "#000000"`, `shadowOffset: { width: 0, height: 4 }`, `shadowOpacity: 0.15`, `shadowRadius: 8`, `elevation: 6`).
 - **`SHADOWS.modal`**: Modal sheets and dialogs (`shadowOffset: { width: 0, height: -4 }`, `shadowOpacity: 0.15`, `shadowRadius: 16`, `elevation: 10`).
+
+---
+
+## 7. Single Icon Library Standard (`Ionicons`)
+- **Standard Icon Library**: Always use `Ionicons` from `@expo/vector-icons` for all app icons so outline stroke weights remain consistent across the app. Match icon sizes when pairing action icons (e.g., `pencil-outline` and `trash-outline` in Analytics both use `Ionicons` at `size={20}`).
+- **Allowlisted Exceptions Only** (enforced by `src/__tests__/IconStandardizationCompliance.test.ts`):
+  - `ResistanceBandIcon` (`src/components/ResistanceBandIcon.tsx`) for Fitness Band Tracking across creating, editing, and performing Weight Lifting Workouts.
+  - `WorkoutsTabIcon` (`src/components/WorkoutsTabIcon.tsx`) for the Workouts tab in the Floating Navigation Bar.
+  - `MaterialIcons` `drag-indicator` strictly for 6-dot drag-and-drop reorder grips (`CreateRoutineScreen`, `CreateTimerScreen`, `CreateLiftingWorkoutScreen`, `SelectTimerScreen`).

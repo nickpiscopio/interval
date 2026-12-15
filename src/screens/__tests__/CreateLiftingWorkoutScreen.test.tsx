@@ -217,6 +217,11 @@ describe("CreateLiftingWorkoutScreen", () => {
     // Switch Set 2 to Band mode and stack orange + purple (then deselect default red)
     fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
     expect(queryByTestId("exercise-details-set-weight-input-1")).toBeNull();
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-1")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));
@@ -760,6 +765,11 @@ describe("CreateLiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("exercise-card-0"));
     expect(queryByTestId("exercise-details-set-weight-input-0")).toBeNull();
     expect(getByTestId("exercise-details-set-band-pill-0")).toBeTruthy();
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-0")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     expect(getByText("Blue")).toBeTruthy();
   });
 
