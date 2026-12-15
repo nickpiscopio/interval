@@ -21,8 +21,8 @@ export interface BottomSheetFrameProps {
   /**
    * Optional snap points (e.g. ["90%"]). Disables dynamic sizing when provided
    * and mounts children inside a `flex: 1` container instead of `BottomSheetView`.
-   * Required when rendering `BottomSheetScrollView` or `BottomSheetFlatList`
-   * so scrollable content is not nested inside dynamic-sizing `BottomSheetView`.
+   * Use for full-height sheets such as `BottomSheetFlatList` pickers; standard
+   * `ScrollView` content can use default dynamic sizing (capped at 90% height).
    */
   snapPoints?: (string | number)[];
   /** Whether to omit default container padding (useful when child manages its own margins). */
@@ -33,13 +33,17 @@ export interface BottomSheetFrameProps {
 /**
  * The app's bottom sheet standard (ADR 0016 §6): no drag handle, no swipe
  * gestures, automatic sizing capped at 90% of screen height (or explicit snap points),
- * 16px padding (or 0 when noPadding=true), and Android back dismissal. Sheets render their own headers as children.
+ * 16px padding (or 0 when noPadding=true) plus single safe-area bottom inset,
+ * and Android back dismissal. Sheets render their own headers as children.
  *
- * Scrollable content contract: callers rendering `BottomSheetScrollView` or
- * `BottomSheetFlatList` must provide explicit `snapPoints` (e.g. `["90%"]`) so
- * the scrollable content mounts inside the full-height `flex: 1` container
- * instead of dynamic-sizing `BottomSheetView` (nesting gorhom scrollables inside
- * `BottomSheetView` breaks scrolling on device).
+ * Scrollable content contract:
+ * - Default dynamic sizing caps both `BottomSheetModal` (`maxDynamicContentSize`)
+ *   and `BottomSheetView` (`maxHeight`) at 90% of window height so standard
+ *   React Native `ScrollView` children (with `flexShrink: 1`) hug shorter content
+ *   and scroll cleanly to the bottom without cut-off on taller content.
+ * - Callers rendering `BottomSheetScrollView` or `BottomSheetFlatList` should still
+ *   provide explicit `snapPoints` (e.g. `["90%"]`) so gorhom scrollables mount
+ *   inside a `flex: 1` container rather than `BottomSheetView`.
  */
 export function BottomSheetFrame({
   visible,
@@ -119,17 +123,16 @@ export function BottomSheetFrame({
   const hasExplicitSnapPoints = Boolean(
     memoizedSnapPoints && memoizedSnapPoints.length > 0
   );
+  const maxDynamicHeight =
+    Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO;
+  const bottomPadding = insets.bottom + Spacing.md;
 
   return (
     <BottomSheetModal
       ref={sheetRef}
       style={styles.sheetModal}
       enableDynamicSizing={!hasExplicitSnapPoints}
-      maxDynamicContentSize={
-        hasExplicitSnapPoints
-          ? undefined
-          : Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO
-      }
+      maxDynamicContentSize={hasExplicitSnapPoints ? undefined : maxDynamicHeight}
       snapPoints={hasExplicitSnapPoints ? memoizedSnapPoints : undefined}
       handleComponent={null}
       enablePanDownToClose={false}
@@ -148,7 +151,7 @@ export function BottomSheetFrame({
           style={[
             noPadding ? styles.noPadding : styles.content,
             styles.fullHeight,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+            { paddingBottom: bottomPadding },
           ]}
         >
           {children}
@@ -158,7 +161,10 @@ export function BottomSheetFrame({
           testID="bottom-sheet-content"
           style={[
             noPadding ? styles.noPadding : styles.content,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
+            {
+              maxHeight: maxDynamicHeight,
+              paddingBottom: bottomPadding,
+            },
           ]}
         >
           {children}

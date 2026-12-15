@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import { ExerciseDetailModal } from "../ExerciseDetailModal";
 import { Exercise } from "../../model/Exercise";
@@ -152,8 +152,8 @@ describe("ExerciseDetailModal Component", () => {
     expect(queryByText("1")).toBeNull();
   });
 
-  it("constrains the bottom sheet to 90% snap point with sticky header and scrollable body + action buttons", () => {
-    const { getByTestId, UNSAFE_getByProps } = render(
+  it("sizes dynamically up to 90% with sticky header, native scrollable body, and single bottom padding matching horizontal padding", () => {
+    const { getByTestId } = render(
       <ExerciseDetailModal
         visible={true}
         exercise={mockExercise}
@@ -162,22 +162,70 @@ describe("ExerciseDetailModal Component", () => {
       />
     );
 
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
     const modal = getByTestId("bottom-sheet-modal");
-    expect(modal.props.sheetProps.snapPoints).toEqual(["90%"]);
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    const frameContentStyle = StyleSheet.flatten(
+      getByTestId("bottom-sheet-content").props.style
+    );
+    expect(frameContentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
+    expect(frameContentStyle.paddingHorizontal).toBe(Spacing.md);
+    // Single safe-area bottom inset (34 mocked) + 16px matching horizontal padding
+    expect(frameContentStyle.paddingBottom).toBe(34 + Spacing.md);
 
     const sheetContainer = getByTestId("exercise-detail-sheet-container");
     const sheetContainerStyle = StyleSheet.flatten(sheetContainer.props.style);
-    expect(sheetContainerStyle.flex).toBe(1);
+    expect(sheetContainerStyle.flexShrink).toBe(1);
+    expect(sheetContainerStyle.flex).toBeUndefined();
     expect(sheetContainerStyle.paddingTop).toBeUndefined();
     expect(sheetContainerStyle.paddingHorizontal).toBeUndefined();
 
     const scrollView = getByTestId("exercise-detail-scroll");
-    expect(StyleSheet.flatten(scrollView.props.style).flex).toBe(1);
+    expect(scrollView.type).toBe("RCTScrollView");
+    expect(StyleSheet.flatten(scrollView.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(scrollView.props.style).flex).toBeUndefined();
+    expect(scrollView.props.scrollEnabled).not.toBe(false);
+
+    // No duplicate bottom padding inside ScrollView contentContainerStyle
+    const scrollContentStyle = StyleSheet.flatten(scrollView.props.contentContainerStyle);
+    expect(scrollContentStyle.paddingBottom ?? 0).toBe(0);
 
     // Header is outside scrollView (sticky at top of sheetContainer), while footerActions is inside scrollView
     expect(within(scrollView).queryByTestId("exercise-detail-header")).toBeNull();
     expect(within(scrollView).getByText("1. Stand with back flat against a wall.")).toBeTruthy();
     expect(within(scrollView).getByText("Start Quick Routine")).toBeTruthy();
+    expect(within(scrollView).getByText("Create Custom Workout")).toBeTruthy();
+  });
+
+  it("caps long exercises at 90% height while keeping all instructions and bottom actions scrollable", () => {
+    const longExercise: Exercise = {
+      ...mockExercise,
+      id: "long_exercise",
+      name: "Full Mobility Flow",
+      instructions: Array.from({ length: 20 }, (_, i) => `Detailed step ${i + 1} with form cues.`),
+    };
+
+    const { getByTestId } = render(
+      <ExerciseDetailModal
+        visible={true}
+        exercise={longExercise}
+        mode="library"
+        onClose={jest.fn()}
+      />
+    );
+
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    const scrollView = getByTestId("exercise-detail-scroll");
+    expect(scrollView.props.scrollEnabled).not.toBe(false);
+    expect(within(scrollView).getByText("20. Detailed step 20 with form cues.")).toBeTruthy();
     expect(within(scrollView).getByText("Create Custom Workout")).toBeTruthy();
   });
 });

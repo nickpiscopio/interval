@@ -12,7 +12,7 @@ import {
   Linking,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -739,7 +739,7 @@ export default function CompletionScreen({
                   navigation.replace("Timer", { timer });
                 }}
               >
-                <MaterialIcons name="replay" size={24} color={Colors.white} />
+                <Ionicons name="refresh-outline" size={24} color={Colors.white} />
               </TouchableOpacity>
 
               <View style={styles.actionPillDivider} />
@@ -767,7 +767,7 @@ export default function CompletionScreen({
             activeOpacity={0.8}
             onPress={handleRateApp}
           >
-            <MaterialIcons name="rate-review" size={24} color={Colors.white} />
+            <Ionicons name="star-outline" size={24} color={Colors.white} />
           </TouchableOpacity>
         </View>
       </View>

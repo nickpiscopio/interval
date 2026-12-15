@@ -1,10 +1,10 @@
 import React from "react";
 import {
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
-import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "../constants/Colors";
@@ -114,7 +114,7 @@ export function ExerciseDetailView({
         </View>
       </View>
 
-      <BottomSheetScrollView
+      <ScrollView
         testID="exercise-detail-scroll"
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -232,21 +232,22 @@ export function ExerciseDetailView({
             />
           )}
         </View>
-      </BottomSheetScrollView>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   sheetContainer: {
-    flex: 1,
+    flexShrink: 1,
   },
   inSheetPadding: {
+    flex: 1,
     paddingTop: Spacing.md,
     paddingHorizontal: Spacing.md,
   },
   scroll: {
-    flex: 1,
+    flexShrink: 1,
   },
   detailHeader: {
     flexDirection: "row",
@@ -274,7 +275,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: Spacing.xs,
-    paddingBottom: Spacing.md,
+    paddingBottom: 0,
   },
   tagsRow: {
     flexDirection: "row",
