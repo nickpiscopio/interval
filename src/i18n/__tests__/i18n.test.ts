@@ -283,12 +283,16 @@ describe("i18n Localization Test Suite", () => {
     expect(fr.badges.workweek_warrior.description.toLowerCase()).not.toContain("travail");
   });
 
-  it("provides localized Workout Color accessibility strings with no orphan workoutColor keys across EN, ES, and FR", () => {
+  it("provides localized Workout Color accessibility strings with no orphan workoutColor or legacy trigger keys across EN, ES, and FR", () => {
     for (const dict of [en, es, fr]) {
       expect(dict.workoutColor).toBeUndefined();
       expect(dict.accessibility.workoutColorTriggerSelected).toContain("%{color}");
-      expect(dict.accessibility.workoutColorTriggerNone).toBeTruthy();
-      expect(dict.accessibility.workoutColorTriggerHint).toBeTruthy();
+      expect(
+        (dict.accessibility as Record<string, unknown>).workoutColorTriggerNone
+      ).toBeUndefined();
+      expect(
+        (dict.accessibility as Record<string, unknown>).workoutColorTriggerHint
+      ).toBeUndefined();
       expect(dict.accessibility.workoutColorOption).toContain("%{color}");
       expect(dict.accessibility.workoutColorNoneOption).toBeTruthy();
     }

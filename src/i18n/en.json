@@ -2443,8 +2443,6 @@
     "clearSearch": "Clear search",
     "intervalColorOption": "Select color %{color}",
     "workoutColorTriggerSelected": "Workout color %{color}",
-    "workoutColorTriggerNone": "Workout color: None",
-    "workoutColorTriggerHint": "Toggle workout color options",
     "workoutColorOption": "Select workout color %{color}",
     "workoutColorNoneOption": "No workout color",
     "undo": "Undo",

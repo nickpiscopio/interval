@@ -15,7 +15,7 @@ import { recordError as firebaseRecordError } from "@react-native-firebase/crash
 import CreateTimerScreen from "../CreateTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
-import { INTERVAL_COLORS } from "../../model/Interval";
+import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 import { Timer } from "../../model/Timer";
 import LinkingConfiguration from "../../navigation/LinkingConfiguration";
 import { buildTimerShareDeepLink } from "../../utils/timerSharing";
@@ -28,7 +28,7 @@ import {
 
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
-import { RADIUS } from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
@@ -147,39 +147,129 @@ describe("CreateTimerScreen", () => {
     expect(fabStyle.elevation).toBe(6);
     expect(queryByTestId("btn-undo-timer")).toBeNull();
 
-    // Row 2: [Workout Color] [Rounds] [Total Time] [Play]
+    // Row 2: indented under name field -> [Rounds + Total Time / − count +] | [Color / 2x4 palette] | [1px divider] [44x44 Play]
     const bottomRow = getByTestId("timer-header-bottom-row");
-    expect(within(bottomRow).getByTestId("workout-color-trigger")).toBeTruthy();
-    expect(within(bottomRow).getByTestId("timer-rounds-control")).toBeTruthy();
-    const totalTimeBadge = within(bottomRow).getByTestId(
+    const bottomRowStyle = StyleSheet.flatten(bottomRow.props.style);
+    expect(bottomRowStyle.paddingLeft).toBe(
+      Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm
+    );
+    expect(bottomRowStyle.paddingRight).toBe(Spacing.screen);
+    expect(bottomRowStyle.flexDirection).toBe("row");
+
+    expect(queryByTestId("workout-color-trigger")).toBeNull();
+    expect(queryByTestId("workout-color-tray")).toBeNull();
+
+    // Left half: "Rounds" Input Label + single-line Total Time chip above full-width rocker (no "Rounds" inside rocker)
+    const roundsSection = within(bottomRow).getByTestId(
+      "timer-header-rounds-section"
+    );
+    const roundsSectionStyle = StyleSheet.flatten(roundsSection.props.style);
+    expect(roundsSectionStyle.flex).toBe(1);
+    expect(roundsSectionStyle.minWidth).toBe(0);
+
+    const roundsLabelRow = within(roundsSection).getByTestId(
+      "timer-header-rounds-label-row"
+    );
+    expect(StyleSheet.flatten(roundsLabelRow.props.style).flexDirection).toBe(
+      "row"
+    );
+    const roundsLabel = within(roundsLabelRow).getByTestId(
+      "timer-header-rounds-label"
+    );
+    expect(roundsLabel.props.children).toBe("Rounds");
+    const roundsLabelStyle = StyleSheet.flatten(roundsLabel.props.style);
+    expect(roundsLabelStyle.fontSize).toBe(FontSize.xs);
+    expect(roundsLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(roundsLabelStyle.color).toBe(Colors.textScale.secondary);
+
+    const totalTimeBadge = within(roundsLabelRow).getByTestId(
       "timer-total-time-badge"
     );
     expect(totalTimeBadge.props.accessibilityLabel).toBe("Total Time: 2m 15s");
-    expect(getByText("2m 15s")).toBeTruthy();
-    expect(within(bottomRow).getByTestId("btn-start-timer")).toBeTruthy();
+    const totalTimeText = within(totalTimeBadge).getByText("2m 15s");
+    expect(totalTimeText.props.numberOfLines).toBe(1);
+
+    const roundsControl = within(roundsSection).getByTestId(
+      "timer-rounds-control"
+    );
+    expect(StyleSheet.flatten(roundsControl.props.style).minHeight).toBe(
+      TOUCH_TARGET.min
+    );
+    expect(within(roundsControl).getByTestId("btn-rounds-decrement")).toBeTruthy();
+    expect(within(roundsControl).getByText("3")).toBeTruthy();
+    expect(within(roundsControl).getByTestId("btn-rounds-increment")).toBeTruthy();
+    expect(within(roundsControl).queryByText("Rounds")).toBeNull();
+
+    // Right half: "Color" Input Label above borderless 2x4 inline palette (22px swatches)
+    const colorSection = within(bottomRow).getByTestId(
+      "timer-header-color-section"
+    );
+    const colorSectionStyle = StyleSheet.flatten(colorSection.props.style);
+    expect(colorSectionStyle.flex).toBe(1);
+    expect(colorSectionStyle.minWidth).toBe(0);
+
+    const colorLabel = within(colorSection).getByTestId(
+      "timer-header-color-label"
+    );
+    expect(colorLabel.props.children).toBe("Color");
+    const colorLabelStyle = StyleSheet.flatten(colorLabel.props.style);
+    expect(colorLabelStyle.fontSize).toBe(FontSize.xs);
+    expect(colorLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(colorLabelStyle.color).toBe(Colors.textScale.secondary);
+
+    const inlinePalette = within(colorSection).getByTestId(
+      "timer-workout-color-palette"
+    );
+    expect(within(inlinePalette).getByTestId("workout-color-palette-row-0")).toBeTruthy();
+    expect(within(inlinePalette).getByTestId("workout-color-palette-row-1")).toBeTruthy();
+    const noneOption = within(inlinePalette).getByTestId(
+      "workout-color-option-none"
+    );
+    expect(StyleSheet.flatten(noneOption.props.style).width).toBe(22);
+    expect(StyleSheet.flatten(noneOption.props.style).height).toBe(22);
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      expect(
+        within(inlinePalette).getByTestId(`workout-color-option-${hex}`)
+      ).toBeTruthy();
+    }
+
+    // Far right: full-row-height 1px light vertical divider + vertically centered 44x44 Play button
+    const playDivider = within(bottomRow).getByTestId(
+      "timer-header-play-divider"
+    );
+    const playDividerStyle = StyleSheet.flatten(playDivider.props.style);
+    expect(playDividerStyle.width).toBe(1);
+    expect(playDividerStyle.backgroundColor).toBe(Colors.borderDefault);
+    expect(playDividerStyle.alignSelf).toBe("stretch");
+
+    const playBtn = within(bottomRow).getByTestId("btn-start-timer");
+    const playBtnStyle = StyleSheet.flatten(playBtn.props.style);
+    expect(playBtnStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(playBtnStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(playBtnStyle.alignSelf).toBe("center");
 
     const bottomChildren = React.Children.toArray(
       bottomRow.props.children
     ).filter(Boolean);
-    const colorTriggerIdx = bottomChildren.findIndex(
-      (child: any) => child?.type?.name === "WorkoutColorTrigger"
+    const roundsSectionIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-header-rounds-section"
     );
-    const roundsIdx = bottomChildren.findIndex(
-      (child: any) => child?.props?.testID === "timer-rounds-control"
+    const colorSectionIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-header-color-section"
     );
-    const totalTimeIdx = bottomChildren.findIndex(
-      (child: any) => child?.props?.testID === "timer-total-time-badge"
+    const dividerIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-header-play-divider"
     );
     const playIdx = bottomChildren.findIndex(
       (child: any) => child?.props?.testID === "btn-start-timer"
     );
-    expect(colorTriggerIdx).toBeGreaterThan(-1);
-    expect(roundsIdx).toBeGreaterThan(colorTriggerIdx);
-    expect(totalTimeIdx).toBeGreaterThan(roundsIdx);
-    expect(playIdx).toBeGreaterThan(totalTimeIdx);
+    expect(roundsSectionIdx).toBeGreaterThan(-1);
+    expect(colorSectionIdx).toBeGreaterThan(roundsSectionIdx);
+    expect(dividerIdx).toBeGreaterThan(colorSectionIdx);
+    expect(playIdx).toBeGreaterThan(dividerIdx);
   });
 
-  it("collapses and expands top header smoothly on scroll, shows subhead with optional 10x10 color dot + Rounds + Total Time and Play left of kebab when contracted, auto-closes color tray, and expands on tap", () => {
+  it("collapses and expands top header smoothly on scroll, shows subhead with optional 10x10 color dot + Rounds + Total Time and Play left of kebab when contracted, and expands on tap", () => {
     let now = 1_000_000;
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     try {
@@ -216,36 +306,21 @@ describe("CreateTimerScreen", () => {
       expect(expandedNameIdx).toBeGreaterThan(expandedBackIdx);
       expect(expandedKebabIdx).toBeGreaterThan(expandedNameIdx);
 
-      // Open color tray while expanded; tray renders at the bottom of the top header card below Row 2
-      fireEvent.press(getByTestId("workout-color-trigger"));
-      const headerCard = getByTestId("timer-editor-header");
-      expect(getByTestId("workout-color-tray")).toBeTruthy();
+      // Inline 2x4 palette is immediately visible inside Row 2 while expanded (no trigger or tray)
       expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
-      const headerChildren = React.Children.toArray(headerCard.props.children);
-      const expandedChildren = headerChildren.flatMap((child: any) =>
-        child?.type === React.Fragment
-          ? React.Children.toArray(child.props.children)
-          : [child]
-      );
-      const bottomRowIdx = expandedChildren.findIndex(
-        (child: any) => child?.props?.testID === "timer-header-bottom-row"
-      );
-      const colorTrayIdx = expandedChildren.findIndex(
-        (child: any) =>
-          child?.props?.onSelect !== undefined && child?.props?.isOpen === true
-      );
-      expect(bottomRowIdx).toBeGreaterThan(-1);
-      expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
+      expect(getByTestId("timer-workout-color-palette")).toBeTruthy();
+      expect(queryByTestId("workout-color-trigger")).toBeNull();
+      expect(queryByTestId("workout-color-tray")).toBeNull();
 
       // Scroll down past collapse hysteresis delta (> 8px)
       const list = getByTestId("interval-list");
       fireEvent.scroll(list, makeScrollEvent(40));
 
-      // Contracted state: 2-line read-only name, color tray closed, expanded bottom row hidden
+      // Contracted state: 2-line read-only name, expanded bottom row and inline palette hidden
       const collapsedName = getByTestId("timer-header-collapsed-name");
       expect(collapsedName.props.numberOfLines).toBe(EDITOR_NAME_MAX_LINES);
       expect(collapsedName.props.children).toBe(existingTimer.name);
-      expect(queryByTestId("workout-color-tray")).toBeNull();
+      expect(queryByTestId("timer-workout-color-palette")).toBeNull();
       expect(queryByTestId("timer-header-bottom-row")).toBeNull();
 
       // Subhead sits directly beneath the name inside name field, showing 10x10 color dot + Rounds + Total Time
@@ -304,9 +379,8 @@ describe("CreateTimerScreen", () => {
       expect(getByTestId("input-timer-name")).toBeTruthy();
       expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
 
-      // Clear color to None and decrement rounds to 1 ("1 rd"), then collapse:
+      // Clear color to None inline and decrement rounds to 1 ("1 rd"), then collapse:
       // subhead omits the color dot while keeping Rounds and Total Time
-      fireEvent.press(getByTestId("workout-color-trigger"));
       fireEvent.press(getByTestId("workout-color-option-none"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
@@ -1754,14 +1828,11 @@ describe("CreateTimerScreen", () => {
       expect(undoStyle.shadowColor).toBe("#000000");
       expect(undoStyle.elevation).toBe(6);
 
-      // Step 2: Change color
-      fireEvent.press(getByTestId("workout-color-trigger"));
+      // Step 2: Change color inline
       fireEvent.press(getByTestId("workout-color-option-#3B82F6"));
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#3B82F6");
+        getByTestId("workout-color-option-#3B82F6").props.accessibilityState
+      ).toEqual({ selected: true });
 
       // Step 3: Increment rounds (3 -> 4)
       fireEvent.press(getByTestId("btn-rounds-increment"));
@@ -1797,7 +1868,9 @@ describe("CreateTimerScreen", () => {
 
       // Undo Step 2 -> Color reverts to None
       fireEvent.press(getByTestId("btn-undo-timer"));
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
 
       // Undo Step 1 -> Name reverts to Original HIIT and Undo button hides
       fireEvent.press(getByTestId("btn-undo-timer"));
@@ -1954,8 +2027,8 @@ describe("CreateTimerScreen", () => {
     });
   });
 
-  describe("Workout Color dropdown", () => {
-    it("toggles the inline swatch tray inside the top card, selects a color, collapses the tray, and persists color on back auto-save", async () => {
+  describe("Workout Color inline palette", () => {
+    it("renders all 8 swatches inline in 2x4 layout without trigger/tray, selects a color in one tap, and persists color on back auto-save", async () => {
       const {
         getByTestId,
         queryByTestId,
@@ -1963,23 +2036,24 @@ describe("CreateTimerScreen", () => {
         emitBeforeRemove,
       } = renderCreateTimerScreen();
 
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
-
-      fireEvent.press(getByTestId("workout-color-trigger"));
       expect(
-        within(getByTestId("timer-editor-header")).getByTestId(
-          "workout-color-tray"
-        )
-      ).toBeTruthy();
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
 
       fireEvent.press(getByTestId("workout-color-option-#3B82F6"));
-      expect(queryByTestId("workout-color-tray")).toBeNull();
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#3B82F6");
+        getByTestId("workout-color-option-#3B82F6").props.accessibilityState
+      ).toEqual({ selected: true });
+      expect(
+        within(getByTestId("workout-color-option-#3B82F6")).getByTestId(
+          "icon-checkmark"
+        )
+      ).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: false });
 
       fireEvent.changeText(getByPlaceholderText("Morning Blast"), "Blue HIIT");
       emitBeforeRemove({ type: "GO_BACK" });
@@ -2012,10 +2086,8 @@ describe("CreateTimerScreen", () => {
         renderCreateTimerScreen({ timer: existingTimer });
 
       expect(
-        StyleSheet.flatten(
-          getByTestId("workout-color-trigger-swatch").props.style
-        ).backgroundColor
-      ).toBe("#8338EC");
+        getByTestId("workout-color-option-#8338EC").props.accessibilityState
+      ).toEqual({ selected: true });
 
       // Starting directly passes color on unsavedTimer
       fireEvent.press(getByTestId("btn-start-timer"));
@@ -2030,9 +2102,10 @@ describe("CreateTimerScreen", () => {
       );
 
       // Selecting None triggers auto-save on back press
-      fireEvent.press(getByTestId("workout-color-trigger"));
       fireEvent.press(getByTestId("workout-color-option-none"));
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
 
       const action = { type: "GO_BACK" };
       const evt = emitBeforeRemove(action);
@@ -2059,7 +2132,9 @@ describe("CreateTimerScreen", () => {
         timer: offPaletteTimer,
       });
 
-      expect(getByTestId("workout-color-trigger-none")).toBeTruthy();
+      expect(
+        getByTestId("workout-color-option-none").props.accessibilityState
+      ).toEqual({ selected: true });
 
       // Make dirty so back press persists the normalized timer
       fireEvent.press(getByTestId("btn-rounds-increment"));
@@ -2074,6 +2149,27 @@ describe("CreateTimerScreen", () => {
       );
       const savedTimers = JSON.parse(savedCall[1]);
       expect(savedTimers[0].color).toBeUndefined();
+    });
+
+    it("keeps multi-unit Total Time single-line and balanced for narrow 360px viewports", () => {
+      const longTimer: Timer = {
+        id: "timer_long_duration",
+        name: "Endurance Session",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "l1", name: "Run", duration: 1815, color: "#1ACC6C" },
+        ],
+      };
+
+      const { getByTestId } = renderCreateTimerScreen({ timer: longTimer });
+      const roundsLabelRow = getByTestId("timer-header-rounds-label-row");
+      const badge = within(roundsLabelRow).getByTestId("timer-total-time-badge");
+      const badgeStyle = StyleSheet.flatten(badge.props.style);
+      expect(badgeStyle.flexShrink).toBe(1);
+
+      const durationText = within(badge).getByText("1h 30m 45s");
+      expect(durationText.props.numberOfLines).toBe(1);
     });
   });
 });
