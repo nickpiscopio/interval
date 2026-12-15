@@ -338,13 +338,6 @@ export const editorHeaderStyles = StyleSheet.create({
     color: Colors.textScale.primary,
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
-  expandedBottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.screen,
-    marginTop: Spacing.sm,
-    gap: Spacing.sm,
-  },
   expandedIndentedRow: {
     paddingLeft: EDITOR_HEADER_CONTENT_INDENT,
     paddingRight: Spacing.screen,
