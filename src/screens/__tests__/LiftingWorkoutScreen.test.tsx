@@ -1179,6 +1179,40 @@ describe("LiftingWorkoutScreen", () => {
     });
   });
 
+  it("opens Exercise Details Bottom Sheet in perform mode with dynamic sizing, pinned header, native scroll, and top scroll shadow", () => {
+    const workout = makeSampleWorkout();
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    const scrollView = getByTestId("exercise-details-scroll");
+    expect(scrollView.type).toBe("RCTScrollView");
+    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+    expect(getByTestId("exercise-details-header")).toBeTruthy();
+
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 360, height: 700 },
+        layoutMeasurement: { width: 360, height: 450 },
+      },
+    });
+    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 360, height: 700 },
+        layoutMeasurement: { width: 360, height: 450 },
+      },
+    });
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+  });
+
   it("uses compact Timer Interval-matched card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
     const workout = makeSampleWorkout();
     const { getByTestId, getByText } = renderScreen(workout);

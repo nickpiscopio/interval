@@ -1969,6 +1969,40 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.value).toBe("");
       expect(queryByTestId("btn-undo-lifting")).toBeNull();
     });
+
+    it("opens the Exercise Details Bottom Sheet with dynamic sizing, pinned header, native scroll/inputs, and scroll shadow", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+
+      const modal = getByTestId("bottom-sheet-modal");
+      expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+      expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+      const scrollView = getByTestId("exercise-details-scroll");
+      expect(scrollView.type).toBe("RCTScrollView");
+      expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+      expect(getByTestId("exercise-details-header")).toBeTruthy();
+
+      // Scroll shadow hidden initially, shown on scroll, hidden at top
+      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+      fireEvent.scroll(scrollView, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 20 },
+          contentSize: { width: 360, height: 800 },
+          layoutMeasurement: { width: 360, height: 500 },
+        },
+      });
+      expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+      fireEvent.scroll(scrollView, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 360, height: 800 },
+          layoutMeasurement: { width: 360, height: 500 },
+        },
+      });
+      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+    });
   });
 
   it("matches Timer Interval card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
