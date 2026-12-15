@@ -2,18 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Keyboard,
+  ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-} from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BandColor } from "../model/LiftingWorkout";
 import { Exercise } from "../model/Exercise";
@@ -28,6 +25,8 @@ import {
 } from "../utils/liftingSetHelpers";
 import { BottomSheetFrame } from "./BottomSheetFrame";
 import { ExercisePickerView } from "./ExercisePickerView";
+import { ScrollShadow } from "./ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -63,7 +62,7 @@ export interface ExerciseDetailsBottomSheetProps {
   onDuplicate?: (currentExercise: EditableExerciseDraft) => void;
 }
 
-const SHEET_SNAP_POINTS = ["90%"];
+const LIBRARY_SNAP_POINTS = ["90%"];
 
 export function ExerciseDetailsBottomSheet({
   visible,
@@ -78,13 +77,14 @@ export function ExerciseDetailsBottomSheet({
   onDelete,
   onDuplicate,
 }: ExerciseDetailsBottomSheetProps) {
-  const insets = useSafeAreaInsets();
   const [prevSyncKey, setPrevSyncKey] = useState<string | null>(
     visible && exercise ? exercise.id : null
   );
   const [viewMode, setViewMode] = useState<"edit" | "library">("edit");
   const [draft, setDraft] = useState<EditableExerciseDraft | null>(exercise);
   const [nameError, setNameError] = useState<string | null>(null);
+  const scrollShadow = useScrollShadow();
+  const { reset: resetScrollShadow } = scrollShadow;
 
   const currentSyncKey = visible && exercise ? exercise.id : null;
   if (currentSyncKey !== prevSyncKey) {
@@ -118,6 +118,10 @@ export function ExerciseDetailsBottomSheet({
     // Sync open refs when opening or switching to a different exercise (e.g., after Duplicate).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, exercise?.id]);
+
+  useEffect(() => {
+    resetScrollShadow();
+  }, [isSheetOpen, viewMode, activeDraft?.id, resetScrollShadow]);
 
   useEffect(() => {
     if (!isSheetOpen) return;
@@ -275,7 +279,7 @@ export function ExerciseDetailsBottomSheet({
     <BottomSheetFrame
       visible={isSheetOpen}
       onClose={handleBackdropOrBackDismiss}
-      snapPoints={SHEET_SNAP_POINTS}
+      snapPoints={isSheetOpen && viewMode === "library" ? LIBRARY_SNAP_POINTS : undefined}
       noPadding={isSheetOpen && viewMode === "library"}
     >
       {!isSheetOpen || !activeDraft ? null : viewMode === "library" ? (
@@ -284,17 +288,8 @@ export function ExerciseDetailsBottomSheet({
           onSelect={handleSelectLibraryExercise}
         />
       ) : (
-        <BottomSheetScrollView
-          testID="exercise-details-sheet"
-          style={styles.sheetScroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom + Spacing.lg, Spacing.lg) },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header Bar */}
+        <View testID="exercise-details-sheet" style={styles.sheetContainer}>
+          {/* Pinned Header Bar */}
           <View testID="exercise-details-header" style={styles.header}>
             <Text
               testID="exercise-details-title"
@@ -319,6 +314,22 @@ export function ExerciseDetailsBottomSheet({
               />
             </TouchableOpacity>
           </View>
+
+          <View style={styles.scrollWrapper}>
+            <ScrollShadow
+              edge="top"
+              visible={scrollShadow.showTopShadow}
+              style={styles.scrollShadow}
+              testID="exercise-details-scroll-shadow"
+            />
+            <ScrollView
+              testID="exercise-details-scroll"
+              style={styles.sheetScroll}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              {...scrollShadow.scrollProps}
+            >
 
           {/* Name Input + Library Shortcut (Editor Mode only) */}
           {isEditorMode && (
@@ -355,7 +366,7 @@ export function ExerciseDetailsBottomSheet({
                   </Text>
                 </TouchableOpacity>
               </View>
-              <BottomSheetTextInput
+              <TextInput
                 testID="exercise-details-name-input"
                 accessibilityLabel={t("lifting.nameLabel")}
                 style={[
@@ -436,7 +447,6 @@ export function ExerciseDetailsBottomSheet({
                   bandPickerTestID={`exercise-details-set-band-picker-${setIndex}`}
                   bandColorTestIDPrefix={`exercise-details-set-band-color-${setIndex}`}
                   removeButtonTestID={`exercise-details-remove-set-btn-${setIndex}`}
-                  TextInputComponent={BottomSheetTextInput}
                 />
                 {showBaselineHint && (
                   <Text
@@ -468,9 +478,14 @@ export function ExerciseDetailsBottomSheet({
           </TouchableOpacity>
 
           {/* Notes */}
-          <View style={styles.notesSection}>
+          <View
+            style={[
+              styles.notesSection,
+              !isEditorMode && styles.notesSectionLast,
+            ]}
+          >
             <Text style={styles.inputLabel}>{t("lifting.notesLabel")}</Text>
-            <BottomSheetTextInput
+            <TextInput
               testID="exercise-details-notes-input"
               accessibilityLabel={t("lifting.notesLabel")}
               style={[styles.editorTextInput, styles.notesInput]}
@@ -515,24 +530,38 @@ export function ExerciseDetailsBottomSheet({
               </TouchableOpacity>
             </View>
           )}
-        </BottomSheetScrollView>
+            </ScrollView>
+          </View>
+        </View>
       )}
     </BottomSheetFrame>
   );
 }
 
 const styles = StyleSheet.create({
+  sheetContainer: {
+    flexShrink: 1,
+  },
+  scrollWrapper: {
+    flexShrink: 1,
+    position: "relative",
+  },
+  scrollShadow: {
+    left: -Spacing.md,
+    right: -Spacing.md,
+  },
   sheetScroll: {
-    flex: 1,
+    flexShrink: 1,
   },
   scrollContent: {
-    paddingBottom: Spacing.md,
+    paddingTop: Spacing.xs,
+    paddingBottom: 0,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   title: {
     flex: 1,
@@ -666,6 +695,9 @@ const styles = StyleSheet.create({
   notesSection: {
     marginBottom: Spacing.lg,
   },
+  notesSectionLast: {
+    marginBottom: 0,
+  },
   notesInput: {
     minHeight: Spacing["4xl"],
     textAlignVertical: "top",
@@ -674,7 +706,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginTop: Spacing.xs,
-    marginBottom: Spacing.xs,
+    marginBottom: 0,
   },
   deleteIconButton: {
     width: TOUCH_TARGET.icon,
