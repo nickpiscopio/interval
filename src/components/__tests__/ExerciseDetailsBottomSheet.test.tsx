@@ -661,4 +661,20 @@ describe("ExerciseDetailsBottomSheet", () => {
     fireEvent.press(getByTestId("exercise-details-done-btn"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("enables automaticallyAdjustKeyboardInsets on the native ScrollView for keyboard avoidance", () => {
+    const { getByTestId } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(
+      getByTestId("exercise-details-scroll").props.automaticallyAdjustKeyboardInsets
+    ).toBe(true);
+  });
 });

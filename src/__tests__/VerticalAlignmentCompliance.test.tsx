@@ -160,9 +160,9 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
   );
   const headerHookStyles = extractStyleSheetEntries(headerHookContent);
 
-  it("enforces vertical text centering on every non-allowlisted TextInput and BottomSheetTextInput across src/", () => {
+  it("enforces vertical text centering on every non-allowlisted TextInput, BottomSheetTextInput, and *TextInput* wrapper across src/", () => {
     const violations: string[] = [];
-    const inputTagRe = /<(TextInput|BottomSheetTextInput)\b([\s\S]*?)\/>/g;
+    const inputTagRe = /<([A-Za-z0-9_]*TextInput[A-Za-z0-9_]*)(?=\s|\/?>)([\s\S]*?)\/>/g;
 
     for (const filePath of sourceFiles) {
       const relPath = toRelPath(filePath);
@@ -177,8 +177,9 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
 
         // KeyboardViewportTextInput injects VERTICAL_CENTER_TEXT_STYLE directly
         if (
-          relPath === "src/components/KeyboardViewport.tsx" &&
-          attrs.includes("VERTICAL_CENTER_TEXT_STYLE")
+          tagName === "KeyboardViewportTextInput" ||
+          (relPath === "src/components/KeyboardViewport.tsx" &&
+            attrs.includes("VERTICAL_CENTER_TEXT_STYLE"))
         ) {
           continue;
         }

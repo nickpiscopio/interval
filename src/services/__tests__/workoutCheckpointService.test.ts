@@ -4,10 +4,10 @@ import {
   KILLED_SESSION_RECOVERY_THRESHOLD_MS,
   clearActiveWorkoutCheckpoint,
   getActiveWorkoutCheckpoint,
+  getInFlightKilledSessionRecovery,
   recoverKilledWorkoutSession,
   saveActiveWorkoutCheckpoint,
   subscribeKilledSessionRecovery,
-  waitForKilledSessionRecovery,
 } from "../workoutCheckpointService";
 import { getUserStats, getUnpresentedBadgeUnlocks } from "../badgeService";
 import {
@@ -348,9 +348,9 @@ describe("workoutCheckpointService", () => {
     expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
   });
 
-  it("exposes waitForKilledSessionRecovery to await an in-flight recovery and resolve immediately when idle", async () => {
-    // Idle: resolves immediately to null
-    expect(await waitForKilledSessionRecovery()).toBeNull();
+  it("exposes getInFlightKilledSessionRecovery to await an in-flight recovery and return null when idle", async () => {
+    // Idle: returns null synchronously
+    expect(getInFlightKilledSessionRecovery()).toBeNull();
 
     const routine: Routine = {
       id: "routine-sync-1",
@@ -378,7 +378,9 @@ describe("workoutCheckpointService", () => {
     });
 
     const recoveryPromise = recoverKilledWorkoutSession(lastActiveAt + 60_000);
-    const waitedResult = await waitForKilledSessionRecovery();
+    const inFlight = getInFlightKilledSessionRecovery();
+    expect(inFlight).not.toBeNull();
+    const waitedResult = await inFlight;
     const recoveryResult = await recoveryPromise;
 
     expect(waitedResult).toEqual(recoveryResult);
@@ -387,8 +389,8 @@ describe("workoutCheckpointService", () => {
     const updatedRoutine = await getRoutineById(routine.id);
     expect(updatedRoutine?.headIndex).toBe(1);
 
-    // After completion, waitForKilledSessionRecovery returns null immediately again
-    expect(await waitForKilledSessionRecovery()).toBeNull();
+    // After completion, getInFlightKilledSessionRecovery returns null immediately again
+    expect(getInFlightKilledSessionRecovery()).toBeNull();
   });
 
   it("notifies subscribeKilledSessionRecovery listeners on completion and stops after unsubscribe", async () => {

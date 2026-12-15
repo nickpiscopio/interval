@@ -346,9 +346,4 @@ export const editorHeaderStyles = StyleSheet.create({
     marginTop: Spacing.xs,
     gap: Spacing.sm,
   },
-  collapsedColorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: RADIUS.full,
-  },
 });

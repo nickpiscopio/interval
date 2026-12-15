@@ -46,6 +46,7 @@ import { Exercise } from "../model/Exercise";
 import { EditIntervalModal } from "../components/EditIntervalModal";
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
+  CollapsedWorkoutColorDot,
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
@@ -1023,19 +1024,10 @@ export default function CreateTimerScreen({
                       testID="timer-header-collapsed-meta"
                       style={editorHeaderStyles.collapsedSubheadRow}
                     >
-                      {workoutColor ? (
-                        <View
-                          testID="timer-header-collapsed-color-dot"
-                          accessibilityLabel={t(
-                            "accessibility.workoutColorTriggerSelected",
-                            { color: workoutColor }
-                          )}
-                          style={[
-                            editorHeaderStyles.collapsedColorDot,
-                            { backgroundColor: workoutColor },
-                          ]}
-                        />
-                      ) : null}
+                      <CollapsedWorkoutColorDot
+                        color={workoutColor}
+                        testID="timer-header-collapsed-color-dot"
+                      />
 
                       <View
                         testID="timer-rounds-compact"

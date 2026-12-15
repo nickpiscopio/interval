@@ -327,6 +327,7 @@ export function ExerciseDetailsBottomSheet({
               style={styles.sheetScroll}
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets={true}
               showsVerticalScrollIndicator={false}
               {...scrollShadow.scrollProps}
             >

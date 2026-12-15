@@ -12,7 +12,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
    - **Borders**: `borderDefault: "#E5E7EB"`, `borderInput: "#D1D5DB"`.
 
 2. **Spacing & 4-Tier Corner Radii Hierarchy**:
-   - **Scale**: Multiples of 8 (`xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `2xl: 40`, `3xl: 48`, `4xl: 56`, `5xl: 64`).
+   - **Scale**: Multiples of 8 with micro steps (`xxs: 2`, `xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `2xl: 40`, `3xl: 48`, `4xl: 56`, `5xl: 64`).
    - **Layout Aliases**: `Spacing.screen: 16` (`Spacing.md`), `Spacing.cardGap: 8` (`Spacing.sm`), `Spacing.inputLabelGap: 4` (`Spacing.xs`).
    - **Corner Radii Rules**:
      - `RADIUS.sm` (**8px**): Non-button chips, badges, and metadata pills.
@@ -50,7 +50,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
    - **Automatic Sizing**: Every sheet sizes to its content, capped at 90% of screen height; content beyond the cap scrolls. Size changes animate.
    - **Single-Overlay Rule**: Bottom sheets and alerts must never open on top of another bottom sheet or modal. The shared sheet frame enforces `stackBehavior="replace"` so sheets never stack; multi-step flows inside a sheet must use in-sheet view replacement with back navigation.
    - **Dismissal**: The sheet's own header button (checkmark / close), tapping the backdrop, or the Android back button (identical to a backdrop tap; in-sheet drill-down views consume back presses to step back one view before closing the sheet). Swipe/pan dismissal is disabled so scrolling can never close a sheet. The checkmark save button uses a strict 44x44 touch target with zero `hitSlop` spillover and `marginRight: -10` optical alignment so the glyph sits flush 16px from the right boundary.
-   - **Sheet Spacing**: Content padding is `Spacing.md` (16px) on the sides and on top; bottom padding is `max(safe-area inset, Spacing.md)`. Sections are separated by `Spacing.lg` (24px), Input Labels sit `Spacing.inputLabelGap` (**4px**) above their controls, and chip/pill/swatch palettes have no extra inner padding so they align with input edges.
+   - **Sheet Spacing**: Content padding is `Spacing.md` (16px) on the sides and on top; bottom padding is `insets.bottom + Spacing.md` for padded sheets and `insets.bottom` for `noPadding` sheets. Sections are separated by `Spacing.lg` (24px), Input Labels sit `Spacing.inputLabelGap` (**4px**) above their controls, and chip/pill/swatch palettes have no extra inner padding so they align with input edges.
    - **Zero-Padding Sheet Header Spacing**: Sheets using `noPadding` for edge-to-edge scrolling must apply `Spacing.md` (16px) padding on the top, left, and right of their header and `Spacing.md` (16px) spacing below the header row to the first content element, with no bottom border unless explicitly required.
 
 7. **Standardized Loading Indicator System**:

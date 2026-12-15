@@ -47,6 +47,7 @@ import {
 } from "../components/ExerciseDetailsBottomSheet";
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
+  CollapsedWorkoutColorDot,
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
@@ -682,16 +683,9 @@ export default function CreateLiftingWorkoutScreen({
                       testID="lifting-header-collapsed-meta"
                       style={editorHeaderStyles.collapsedSubheadRow}
                     >
-                      <View
+                      <CollapsedWorkoutColorDot
+                        color={workoutColor}
                         testID="lifting-header-collapsed-color-dot"
-                        accessibilityLabel={t(
-                          "accessibility.workoutColorTriggerSelected",
-                          { color: workoutColor }
-                        )}
-                        style={[
-                          editorHeaderStyles.collapsedColorDot,
-                          { backgroundColor: workoutColor },
-                        ]}
                       />
                     </View>
                   ) : null}
@@ -866,7 +860,7 @@ const styles = StyleSheet.create({
   },
   summaryCardTextCol: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xxs,
   },
   summaryCardName: {
     fontSize: FontSize.base,

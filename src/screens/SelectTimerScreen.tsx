@@ -176,7 +176,6 @@ export default function SelectTimerScreen({
   const canDuplicateSelected = canShareSelected;
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const hasLoadedRef = React.useRef(false);
   const hasStartedInitialLoadRef = React.useRef(false);
   const isFocusedRef = React.useRef(isFocused);
   isFocusedRef.current = isFocused;
@@ -291,6 +290,12 @@ export default function SelectTimerScreen({
     ]);
   }
 
+  function hideDeloadPrompt() {
+    setDeloadPrompt((prev) =>
+      prev.visible ? { ...prev, visible: false } : prev
+    );
+  }
+
   async function loadTimers(requestId: number, startTime = Date.now()) {
     const isInitial = !hasStartedInitialLoadRef.current;
     if (isInitial) {
@@ -372,14 +377,10 @@ export default function SelectTimerScreen({
             lastActivityTimestamp: inactivity.lastActivityTimestamp,
           });
         } else {
-          setDeloadPrompt((prev) =>
-            prev.visible ? { ...prev, visible: false } : prev
-          );
+          hideDeloadPrompt();
         }
       } else {
-        setDeloadPrompt((prev) =>
-          prev.visible ? { ...prev, visible: false } : prev
-        );
+        hideDeloadPrompt();
       }
     } catch (e) {
       recordNonFatalError(e, "storage.loadTimers");
@@ -392,7 +393,6 @@ export default function SelectTimerScreen({
           await new Promise((resolve) => setTimeout(resolve, remaining));
         }
         setLoading(false);
-        hasLoadedRef.current = true;
       }
     }
   }

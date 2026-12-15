@@ -55,10 +55,90 @@ const SWATCH_HIT_SLOP = {
 const AnimatedTouchableOpacity =
   Animated.createAnimatedComponent(TouchableOpacity);
 
+interface SpringConfig {
+  damping: number;
+  stiffness: number;
+  mass: number;
+}
+
+interface UseSpringPressStateOptions {
+  active: boolean;
+  pressScaleTarget: number;
+  pressSpring: SpringConfig;
+  releaseSpring: SpringConfig;
+  stateSpring: SpringConfig;
+}
+
+function useSpringPressState({
+  active,
+  pressScaleTarget,
+  pressSpring,
+  releaseSpring,
+  stateSpring,
+}: UseSpringPressStateOptions) {
+  const pressScale = useSharedValue(1);
+  const stateProgress = useSharedValue(active ? 1 : 0);
+  const lastStateTargetRef = useRef<0 | 1>(active ? 1 : 0);
+
+  const animateState = useCallback(
+    (target: 0 | 1) => {
+      if (lastStateTargetRef.current !== target) {
+        lastStateTargetRef.current = target;
+        stateProgress.value = withSpring(target, stateSpring);
+      }
+    },
+    [stateProgress, stateSpring]
+  );
+
+  useEffect(() => {
+    animateState(active ? 1 : 0);
+  }, [active, animateState]);
+
+  const handlePressIn = useCallback(() => {
+    pressScale.value = withSpring(pressScaleTarget, pressSpring);
+  }, [pressScale, pressScaleTarget, pressSpring]);
+
+  const handlePressOut = useCallback(() => {
+    pressScale.value = withSpring(1, releaseSpring);
+  }, [pressScale, releaseSpring]);
+
+  return {
+    pressScale,
+    stateProgress,
+    animateState,
+    handlePressIn,
+    handlePressOut,
+  };
+}
+
 export function getWorkoutColorAccentStyle(
   color?: string
 ): ViewStyle | undefined {
   return color ? { borderLeftWidth: 6, borderLeftColor: color } : undefined;
+}
+
+export interface CollapsedWorkoutColorDotProps {
+  color?: string;
+  testID?: string;
+}
+
+export function CollapsedWorkoutColorDot({
+  color,
+  testID,
+}: CollapsedWorkoutColorDotProps) {
+  const normalizedColor = normalizeWorkoutColor(color);
+  if (!normalizedColor) {
+    return null;
+  }
+  return (
+    <View
+      testID={testID}
+      accessibilityLabel={t("accessibility.workoutColorTriggerSelected", {
+        color: normalizedColor,
+      })}
+      style={[styles.collapsedColorDot, { backgroundColor: normalizedColor }]}
+    />
+  );
 }
 
 export interface WorkoutColorTriggerProps {
@@ -81,32 +161,24 @@ export function WorkoutColorTrigger({
     ? t("accessibility.workoutColorTriggerSelected", { color: normalizedColor })
     : t("accessibility.workoutColorTriggerNone");
 
-  const pressScale = useSharedValue(1);
-  const ringProgress = useSharedValue(isOpen ? 1 : 0);
-  const lastSpringTargetRef = useRef(isOpen ? 1 : 0);
-
-  useEffect(() => {
-    const target = isOpen ? 1 : 0;
-    if (lastSpringTargetRef.current !== target) {
-      lastSpringTargetRef.current = target;
-      ringProgress.value = withSpring(target, TRIGGER_RING_SPRING);
-    }
-  }, [isOpen, ringProgress]);
-
-  const handlePressIn = useCallback(() => {
-    pressScale.value = withSpring(TRIGGER_PRESS_SCALE, TRIGGER_PRESS_SPRING);
-  }, [pressScale]);
-
-  const handlePressOut = useCallback(() => {
-    pressScale.value = withSpring(1, TRIGGER_RELEASE_SPRING);
-  }, [pressScale]);
+  const {
+    pressScale,
+    stateProgress: ringProgress,
+    animateState: animateRingState,
+    handlePressIn,
+    handlePressOut,
+  } = useSpringPressState({
+    active: isOpen,
+    pressScaleTarget: TRIGGER_PRESS_SCALE,
+    pressSpring: TRIGGER_PRESS_SPRING,
+    releaseSpring: TRIGGER_RELEASE_SPRING,
+    stateSpring: TRIGGER_RING_SPRING,
+  });
 
   const handlePress = useCallback(() => {
-    const nextTarget = isOpen ? 0 : 1;
-    lastSpringTargetRef.current = nextTarget;
-    ringProgress.value = withSpring(nextTarget, TRIGGER_RING_SPRING);
+    animateRingState(isOpen ? 0 : 1);
     onToggle();
-  }, [isOpen, onToggle, ringProgress]);
+  }, [animateRingState, isOpen, onToggle]);
 
   const ringAnimatedStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(1, ringProgress.value));
@@ -174,23 +246,18 @@ function AnimatedSwatchOption({
   style,
   children,
 }: AnimatedSwatchOptionProps) {
-  const pressScale = useSharedValue(1);
-  const selectionProgress = useSharedValue(isSelected ? 1 : 0);
-
-  useEffect(() => {
-    selectionProgress.value = withSpring(
-      isSelected ? 1 : 0,
-      SWATCH_SELECTION_SPRING
-    );
-  }, [isSelected, selectionProgress]);
-
-  const handlePressIn = useCallback(() => {
-    pressScale.value = withSpring(SWATCH_PRESS_SCALE, SWATCH_PRESS_SPRING);
-  }, [pressScale]);
-
-  const handlePressOut = useCallback(() => {
-    pressScale.value = withSpring(1, SWATCH_RELEASE_SPRING);
-  }, [pressScale]);
+  const {
+    pressScale,
+    stateProgress: selectionProgress,
+    handlePressIn,
+    handlePressOut,
+  } = useSpringPressState({
+    active: isSelected,
+    pressScaleTarget: SWATCH_PRESS_SCALE,
+    pressSpring: SWATCH_PRESS_SPRING,
+    releaseSpring: SWATCH_RELEASE_SPRING,
+    stateSpring: SWATCH_SELECTION_SPRING,
+  });
 
   const animatedStyle = useAnimatedStyle(() => {
     const clamped = Math.max(0, Math.min(1, selectionProgress.value));
@@ -346,6 +413,11 @@ export function WorkoutColorTray({
 }
 
 const styles = StyleSheet.create({
+  collapsedColorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: RADIUS.full,
+  },
   trigger: {
     width: TRIGGER_RING_SIZE,
     height: TRIGGER_RING_SIZE,

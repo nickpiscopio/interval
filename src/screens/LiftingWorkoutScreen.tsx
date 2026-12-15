@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
   },
   cardTextGroup: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xxs,
   },
   exerciseTitle: {
     fontSize: FontSize.base,

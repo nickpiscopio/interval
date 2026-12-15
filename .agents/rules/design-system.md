@@ -20,7 +20,7 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 
 ## 1. Zero Hardcoding Policy
 - **Colors**: Always import from `src/constants/Colors.ts`. Never use hardcoded hex codes, RGB(A) literals, or generic color strings.
-- **Spacing**: Always import from `src/constants/Spacing.ts` (`Spacing.xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `screen: 16`, `cardGap: 8`).
+- **Spacing**: Always import from `src/constants/Spacing.ts` (`Spacing.xxs: 2`, `xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `screen: 16`, `cardGap: 8`).
 - **Typography & Font Sizes**: Always import from `src/constants/FontSize.ts`.
 - **Corner Radii**: Always import from `RADIUS` in `src/constants/Spacing.ts`.
 - **Shadows**: Always import from `SHADOWS` in `src/constants/Spacing.ts`.

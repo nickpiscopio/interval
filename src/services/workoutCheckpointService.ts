@@ -81,18 +81,7 @@ export function getInFlightKilledSessionRecovery(): Promise<KilledSessionRecover
   if (!inFlightRecoveryPromise) {
     return null;
   }
-  return waitForKilledSessionRecovery();
-}
-
-export async function waitForKilledSessionRecovery(): Promise<KilledSessionRecoveryResult | null> {
-  if (!inFlightRecoveryPromise) {
-    return null;
-  }
-  try {
-    return await inFlightRecoveryPromise;
-  } catch {
-    return null;
-  }
+  return inFlightRecoveryPromise.catch(() => null);
 }
 
 function notifyRecoveryListeners(result: KilledSessionRecoveryResult): void {

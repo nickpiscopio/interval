@@ -33,8 +33,9 @@ export interface BottomSheetFrameProps {
 /**
  * The app's bottom sheet standard (ADR 0016 §6): no drag handle, no swipe
  * gestures, automatic sizing capped at 90% of screen height (or explicit snap points),
- * 16px padding (or 0 when noPadding=true) plus single safe-area bottom inset,
- * and Android back dismissal. Sheets render their own headers as children.
+ * 16px padding on top/sides and `insets.bottom + 16px` on bottom (or 0 on top/sides
+ * and `insets.bottom` on bottom when noPadding=true), and Android back dismissal.
+ * Sheets render their own headers as children.
  *
  * Scrollable content contract:
  * - Default dynamic sizing caps both `BottomSheetModal` (`maxDynamicContentSize`)
@@ -125,7 +126,7 @@ export function BottomSheetFrame({
   );
   const maxDynamicHeight =
     Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO;
-  const bottomPadding = insets.bottom + Spacing.md;
+  const bottomPadding = noPadding ? insets.bottom : insets.bottom + Spacing.md;
 
   return (
     <BottomSheetModal
