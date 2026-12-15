@@ -385,9 +385,10 @@ describe("CreateRoutineScreen", () => {
     expect(headerContentStyle.paddingTop).toBeGreaterThanOrEqual(44); // insets.top is 44 in jest.setup.js
     expect(headerContentStyle.paddingHorizontal).toBe(Spacing.screen);
 
-    // Back button and Routine name input live inside the top card (not inside the list)
+    // Back button and Routine name input live inside the top card (not inside the list), without Workout Color
     expect(within(topCard).getByTestId("btn-back-create-routine")).toBeTruthy();
     expect(within(topCard).getByTestId("icon-arrow-back")).toBeTruthy();
+    expect(within(topCard).queryByTestId("workout-color-trigger")).toBeNull();
     const nameInput = within(topCard).getByTestId("input-routine-name");
     expect(nameInput.props.editable).not.toBe(false);
     const nameInputStyle = StyleSheet.flatten(nameInput.props.style);

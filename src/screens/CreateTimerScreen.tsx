@@ -1004,18 +1004,56 @@ export default function CreateTimerScreen({
                 ]}
               >
                 {isHeaderCollapsed ? (
-                  <Text
-                    testID="timer-header-collapsed-name"
-                    numberOfLines={EDITOR_NAME_MAX_LINES}
-                    ellipsizeMode="tail"
-                    style={[
-                      editorHeaderStyles.collapsedNameText,
-                      !trimmedDisplayName &&
-                        editorHeaderStyles.collapsedNamePlaceholder,
-                    ]}
-                  >
-                    {trimmedDisplayName || t("createTimer.timerNamePlaceholder")}
-                  </Text>
+                  <>
+                    <Text
+                      testID="timer-header-collapsed-name"
+                      numberOfLines={EDITOR_NAME_MAX_LINES}
+                      ellipsizeMode="tail"
+                      style={[
+                        editorHeaderStyles.collapsedNameText,
+                        !trimmedDisplayName &&
+                          editorHeaderStyles.collapsedNamePlaceholder,
+                      ]}
+                    >
+                      {trimmedDisplayName ||
+                        t("createTimer.timerNamePlaceholder")}
+                    </Text>
+
+                    <View
+                      testID="timer-header-collapsed-meta"
+                      style={editorHeaderStyles.collapsedSubheadRow}
+                    >
+                      {workoutColor ? (
+                        <View
+                          testID="timer-header-collapsed-color-dot"
+                          accessibilityLabel={t(
+                            "accessibility.workoutColorTriggerSelected",
+                            { color: workoutColor }
+                          )}
+                          style={[
+                            editorHeaderStyles.collapsedColorDot,
+                            { backgroundColor: workoutColor },
+                          ]}
+                        />
+                      ) : null}
+
+                      <View
+                        testID="timer-rounds-compact"
+                        style={styles.compactRoundsBadge}
+                      >
+                        <Ionicons
+                          name="repeat"
+                          size={12}
+                          color={Colors.textScale.secondary}
+                        />
+                        <Text style={styles.compactRoundsText}>
+                          {shortRoundsText}
+                        </Text>
+                      </View>
+
+                      {totalTimeBadge}
+                    </View>
+                  </>
                 ) : (
                   <TextInput
                     ref={nameInputRef}
@@ -1034,13 +1072,7 @@ export default function CreateTimerScreen({
                 )}
               </Animated.View>
 
-              {!isHeaderCollapsed ? (
-                <WorkoutColorTrigger
-                  color={workoutColor}
-                  isOpen={isColorTrayOpen}
-                  onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-                />
-              ) : (
+              {isHeaderCollapsed ? (
                 <TouchableOpacity
                   testID="btn-start-timer"
                   accessibilityRole="button"
@@ -1054,7 +1086,7 @@ export default function CreateTimerScreen({
                 >
                   <Ionicons name="play" size={18} color={Colors.white} />
                 </TouchableOpacity>
-              )}
+              ) : null}
 
               {isEditMode ? (
                 <EditorKebabMenu
@@ -1066,35 +1098,20 @@ export default function CreateTimerScreen({
                 />
               ) : null}
             </View>
-
-            {isHeaderCollapsed ? (
-              <View
-                testID="timer-header-collapsed-meta"
-                style={styles.collapsedMetaRow}
-              >
-                <View
-                  testID="timer-rounds-compact"
-                  style={styles.compactRoundsBadge}
-                >
-                  <Ionicons
-                    name="repeat"
-                    size={12}
-                    color={Colors.textScale.secondary}
-                  />
-                  <Text style={styles.compactRoundsText}>{shortRoundsText}</Text>
-                </View>
-
-                {totalTimeBadge}
-              </View>
-            ) : null}
           </Pressable>
 
           {!isHeaderCollapsed ? (
             <>
               <View
                 testID="timer-header-bottom-row"
-                style={styles.expandedBottomRow}
+                style={editorHeaderStyles.expandedBottomRow}
               >
+                <WorkoutColorTrigger
+                  color={workoutColor}
+                  isOpen={isColorTrayOpen}
+                  onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+                />
+
                 <View
                   testID="timer-rounds-control"
                   style={styles.roundsControl}
@@ -1285,22 +1302,6 @@ const styles = StyleSheet.create({
   },
   headerColorTray: {
     marginHorizontal: Spacing.screen,
-    marginTop: Spacing.sm,
-  },
-  expandedBottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.screen,
-    marginTop: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  collapsedMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingLeft: Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm,
-    paddingRight: Spacing.screen,
-    marginTop: Spacing.xs,
-    gap: Spacing.sm,
   },
   compactRoundsBadge: {
     flexDirection: "row",
