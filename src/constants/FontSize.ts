@@ -33,10 +33,16 @@ export const LINE_HEIGHT = {
   countdown: 104,
 } as const;
 
+export const VERTICAL_CENTER_TEXT_STYLE = {
+  includeFontPadding: false,
+  textAlignVertical: "center",
+} as const;
+
 export default {
   ...FONT_SIZE,
   lineHeight: LINE_HEIGHT,
   fontFamily: FONT_FAMILY,
+  verticalCenter: VERTICAL_CENTER_TEXT_STYLE,
 
   // Backward compatibility mappings
   input: {

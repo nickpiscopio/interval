@@ -37,6 +37,8 @@ describe("SelectableChip Component", () => {
     const labelStyle = StyleSheet.flatten(label.props.style);
     expect(labelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
     expect(labelStyle.color).toBe(Colors.textScale.primary);
+    expect(labelStyle.textAlignVertical).toBe("center");
+    expect(labelStyle.includeFontPadding).toBe(false);
 
     fireEvent.press(chip);
     expect(onPress).toHaveBeenCalledTimes(1);

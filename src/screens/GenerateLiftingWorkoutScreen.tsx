@@ -39,7 +39,7 @@ import { SelectableChip } from "../components/SelectableChip";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 const FOCUS_OPTIONS: Array<{ id: LiftingFocus; labelKey: string }> = [
@@ -711,6 +711,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   loadingContainer: {
     flex: 1,

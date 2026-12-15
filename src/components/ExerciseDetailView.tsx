@@ -9,7 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import { Text } from "./Themed";
 import { PrimaryButton } from "./PrimaryButton";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
@@ -334,6 +334,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: "600",
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   muscleChip: {
     backgroundColor: Colors.surface.tintActive,
@@ -347,6 +348,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: "600",
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   descriptionCard: {
     backgroundColor: Colors.surface.screen,
@@ -397,5 +399,6 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontSize: FontSize.button.title,
     fontFamily: "Poppins-Bold",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

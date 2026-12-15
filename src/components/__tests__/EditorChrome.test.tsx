@@ -218,6 +218,35 @@ describe("EditorKebabMenu", () => {
       silentMeasureSpy.mockRestore();
     }
   });
+
+  it("vertically centers the Delete label with its icon and hugs menu content with symmetric horizontal padding", () => {
+    const { getByTestId, getByText } = render(
+      <EditorKebabMenu
+        onDelete={jest.fn()}
+        deleteLabel="Delete"
+        triggerTestID="btn-menu-align"
+        menuTestID="kebab-menu-card-align"
+        deleteItemTestID="btn-menu-delete-align"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-menu-align"));
+
+    const menuCardStyle = StyleSheet.flatten(
+      getByTestId("kebab-menu-card-align").props.style
+    );
+    expect(menuCardStyle.minWidth).toBeUndefined();
+
+    const menuItemStyle = StyleSheet.flatten(
+      getByTestId("btn-menu-delete-align").props.style
+    );
+    expect(menuItemStyle.alignItems).toBe("center");
+    expect(menuItemStyle.paddingHorizontal).toBe(16);
+
+    const deleteLabelStyle = StyleSheet.flatten(getByText("Delete").props.style);
+    expect(deleteLabelStyle.textAlignVertical).toBe("center");
+    expect(deleteLabelStyle.includeFontPadding).toBe(false);
+  });
 });
 
 describe("EditorFabRow", () => {

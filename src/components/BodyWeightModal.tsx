@@ -11,7 +11,10 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "../constants/Colors";
-import FontSize, { FONT_FAMILY } from "../constants/FontSize";
+import FontSize, {
+  FONT_FAMILY,
+  VERTICAL_CENTER_TEXT_STYLE,
+} from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import { t } from "../i18n";
 import {
@@ -513,6 +516,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.medium,
     fontSize: FontSize.sm,
     color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   dateFieldButton: {
     minHeight: TOUCH_TARGET.min,
@@ -538,6 +542,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     color: Colors.textScale.primary,
     fontVariant: ["tabular-nums"],
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   calendarContainer: {
     marginTop: Spacing.sm,
@@ -599,6 +604,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     color: Colors.textScale.primary,
     fontVariant: ["tabular-nums"],
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   calendarDayTextToday: {
     fontFamily: FONT_FAMILY.bold,

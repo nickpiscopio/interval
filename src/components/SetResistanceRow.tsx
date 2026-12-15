@@ -21,7 +21,7 @@ import { ResistanceBandIcon } from "./ResistanceBandIcon";
 import { useKeyboardViewportFocus } from "./KeyboardViewport";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
 export const SET_ROW_COL_INDEX_WIDTH = 24;
@@ -361,6 +361,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: Colors.textScale.primary,
     flexShrink: 1,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   removeSetBtn: {
     width: SET_ROW_COL_ACTION_WIDTH,

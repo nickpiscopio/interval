@@ -5,7 +5,10 @@ import * as Haptics from "expo-haptics";
 import { BottomSheetFrame } from "./BottomSheetFrame";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
-import FontSize, { FONT_FAMILY } from "../constants/FontSize";
+import FontSize, {
+  FONT_FAMILY,
+  VERTICAL_CENTER_TEXT_STYLE,
+} from "../constants/FontSize";
 import { WeightUnit } from "../utils/weightUnits";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
@@ -229,6 +232,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   segmentTextActive: {
     color: Colors.textScale.inverse,

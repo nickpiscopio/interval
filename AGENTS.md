@@ -20,3 +20,7 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+
+### Design system & compliance
+
+All UI work must follow `.agents/rules/design-system.md` and `docs/adr/0016-design-system-tokens-and-standards.md` (including mandatory vertical text centering via `VERTICAL_CENTER_TEXT_STYLE` and single-icon-library `Ionicons` rules, enforced by `src/__tests__/VerticalAlignmentCompliance.test.tsx` and `src/__tests__/IconStandardizationCompliance.test.ts`).

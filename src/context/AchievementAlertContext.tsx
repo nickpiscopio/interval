@@ -36,7 +36,7 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -341,5 +341,6 @@ const styles = StyleSheet.create({
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

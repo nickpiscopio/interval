@@ -36,7 +36,7 @@ import {
 import { Spacer } from "./Spacer";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
 export type { EditableExerciseDraft } from "../utils/liftingSetHelpers";
@@ -610,6 +610,7 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   editorTextInput: {
     borderWidth: 1,
@@ -622,6 +623,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
     minHeight: TOUCH_TARGET.min,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   editorTextInputError: {
     borderColor: Colors.destructive,

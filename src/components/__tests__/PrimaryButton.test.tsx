@@ -18,6 +18,8 @@ describe("PrimaryButton Component", () => {
     expect(labelStyle.fontSize).toBe(FontSize.sm);
     expect(labelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
     expect(labelStyle.color).toBe(Colors.white);
+    expect(labelStyle.textAlignVertical).toBe("center");
+    expect(labelStyle.includeFontPadding).toBe(false);
 
     const surface = getByTestId("primary-button-surface");
     const style = StyleSheet.flatten(surface.props.style);

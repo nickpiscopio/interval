@@ -65,7 +65,7 @@ import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 type ActiveExercise = EditableExerciseDraft;
@@ -703,6 +703,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadBanner: {
     backgroundColor: Colors.surface.tintActive,
@@ -747,6 +748,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.white,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadSecondaryChip: {
     backgroundColor: Colors.surface.card,
@@ -760,6 +762,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadNeutralChip: {
     backgroundColor: Colors.neutralAction.surface,
@@ -773,6 +776,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   scrollContent: {
     paddingTop: Spacing.sm,

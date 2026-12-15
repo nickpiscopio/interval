@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import {
   KeyboardScrollTarget,
   KeyboardViewportMode,
@@ -27,7 +28,7 @@ export const KeyboardViewportTextInput = forwardRef<
   React.ComponentRef<typeof TextInput>,
   TextInputProps
 >(
-  function KeyboardViewportTextInput({ onFocus, ...props }, ref) {
+  function KeyboardViewportTextInput({ onFocus, style, ...props }, ref) {
     const notifyInputFocus = useKeyboardViewportFocus();
     const handleFocus = useCallback(
       (event: Parameters<NonNullable<TextInputProps["onFocus"]>>[0]) => {
@@ -37,7 +38,14 @@ export const KeyboardViewportTextInput = forwardRef<
       [notifyInputFocus, onFocus]
     );
 
-    return <TextInput ref={ref} {...props} onFocus={handleFocus} />;
+    return (
+      <TextInput
+        ref={ref}
+        {...props}
+        style={[VERTICAL_CENTER_TEXT_STYLE, style]}
+        onFocus={handleFocus}
+      />
+    );
   }
 );
 

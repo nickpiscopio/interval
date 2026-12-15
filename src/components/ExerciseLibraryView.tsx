@@ -15,7 +15,7 @@ import { ScrollShadow } from "./ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
   EXERCISE_CATALOG,
@@ -680,6 +680,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.sm,
     color: Colors.textScale.primary,
     paddingVertical: 8,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   filterPillsWrapper: {
     marginBottom: Spacing.sm,
@@ -706,6 +707,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: "600",
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   filterPillTextSelected: {
     color: Colors.white,
@@ -739,6 +741,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: "600",
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   bodyPartPillTextSelected: {
     color: Colors.white,
@@ -833,6 +836,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
     fontSize: 11,
     fontWeight: "700",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   cardDescription: {
     fontSize: FontSize.xs,
@@ -859,6 +863,7 @@ const styles = StyleSheet.create({
   cardBodyPartChipText: {
     fontSize: 11,
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   cardMoreBodyPartsText: {
     fontSize: 11,
