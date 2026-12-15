@@ -71,6 +71,7 @@ import Spacing, {
   RADIUS,
   REORDER_SPRING_CONFIG,
   SHADOWS,
+  TOUCH_TARGET,
 } from "../constants/Spacing";
 
 type DraftExercise = EditableExerciseDraft;
@@ -172,7 +173,10 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
           />
         </TouchableOpacity>
 
-        <View style={styles.summaryCardTextCol}>
+        <View
+          testID={`exercise-card-text-${exIndex}`}
+          style={styles.summaryCardTextCol}
+        >
           <Text
             testID={`exercise-card-name-${exIndex}`}
             numberOfLines={1}
@@ -815,8 +819,11 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.md,
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "center",
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.sm,
     ...SHADOWS.card,
@@ -831,17 +838,19 @@ const styles = StyleSheet.create({
   },
   summaryCardTextCol: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: 2,
   },
   summaryCardName: {
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    includeFontPadding: false,
   },
   summaryCardMeta: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.secondary,
+    includeFontPadding: false,
   },
   emptyCard: {
     backgroundColor: Colors.surface.card,

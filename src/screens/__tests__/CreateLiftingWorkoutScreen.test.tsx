@@ -1921,4 +1921,51 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("btn-undo-lifting")).toBeNull();
     });
   });
+
+  it("matches Timer Interval card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
+    const workout: LiftingWorkout = {
+      id: "lift_card_padding",
+      name: "Upper Push",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Incline Dumbbell Press",
+          sets: [
+            { id: "s1", reps: 10, weightLbs: 60, resistanceType: "weight" },
+            { id: "s2", reps: 10, weightLbs: 60, resistanceType: "weight" },
+            { id: "s3", reps: 10, weightLbs: 60, resistanceType: "weight" },
+          ],
+        },
+      ],
+    };
+
+    const { getByTestId } = renderScreen(workout);
+
+    const cardNode = getByTestId("exercise-card-0");
+    const rawCardStyle =
+      typeof cardNode.props.style === "function"
+        ? cardNode.props.style({ pressed: false })
+        : cardNode.props.style;
+    const cardStyle = StyleSheet.flatten(rawCardStyle);
+
+    expect(cardStyle.paddingVertical).toBe(8);
+    expect(cardStyle.paddingLeft).toBe(8);
+    expect(cardStyle.paddingRight).toBe(16);
+    expect(cardStyle.minHeight).toBe(48);
+
+    const nameNode = getByTestId("exercise-card-name-0");
+    const summaryNode = getByTestId("exercise-card-summary-0");
+    const textColStyle = StyleSheet.flatten(
+      getByTestId("exercise-card-text-0").props.style
+    );
+    const nameStyle = StyleSheet.flatten(nameNode.props.style);
+    const summaryStyle = StyleSheet.flatten(summaryNode.props.style);
+
+    expect(textColStyle.gap).toBeLessThan(4);
+    expect(textColStyle.gap).toBe(2);
+    expect(nameStyle.includeFontPadding).toBe(false);
+    expect(summaryStyle.includeFontPadding).toBe(false);
+  });
 });
