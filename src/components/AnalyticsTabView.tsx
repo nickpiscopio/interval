@@ -7,11 +7,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, {
   COMPACT_CONTROL,
   RADIUS,
@@ -689,7 +689,7 @@ export function AnalyticsTabView({
                       style={styles.entryIconButton}
                       onPress={() => openEditBodyWeightForm(entry)}
                     >
-                      <MaterialCommunityIcons
+                      <Ionicons
                         testID={`icon-edit-body-weight-${entry.id}`}
                         name="pencil-outline"
                         size={20}
@@ -706,7 +706,7 @@ export function AnalyticsTabView({
                     >
                       <Ionicons
                         name="trash-outline"
-                        size={18}
+                        size={20}
                         color={Colors.destructive}
                       />
                     </TouchableOpacity>
@@ -787,6 +787,7 @@ const styles = StyleSheet.create({
   rangePillText: {
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   rangePillTextActive: {
     color: Colors.textScale.inverse,
@@ -905,6 +906,7 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   inputLabel: {
     fontFamily: FontSize.fontFamily.bold,
@@ -935,6 +937,7 @@ const styles = StyleSheet.create({
   exerciseChipText: {
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   exerciseChipTextActive: {
     color: Colors.textScale.inverse,
@@ -957,8 +960,7 @@ const styles = StyleSheet.create({
     fontFamily: FontSize.fontFamily.bold,
     fontSize: FontSize.xs,
     color: Colors.textScale.inverse,
-    includeFontPadding: false,
-    textAlignVertical: "center",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   entriesSection: {
     marginTop: Spacing.md,

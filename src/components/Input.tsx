@@ -8,7 +8,7 @@ import {
   Pressable,
 } from "react-native";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing from "../constants/Spacing";
 
 export function Input({
@@ -81,5 +81,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.input.padding,
     color: Colors.text,
     fontSize: FontSize.input.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

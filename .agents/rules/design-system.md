@@ -20,7 +20,7 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 
 ## 1. Zero Hardcoding Policy
 - **Colors**: Always import from `src/constants/Colors.ts`. Never use hardcoded hex codes, RGB(A) literals, or generic color strings.
-- **Spacing**: Always import from `src/constants/Spacing.ts` (`Spacing.xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `screen: 16`, `cardGap: 8`).
+- **Spacing**: Always import from `src/constants/Spacing.ts` (`Spacing.xxs: 2`, `xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `screen: 16`, `cardGap: 8`).
 - **Typography & Font Sizes**: Always import from `src/constants/FontSize.ts`.
 - **Corner Radii**: Always import from `RADIUS` in `src/constants/Spacing.ts`.
 - **Shadows**: Always import from `SHADOWS` in `src/constants/Spacing.ts`.
@@ -67,6 +67,7 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 - Minimum height: `minHeight: TOUCH_TARGET.min` (48px).
 - Background: `Colors.surface.screen`, border: 1px `Colors.borderInput`, radius: `RADIUS.sm`.
 - Text color: `Colors.textScale.primary`.
+- Vertical centering: Always spread `...VERTICAL_CENTER_TEXT_STYLE` (`includeFontPadding: false`, `textAlignVertical: "center"`) from `src/constants/FontSize.ts` on all single-line and compact text inputs (only tall multiline notes fields may explicitly opt out with `textAlignVertical: "top"`).
 
 ---
 
@@ -88,3 +89,20 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 - **`SHADOWS.floating`**: Floating panels and pressed state elevations (`shadowOffset: { width: 4, height: 4 }`, `shadowOpacity: 0.1`, `shadowRadius: 12`, `elevation: 6`).
 - **`SHADOWS.fab`**: Floating action buttons (`shadowColor: "#000000"`, `shadowOffset: { width: 0, height: 4 }`, `shadowOpacity: 0.15`, `shadowRadius: 8`, `elevation: 6`).
 - **`SHADOWS.modal`**: Modal sheets and dialogs (`shadowOffset: { width: 0, height: -4 }`, `shadowOpacity: 0.15`, `shadowRadius: 16`, `elevation: 10`).
+
+---
+
+## 7. Single Icon Library Standard (`Ionicons`)
+- **Standard Icon Library**: Always use `Ionicons` from `@expo/vector-icons` for all app icons so outline stroke weights remain consistent across the app. Match icon sizes when pairing action icons (e.g., `pencil-outline` and `trash-outline` in Analytics both use `Ionicons` at `size={20}`).
+- **Allowlisted Exceptions Only** (enforced by `src/__tests__/IconStandardizationCompliance.test.ts`):
+  - `ResistanceBandIcon` (`src/components/ResistanceBandIcon.tsx`) for Fitness Band Tracking across creating, editing, and performing Weight Lifting Workouts.
+  - `WorkoutsTabIcon` (`src/components/WorkoutsTabIcon.tsx`) for the Workouts tab in the Floating Navigation Bar.
+  - `MaterialIcons` `drag-indicator` strictly for 6-dot drag-and-drop reorder grips (`CreateRoutineScreen`, `CreateTimerScreen`, `CreateLiftingWorkoutScreen`, `SelectTimerScreen`).
+
+---
+
+## 8. Mandatory Vertical Text Centering Standard
+- **Buttons, Chips, Pills, Menus & Inputs**: Every interactive button, chip, pill, segmented control, menu item, and single-line/compact text input MUST vertically center its text on both iOS and Android by spreading `...VERTICAL_CENTER_TEXT_STYLE` (`{ includeFontPadding: false, textAlignVertical: "center" }`) from `src/constants/FontSize.ts` or reusing shared primitives (`PrimaryButton`, `SelectableChip`, `Input`, `KeyboardViewportTextInput`, `EditorKebabMenu`).
+- **Multiline 1–2 Line Header Inputs**: Never set `minHeight` directly on a `multiline` `TextInput` intended to stay vertically centered (such as `editorHeaderStyles.headerTextInput`); let it size naturally inside a vertically-centered `minHeight` container (`justifyContent: "center"`) so iOS `UITextView` does not pin text to the top, while applying `VERTICAL_CENTER_TEXT_STYLE` for Android.
+- **Allowlisted Notes Opt-Out Only**: Tall multiline notes inputs (e.g., `ExerciseDetailsBottomSheet` `notesInput`) may explicitly set `textAlignVertical: "top"` while keeping `includeFontPadding: false`.
+- **Automated Enforcement**: Enforced by `src/__tests__/VerticalAlignmentCompliance.test.tsx` (see ADR 0016).

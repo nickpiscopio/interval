@@ -12,7 +12,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
    - **Borders**: `borderDefault: "#E5E7EB"`, `borderInput: "#D1D5DB"`.
 
 2. **Spacing & 4-Tier Corner Radii Hierarchy**:
-   - **Scale**: Multiples of 8 (`xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `2xl: 40`, `3xl: 48`, `4xl: 56`, `5xl: 64`).
+   - **Scale**: Multiples of 8 with micro steps (`xxs: 2`, `xs: 4`, `sm: 8`, `md: 16`, `lg: 24`, `xl: 32`, `2xl: 40`, `3xl: 48`, `4xl: 56`, `5xl: 64`).
    - **Layout Aliases**: `Spacing.screen: 16` (`Spacing.md`), `Spacing.cardGap: 8` (`Spacing.sm`), `Spacing.inputLabelGap: 4` (`Spacing.xs`).
    - **Corner Radii Rules**:
      - `RADIUS.sm` (**8px**): Non-button chips, badges, and metadata pills.
@@ -50,9 +50,24 @@ We decided to establish a comprehensive, single-source-of-truth design system co
    - **Automatic Sizing**: Every sheet sizes to its content, capped at 90% of screen height; content beyond the cap scrolls. Size changes animate.
    - **Single-Overlay Rule**: Bottom sheets and alerts must never open on top of another bottom sheet or modal. The shared sheet frame enforces `stackBehavior="replace"` so sheets never stack; multi-step flows inside a sheet must use in-sheet view replacement with back navigation.
    - **Dismissal**: The sheet's own header button (checkmark / close), tapping the backdrop, or the Android back button (identical to a backdrop tap; in-sheet drill-down views consume back presses to step back one view before closing the sheet). Swipe/pan dismissal is disabled so scrolling can never close a sheet. The checkmark save button uses a strict 44x44 touch target with zero `hitSlop` spillover and `marginRight: -10` optical alignment so the glyph sits flush 16px from the right boundary.
-   - **Sheet Spacing**: Content padding is `Spacing.md` (16px) on the sides and on top; bottom padding is `max(safe-area inset, Spacing.md)`. Sections are separated by `Spacing.lg` (24px), Input Labels sit `Spacing.inputLabelGap` (**4px**) above their controls, and chip/pill/swatch palettes have no extra inner padding so they align with input edges.
+   - **Sheet Spacing**: Content padding is `Spacing.md` (16px) on the sides and on top; bottom padding is `insets.bottom + Spacing.md` for padded sheets and `insets.bottom` for `noPadding` sheets. Sections are separated by `Spacing.lg` (24px), Input Labels sit `Spacing.inputLabelGap` (**4px**) above their controls, and chip/pill/swatch palettes have no extra inner padding so they align with input edges.
    - **Zero-Padding Sheet Header Spacing**: Sheets using `noPadding` for edge-to-edge scrolling must apply `Spacing.md` (16px) padding on the top, left, and right of their header and `Spacing.md` (16px) spacing below the header row to the first content element, with no bottom border unless explicitly required.
 
 7. **Standardized Loading Indicator System**:
    - **Full Viewport Replacement**: Centered loading indicator (`ActivityIndicator size="large" color={Colors.primary}`).
    - **Minimum Display Duration**: 2000 ms floor to eliminate screen micro-flicker and provide stable visual feedback.
+
+8. **Single Icon Library Policy (`Ionicons`)**:
+   - **Standard Library**: `Ionicons` (from `@expo/vector-icons`) is the sole standard icon library across all screens and components so outline stroke weights and visual balance stay consistent everywhere. Paired action icons (such as `pencil-outline` edit and `trash-outline` delete in Analytics) must use `Ionicons` with matching sizes.
+   - **Explicit Allowlisted Exceptions**:
+     - `ResistanceBandIcon` (`src/components/ResistanceBandIcon.tsx`): Custom SVG icon preserved for Fitness Band Tracking across creating, editing, and performing Weight Lifting Workouts.
+     - `WorkoutsTabIcon` (`src/components/WorkoutsTabIcon.tsx`): Custom SVG icon preserved for the Workouts tab in the Floating Navigation Bar.
+     - `MaterialIcons` `drag-indicator`: 6-dot drag grip icon permitted exclusively for drag-and-drop reorder handles in `CreateRoutineScreen`, `CreateTimerScreen`, `CreateLiftingWorkoutScreen`, and `SelectTimerScreen`.
+   - **Automated Enforcement**: Enforced repository-wide by `src/__tests__/IconStandardizationCompliance.test.ts`, which fails CI if any non-allowlisted icon library or non-grip `MaterialIcons` glyph is imported or rendered in source files.
+
+9. **Mandatory Vertical Text Centering Standard**:
+   - **Shared Alignment Token & Primitives**: All buttons, chips, pills, segmented controls, menu items, and single-line or compact text inputs MUST vertically center their text on both iOS and Android using `VERTICAL_CENTER_TEXT_STYLE` (`{ includeFontPadding: false, textAlignVertical: "center" }`) from `src/constants/FontSize.ts`. This standard is baked directly into shared primitives (`PrimaryButton`, `SelectableChip`, `Input`, `IntervalInput`, `KeyboardViewportTextInput`, `EditorKebabMenu`, and `editorHeaderStyles.headerTextInput`).
+   - **Multiline 1-to-2 Line Editor Header Inputs**: Compact multiline header inputs (`editorHeaderStyles.headerTextInput` in Routine, Timer, and Weight Lifting Workout editors) must NOT set a rigid `minHeight` directly on the `TextInput` itself—instead, the `TextInput` sizes naturally (up to `EDITOR_NAME_INPUT_MAX_HEIGHT`) inside its vertically-centered minimum-height container (`nameFieldContainer` with `justifyContent: "center"`), preventing iOS `UITextView` top-pinning while applying `VERTICAL_CENTER_TEXT_STYLE` for Android.
+   - **Content-Hugging Kebab Menus**: Editor kebab menus (`EditorKebabMenu`) must hug their content with symmetric horizontal padding (`Spacing.md`) rather than enforcing a hardcoded minimum width, and vertically center menu item labels with their icons.
+   - **Tall Multiline Notes Opt-Out**: Only explicitly allowlisted tall multiline notes fields (e.g., `notesInput` in `ExerciseDetailsBottomSheet`) may opt out with `textAlignVertical: "top"` (while retaining `includeFontPadding: false`).
+   - **Automated Enforcement**: Enforced repository-wide by `src/__tests__/VerticalAlignmentCompliance.test.tsx`, which statically scans all `TextInput`/`BottomSheetTextInput` usages and interactive button/chip/pill/segment/menu label styles across `src/` and runtime-verifies shared primitives so vertical alignment regressions fail CI automatically.

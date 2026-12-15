@@ -87,6 +87,10 @@ import { usePreferences } from "../context/PreferencesContext";
 import { t } from "../i18n";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
+import {
+  getInFlightKilledSessionRecovery,
+  subscribeKilledSessionRecovery,
+} from "../services/workoutCheckpointService";
 import { RootTabScreen, trackRootTabScreen } from "../navigation/screenTracking";
 
 const STORAGE_KEY = "@hiit_timers";
@@ -172,7 +176,11 @@ export default function SelectTimerScreen({
   const canDuplicateSelected = canShareSelected;
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const hasLoadedRef = React.useRef(false);
+  const hasStartedInitialLoadRef = React.useRef(false);
+  const isFocusedRef = React.useRef(isFocused);
+  isFocusedRef.current = isFocused;
+  const isAwaitingRecoveryRef = React.useRef(false);
+  const loadRequestIdRef = React.useRef(0);
   const userSelectedTabRef = React.useRef(false);
   const activeTabProgress = useSharedValue(TAB_INDEX.workouts);
   const tabSlotWidthShared = useSharedValue(0);
@@ -237,25 +245,77 @@ export default function SelectTimerScreen({
 
   useEffect(() => {
     if (isFocused) {
-      loadTimers();
-      getUserStats().then(setUserStats);
+      void refreshHomeData();
     }
   }, [isFocused]);
 
+  useEffect(() => {
+    return subscribeKilledSessionRecovery((result) => {
+      if (
+        result.status === "recovered" &&
+        isFocusedRef.current &&
+        !isAwaitingRecoveryRef.current
+      ) {
+        void refreshHomeData();
+      }
+    });
+  }, []);
+
   const { weightUnit, setWeightUnit } = usePreferences();
 
-  async function loadTimers() {
-    const isInitial = !hasLoadedRef.current;
+  async function refreshHomeData() {
     const startTime = Date.now();
+    const inFlightRecovery = getInFlightKilledSessionRecovery();
+    if (inFlightRecovery) {
+      isAwaitingRecoveryRef.current = true;
+      try {
+        await inFlightRecovery;
+      } finally {
+        isAwaitingRecoveryRef.current = false;
+      }
+    }
+
+    const requestId = ++loadRequestIdRef.current;
+    await Promise.all([
+      loadTimers(requestId, startTime),
+      getUserStats()
+        .then((stats) => {
+          if (loadRequestIdRef.current === requestId) {
+            setUserStats(stats);
+          }
+        })
+        .catch(() => {
+          // Ignore stats load errors so home screen remains interactive.
+        }),
+    ]);
+  }
+
+  function hideDeloadPrompt() {
+    setDeloadPrompt((prev) =>
+      prev.visible ? { ...prev, visible: false } : prev
+    );
+  }
+
+  async function loadTimers(requestId: number, startTime = Date.now()) {
+    const isInitial = !hasStartedInitialLoadRef.current;
+    if (isInitial) {
+      hasStartedInitialLoadRef.current = true;
+    }
     try {
       if (isInitial) {
         setLoading(true);
       }
       const isLegalAccepted = await AsyncStorage.getItem(LEGAL_ACCEPTED_KEY);
+      if (loadRequestIdRef.current !== requestId) {
+        return;
+      }
       if (!isLegalAccepted) {
         setShowLegalGate(true);
       } else {
         const savedDate = await AsyncStorage.getItem(LEGAL_ACCEPTED_DATE_KEY);
+        if (loadRequestIdRef.current !== requestId) {
+          return;
+        }
         if (savedDate) {
           setLegalAcceptedDate(savedDate);
         }
@@ -278,6 +338,9 @@ export default function SelectTimerScreen({
           }));
         }
       }
+      if (loadRequestIdRef.current !== requestId) {
+        return;
+      }
       setTimers(loadedTimers);
 
       const [loadedLifting, savedOrder, loadedRoutines] = await Promise.all([
@@ -285,6 +348,9 @@ export default function SelectTimerScreen({
         getUnifiedWorkoutOrder(),
         getRoutines(),
       ]);
+      if (loadRequestIdRef.current !== requestId) {
+        return;
+      }
       setLiftingWorkouts(loadedLifting);
       setRoutines(loadedRoutines);
       setUnifiedWorkouts(
@@ -301,13 +367,20 @@ export default function SelectTimerScreen({
 
       if (isLegalAccepted && loadedLifting.length > 0) {
         const inactivity = await shouldPromptInactivityDeload();
+        if (loadRequestIdRef.current !== requestId) {
+          return;
+        }
         if (inactivity.shouldPrompt) {
           setDeloadPrompt({
             visible: true,
             daysInactive: inactivity.daysInactive,
             lastActivityTimestamp: inactivity.lastActivityTimestamp,
           });
+        } else {
+          hideDeloadPrompt();
         }
+      } else {
+        hideDeloadPrompt();
       }
     } catch (e) {
       recordNonFatalError(e, "storage.loadTimers");
@@ -320,7 +393,6 @@ export default function SelectTimerScreen({
           await new Promise((resolve) => setTimeout(resolve, remaining));
         }
         setLoading(false);
-        hasLoadedRef.current = true;
       }
     }
   }
@@ -1228,7 +1300,7 @@ export default function SelectTimerScreen({
                   }}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
-                  <MaterialIcons name="swap-vert" size={26} color={Colors.textScale.primary} />
+                  <Ionicons name="swap-vertical" size={22} color={Colors.textScale.primary} />
                 </TouchableOpacity>
               )}
 

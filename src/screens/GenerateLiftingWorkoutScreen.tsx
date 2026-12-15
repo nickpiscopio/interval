@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,7 +39,7 @@ import { SelectableChip } from "../components/SelectableChip";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 const FOCUS_OPTIONS: Array<{ id: LiftingFocus; labelKey: string }> = [
@@ -377,7 +377,7 @@ export default function GenerateLiftingWorkoutScreen({
             activeOpacity={0.85}
             onPress={handleCustomizeWorkout}
           >
-            <MaterialCommunityIcons
+            <Ionicons
               name="pencil-outline"
               size={18}
               color={Colors.neutralAction.text}
@@ -711,6 +711,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   loadingContainer: {
     flex: 1,

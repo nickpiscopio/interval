@@ -27,7 +27,7 @@ export function ExerciseDetailModal({
   }
 
   return (
-    <BottomSheetFrame visible={visible} onClose={onClose} snapPoints={["90%"]}>
+    <BottomSheetFrame visible={visible} onClose={onClose}>
       <ExerciseDetailView
         exercise={exercise}
         mode={mode}

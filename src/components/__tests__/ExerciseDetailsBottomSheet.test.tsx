@@ -1,12 +1,12 @@
 import React from "react";
-import { BackHandler, StyleSheet } from "react-native";
+import { BackHandler, Dimensions, Keyboard, StyleSheet } from "react-native";
 import { render, fireEvent, act, within } from "@testing-library/react-native";
 import {
   EditableExerciseDraft,
   ExerciseDetailsBottomSheet,
 } from "../ExerciseDetailsBottomSheet";
 import * as SetResistanceRowModule from "../SetResistanceRow";
-import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import Colors from "../../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
@@ -123,111 +123,273 @@ describe("ExerciseDetailsBottomSheet", () => {
     }
   });
 
-  it("renders editor mode with Exercise Details header, checkmark, Name + Library row, scrollable explicit snapPoints, BottomSheetTextInput in SetResistanceRow, sets, notes, and Delete/Duplicate actions", () => {
-    const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
+  it("renders editor mode with Exercise Details header, checkmark, Name + Library row, sets, notes, and Delete/Duplicate actions", () => {
     const onCommit = jest.fn();
     const onClose = jest.fn();
     const onDelete = jest.fn();
     const onDuplicate = jest.fn();
 
+    const { getByTestId } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onCommit={onCommit}
+        onClose={onClose}
+        onDelete={onDelete}
+        onDuplicate={onDuplicate}
+      />
+    );
+
+    expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+
+    // Header title & upper-right checkmark matching EditIntervalModal
+    expect(getByTestId("exercise-details-title").props.children).toBe(
+      "Exercise Details"
+    );
+    const doneBtn = getByTestId("exercise-details-done-btn");
+    expect(StyleSheet.flatten(doneBtn.props.style)).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      marginRight: -10,
+    });
+    const doneIcon = getByTestId("exercise-details-done-icon");
+    expect(doneIcon.props.children).toBe("checkmark-sharp");
+    expect(doneIcon.props.size).toBe(24);
+    expect(doneIcon.props.color).toBe(Colors.primary);
+
+    // Name label + Library button row
+    expect(getByTestId("exercise-details-name-label").props.children).toBe("Name");
+    expect(within(getByTestId("exercise-details-library-btn")).getByText("Library")).toBeTruthy();
+    expect(getByTestId("exercise-details-name-input").props.value).toBe(
+      "Barbell Bench Press"
+    );
+
+    // ADR 0016 §4 & §6 spacing on Add Set button
+    const addSetBtnStyle = StyleSheet.flatten(
+      getByTestId("exercise-details-add-set-btn").props.style
+    );
+    expect(addSetBtnStyle).toMatchObject({
+      gap: Spacing.sm,
+      paddingHorizontal: Spacing.lg,
+      paddingVertical: Spacing.md,
+      marginBottom: Spacing.lg,
+    });
+
+    // Edit weight, add set, edit notes
+    fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "205");
+    fireEvent.press(getByTestId("exercise-details-add-set-btn"));
+    expect(getByTestId("exercise-details-set-weight-input-2").props.value).toBe("185");
+    fireEvent.changeText(
+      getByTestId("exercise-details-notes-input"),
+      "Paused reps, 3s eccentric"
+    );
+
+    // Bottom-left Delete & bottom-right Duplicate styling
+    const deleteBtn = getByTestId("exercise-details-delete-btn");
+    expect(StyleSheet.flatten(deleteBtn.props.style)).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: Colors.destructive,
+      backgroundColor: Colors.destructiveSurface,
+    });
+    const duplicateBtn = getByTestId("exercise-details-duplicate-btn");
+    expect(StyleSheet.flatten(duplicateBtn.props.style)).toMatchObject({
+      width: TOUCH_TARGET.icon,
+      height: TOUCH_TARGET.icon,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: Colors.neutralAction.border,
+      backgroundColor: Colors.neutralAction.surface,
+    });
+
+    // Checkmark commits & closes
+    fireEvent.press(doneBtn);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    const committed = onCommit.mock.calls[0][0] as EditableExerciseDraft;
+    expect(committed.name).toBe("Barbell Bench Press");
+    expect(committed.notes).toBe("Paused reps, 3s eccentric");
+    expect(committed.sets).toHaveLength(3);
+    expect(committed.sets[0].weightText).toBe("205");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("sizes dynamically up to 90% in form mode with single bottom padding, and switches to 90% full height in Library mode", () => {
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
+    const { getByTestId } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    // BottomSheetFrame applies single bottom padding (34 mocked safe area + 16px)
+    const frameContentStyle = StyleSheet.flatten(
+      getByTestId("bottom-sheet-content").props.style
+    );
+    expect(frameContentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
+    expect(frameContentStyle.paddingBottom).toBe(34 + Spacing.md);
+
+    // Form container & scroll view shrink-to-fit rather than forcing flex: 1
+    const sheetContainerStyle = StyleSheet.flatten(
+      getByTestId("exercise-details-sheet").props.style
+    );
+    expect(sheetContainerStyle.flexShrink).toBe(1);
+    expect(sheetContainerStyle.flex).toBeUndefined();
+
+    // No duplicate safe-area bottom padding inside ScrollView contentContainerStyle
+    const scrollView = getByTestId("exercise-details-scroll");
+    const scrollStyle = StyleSheet.flatten(scrollView.props.style);
+    expect(scrollStyle.flexShrink).toBe(1);
+    expect(scrollStyle.flex).toBeUndefined();
+    const scrollContentStyle = StyleSheet.flatten(scrollView.props.contentContainerStyle);
+    expect(scrollContentStyle.paddingBottom ?? 0).toBe(0);
+
+    // Bottom controls remain reachable inside scroll view without trailing margin
+    expect(within(scrollView).getByTestId("exercise-details-add-set-btn")).toBeTruthy();
+    expect(within(scrollView).getByTestId("exercise-details-notes-input")).toBeTruthy();
+    expect(within(scrollView).getByTestId("exercise-details-delete-btn")).toBeTruthy();
+    expect(within(scrollView).getByTestId("exercise-details-duplicate-btn")).toBeTruthy();
+    const actionsStyle = StyleSheet.flatten(
+      getByTestId("exercise-details-actions").props.style
+    );
+    expect(actionsStyle.marginBottom ?? 0).toBe(0);
+
+    // Entering in-sheet Library mode switches to explicit 90% full-height snapPoints
+    fireEvent.press(getByTestId("exercise-details-library-btn"));
+    expect(modal.props.sheetProps.snapPoints).toEqual(["90%"]);
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(false);
+
+    // Returning to form mode restores dynamic sizing
+    fireEvent.press(getByTestId("exercise-picker-back-btn"));
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+  });
+
+  it("pins the header outside the scroll container and toggles a top scroll shadow on scroll", () => {
+    const { getByTestId, queryByTestId, rerender } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    const sheet = getByTestId("exercise-details-sheet");
+    const scrollView = getByTestId("exercise-details-scroll");
+
+    // Header is pinned inside the sheet container and outside the scroll container
+    expect(within(sheet).getByTestId("exercise-details-header")).toBeTruthy();
+    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+
+    // Top scroll shadow is hidden at offset 0
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+
+    // Scrolling down reveals the top scroll shadow directly beneath the pinned header
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 360, height: 900 },
+        layoutMeasurement: { width: 360, height: 500 },
+      },
+    });
+    const shadow = getByTestId("exercise-details-scroll-shadow");
+    expect(shadow).toBeTruthy();
+    expect(within(scrollView).queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+    expect(StyleSheet.flatten(shadow.props.style)).toMatchObject({
+      top: 0,
+      left: -Spacing.md,
+      right: -Spacing.md,
+    });
+
+    // Scrolling back to top hides the shadow
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 360, height: 900 },
+        layoutMeasurement: { width: 360, height: 500 },
+      },
+    });
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+
+    // Switching exercises resets an active scroll shadow back to hidden
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 360, height: 900 },
+        layoutMeasurement: { width: 360, height: 500 },
+      },
+    });
+    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+
+    rerender(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={{ ...sampleExercise, id: "lex_2", name: "Incline Press" }}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+  });
+
+  it("uses native ScrollView and native TextInput without gesture-contending bottom-sheet wrappers while preserving keyboard interaction", () => {
+    const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+
     try {
-      const { getByTestId, getByText } = render(
+      const { getByTestId } = render(
         <ExerciseDetailsBottomSheet
           visible={true}
           mode="editor"
           exercise={sampleExercise}
           weightUnit="lbs"
-          onCommit={onCommit}
-          onClose={onClose}
-          onDelete={onDelete}
-          onDuplicate={onDuplicate}
+          onClose={jest.fn()}
         />
       );
 
-      // Explicit snapPoints for BottomSheetScrollView contract
-      const modal = getByTestId("bottom-sheet-modal");
-      expect(modal.props.sheetProps.snapPoints).toEqual(["90%"]);
-      expect(getByTestId("exercise-details-sheet")).toBeTruthy();
+      // Native ScrollView with keyboardShouldPersistTaps="handled"
+      const scrollView = getByTestId("exercise-details-scroll");
+      expect(scrollView.type).toBe("RCTScrollView");
+      expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
+      expect(scrollView.props.scrollEnabled).not.toBe(false);
 
-      // Header title & upper-right checkmark matching EditIntervalModal
-      expect(getByTestId("exercise-details-title").props.children).toBe(
-        "Exercise Details"
-      );
-      const doneBtn = getByTestId("exercise-details-done-btn");
-      expect(StyleSheet.flatten(doneBtn.props.style)).toMatchObject({
-        width: TOUCH_TARGET.icon,
-        height: TOUCH_TARGET.icon,
-        marginRight: -10,
-      });
-      const doneIcon = getByTestId("exercise-details-done-icon");
-      expect(doneIcon.props.children).toBe("checkmark-sharp");
-      expect(doneIcon.props.size).toBe(24);
-      expect(doneIcon.props.color).toBe(Colors.primary);
-
-      // Name label + Library button row
-      expect(getByTestId("exercise-details-name-label").props.children).toBe("Name");
-      expect(within(getByTestId("exercise-details-library-btn")).getByText("Library")).toBeTruthy();
-      expect(getByTestId("exercise-details-name-input").props.value).toBe(
-        "Barbell Bench Press"
-      );
-
-      // SetResistanceRow receives BottomSheetTextInput for keyboard avoidance
+      // SetResistanceRow uses its default native TextInput (no BottomSheetTextInput wrapper)
       expect(setRowSpy).toHaveBeenCalled();
-      expect(setRowSpy.mock.calls[0][0].TextInputComponent).toBe(
-        BottomSheetTextInput
-      );
+      for (const [rowProps] of setRowSpy.mock.calls) {
+        expect(rowProps.TextInputComponent).toBeUndefined();
+      }
 
-      // ADR 0016 §4 & §6 spacing on Add Set button
-      const addSetBtnStyle = StyleSheet.flatten(
-        getByTestId("exercise-details-add-set-btn").props.style
-      );
-      expect(addSetBtnStyle).toMatchObject({
-        gap: Spacing.sm,
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: Spacing.md,
-        marginBottom: Spacing.lg,
-      });
+      // Name, notes, and set inputs are native TextInputs that preserve keyboard interaction
+      const nameInput = getByTestId("exercise-details-name-input");
+      const notesInput = getByTestId("exercise-details-notes-input");
+      const weightInput = getByTestId("exercise-details-set-weight-input-0");
+      const repsInput = getByTestId("exercise-details-set-reps-input-0");
+      expect(nameInput.type).toBe("TextInput");
+      expect(notesInput.type).toBe("TextInput");
+      expect(weightInput.type).toBe("TextInput");
+      expect(repsInput.type).toBe("TextInput");
 
-      // Edit weight, add set, edit notes
-      fireEvent.changeText(getByTestId("exercise-details-set-weight-input-0"), "205");
-      fireEvent.press(getByTestId("exercise-details-add-set-btn"));
-      expect(getByTestId("exercise-details-set-weight-input-2").props.value).toBe("185");
-      fireEvent.changeText(
-        getByTestId("exercise-details-notes-input"),
-        "Paused reps, 3s eccentric"
-      );
-
-      // Bottom-left Delete & bottom-right Duplicate styling
-      const deleteBtn = getByTestId("exercise-details-delete-btn");
-      expect(StyleSheet.flatten(deleteBtn.props.style)).toMatchObject({
-        width: TOUCH_TARGET.icon,
-        height: TOUCH_TARGET.icon,
-        borderRadius: RADIUS.md,
-        borderWidth: 1,
-        borderColor: Colors.destructive,
-        backgroundColor: Colors.destructiveSurface,
-      });
-      const duplicateBtn = getByTestId("exercise-details-duplicate-btn");
-      expect(StyleSheet.flatten(duplicateBtn.props.style)).toMatchObject({
-        width: TOUCH_TARGET.icon,
-        height: TOUCH_TARGET.icon,
-        borderRadius: RADIUS.md,
-        borderWidth: 1,
-        borderColor: Colors.neutralAction.border,
-        backgroundColor: Colors.neutralAction.surface,
-      });
-
-      // Checkmark commits & closes
-      fireEvent.press(doneBtn);
-      expect(onCommit).toHaveBeenCalledTimes(1);
-      const committed = onCommit.mock.calls[0][0] as EditableExerciseDraft;
-      expect(committed.name).toBe("Barbell Bench Press");
-      expect(committed.notes).toBe("Paused reps, 3s eccentric");
-      expect(committed.sets).toHaveLength(3);
-      expect(committed.sets[0].weightText).toBe("205");
-      expect(onClose).toHaveBeenCalledTimes(1);
+      // Submitting name input dismisses the keyboard cleanly
+      fireEvent(nameInput, "submitEditing");
+      expect(dismissSpy).toHaveBeenCalled();
     } finally {
       setRowSpy.mockRestore();
+      dismissSpy.mockRestore();
     }
   });
 
@@ -498,5 +660,21 @@ describe("ExerciseDetailsBottomSheet", () => {
     // Checkmark closes cleanly
     fireEvent.press(getByTestId("exercise-details-done-btn"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("enables automaticallyAdjustKeyboardInsets on the native ScrollView for keyboard avoidance", () => {
+    const { getByTestId } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(
+      getByTestId("exercise-details-scroll").props.automaticallyAdjustKeyboardInsets
+    ).toBe(true);
   });
 });

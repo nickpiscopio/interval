@@ -32,7 +32,7 @@ import {
   resolveSoundSource,
 } from "../constants/Sounds";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
 function formatHHMMSS(totalSeconds: number): string {
@@ -506,6 +506,7 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: "Poppins-Bold",
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   editorTextInput: {
     borderWidth: 1,
@@ -519,6 +520,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.primary,
     backgroundColor: Colors.surface.screen,
     minHeight: TOUCH_TARGET.min,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   timeInput: {
     borderWidth: 1,
@@ -533,6 +535,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.screen,
     textAlign: "center",
     minHeight: TOUCH_TARGET.min,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   colorPalette: {
     flexDirection: "row",

@@ -11,9 +11,9 @@ Maintaining three different card/editing patterns across Timers (`EditIntervalMo
 ## Decision
 Unify Weight Lifting Workout creation, editing, importing, and performance around the Routine Editor chrome and the Interval Edit bottom-sheet pattern:
 
-1. **Routine-Style Collapsible Header, FAB, and Save-on-Back (`CreateLiftingWorkoutScreen`)** *(amends ADR 0064)*:
-   - Replace the static `ScreenHeader`, in-list Workout Name card, top/bottom `ScrollShadow`s, top-right `+`, and docked bottom Save bar with an edge-to-edge collapsible top header card (`[Back] [Workout Name] [Color Trigger] [Delete (Edit mode only)]`), a bottom-right `+` FAB, and save-on-back via `useUnsavedChangesGuard`.
-   - Tapping the Color Trigger expands `WorkoutColorTray` inline inside the bottom of the top header card and auto-closes it when the user scrolls to collapse the header; both the Color Trigger and Edit-mode Delete button remain visible in the collapsed row.
+1. **Routine-Style Collapsible Header, FAB, and Save-on-Back (`CreateLiftingWorkoutScreen`)** *(amends ADR 0064; header layout refined by ADR 0066)*:
+   - Replace the static `ScreenHeader`, in-list Workout Name card, top/bottom `ScrollShadow`s, top-right `+`, and docked bottom Save bar with an edge-to-edge collapsible top header card (`[Back] [Workout Name] [Kebab (Edit mode only)]` on Row 1 and `[Workout Color]` on Row 2 when expanded), a bottom-right `+` FAB, and save-on-back via `useUnsavedChangesGuard`.
+   - Tapping the Workout Color trigger expands `WorkoutColorTray` inline below Row 2 inside the top header card and auto-closes it when the user scrolls to collapse the header; in the compressed state, Row 2 collapses into a subhead directly beneath the workout name displaying a 10×10 Workout Color dot when a color is set while the Edit-mode kebab menu remains in Row 1.
    - Edit-mode Delete matches `CreateRoutineScreen` (bordered destructive button, confirmation alert, navigates back).
    - Drop the "Save as New" dialog on save-on-back (directly overwrite in Edit mode, since one-tap Duplicate lives on the Workouts tab) and treat Import mode as always having unsaved changes so back-press prompts Save / Discard.
    - Keep the tappable empty-state card when 0 exercises exist (opening the blank Exercise Details sheet).

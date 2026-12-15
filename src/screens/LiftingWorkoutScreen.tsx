@@ -65,7 +65,7 @@ import { ScrollShadow } from "../components/ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 type ActiveExercise = EditableExerciseDraft;
@@ -595,9 +595,18 @@ export default function LiftingWorkoutScreen({
                   accessibilityHint={t("lifting.editExerciseHint")}
                   activeOpacity={0.7}
                   style={styles.cardRow}
+                  hitSlop={{
+                    top: Spacing.sm,
+                    bottom: Spacing.sm,
+                    left: Spacing.md,
+                    right: Spacing.md,
+                  }}
                   onPress={() => handleOpenExerciseSheet(exercise.id)}
                 >
-                  <View style={styles.cardTextGroup}>
+                  <View
+                    testID={`session-exercise-text-${exIndex}`}
+                    style={styles.cardTextGroup}
+                  >
                     <Text style={styles.exerciseTitle} numberOfLines={1}>
                       {exercise.name}
                     </Text>
@@ -694,6 +703,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadBanner: {
     backgroundColor: Colors.surface.tintActive,
@@ -738,6 +748,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.white,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadSecondaryChip: {
     backgroundColor: Colors.surface.card,
@@ -751,6 +762,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deloadNeutralChip: {
     backgroundColor: Colors.neutralAction.surface,
@@ -764,6 +776,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.neutralAction.text,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   scrollContent: {
     paddingTop: Spacing.sm,
@@ -773,6 +786,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "center",
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.sm,
     ...SHADOWS.card,
@@ -780,21 +795,22 @@ const styles = StyleSheet.create({
   cardRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: TOUCH_TARGET.min,
   },
   cardTextGroup: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: Spacing.xxs,
   },
   exerciseTitle: {
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    includeFontPadding: false,
   },
   summaryText: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
+    includeFontPadding: false,
   },
   footer: {
     paddingHorizontal: Spacing.screen,

@@ -217,6 +217,11 @@ describe("CreateLiftingWorkoutScreen", () => {
     // Switch Set 2 to Band mode and stack orange + purple (then deselect default red)
     fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
     expect(queryByTestId("exercise-details-set-weight-input-1")).toBeNull();
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-1")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));
@@ -421,19 +426,38 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(headerStyle.borderBottomLeftRadius).toBe(RADIUS.md);
     expect(headerStyle.borderBottomRightRadius).toBe(RADIUS.md);
     expect(headerStyle.elevation).toBe(SHADOWS.card.elevation);
+    expect(headerStyle.paddingTop).toBe(Math.max(44, Spacing.md) + Spacing.sm);
+    expect(headerStyle.paddingBottom).toBe(Spacing.md);
 
     const headerContent = within(header).getByTestId("lifting-header-content");
     const headerContentStyle = StyleSheet.flatten(headerContent.props.style);
-    expect(headerContentStyle.paddingTop).toBe(Math.max(44, Spacing.md) + Spacing.sm);
-    expect(headerContentStyle.paddingBottom).toBe(Spacing.md);
     expect(headerContentStyle.paddingHorizontal).toBe(Spacing.screen);
 
-    expect(within(header).getByTestId("btn-back-create-lifting")).toBeTruthy();
-    const nameInput = within(header).getByTestId("lifting-workout-name-input");
+    // Row 1: [Back] [Name] [Kebab] (no Workout Color trigger in Row 1)
+    expect(within(headerContent).getByTestId("btn-back-create-lifting")).toBeTruthy();
+    const nameInput = within(headerContent).getByTestId("lifting-workout-name-input");
     expect(nameInput.props.multiline).toBe(true);
     expect(nameInput.props.blurOnSubmit).toBe(true);
     expect(nameInput.props.returnKeyType).toBe("done");
-    expect(within(header).getByTestId("workout-color-trigger")).toBeTruthy();
+    expect(within(headerContent).queryByTestId("workout-color-trigger")).toBeNull();
+
+    const row1Children = headerContent.props.children.filter(Boolean);
+    const backIdx = row1Children.findIndex(
+      (child: any) => child?.props?.testID === "btn-back-create-lifting"
+    );
+    const nameFieldIdx = row1Children.findIndex(
+      (child: any) => child?.props?.testID === "lifting-header-name-field"
+    );
+    const kebabIdx = row1Children.findIndex(
+      (child: any) => child?.props?.triggerTestID === "btn-lifting-menu"
+    );
+    expect(backIdx).toBeGreaterThan(-1);
+    expect(nameFieldIdx).toBeGreaterThan(backIdx);
+    expect(kebabIdx).toBeGreaterThan(nameFieldIdx);
+
+    // Row 2: [Workout Color]
+    const bottomRow = within(header).getByTestId("lifting-header-bottom-row");
+    expect(within(bottomRow).getByTestId("workout-color-trigger")).toBeTruthy();
 
     // Done / newline in 2-line name input strips newlines and dismisses keyboard
     fireEvent.changeText(nameInput, "Upper Body\nHypertrophy");
@@ -548,7 +572,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     );
   });
 
-  it("collapses the top header card on downward scroll (> 8px), dismisses keyboard, auto-closes the color tray, renders 2-line collapsed name with color trigger and kebab menu visible, and expands on upward scroll or tap-to-focus", async () => {
+  it("collapses the top header card on downward scroll (> 8px), dismisses keyboard, auto-closes the color tray, renders 2-line collapsed name with optional 10x10 color dot subhead and kebab menu, and expands on upward scroll or tap-to-focus", async () => {
     let now = 1_000_000;
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
@@ -559,6 +583,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       const existing: LiftingWorkout = {
         id: "lift_collapse",
         name: "Upper Hypertrophy",
+        color: "#F95738",
         createdAt: 1000,
         updatedAt: 1000,
         exercises: [],
@@ -566,13 +591,26 @@ describe("CreateLiftingWorkoutScreen", () => {
       const { getByTestId, queryByTestId } = renderScreen(existing);
       const list = getByTestId("lifting-exercises-reorderable-list");
 
-      // Open color tray inside top header card
+      // Open color tray inside top header card below Row 2
       fireEvent.press(getByTestId("workout-color-trigger"));
-      expect(
-        within(getByTestId("lifting-editor-header")).getByTestId(
-          "workout-color-tray"
-        )
-      ).toBeTruthy();
+      const headerCard = getByTestId("lifting-editor-header");
+      expect(within(headerCard).getByTestId("lifting-header-bottom-row")).toBeTruthy();
+      expect(within(headerCard).getByTestId("workout-color-tray")).toBeTruthy();
+      const headerChildren = React.Children.toArray(headerCard.props.children);
+      const expandedChildren = headerChildren.flatMap((child: any) =>
+        child?.type === React.Fragment
+          ? React.Children.toArray(child.props.children)
+          : [child]
+      );
+      const bottomRowIdx = expandedChildren.findIndex(
+        (child: any) => child?.props?.testID === "lifting-header-bottom-row"
+      );
+      const colorTrayIdx = expandedChildren.findIndex(
+        (child: any) =>
+          child?.props?.onSelect !== undefined && child?.props?.isOpen === true
+      );
+      expect(bottomRowIdx).toBeGreaterThan(-1);
+      expect(colorTrayIdx).toBeGreaterThan(bottomRowIdx);
 
       // Small downward scroll (<= 8px) stays expanded
       fireEvent.scroll(list, {
@@ -586,7 +624,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(dismissSpy).not.toHaveBeenCalled();
 
-      // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray, keeps trigger & kebab visible
+      // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray,
+      // hides Row 2, and renders 10x10 color dot subhead under collapsed name
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 24 },
@@ -596,21 +635,37 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
+      expect(queryByTestId("lifting-header-bottom-row")).toBeNull();
+      expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
       const collapsedName = getByTestId("lifting-header-collapsed-name");
       expect(collapsedName.props.children).toBe("Upper Hypertrophy");
       expect(collapsedName.props.numberOfLines).toBe(2);
       expect(collapsedName.props.ellipsizeMode).toBe("tail");
-      expect(getByTestId("workout-color-trigger")).toBeTruthy();
+      const nameField = getByTestId("lifting-header-name-field");
+      const collapsedMeta = within(nameField).getByTestId(
+        "lifting-header-collapsed-meta"
+      );
+      const colorDot = within(collapsedMeta).getByTestId(
+        "lifting-header-collapsed-color-dot"
+      );
+      const colorDotStyle = StyleSheet.flatten(colorDot.props.style);
+      expect(colorDotStyle.width).toBe(10);
+      expect(colorDotStyle.height).toBe(10);
+      expect(colorDotStyle.borderRadius).toBe(RADIUS.full);
+      expect(colorDotStyle.backgroundColor).toBe("#F95738");
       expect(getByTestId("btn-lifting-menu")).toBeTruthy();
 
       // Tap collapsed header expands and focuses workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
       expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
+      expect(getByTestId("lifting-header-bottom-row")).toBeTruthy();
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).toHaveBeenCalledTimes(1);
 
-      // Collapse again after transition settles and expand via upward scroll
+      // Clear color to None, collapse again -> subhead & color dot are omitted
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, {
         nativeEvent: {
@@ -620,11 +675,10 @@ describe("CreateLiftingWorkoutScreen", () => {
         },
       });
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
+      expect(queryByTestId("lifting-header-collapsed-meta")).toBeNull();
+      expect(queryByTestId("lifting-header-collapsed-color-dot")).toBeNull();
 
-      // Color trigger remains interactive while collapsed
-      fireEvent.press(getByTestId("workout-color-trigger"));
-      expect(getByTestId("workout-color-tray")).toBeTruthy();
-
+      // Expand via upward scroll
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, {
         nativeEvent: {
@@ -760,6 +814,11 @@ describe("CreateLiftingWorkoutScreen", () => {
     fireEvent.press(getByTestId("exercise-card-0"));
     expect(queryByTestId("exercise-details-set-weight-input-0")).toBeNull();
     expect(getByTestId("exercise-details-set-band-pill-0")).toBeTruthy();
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-0")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     expect(getByText("Blue")).toBeTruthy();
   });
 
@@ -1910,5 +1969,86 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.value).toBe("");
       expect(queryByTestId("btn-undo-lifting")).toBeNull();
     });
+
+    it("opens the Exercise Details Bottom Sheet with dynamic sizing, pinned header, native scroll/inputs, and scroll shadow", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+
+      const modal = getByTestId("bottom-sheet-modal");
+      expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+      expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+      const scrollView = getByTestId("exercise-details-scroll");
+      expect(scrollView.type).toBe("RCTScrollView");
+      expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+      expect(getByTestId("exercise-details-header")).toBeTruthy();
+
+      // Scroll shadow hidden initially, shown on scroll, hidden at top
+      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+      fireEvent.scroll(scrollView, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 20 },
+          contentSize: { width: 360, height: 800 },
+          layoutMeasurement: { width: 360, height: 500 },
+        },
+      });
+      expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+      fireEvent.scroll(scrollView, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 360, height: 800 },
+          layoutMeasurement: { width: 360, height: 500 },
+        },
+      });
+      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+    });
+  });
+
+  it("matches Timer Interval card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
+    const workout: LiftingWorkout = {
+      id: "lift_card_padding",
+      name: "Upper Push",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Incline Dumbbell Press",
+          sets: [
+            { id: "s1", reps: 10, weightLbs: 60, resistanceType: "weight" },
+            { id: "s2", reps: 10, weightLbs: 60, resistanceType: "weight" },
+            { id: "s3", reps: 10, weightLbs: 60, resistanceType: "weight" },
+          ],
+        },
+      ],
+    };
+
+    const { getByTestId } = renderScreen(workout);
+
+    const cardNode = getByTestId("exercise-card-0");
+    const rawCardStyle =
+      typeof cardNode.props.style === "function"
+        ? cardNode.props.style({ pressed: false })
+        : cardNode.props.style;
+    const cardStyle = StyleSheet.flatten(rawCardStyle);
+
+    expect(cardStyle.paddingVertical).toBe(8);
+    expect(cardStyle.paddingLeft).toBe(8);
+    expect(cardStyle.paddingRight).toBe(16);
+    expect(cardStyle.minHeight).toBe(48);
+
+    const nameNode = getByTestId("exercise-card-name-0");
+    const summaryNode = getByTestId("exercise-card-summary-0");
+    const textColStyle = StyleSheet.flatten(
+      getByTestId("exercise-card-text-0").props.style
+    );
+    const nameStyle = StyleSheet.flatten(nameNode.props.style);
+    const summaryStyle = StyleSheet.flatten(summaryNode.props.style);
+
+    expect(textColStyle.gap).toBeLessThan(4);
+    expect(textColStyle.gap).toBe(2);
+    expect(nameStyle.includeFontPadding).toBe(false);
+    expect(summaryStyle.includeFontPadding).toBe(false);
   });
 });

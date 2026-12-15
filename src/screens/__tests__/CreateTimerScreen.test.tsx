@@ -118,22 +118,21 @@ describe("CreateTimerScreen", () => {
     expect(queryByTestId("btn-timer-menu")).toBeNull();
     expect(queryByTestId("timer-editor-header-shadow")).toBeNull();
 
-    // 2-line name input inside top header with Workout Color picker to its right
+    // Row 1: [Back] [Name] (Kebab hidden in create mode; Workout Color lives in Row 2)
     const headerRow = getByTestId("timer-header-content");
     const nameInput = within(headerRow).getByPlaceholderText("Morning Blast");
     expect(nameInput.props.multiline).toBe(true);
-    expect(within(headerRow).getByTestId("workout-color-trigger")).toBeTruthy();
+    expect(within(headerRow).queryByTestId("workout-color-trigger")).toBeNull();
 
-    // Verify Workout Color trigger is rendered after the name field in top row
     const rowChildren = headerRow.props.children.filter(Boolean);
+    const backIdx = rowChildren.findIndex(
+      (child: any) => child?.props?.testID === "btn-back-create-timer"
+    );
     const nameFieldIdx = rowChildren.findIndex(
       (child: any) => child?.props?.testID === "timer-header-name-field"
     );
-    const colorTriggerIdx = rowChildren.findIndex(
-      (child: any) => child?.type?.name === "WorkoutColorTrigger"
-    );
-    expect(nameFieldIdx).toBeGreaterThan(-1);
-    expect(colorTriggerIdx).toBeGreaterThan(nameFieldIdx);
+    expect(backIdx).toBeGreaterThan(-1);
+    expect(nameFieldIdx).toBeGreaterThan(backIdx);
 
     expect(getByText("High Interval")).toBeTruthy();
     expect(getByText("Low Interval")).toBeTruthy();
@@ -148,8 +147,9 @@ describe("CreateTimerScreen", () => {
     expect(fabStyle.elevation).toBe(6);
     expect(queryByTestId("btn-undo-timer")).toBeNull();
 
-    // Expanded bottom row shows Rounds stepper, Total Time badge, and Play button
+    // Row 2: [Workout Color] [Rounds] [Total Time] [Play]
     const bottomRow = getByTestId("timer-header-bottom-row");
+    expect(within(bottomRow).getByTestId("workout-color-trigger")).toBeTruthy();
     expect(within(bottomRow).getByTestId("timer-rounds-control")).toBeTruthy();
     const totalTimeBadge = within(bottomRow).getByTestId(
       "timer-total-time-badge"
@@ -157,9 +157,29 @@ describe("CreateTimerScreen", () => {
     expect(totalTimeBadge.props.accessibilityLabel).toBe("Total Time: 2m 15s");
     expect(getByText("2m 15s")).toBeTruthy();
     expect(within(bottomRow).getByTestId("btn-start-timer")).toBeTruthy();
+
+    const bottomChildren = React.Children.toArray(
+      bottomRow.props.children
+    ).filter(Boolean);
+    const colorTriggerIdx = bottomChildren.findIndex(
+      (child: any) => child?.type?.name === "WorkoutColorTrigger"
+    );
+    const roundsIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-rounds-control"
+    );
+    const totalTimeIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "timer-total-time-badge"
+    );
+    const playIdx = bottomChildren.findIndex(
+      (child: any) => child?.props?.testID === "btn-start-timer"
+    );
+    expect(colorTriggerIdx).toBeGreaterThan(-1);
+    expect(roundsIdx).toBeGreaterThan(colorTriggerIdx);
+    expect(totalTimeIdx).toBeGreaterThan(roundsIdx);
+    expect(playIdx).toBeGreaterThan(totalTimeIdx);
   });
 
-  it("collapses and expands top header smoothly on scroll, shows shortened Rounds + Total Time + Play left of kebab when contracted, auto-closes color tray, and expands on tap", () => {
+  it("collapses and expands top header smoothly on scroll, shows subhead with optional 10x10 color dot + Rounds + Total Time and Play left of kebab when contracted, auto-closes color tray, and expands on tap", () => {
     let now = 1_000_000;
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     try {
@@ -167,6 +187,7 @@ describe("CreateTimerScreen", () => {
         id: "timer-collapse-1",
         name: "Very Long Descriptive HIIT Timer Name That Wraps Across Two Lines",
         rounds: 3,
+        color: "#3B82F6",
         createdAt: 1700000000000,
         intervals: [
           { id: "c1", name: "High Interval", duration: 30, color: "#1ACC6C" },
@@ -178,7 +199,24 @@ describe("CreateTimerScreen", () => {
         timer: existingTimer,
       });
 
-      // Open color tray while expanded; tray renders at the bottom of the top header card below bottom row
+      // Expanded edit mode Row 1 is [Back] [Name] [Kebab] (no color trigger in Row 1)
+      const expandedRow1 = getByTestId("timer-header-content");
+      expect(within(expandedRow1).queryByTestId("workout-color-trigger")).toBeNull();
+      const expandedRow1Children = expandedRow1.props.children.filter(Boolean);
+      const expandedBackIdx = expandedRow1Children.findIndex(
+        (child: any) => child?.props?.testID === "btn-back-create-timer"
+      );
+      const expandedNameIdx = expandedRow1Children.findIndex(
+        (child: any) => child?.props?.testID === "timer-header-name-field"
+      );
+      const expandedKebabIdx = expandedRow1Children.findIndex(
+        (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
+      );
+      expect(expandedBackIdx).toBeGreaterThan(-1);
+      expect(expandedNameIdx).toBeGreaterThan(expandedBackIdx);
+      expect(expandedKebabIdx).toBeGreaterThan(expandedNameIdx);
+
+      // Open color tray while expanded; tray renders at the bottom of the top header card below Row 2
       fireEvent.press(getByTestId("workout-color-trigger"));
       const headerCard = getByTestId("timer-editor-header");
       expect(getByTestId("workout-color-tray")).toBeTruthy();
@@ -210,15 +248,26 @@ describe("CreateTimerScreen", () => {
       expect(queryByTestId("workout-color-tray")).toBeNull();
       expect(queryByTestId("timer-header-bottom-row")).toBeNull();
 
-      // Shortened Rounds ("3 rds") paired with Total Time badge
-      const collapsedMeta = getByTestId("timer-header-collapsed-meta");
+      // Subhead sits directly beneath the name inside name field, showing 10x10 color dot + Rounds + Total Time
+      const nameField = getByTestId("timer-header-name-field");
+      const collapsedMeta = within(nameField).getByTestId(
+        "timer-header-collapsed-meta"
+      );
+      const colorDot = within(collapsedMeta).getByTestId(
+        "timer-header-collapsed-color-dot"
+      );
+      const colorDotStyle = StyleSheet.flatten(colorDot.props.style);
+      expect(colorDotStyle.width).toBe(10);
+      expect(colorDotStyle.height).toBe(10);
+      expect(colorDotStyle.borderRadius).toBe(RADIUS.full);
+      expect(colorDotStyle.backgroundColor).toBe("#3B82F6");
       expect(within(collapsedMeta).getByText("3 rds")).toBeTruthy();
       expect(
         within(collapsedMeta).getByTestId("timer-total-time-badge")
       ).toBeTruthy();
       expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
 
-      // Play button is visible in top row to the left of kebab menu with >= 44px touch target via hitSlop
+      // Play button is visible in top row immediately to the left of kebab menu with >= 44px touch target via hitSlop
       const headerRow = getByTestId("timer-header-content");
       const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
       expect(compactPlayBtn).toBeTruthy();
@@ -248,19 +297,23 @@ describe("CreateTimerScreen", () => {
         (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
       );
       expect(playIdx).toBeGreaterThan(-1);
-      expect(kebabIdx).toBeGreaterThan(playIdx);
+      expect(kebabIdx).toBe(playIdx + 1);
 
       // Tapping contracted header expands back to editable input
       fireEvent.press(getByTestId("timer-header-expand-trigger"));
       expect(getByTestId("input-timer-name")).toBeTruthy();
       expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
 
-      // Check singular shortened rounds ("1 rd") when rounds === 1
+      // Clear color to None and decrement rounds to 1 ("1 rd"), then collapse:
+      // subhead omits the color dot while keeping Rounds and Total Time
+      fireEvent.press(getByTestId("workout-color-trigger"));
+      fireEvent.press(getByTestId("workout-color-option-none"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, makeScrollEvent(80));
       expect(getByText("1 rd")).toBeTruthy();
+      expect(queryByTestId("timer-header-collapsed-color-dot")).toBeNull();
 
       // Scrolling back to top expands header after transition settles
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;

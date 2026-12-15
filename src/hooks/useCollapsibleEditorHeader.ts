@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 
 export const PRIMARY_FAB_SIZE = 56;
@@ -325,11 +325,25 @@ export const editorHeaderStyles = StyleSheet.create({
     borderColor: Colors.transparent,
     paddingHorizontal: 0,
     paddingVertical: Spacing.sm,
-    minHeight: TOUCH_TARGET.min,
     maxHeight: EDITOR_NAME_INPUT_MAX_HEIGHT,
     fontSize: FontSize.base,
     lineHeight: FontSize.lineHeight.md,
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
+  },
+  expandedBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.screen,
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  collapsedSubheadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginTop: Spacing.xs,
+    gap: Spacing.sm,
   },
 });

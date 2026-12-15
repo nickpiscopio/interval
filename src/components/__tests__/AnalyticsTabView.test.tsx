@@ -163,6 +163,11 @@ describe("AnalyticsTabView", () => {
     expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(20);
     expect(editIcon.props.color).toBe(Colors.textScale.secondary);
+    const deleteBtn = getByTestId(`btn-delete-body-weight-${entryId}`);
+    const deleteIcon = within(deleteBtn).getByTestId("icon-trash-outline");
+    expect(deleteIcon.props.children).toBe("trash-outline");
+    expect(deleteIcon.props.size).toBe(editIcon.props.size);
+    expect(deleteIcon.props.color).toBe(Colors.destructive);
     expect(queryByTestId("icon-mode-edit-outline")).toBeNull();
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
@@ -513,5 +518,58 @@ describe("AnalyticsTabView", () => {
     const scrollView = await findByTestId("analytics-tab-view");
     const contentStyle = StyleSheet.flatten(scrollView.props.contentContainerStyle);
     expect(contentStyle.paddingBottom).toBe(96 + Spacing.md);
+  });
+
+  it("vertically centers text labels on range pills, Exercise Progression picker chips, and the Show All button", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-old-align",
+        workoutId: "w1",
+        workoutName: "Leg Day",
+        completedAt: now - 120 * DAY_MS,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2000,
+        exercises: [
+          {
+            id: "e-squat",
+            exerciseId: "barbell-back-squat",
+            name: "Barbell Back Squat",
+            usedBand: false,
+            sets: [{ id: "st1", reps: 5, weightLbs: 225, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const rangePill = await findByTestId("analytics-range-3M");
+    const rangePillTextStyle = StyleSheet.flatten(
+      within(rangePill).getByText("3M").props.style
+    );
+    expect(rangePillTextStyle.textAlignVertical).toBe("center");
+    expect(rangePillTextStyle.includeFontPadding).toBe(false);
+
+    const exerciseChip = getByTestId(
+      "analytics-exercise-chip-id:barbell-back-squat"
+    );
+    const exerciseChipTextStyle = StyleSheet.flatten(
+      within(exerciseChip).getByText("Barbell Back Squat").props.style
+    );
+    expect(exerciseChipTextStyle.textAlignVertical).toBe("center");
+    expect(exerciseChipTextStyle.includeFontPadding).toBe(false);
+
+    const showAllBtn = getByTestId("btn-exercise-show-all");
+    const showAllTextStyle = StyleSheet.flatten(
+      within(showAllBtn).getByText("Show All").props.style
+    );
+    expect(showAllTextStyle.textAlignVertical).toBe("center");
+    expect(showAllTextStyle.includeFontPadding).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import React from "react";
 import { AppState, StyleSheet } from "react-native";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -398,6 +398,11 @@ describe("LiftingWorkoutScreen", () => {
 
     // Switch set 2 to resistance band and stack orange + purple (deselecting default red)
     fireEvent.press(getByTestId("exercise-details-set-mode-toggle-1"));
+    expect(
+      within(getByTestId("exercise-details-set-mode-toggle-1")).getByTestId(
+        "resistance-band-icon"
+      )
+    ).toBeTruthy();
     fireEvent.press(getByTestId("exercise-details-set-band-pill-1"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-orange"));
     fireEvent.press(getByTestId("exercise-details-set-band-color-1-purple"));
@@ -1172,5 +1177,71 @@ describe("LiftingWorkoutScreen", () => {
     await waitFor(async () => {
       expect(await getActiveWorkoutCheckpoint()).toBeNull();
     });
+  });
+
+  it("opens Exercise Details Bottom Sheet in perform mode with dynamic sizing, pinned header, native scroll, and top scroll shadow", () => {
+    const workout = makeSampleWorkout();
+    const { getByTestId, queryByTestId } = renderScreen(workout);
+
+    fireEvent.press(getByTestId("session-exercise-row-0"));
+
+    const modal = getByTestId("bottom-sheet-modal");
+    expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
+    expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+
+    const scrollView = getByTestId("exercise-details-scroll");
+    expect(scrollView.type).toBe("RCTScrollView");
+    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+    expect(getByTestId("exercise-details-header")).toBeTruthy();
+
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 360, height: 700 },
+        layoutMeasurement: { width: 360, height: 450 },
+      },
+    });
+    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 360, height: 700 },
+        layoutMeasurement: { width: 360, height: 450 },
+      },
+    });
+    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+  });
+
+  it("uses compact Timer Interval-matched card padding and tightens title-to-summary spacing on Exercise summary cards", () => {
+    const workout = makeSampleWorkout();
+    const { getByTestId, getByText } = renderScreen(workout);
+
+    const cardStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-card-0").props.style
+    );
+    expect(cardStyle.paddingVertical).toBe(8);
+    expect(cardStyle.paddingHorizontal).toBe(16);
+    expect(cardStyle.minHeight).toBe(48);
+
+    const rowStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-row-0").props.style
+    );
+    expect(rowStyle.minHeight).toBeUndefined();
+
+    const textGroupStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-text-0").props.style
+    );
+    expect(textGroupStyle.gap).toBeLessThan(4);
+    expect(textGroupStyle.gap).toBe(2);
+
+    const titleStyle = StyleSheet.flatten(
+      getByText("Barbell Bench Press").props.style
+    );
+    const summaryStyle = StyleSheet.flatten(
+      getByTestId("session-exercise-summary-0").props.style
+    );
+    expect(titleStyle.includeFontPadding).toBe(false);
+    expect(summaryStyle.includeFontPadding).toBe(false);
   });
 });

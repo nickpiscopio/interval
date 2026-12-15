@@ -61,6 +61,39 @@ export interface KilledSessionRecoveryResult {
   unlockedBadgeIds?: string[];
 }
 
+export type KilledSessionRecoveryListener = (
+  result: KilledSessionRecoveryResult
+) => void;
+
+let inFlightRecoveryPromise: Promise<KilledSessionRecoveryResult> | null = null;
+const recoveryListeners = new Set<KilledSessionRecoveryListener>();
+
+export function subscribeKilledSessionRecovery(
+  listener: KilledSessionRecoveryListener
+): () => void {
+  recoveryListeners.add(listener);
+  return () => {
+    recoveryListeners.delete(listener);
+  };
+}
+
+export function getInFlightKilledSessionRecovery(): Promise<KilledSessionRecoveryResult | null> | null {
+  if (!inFlightRecoveryPromise) {
+    return null;
+  }
+  return inFlightRecoveryPromise.catch(() => null);
+}
+
+function notifyRecoveryListeners(result: KilledSessionRecoveryResult): void {
+  for (const listener of Array.from(recoveryListeners)) {
+    try {
+      listener(result);
+    } catch (error) {
+      recordNonFatalError(error, "recovery.notifyListener");
+    }
+  }
+}
+
 function isValidCheckpoint(value: unknown): value is ActiveWorkoutCheckpoint {
   if (!value || typeof value !== "object") {
     return false;
@@ -296,8 +329,8 @@ async function recoverLiftingCheckpoint(
   return unlockedBadges.map((badge) => badge.id);
 }
 
-export async function recoverKilledWorkoutSession(
-  now = Date.now()
+async function runRecoverKilledWorkoutSession(
+  now: number
 ): Promise<KilledSessionRecoveryResult> {
   const checkpoint = await getActiveWorkoutCheckpoint();
   if (!checkpoint) {
@@ -340,4 +373,26 @@ export async function recoverKilledWorkoutSession(
     elapsedMs,
     unlockedBadgeIds,
   };
+}
+
+export function recoverKilledWorkoutSession(
+  now = Date.now()
+): Promise<KilledSessionRecoveryResult> {
+  if (inFlightRecoveryPromise) {
+    return inFlightRecoveryPromise;
+  }
+
+  const recoveryPromise = runRecoverKilledWorkoutSession(now)
+    .then((result) => {
+      inFlightRecoveryPromise = null;
+      notifyRecoveryListeners(result);
+      return result;
+    })
+    .catch((error) => {
+      inFlightRecoveryPromise = null;
+      throw error;
+    });
+
+  inFlightRecoveryPromise = recoveryPromise;
+  return recoveryPromise;
 }

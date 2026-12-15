@@ -47,6 +47,7 @@ import {
 } from "../components/ExerciseDetailsBottomSheet";
 import { KeyboardViewport } from "../components/KeyboardViewport";
 import {
+  CollapsedWorkoutColorDot,
   WorkoutColorTray,
   WorkoutColorTrigger,
 } from "../components/WorkoutColorDropdown";
@@ -71,6 +72,7 @@ import Spacing, {
   RADIUS,
   REORDER_SPRING_CONFIG,
   SHADOWS,
+  TOUCH_TARGET,
 } from "../constants/Spacing";
 
 type DraftExercise = EditableExerciseDraft;
@@ -172,7 +174,10 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
           />
         </TouchableOpacity>
 
-        <View style={styles.summaryCardTextCol}>
+        <View
+          testID={`exercise-card-text-${exIndex}`}
+          style={styles.summaryCardTextCol}
+        >
           <Text
             testID={`exercise-card-name-${exIndex}`}
             numberOfLines={1}
@@ -619,19 +624,19 @@ export default function CreateLiftingWorkoutScreen({
     <View style={styles.screen}>
       <StatusBar style="dark" />
 
-      <View
+      <Animated.View
         testID="lifting-editor-header"
         onLayout={handleHeaderLayout}
-        style={editorHeaderStyles.topCard}
+        style={[editorHeaderStyles.topCard, topCardAnimatedStyle]}
       >
         <Pressable
           testID="lifting-header-expand-trigger"
           disabled={!isHeaderCollapsed}
           onPress={handleExpandAndFocus}
         >
-          <Animated.View
+          <View
             testID="lifting-header-content"
-            style={[editorHeaderStyles.topCardRow, topCardAnimatedStyle]}
+            style={editorHeaderStyles.topCardRow}
           >
             <TouchableOpacity
               testID="btn-back-create-lifting"
@@ -659,18 +664,32 @@ export default function CreateLiftingWorkoutScreen({
               ]}
             >
               {isHeaderCollapsed ? (
-                <Text
-                  testID="lifting-header-collapsed-name"
-                  numberOfLines={EDITOR_NAME_MAX_LINES}
-                  ellipsizeMode="tail"
-                  style={[
-                    editorHeaderStyles.collapsedNameText,
-                    !trimmedDisplayName &&
-                      editorHeaderStyles.collapsedNamePlaceholder,
-                  ]}
-                >
-                  {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
-                </Text>
+                <>
+                  <Text
+                    testID="lifting-header-collapsed-name"
+                    numberOfLines={EDITOR_NAME_MAX_LINES}
+                    ellipsizeMode="tail"
+                    style={[
+                      editorHeaderStyles.collapsedNameText,
+                      !trimmedDisplayName &&
+                        editorHeaderStyles.collapsedNamePlaceholder,
+                    ]}
+                  >
+                    {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
+                  </Text>
+
+                  {workoutColor ? (
+                    <View
+                      testID="lifting-header-collapsed-meta"
+                      style={editorHeaderStyles.collapsedSubheadRow}
+                    >
+                      <CollapsedWorkoutColorDot
+                        color={workoutColor}
+                        testID="lifting-header-collapsed-color-dot"
+                      />
+                    </View>
+                  ) : null}
+                </>
               ) : (
                 <TextInput
                   ref={nameInputRef}
@@ -689,12 +708,6 @@ export default function CreateLiftingWorkoutScreen({
               )}
             </Animated.View>
 
-            <WorkoutColorTrigger
-              color={workoutColor}
-              isOpen={isColorTrayOpen}
-              onToggle={() => setIsColorTrayOpen((prev) => !prev)}
-            />
-
             {isEditMode ? (
               <EditorKebabMenu
                 onDelete={handleDelete}
@@ -704,16 +717,31 @@ export default function CreateLiftingWorkoutScreen({
                 deleteItemTestID="btn-delete-lifting-workout"
               />
             ) : null}
-          </Animated.View>
+          </View>
         </Pressable>
 
-        <WorkoutColorTray
-          color={workoutColor}
-          isOpen={isColorTrayOpen}
-          onSelect={handleSelectColor}
-          style={styles.headerColorTray}
-        />
-      </View>
+        {!isHeaderCollapsed ? (
+          <>
+            <View
+              testID="lifting-header-bottom-row"
+              style={editorHeaderStyles.expandedBottomRow}
+            >
+              <WorkoutColorTrigger
+                color={workoutColor}
+                isOpen={isColorTrayOpen}
+                onToggle={() => setIsColorTrayOpen((prev) => !prev)}
+              />
+            </View>
+
+            <WorkoutColorTray
+              color={workoutColor}
+              isOpen={isColorTrayOpen}
+              onSelect={handleSelectColor}
+              style={styles.headerColorTray}
+            />
+          </>
+        ) : null}
+      </Animated.View>
 
       {isImportMode && (
         <View testID="lifting-import-banner" style={styles.importBanner}>
@@ -783,9 +811,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.screen,
   },
   headerColorTray: {
-    marginTop: 0,
     marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.md,
   },
   importBanner: {
     flexDirection: "row",
@@ -815,8 +841,11 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingLeft: Spacing.sm,
+    paddingRight: Spacing.md,
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "center",
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.sm,
     ...SHADOWS.card,
@@ -831,17 +860,19 @@ const styles = StyleSheet.create({
   },
   summaryCardTextCol: {
     flex: 1,
-    gap: Spacing.xs,
+    gap: Spacing.xxs,
   },
   summaryCardName: {
     fontSize: FontSize.base,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    includeFontPadding: false,
   },
   summaryCardMeta: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.secondary,
+    includeFontPadding: false,
   },
   emptyCard: {
     backgroundColor: Colors.surface.card,

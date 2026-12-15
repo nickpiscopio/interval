@@ -4,8 +4,10 @@ import {
   KILLED_SESSION_RECOVERY_THRESHOLD_MS,
   clearActiveWorkoutCheckpoint,
   getActiveWorkoutCheckpoint,
+  getInFlightKilledSessionRecovery,
   recoverKilledWorkoutSession,
   saveActiveWorkoutCheckpoint,
+  subscribeKilledSessionRecovery,
 } from "../workoutCheckpointService";
 import { getUserStats, getUnpresentedBadgeUnlocks } from "../badgeService";
 import {
@@ -344,5 +346,114 @@ describe("workoutCheckpointService", () => {
     expect(stats.totalWorkouts).toBe(0);
     expect(stats.totalLiftingWorkouts).toBe(0);
     expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
+  });
+
+  it("exposes getInFlightKilledSessionRecovery to await an in-flight recovery and return null when idle", async () => {
+    // Idle: returns null synchronously
+    expect(getInFlightKilledSessionRecovery()).toBeNull();
+
+    const routine: Routine = {
+      id: "routine-sync-1",
+      name: "Sync Plan",
+      headIndex: 0,
+      createdAt: 1_700_000_000_000,
+      slots: [
+        { slotId: "slot-1", workoutId: sampleTimer.id, workoutType: "timer" },
+        { slotId: "slot-2", workoutId: "timer-other", workoutType: "timer" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const startedAt = new Date(2026, 11, 14, 9, 0, 0).getTime();
+    const lastActiveAt = startedAt + 12 * 60 * 1000;
+    await saveActiveWorkoutCheckpoint({
+      type: "timer",
+      timer: sampleTimer,
+      routineId: routine.id,
+      routineSlotId: "slot-1",
+      startedAt,
+      lastActiveAt,
+      wasBackgrounded: true,
+      creditedSeconds: 720,
+    });
+
+    const recoveryPromise = recoverKilledWorkoutSession(lastActiveAt + 60_000);
+    const inFlight = getInFlightKilledSessionRecovery();
+    expect(inFlight).not.toBeNull();
+    const waitedResult = await inFlight;
+    const recoveryResult = await recoveryPromise;
+
+    expect(waitedResult).toEqual(recoveryResult);
+    expect(waitedResult?.status).toBe("recovered");
+
+    const updatedRoutine = await getRoutineById(routine.id);
+    expect(updatedRoutine?.headIndex).toBe(1);
+
+    // After completion, getInFlightKilledSessionRecovery returns null immediately again
+    expect(getInFlightKilledSessionRecovery()).toBeNull();
+  });
+
+  it("notifies subscribeKilledSessionRecovery listeners on completion and stops after unsubscribe", async () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeKilledSessionRecovery(listener);
+
+    try {
+      const startedAt = new Date(2026, 11, 14, 11, 0, 0).getTime();
+      const lastActiveAt = startedAt + 12 * 60 * 1000;
+      await saveActiveWorkoutCheckpoint({
+        type: "timer",
+        timer: sampleTimer,
+        startedAt,
+        lastActiveAt,
+        wasBackgrounded: true,
+        creditedSeconds: 720,
+      });
+
+      const result = await recoverKilledWorkoutSession(lastActiveAt + 60_000);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith(result);
+
+      unsubscribe();
+
+      await recoverKilledWorkoutSession(lastActiveAt + 120_000);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it("deduplicates concurrent recoverKilledWorkoutSession calls and isolates failing recovery listeners", async () => {
+    const startedAt = new Date(2026, 11, 14, 12, 0, 0).getTime();
+    const lastActiveAt = startedAt + 12 * 60 * 1000;
+    await saveActiveWorkoutCheckpoint({
+      type: "timer",
+      timer: sampleTimer,
+      startedAt,
+      lastActiveAt,
+      wasBackgrounded: true,
+      creditedSeconds: 720,
+    });
+
+    const failingListener = jest.fn(() => {
+      throw new Error("listener boom");
+    });
+    const healthyListener = jest.fn();
+    const unsubFailing = subscribeKilledSessionRecovery(failingListener);
+    const unsubHealthy = subscribeKilledSessionRecovery(healthyListener);
+
+    try {
+      const p1 = recoverKilledWorkoutSession(lastActiveAt + 60_000);
+      const p2 = recoverKilledWorkoutSession(lastActiveAt + 60_000);
+      expect(p1).toBe(p2);
+
+      const result = await p1;
+      expect(result.status).toBe("recovered");
+      expect(failingListener).toHaveBeenCalledTimes(1);
+      expect(healthyListener).toHaveBeenCalledTimes(1);
+      expect(healthyListener).toHaveBeenCalledWith(result);
+    } finally {
+      unsubFailing();
+      unsubHealthy();
+    }
   });
 });

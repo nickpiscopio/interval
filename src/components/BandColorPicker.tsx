@@ -10,7 +10,7 @@ import {
 } from "../model/LiftingWorkout";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
 export interface BandColorPickerProps {
@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   bandColorLabelSelected: {
     fontFamily: FontSize.fontFamily.bold,

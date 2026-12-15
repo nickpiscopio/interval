@@ -1,6 +1,8 @@
 import React from "react";
-import { BackHandler, Dimensions, StyleSheet, Text } from "react-native";
+import { BackHandler, Dimensions, ScrollView, StyleSheet, Text } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const SafeAreaContext = require("react-native-safe-area-context");
 import { BottomSheetFrame } from "../BottomSheetFrame";
 import Spacing from "../../constants/Spacing";
 
@@ -68,19 +70,28 @@ describe("BottomSheetFrame", () => {
     expect(props.enableContentPanningGesture).toBe(false);
   });
 
-  it("sizes dynamically capped at 90% of screen height with no snap points", () => {
+  it("sizes dynamically capped at 90% of screen height with no snap points and bounds scrollable content height", () => {
     const utils = render(
       <BottomSheetFrame visible onClose={jest.fn()}>
-        <Text>x</Text>
+        <ScrollView testID="sheet-scroll" style={{ flexShrink: 1 }}>
+          <Text>x</Text>
+        </ScrollView>
       </BottomSheetFrame>
     );
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
     const props = sheetProps(utils);
     expect(props.enableDynamicSizing).toBe(true);
-    expect(props.maxDynamicContentSize).toBeCloseTo(Dimensions.get("window").height * 0.9);
+    expect(props.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
     expect(props.snapPoints).toBeUndefined();
+
+    const contentStyle = StyleSheet.flatten(
+      utils.getByTestId("bottom-sheet-content").props.style
+    );
+    expect(contentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
+    expect(contentStyle.flex).toBeUndefined();
   });
 
-  it("pads 16px on top and sides, and bottom respects the safe-area inset", () => {
+  it("pads 16px on top and sides, and bottom matches 16px plus the safe-area inset once", () => {
     const { getByTestId } = render(
       <BottomSheetFrame visible onClose={jest.fn()}>
         <Text>x</Text>
@@ -89,8 +100,25 @@ describe("BottomSheetFrame", () => {
     const style = StyleSheet.flatten(getByTestId("bottom-sheet-content").props.style);
     expect(style.paddingTop).toBe(Spacing.md);
     expect(style.paddingHorizontal).toBe(Spacing.md);
-    // Mocked safe-area bottom inset is 34.
-    expect(style.paddingBottom).toBe(34);
+    // Mocked safe-area bottom inset is 34; bottom padding = 16px horizontal parity + 34px inset.
+    expect(style.paddingBottom).toBe(34 + Spacing.md);
+  });
+
+  it("pads bottom to 16px matching horizontal padding when safe-area bottom inset is 0", () => {
+    jest.spyOn(SafeAreaContext, "useSafeAreaInsets").mockReturnValue({
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+    });
+    const { getByTestId } = render(
+      <BottomSheetFrame visible onClose={jest.fn()}>
+        <Text>x</Text>
+      </BottomSheetFrame>
+    );
+    const style = StyleSheet.flatten(getByTestId("bottom-sheet-content").props.style);
+    expect(style.paddingBottom).toBe(Spacing.md);
+    expect(style.paddingBottom).toBe(style.paddingHorizontal);
   });
 
   it("calls onClose when the backdrop is tapped", () => {
@@ -169,7 +197,7 @@ describe("BottomSheetFrame", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("applies noPadding style when noPadding prop is true", () => {
+  it("applies noPadding style and only insets.bottom padding when noPadding prop is true", () => {
     const { getByTestId } = render(
       <BottomSheetFrame visible onClose={jest.fn()} noPadding={true}>
         <Text>no padding content</Text>
@@ -179,9 +207,28 @@ describe("BottomSheetFrame", () => {
     const style = StyleSheet.flatten(content.props.style);
     expect(style.paddingTop).toBe(0);
     expect(style.paddingHorizontal).toBe(0);
+    expect(style.paddingBottom).toBe(34);
     expect(style.overflow).toBe("hidden");
     expect(style.borderTopLeftRadius).toBeDefined();
     expect(style.borderTopRightRadius).toBeDefined();
+  });
+
+  it("applies 0 bottom padding when noPadding is true and safe-area bottom inset is 0", () => {
+    jest.spyOn(SafeAreaContext, "useSafeAreaInsets").mockReturnValue({
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+    });
+    const { getByTestId } = render(
+      <BottomSheetFrame visible onClose={jest.fn()} noPadding={true}>
+        <Text>no padding zero inset</Text>
+      </BottomSheetFrame>
+    );
+    const style = StyleSheet.flatten(getByTestId("bottom-sheet-content").props.style);
+    expect(style.paddingTop).toBe(0);
+    expect(style.paddingHorizontal).toBe(0);
+    expect(style.paddingBottom).toBe(0);
   });
 
   it("applies 16px top corner radius and overflow hidden to preserve rounded corners", () => {
