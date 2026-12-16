@@ -1,8 +1,9 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { Animated, Modal, StyleSheet } from "react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { setLocale } from "../../i18n";
+import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { DeloadPromptModal } from "../DeloadPromptModal";
 
 describe("DeloadPromptModal", () => {
@@ -227,5 +228,133 @@ describe("DeloadPromptModal", () => {
     expect(recommendedTextStyle.includeFontPadding).toBe(false);
     expect(recommendedTextStyle.textAlignVertical).toBe("center");
     expect(typeof recommendedTextStyle.lineHeight).toBe("number");
+  });
+
+  it("uses the shared snappy alert entrance and 100ms exit animation instead of native fade", () => {
+    jest.useFakeTimers();
+    const springSpy = jest.spyOn(Animated, "spring");
+    const timingSpy = jest.spyOn(Animated, "timing");
+
+    try {
+      const { UNSAFE_getByType, getByTestId, queryByTestId, rerender } = render(
+        <DeloadPromptModal
+          visible={true}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      expect(UNSAFE_getByType(Modal).props.animationType).toBe("none");
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.ENTER_TARGET_SCALE,
+          stiffness: ALERT_MODAL_ANIMATION.ENTER_SPRING_STIFFNESS,
+          damping: ALERT_MODAL_ANIMATION.ENTER_SPRING_DAMPING,
+          overshootClamping: true,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 1,
+          duration: ALERT_MODAL_ANIMATION.ENTER_FADE_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+      timingSpy.mockClear();
+
+      rerender(
+        <DeloadPromptModal
+          visible={false}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      expect(getByTestId("deload-prompt-modal")).toBeTruthy();
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.EXIT_TARGET_SCALE,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(queryByTestId("deload-prompt-modal")).toBeNull();
+    } finally {
+      springSpy.mockRestore();
+      timingSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("ignores Android onRequestClose while exiting so onDismiss and analytics are not double-invoked", () => {
+    jest.useFakeTimers();
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+
+    try {
+      const onDismiss = jest.fn();
+      const { UNSAFE_getByType, rerender } = render(
+        <DeloadPromptModal
+          visible={true}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={onDismiss}
+        />
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      rerender(
+        <DeloadPromptModal
+          visible={false}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={onDismiss}
+        />
+      );
+
+      const modal = UNSAFE_getByType(Modal);
+      expect(modal.props.visible).toBe(true);
+      modal.props.onRequestClose();
+
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(firebaseLogEvent).not.toHaveBeenCalled();
+    } finally {
+      (global as any).__DEV__ = originalDev;
+      jest.useRealTimers();
+    }
   });
 });

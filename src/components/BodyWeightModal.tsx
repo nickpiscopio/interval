@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Animated,
   Keyboard,
   Modal,
   Pressable,
@@ -26,6 +27,7 @@ import {
 import { WeightUnit } from "../utils/weightUnits";
 import { KeyboardViewport } from "./KeyboardViewport";
 import { PrimaryButton } from "./PrimaryButton";
+import { useAnimatedAlertModal } from "../hooks/useAnimatedAlertModal";
 
 const MONTH_KEYS = [
   "jan",
@@ -124,6 +126,8 @@ export function BodyWeightModal({
   onSave,
   onClose,
 }: BodyWeightModalProps) {
+  const { shouldRender, backdropAnimatedStyle, cardAnimatedStyle } =
+    useAnimatedAlertModal(visible);
   const todayDateKey = formatLocalDateKey(new Date());
   const selectedDateKey = resolveCanonicalDateKey(dateInput, todayDateKey);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -143,7 +147,7 @@ export function BodyWeightModal({
     [displayedMonth.year, displayedMonth.month]
   );
 
-  if (!visible) {
+  if (!shouldRender) {
     return null;
   }
 
@@ -194,27 +198,40 @@ export function BodyWeightModal({
     onPressToday();
   };
 
+  const handleRequestClose = () => {
+    if (!visible) return;
+    onClose();
+  };
+
   return (
     <Modal
-      visible={visible}
+      visible={shouldRender}
       transparent
-      animationType="fade"
+      animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
     >
-      <KeyboardViewport
-        mode="modal"
-        style={styles.overlay}
-        testID="body-weight-modal"
-      >
-        <Pressable
-          testID="body-weight-modal-backdrop"
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
+      <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
+        <KeyboardViewport
+          mode="modal"
+          style={styles.overlay}
+          testID="body-weight-modal"
+        >
+          <Animated.View
+            style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}
+          >
+            <Pressable
+              testID="body-weight-modal-backdrop"
+              style={[StyleSheet.absoluteFill, styles.backdrop]}
+              onPress={onClose}
+            />
+          </Animated.View>
 
-        <View style={styles.card}>
+          <Animated.View
+            testID="body-weight-modal-card"
+            style={[styles.card, cardAnimatedStyle]}
+          >
           <TouchableOpacity
             testID="body-weight-modal-close-btn"
             accessibilityRole="button"
@@ -429,16 +446,22 @@ export function BodyWeightModal({
               onPress={onSave}
             />
           </View>
-        </View>
-      </KeyboardViewport>
+          </Animated.View>
+        </KeyboardViewport>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  backdrop: {
+    backgroundColor: Colors.surface.overlay,
+  },
   overlay: {
     flex: 1,
-    backgroundColor: Colors.surface.overlay,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: Spacing.md,

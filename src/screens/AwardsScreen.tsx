@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Animated,
   StyleSheet,
   View,
   Text,
@@ -33,6 +34,10 @@ import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
+import {
+  useAnimatedAlertModal,
+  useRetainedModalData,
+} from "../hooks/useAnimatedAlertModal";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -41,6 +46,16 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
   const [badges, setBadges] = useState<Badge[]>([]);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<Badge | null>(null);
+  const isBadgeModalVisible = Boolean(selectedBadge);
+  const {
+    shouldRender: shouldRenderBadgeModal,
+    backdropAnimatedStyle,
+    cardAnimatedStyle,
+  } = useAnimatedAlertModal(isBadgeModalVisible);
+  const displayedBadge = useRetainedModalData(
+    selectedBadge,
+    shouldRenderBadgeModal
+  );
   const scrollShadow = useScrollShadow();
   const [headerHeight, setHeaderHeight] = useState(0);
 
@@ -283,77 +298,94 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
       </ScrollView>
 
       {/* Badge Detail & Share Modal */}
-      {selectedBadge && (
+      {shouldRenderBadgeModal && displayedBadge && (
         <Modal
-          visible={Boolean(selectedBadge)}
+          visible={shouldRenderBadgeModal}
           transparent
-          animationType="fade"
+          animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={() => setSelectedBadge(null)}
+          onRequestClose={() => {
+            if (!isBadgeModalVisible) return;
+            setSelectedBadge(null);
+          }}
         >
-          <Pressable
-            testID="modal-overlay"
-            style={[
-              styles.modalOverlay,
-              {
-                paddingTop: insets.top + Spacing.lg,
-                paddingBottom: insets.bottom + Spacing.lg,
-                paddingLeft: insets.left + Spacing.lg,
-                paddingRight: insets.right + Spacing.lg,
-              },
-            ]}
-            onPress={() => setSelectedBadge(null)}
+          <View
+            style={styles.modalRoot}
+            pointerEvents={isBadgeModalVisible ? "auto" : "none"}
           >
-            <Pressable
-              testID="awards-modal-content"
-              style={styles.modalContent}
-              onPress={(e) => e.stopPropagation()}
+            <Animated.View
+              style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}
             >
-              <TouchableOpacity
-                testID="awards-modal-close-btn"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-                style={styles.modalCloseBtn}
+              <Pressable
+                testID="modal-overlay"
+                style={[StyleSheet.absoluteFill, styles.modalOverlay]}
                 onPress={() => setSelectedBadge(null)}
+              />
+            </Animated.View>
+
+            <View
+              testID="awards-modal-card-container"
+              pointerEvents="box-none"
+              style={[
+                styles.modalCardContainer,
+                {
+                  paddingTop: insets.top + Spacing.lg,
+                  paddingBottom: insets.bottom + Spacing.lg,
+                  paddingLeft: insets.left + Spacing.lg,
+                  paddingRight: insets.right + Spacing.lg,
+                },
+              ]}
+            >
+              <Animated.View
+                testID="awards-modal-content"
+                style={[styles.modalContent, cardAnimatedStyle]}
               >
-                <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
-              </TouchableOpacity>
+                <TouchableOpacity
+                  testID="awards-modal-close-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.close")}
+                  style={styles.modalCloseBtn}
+                  onPress={() => setSelectedBadge(null)}
+                >
+                  <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
+                </TouchableOpacity>
 
-              <View testID="awards-modal-medal-wrap" style={styles.modalMedalWrap}>
-                <BadgeMedal
-                  badge={selectedBadge}
-                  size={96}
-                  locked={!selectedBadge.unlockedAt}
-                  testID={`modal-badge-medal-${selectedBadge.id}`}
-                />
-              </View>
+                <View testID="awards-modal-medal-wrap" style={styles.modalMedalWrap}>
+                  <BadgeMedal
+                    badge={displayedBadge}
+                    size={96}
+                    locked={!displayedBadge.unlockedAt}
+                    testID={`modal-badge-medal-${displayedBadge.id}`}
+                  />
+                </View>
 
-              <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                {selectedBadge.name}
-              </Text>
-              <Text style={styles.modalBadgeTagline}>{selectedBadge.tagline}</Text>
-              <Text
-                testID="awards-modal-badge-desc"
-                style={[
-                  styles.modalBadgeDesc,
-                  !selectedBadge.unlockedAt && styles.modalBadgeDescLocked,
-                ]}
-              >
-                {selectedBadge.description}
-              </Text>
+                <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                  {displayedBadge.name}
+                </Text>
+                <Text style={styles.modalBadgeTagline}>{displayedBadge.tagline}</Text>
+                <Text
+                  testID="awards-modal-badge-desc"
+                  style={[
+                    styles.modalBadgeDesc,
+                    !displayedBadge.unlockedAt && styles.modalBadgeDescLocked,
+                  ]}
+                >
+                  {displayedBadge.description}
+                </Text>
 
-              {selectedBadge.unlockedAt && (
-                <PrimaryButton
-                  testID="awards-modal-share-btn"
-                  title={t("awards.shareBadge")}
-                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
-                  onPress={() => handleShareBadge(selectedBadge)}
-                  style={styles.modalShareBtnWrap}
-                />
-              )}
-            </Pressable>
-          </Pressable>
+                {displayedBadge.unlockedAt && (
+                  <PrimaryButton
+                    testID="awards-modal-share-btn"
+                    title={t("awards.shareBadge")}
+                    icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
+                    onPress={() => handleShareBadge(displayedBadge)}
+                    style={styles.modalShareBtnWrap}
+                  />
+                )}
+              </Animated.View>
+            </View>
+          </View>
         </Modal>
       )}
     </View>
@@ -534,9 +566,14 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Medium",
     color: Colors.textScale.muted,
   },
-  modalOverlay: {
+  modalRoot: {
     flex: 1,
+  },
+  modalOverlay: {
     backgroundColor: Colors.surface.overlay,
+  },
+  modalCardContainer: {
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },

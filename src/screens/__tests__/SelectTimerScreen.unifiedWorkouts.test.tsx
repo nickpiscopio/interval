@@ -674,7 +674,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     }
   });
 
-  it("renders a 6px left-edge color accent strip inside a radius-clipped card surface on Timer and Weight Lifting cards when color is set, omits it when unset, and preserves card shadows and spacing", async () => {
+  it("applies a wrapping 6px left-border accent on the rounded card surface of Timer and Weight Lifting cards when color is set, omits it when unset, and preserves card shadows and spacing", async () => {
     const coloredTimer: Timer = {
       ...SAMPLE_TIMER,
       id: "timer_colored",
@@ -731,17 +731,10 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(StyleSheet.flatten(coloredTimerSurface.props.style)).toMatchObject({
       borderRadius: RADIUS.md,
       overflow: "hidden",
+      borderLeftWidth: 6,
+      borderLeftColor: "#3B82F6",
     });
-    expect(
-      StyleSheet.flatten(
-        within(coloredTimerSurface).getByTestId(
-          "timer-card-color-accent-timer_colored"
-        ).props.style
-      )
-    ).toMatchObject({
-      width: 6,
-      backgroundColor: "#3B82F6",
-    });
+    expect(queryByTestId("timer-card-color-accent-timer_colored")).toBeNull();
 
     const coloredLiftingCard = getByTestId("lifting-card-lift_colored");
     const coloredLiftingStyle = StyleSheet.flatten(
@@ -764,52 +757,58 @@ describe("SelectTimerScreen unified Workouts list", () => {
       {
         borderRadius: RADIUS.md,
         overflow: "hidden",
+        borderLeftWidth: 6,
+        borderLeftColor: "#F95738",
       }
     );
-    expect(
-      StyleSheet.flatten(
-        within(coloredLiftingSurface).getByTestId(
-          "lifting-card-color-accent-lift_colored"
-        ).props.style
-      )
-    ).toMatchObject({
-      width: 6,
-      backgroundColor: "#F95738",
-    });
+    expect(queryByTestId("lifting-card-color-accent-lift_colored")).toBeNull();
 
-    const plainTimerStyle = StyleSheet.flatten(
-      getByTestId("timer-card-timer_hiit_1").props.style
-    );
+    const plainTimerCard = getByTestId("timer-card-timer_hiit_1");
+    const plainTimerStyle = StyleSheet.flatten(plainTimerCard.props.style);
     expect(plainTimerStyle.borderLeftWidth).toBeUndefined();
     expect(plainTimerStyle.borderLeftColor).toBeUndefined();
     expect(plainTimerStyle).toMatchObject({
       marginBottom: Spacing.cardGap,
       ...SHADOWS.card,
     });
-    expect(queryByTestId("timer-card-color-accent-timer_hiit_1")).toBeNull();
+    const plainTimerSurfaceStyle = StyleSheet.flatten(
+      within(plainTimerCard).getByTestId("timer-card-surface-timer_hiit_1").props
+        .style
+    );
+    expect(plainTimerSurfaceStyle.borderLeftWidth).toBeUndefined();
+    expect(plainTimerSurfaceStyle.borderLeftColor).toBeUndefined();
 
+    const offPaletteTimerCard = getByTestId("timer-card-timer_off_palette");
     const offPaletteTimerStyle = StyleSheet.flatten(
-      getByTestId("timer-card-timer_off_palette").props.style
+      offPaletteTimerCard.props.style
     );
     expect(offPaletteTimerStyle.borderLeftWidth).toBeUndefined();
     expect(offPaletteTimerStyle.borderLeftColor).toBeUndefined();
-    expect(
-      queryByTestId("timer-card-color-accent-timer_off_palette")
-    ).toBeNull();
-
-    const plainLiftingStyle = StyleSheet.flatten(
-      getByTestId("lifting-card-lift_push_1").props.style
+    const offPaletteTimerSurfaceStyle = StyleSheet.flatten(
+      within(offPaletteTimerCard).getByTestId(
+        "timer-card-surface-timer_off_palette"
+      ).props.style
     );
+    expect(offPaletteTimerSurfaceStyle.borderLeftWidth).toBeUndefined();
+    expect(offPaletteTimerSurfaceStyle.borderLeftColor).toBeUndefined();
+
+    const plainLiftingCard = getByTestId("lifting-card-lift_push_1");
+    const plainLiftingStyle = StyleSheet.flatten(plainLiftingCard.props.style);
     expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
     expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
     expect(plainLiftingStyle).toMatchObject({
       marginBottom: Spacing.cardGap,
       ...SHADOWS.card,
     });
-    expect(queryByTestId("lifting-card-color-accent-lift_push_1")).toBeNull();
+    const plainLiftingSurfaceStyle = StyleSheet.flatten(
+      within(plainLiftingCard).getByTestId("lifting-card-surface-lift_push_1")
+        .props.style
+    );
+    expect(plainLiftingSurfaceStyle.borderLeftWidth).toBeUndefined();
+    expect(plainLiftingSurfaceStyle.borderLeftColor).toBeUndefined();
   });
 
-  it("encloses the entire card including the 6px Workout Color left strip inside the 2px primary selection border for both Timer and Weight Lifting cards", async () => {
+  it("encloses the entire card including the wrapping 6px Workout Color corner flare inside the 2px primary selection border for both Timer and Weight Lifting cards", async () => {
     const coloredTimer: Timer = {
       ...SAMPLE_TIMER,
       id: "timer_colored",
@@ -847,17 +846,15 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(timerCard.props.accessibilityState).toEqual({ selected: true });
     expect(liftingCard.props.accessibilityState).toEqual({ selected: true });
 
-    for (const { card, surfaceId, accentId, color } of [
+    for (const { card, surfaceId, color } of [
       {
         card: timerCard,
         surfaceId: "timer-card-surface-timer_colored",
-        accentId: "timer-card-color-accent-timer_colored",
         color: "#3B82F6",
       },
       {
         card: liftingCard,
         surfaceId: "lifting-card-surface-lift_colored",
-        accentId: "lifting-card-color-accent-lift_colored",
         color: "#F95738",
       },
     ]) {
@@ -866,17 +863,13 @@ describe("SelectTimerScreen unified Workouts list", () => {
       expect(outerStyle.borderLeftWidth).toBeUndefined();
       expect(outerStyle.borderRadius).toBe(RADIUS.md);
 
-      // Color strip is inside the clipped surface
+      // Wrapping left-border accent is applied directly on the rounded card surface
       const surface = within(card).getByTestId(surfaceId);
       expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
         borderRadius: RADIUS.md,
         overflow: "hidden",
-      });
-      expect(
-        StyleSheet.flatten(within(surface).getByTestId(accentId).props.style)
-      ).toMatchObject({
-        width: 6,
-        backgroundColor: color,
+        borderLeftWidth: 6,
+        borderLeftColor: color,
       });
 
       // Selection border overlays the entire outer card bounds (not nested inside the surface)

@@ -1,8 +1,9 @@
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
-import { Share, StyleSheet, Modal } from "react-native";
+import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { Animated, Share, StyleSheet, Modal } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AwardsScreen from "../AwardsScreen";
+import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { saveUserStats, saveBadgeTimestamps, DEFAULT_USER_STATS } from "../../services/badgeService";
 import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
@@ -183,13 +184,14 @@ describe("AwardsScreen", () => {
     // "How to Unlock" tag should NOT be displayed
     expect(queryByText("How to Unlock")).toBeNull();
 
-    // Tap outside overlay to dismiss
+    // Tap outside overlay to dismiss (wait for 100ms exit animation)
     const overlay = getByTestId("modal-overlay");
     fireEvent.press(overlay);
 
-    await waitFor(() => {
-      expect(getAllByText("Rehab Rookie").length).toBe(1);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
     });
+    expect(getAllByText("Rehab Rookie").length).toBe(1);
   });
 
   it("renders SVG BadgeMedals for unlocked/locked cards and modals, unified 16px radii, and solid blue 48px CTAs", async () => {
@@ -302,12 +304,14 @@ describe("AwardsScreen", () => {
         expect(getByTestId("awards-modal-content")).toBeTruthy();
       });
 
-      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
-      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
-      expect(overlayStyle.paddingTop).toBe(44 + Spacing.lg);
-      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
-      expect(overlayStyle.paddingLeft).toBe(12 + Spacing.lg);
-      expect(overlayStyle.paddingRight).toBe(12 + Spacing.lg);
+      // Safe-area-aware card container padding (Spacing.lg = 24 combined with safe-area insets)
+      const cardContainerStyle = StyleSheet.flatten(
+        getByTestId("awards-modal-card-container").props.style
+      );
+      expect(cardContainerStyle.paddingTop).toBe(44 + Spacing.lg);
+      expect(cardContainerStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(cardContainerStyle.paddingLeft).toBe(12 + Spacing.lg);
+      expect(cardContainerStyle.paddingRight).toBe(12 + Spacing.lg);
 
       // Centered-dialog card padding & maxWidth matching CustomAlertModal
       const contentStyle = StyleSheet.flatten(getByTestId("awards-modal-content").props.style);
@@ -503,5 +507,77 @@ describe("AwardsScreen", () => {
       expect(getByText("Structure builds strength!")).toBeTruthy();
       expect(getByText("Created your very first workout Routine.")).toBeTruthy();
     });
+  });
+
+  it("uses the shared snappy alert entrance and retains badge content during the 100ms exit animation", async () => {
+    const springSpy = jest.spyOn(Animated, "spring");
+    const timingSpy = jest.spyOn(Animated, "timing");
+
+    try {
+      const { getByText, getByTestId, queryByTestId, UNSAFE_getByType } = render(
+        <AwardsScreen navigation={{} as any} route={{} as any} />
+      );
+
+      await waitFor(() => {
+        expect(getByText("Rehab Rookie")).toBeTruthy();
+      });
+
+      fireEvent.press(getByText("Rehab Rookie"));
+
+      await waitFor(() => {
+        expect(getByTestId("awards-modal-content")).toBeTruthy();
+      });
+
+      expect(UNSAFE_getByType(Modal).props.animationType).toBe("none");
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.ENTER_TARGET_SCALE,
+          stiffness: ALERT_MODAL_ANIMATION.ENTER_SPRING_STIFFNESS,
+          damping: ALERT_MODAL_ANIMATION.ENTER_SPRING_DAMPING,
+          overshootClamping: true,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 1,
+          duration: ALERT_MODAL_ANIMATION.ENTER_FADE_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      timingSpy.mockClear();
+
+      // Dismiss -> remains mounted with retained badge content while 100ms exit animation runs
+      fireEvent.press(getByTestId("awards-modal-close-btn"));
+      expect(getByTestId("awards-modal-content")).toBeTruthy();
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.EXIT_TARGET_SCALE,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      // Unmounts once exit completes
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      });
+      expect(queryByTestId("awards-modal-content")).toBeNull();
+    } finally {
+      springSpy.mockRestore();
+      timingSpy.mockRestore();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import {
+  Animated,
   StyleSheet,
   View,
   Text,
@@ -52,6 +53,10 @@ import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
 import { PrimaryButton } from "../components/PrimaryButton";
+import {
+  useAnimatedAlertModal,
+  useRetainedModalData,
+} from "../hooks/useAnimatedAlertModal";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -171,6 +176,16 @@ export default function CompletionScreen({
     useState<PresentedBadgeItem[]>(initialLiftingBadges);
   const [activeModalItem, setActiveModalItem] =
     useState<PresentedBadgeItem | null>(initialLiftingBadges[0] ?? null);
+  const isBadgeModalVisible = Boolean(activeModalItem);
+  const {
+    shouldRender: shouldRenderBadgeModal,
+    backdropAnimatedStyle,
+    cardAnimatedStyle,
+  } = useAnimatedAlertModal(isBadgeModalVisible);
+  const displayedModalItem = useRetainedModalData(
+    activeModalItem,
+    shouldRenderBadgeModal
+  );
   const [userStats, setUserStats] = useState<UserStats | null>(
     isLiftingMode && params.userStats ? params.userStats : null
   );
@@ -787,88 +802,105 @@ export default function CompletionScreen({
       </View>
 
       {/* Celebratory Award Unlock Popup Modal */}
-      {activeModalItem && (
+      {shouldRenderBadgeModal && displayedModalItem && (
         <Modal
-          visible={Boolean(activeModalItem)}
+          visible={shouldRenderBadgeModal}
           transparent
-          animationType="fade"
+          animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={() => setActiveModalItem(null)}
+          onRequestClose={() => {
+            if (!isBadgeModalVisible) return;
+            setActiveModalItem(null);
+          }}
         >
-          <Pressable
-            testID="modal-overlay"
-            style={[
-              styles.modalOverlay,
-              {
-                paddingTop: insets.top + Spacing.lg,
-                paddingBottom: insets.bottom + Spacing.lg,
-                paddingLeft: insets.left + Spacing.lg,
-                paddingRight: insets.right + Spacing.lg,
-              },
-            ]}
-            onPress={() => setActiveModalItem(null)}
+          <View
+            style={styles.modalRoot}
+            pointerEvents={isBadgeModalVisible ? "auto" : "none"}
           >
-            <Pressable
-              testID="completion-modal-content"
-              style={styles.modalContent}
-              onPress={(e) => e.stopPropagation()}
+            <Animated.View
+              style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}
             >
-              <View style={styles.modalBadgeHeaderPill}>
-                <Ionicons name="sparkles" size={14} color={Colors.celebration.accentDark} />
-                <Text style={styles.modalBadgeHeaderText}>
-                  {t("completion.newAchievementUnlocked").toUpperCase()}
-                </Text>
-              </View>
-
-              <View style={styles.modalMedalWrap}>
-                <BadgeMedal
-                  badge={activeModalItem.badge}
-                  size={96}
-                  locked={false}
-                  testID={`modal-badge-medal-${activeModalItem.badge.id}`}
-                />
-              </View>
-
-              <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                {activeModalItem.badge.name}
-              </Text>
-              <Text style={styles.modalBadgeTagline}>{activeModalItem.badge.tagline}</Text>
-              {activeModalItem.achievedAt !== undefined &&
-                isPriorCalendarDate(activeModalItem.achievedAt) && (
-                  <Text
-                    testID="completion-modal-badge-date"
-                    style={styles.modalBadgeDate}
-                  >
-                    {t("completion.achievedOn", {
-                      date: formatAchievedDate(activeModalItem.achievedAt),
-                    })}
-                  </Text>
-                )}
-              <Text testID="completion-modal-badge-desc" style={styles.modalBadgeDesc}>
-                {activeModalItem.badge.description}
-              </Text>
-
-              <PrimaryButton
-                testID="completion-modal-share-btn"
-                title={t("completion.shareBadge")}
-                icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
-                onPress={() => handleShareBadge(activeModalItem.badge)}
-                style={styles.modalShareBtnWrap}
-              />
-
-              <TouchableOpacity
-                testID="completion-modal-continue-btn"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.ok")}
-                style={styles.modalContinueBtn}
-                activeOpacity={0.8}
+              <Pressable
+                testID="modal-overlay"
+                style={[StyleSheet.absoluteFill, styles.modalOverlay]}
                 onPress={() => setActiveModalItem(null)}
+              />
+            </Animated.View>
+
+            <View
+              testID="completion-modal-card-container"
+              pointerEvents="box-none"
+              style={[
+                styles.modalCardContainer,
+                {
+                  paddingTop: insets.top + Spacing.lg,
+                  paddingBottom: insets.bottom + Spacing.lg,
+                  paddingLeft: insets.left + Spacing.lg,
+                  paddingRight: insets.right + Spacing.lg,
+                },
+              ]}
+            >
+              <Animated.View
+                testID="completion-modal-content"
+                style={[styles.modalContent, cardAnimatedStyle]}
               >
-                <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
-              </TouchableOpacity>
-            </Pressable>
-          </Pressable>
+                <View style={styles.modalBadgeHeaderPill}>
+                  <Ionicons name="sparkles" size={14} color={Colors.celebration.accentDark} />
+                  <Text style={styles.modalBadgeHeaderText}>
+                    {t("completion.newAchievementUnlocked").toUpperCase()}
+                  </Text>
+                </View>
+
+                <View style={styles.modalMedalWrap}>
+                  <BadgeMedal
+                    badge={displayedModalItem.badge}
+                    size={96}
+                    locked={false}
+                    testID={`modal-badge-medal-${displayedModalItem.badge.id}`}
+                  />
+                </View>
+
+                <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                  {displayedModalItem.badge.name}
+                </Text>
+                <Text style={styles.modalBadgeTagline}>{displayedModalItem.badge.tagline}</Text>
+                {displayedModalItem.achievedAt !== undefined &&
+                  isPriorCalendarDate(displayedModalItem.achievedAt) && (
+                    <Text
+                      testID="completion-modal-badge-date"
+                      style={styles.modalBadgeDate}
+                    >
+                      {t("completion.achievedOn", {
+                        date: formatAchievedDate(displayedModalItem.achievedAt),
+                      })}
+                    </Text>
+                  )}
+                <Text testID="completion-modal-badge-desc" style={styles.modalBadgeDesc}>
+                  {displayedModalItem.badge.description}
+                </Text>
+
+                <PrimaryButton
+                  testID="completion-modal-share-btn"
+                  title={t("completion.shareBadge")}
+                  icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
+                  onPress={() => handleShareBadge(displayedModalItem.badge)}
+                  style={styles.modalShareBtnWrap}
+                />
+
+                <TouchableOpacity
+                  testID="completion-modal-continue-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.ok")}
+                  style={styles.modalContinueBtn}
+                  activeOpacity={0.8}
+                  onPress={() => setActiveModalItem(null)}
+                >
+                  <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          </View>
         </Modal>
       )}
     </View>
@@ -1098,9 +1130,14 @@ const styles = StyleSheet.create({
     height: Spacing.lg,
     backgroundColor: Colors.surface.dividerInverse,
   },
-  modalOverlay: {
+  modalRoot: {
     flex: 1,
+  },
+  modalOverlay: {
     backgroundColor: Colors.surface.overlay,
+  },
+  modalCardContainer: {
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },

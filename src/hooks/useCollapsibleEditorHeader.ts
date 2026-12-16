@@ -171,22 +171,30 @@ export function useCollapsibleEditorHeader(
     (event: LayoutChangeEvent) => {
       const height = event.nativeEvent?.layout?.height;
       if (!Number.isFinite(height) || height <= 0) return;
-      if (!scrollCollapseRef.current.isCollapsed) {
+      if (
+        !scrollCollapseRef.current.isCollapsed &&
+        collapseProgress.value <= 0.01 &&
+        Date.now() >= transitionLockUntilRef.current
+      ) {
         bottomRowHeight.value = height;
       }
     },
-    [bottomRowHeight]
+    [bottomRowHeight, collapseProgress]
   );
 
   const handleCollapsedMetaLayout = useCallback(
     (event: LayoutChangeEvent) => {
       const height = event.nativeEvent?.layout?.height;
       if (!Number.isFinite(height) || height <= 0) return;
-      if (scrollCollapseRef.current.isCollapsed) {
+      const p = collapseProgress.value;
+      const isAtRest =
+        (p <= 0.01 || p >= 0.99) &&
+        Date.now() >= transitionLockUntilRef.current;
+      if (isAtRest) {
         collapsedMetaHeight.value = height;
       }
     },
-    [collapsedMetaHeight]
+    [collapsedMetaHeight, collapseProgress]
   );
 
   const handleListScroll = useCallback(
@@ -318,9 +326,7 @@ export function useCollapsibleEditorHeader(
       opacity: expandedRatio,
       marginTop: Spacing.md * expandedRatio,
       overflow: "hidden" as const,
-      ...(p > 0 || measuredHeight > 0
-        ? { maxHeight: targetHeight * expandedRatio }
-        : {}),
+      maxHeight: p > 0 ? targetHeight * expandedRatio : undefined,
     };
   }, [bottomRowHeight, defaultBottomRowHeight]);
 
@@ -358,9 +364,7 @@ export function useCollapsibleEditorHeader(
       marginTop: Spacing.xs * p,
       overflow: "hidden" as const,
       transform: [{ translateY: p === 1 ? 0 : -Spacing.xs * (1 - p) }],
-      ...(p < 1 || measuredHeight > 0
-        ? { maxHeight: targetHeight * p }
-        : {}),
+      maxHeight: p < 1 ? targetHeight * p : undefined,
     };
   }, [collapsedMetaHeight, defaultCollapsedMetaHeight]);
 
@@ -462,6 +466,12 @@ export const editorHeaderStyles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     marginTop: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  collapsedSubheadContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
     gap: Spacing.sm,
   },
 });

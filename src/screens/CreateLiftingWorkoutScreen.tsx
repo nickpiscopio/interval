@@ -707,21 +707,23 @@ export default function CreateLiftingWorkoutScreen({
               {workoutColor ? (
                 <Animated.View
                   testID="lifting-header-collapsed-meta"
-                  onLayout={handleCollapsedMetaLayout}
                   pointerEvents={isHeaderCollapsed ? "auto" : "none"}
                   accessibilityElementsHidden={!isHeaderCollapsed}
                   importantForAccessibility={
                     isHeaderCollapsed ? "auto" : "no-hide-descendants"
                   }
-                  style={[
-                    editorHeaderStyles.collapsedSubheadRow,
-                    collapsedMetaAnimatedStyle,
-                  ]}
+                  style={collapsedMetaAnimatedStyle}
                 >
-                  <CollapsedWorkoutColorDot
-                    color={workoutColor}
-                    testID="lifting-header-collapsed-color-dot"
-                  />
+                  <View
+                    testID="lifting-header-collapsed-meta-content"
+                    onLayout={handleCollapsedMetaLayout}
+                    style={editorHeaderStyles.collapsedSubheadContent}
+                  >
+                    <CollapsedWorkoutColorDot
+                      color={workoutColor}
+                      testID="lifting-header-collapsed-color-dot"
+                    />
+                  </View>
                 </Animated.View>
               ) : null}
             </Animated.View>
@@ -740,7 +742,6 @@ export default function CreateLiftingWorkoutScreen({
 
         <Animated.View
           testID="lifting-header-bottom-row"
-          onLayout={handleBottomRowLayout}
           pointerEvents={isHeaderCollapsed ? "none" : "auto"}
           accessibilityElementsHidden={isHeaderCollapsed}
           importantForAccessibility={
@@ -751,18 +752,23 @@ export default function CreateLiftingWorkoutScreen({
             bottomRowAnimatedStyle,
           ]}
         >
-          <Text
-            testID="lifting-header-color-label"
-            style={editorHeaderStyles.headerSectionLabel}
+          <View
+            testID="lifting-header-bottom-row-content"
+            onLayout={handleBottomRowLayout}
           >
-            {t("createTimer.colorLabel")}
-          </Text>
-          <WorkoutColorPalette
-            color={workoutColor}
-            onSelect={handleSelectColor}
-            layout="row"
-            testID="lifting-workout-color-palette"
-          />
+            <Text
+              testID="lifting-header-color-label"
+              style={editorHeaderStyles.headerSectionLabel}
+            >
+              {t("createTimer.colorLabel")}
+            </Text>
+            <WorkoutColorPalette
+              color={workoutColor}
+              onSelect={handleSelectColor}
+              layout="row"
+              testID="lifting-workout-color-palette"
+            />
+          </View>
         </Animated.View>
       </Animated.View>
 

@@ -88,7 +88,7 @@ describe("SelectTimerScreen 7-day inactivity deload prompt", () => {
     fireEvent.press(getByTestId("deload-apply-btn"));
 
     await waitFor(() => {
-      expect(queryByTestId("deload-prompt-modal")).toBeNull();
+      expect(queryByTestId("deload-prompt-modal") === null).toBe(true);
     });
 
     const w1 = await getLiftingWorkoutById("lift_1");
@@ -126,7 +126,7 @@ describe("SelectTimerScreen 7-day inactivity deload prompt", () => {
     fireEvent.press(getByTestId("deload-close-btn"));
 
     await waitFor(() => {
-      expect(queryByTestId("deload-prompt-modal")).toBeNull();
+      expect(queryByTestId("deload-prompt-modal") === null).toBe(true);
     });
 
     const w1 = await getLiftingWorkoutById("lift_1");

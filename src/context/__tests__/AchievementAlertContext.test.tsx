@@ -1,8 +1,9 @@
 import React from "react";
-import { Text, Share, Modal, StyleSheet } from "react-native";
+import { Animated, Text, Share, Modal, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
+import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import {
   AchievementAlertProvider,
   useAchievementAlert,
@@ -79,11 +80,12 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
     );
     expect(cardStyle.borderRadius).toBe(RADIUS.md);
 
-    // Tap backdrop dismisses the modal
+    // Tap backdrop dismisses the modal (wait for 100ms exit animation)
     fireEvent.press(getByTestId("instant-achievement-overlay"));
-    await waitFor(() => {
-      expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
     });
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
   });
 
   it("supports sharing an unlocked badge directly from the Instant Achievement Alert modal", async () => {
@@ -201,11 +203,12 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
       expect(getByText("Smart Deload")).toBeTruthy();
     });
 
-    // Close button dismisses modal cleanly
+    // Close button dismisses modal cleanly (wait for 100ms exit animation)
     fireEvent.press(getByTestId("instant-achievement-close-btn"));
-    await waitFor(() => {
-      expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
     });
+    expect(queryByTestId("instant-achievement-overlay")).toBeNull();
   });
 
   it("handles inactive session guard, peekDeferredBadgeUnlocks, and throws when useAchievementAlert is used outside provider", async () => {
@@ -227,5 +230,82 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
       "useAchievementAlert must be used within an AchievementAlertProvider"
     );
     consoleErrorSpy.mockRestore();
+  });
+
+  it("uses the shared snappy alert entrance and retains badge content during the 100ms exit animation", async () => {
+    jest.useFakeTimers();
+    const springSpy = jest.spyOn(Animated, "spring");
+    const timingSpy = jest.spyOn(Animated, "timing");
+
+    try {
+      const { getByTestId, getByText, queryByTestId, UNSAFE_getByType } = render(
+        <AchievementAlertProvider>
+          <Text>RootContent</Text>
+        </AchievementAlertProvider>
+      );
+
+      await act(async () => {
+        await recordExerciseSearch("knees");
+      });
+
+      expect(getByText("Curious Explorer")).toBeTruthy();
+      expect(UNSAFE_getByType(Modal).props.animationType).toBe("none");
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+        Haptics.NotificationFeedbackType.Success
+      );
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.ENTER_TARGET_SCALE,
+          stiffness: ALERT_MODAL_ANIMATION.ENTER_SPRING_STIFFNESS,
+          damping: ALERT_MODAL_ANIMATION.ENTER_SPRING_DAMPING,
+          overshootClamping: true,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 1,
+          duration: ALERT_MODAL_ANIMATION.ENTER_FADE_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+      timingSpy.mockClear();
+
+      // Dismiss -> badge content stays mounted during 100ms exit transition
+      fireEvent.press(getByTestId("instant-achievement-close-btn"));
+      expect(getByText("Curious Explorer")).toBeTruthy();
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.EXIT_TARGET_SCALE,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      // Unmounts once exit completes
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(queryByTestId("instant-achievement-overlay")).toBeNull();
+    } finally {
+      springSpy.mockRestore();
+      timingSpy.mockRestore();
+      jest.useRealTimers();
+    }
   });
 });

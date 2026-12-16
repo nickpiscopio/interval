@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Animated,
   Modal,
   Pressable,
   StyleSheet,
@@ -21,6 +22,7 @@ import {
 import { logEvent } from "../services/analyticsService";
 import { PrimaryButton } from "./PrimaryButton";
 import { t } from "../i18n";
+import { useAnimatedAlertModal } from "../hooks/useAnimatedAlertModal";
 
 export interface DeloadPromptModalProps {
   visible: boolean;
@@ -39,6 +41,8 @@ export function DeloadPromptModal({
   onApply,
   onDismiss,
 }: DeloadPromptModalProps) {
+  const { shouldRender, backdropAnimatedStyle, cardAnimatedStyle } =
+    useAnimatedAlertModal(visible);
   const [selectedPercent, setSelectedPercent] = useState<DeloadPercent>(
     DEFAULT_DELOAD_PERCENT
   );
@@ -49,7 +53,7 @@ export function DeloadPromptModal({
     }
   }, [visible]);
 
-  if (!visible) {
+  if (!shouldRender) {
     return null;
   }
 
@@ -83,19 +87,37 @@ export function DeloadPromptModal({
     onDismiss();
   }
 
+  function handleRequestClose() {
+    if (!visible) return;
+    handleDismiss();
+  }
+
   return (
     <Modal
-      visible={visible}
+      visible={shouldRender}
       transparent
-      animationType="fade"
+      animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={handleDismiss}
+      onRequestClose={handleRequestClose}
     >
-      <View style={styles.overlay} testID="deload-prompt-modal">
-        <Pressable style={StyleSheet.absoluteFill} onPress={handleDismiss} />
+      <View
+        style={styles.overlay}
+        testID="deload-prompt-modal"
+        pointerEvents={visible ? "auto" : "none"}
+      >
+        <Animated.View style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}>
+          <Pressable
+            testID="deload-prompt-backdrop"
+            style={[StyleSheet.absoluteFill, styles.backdrop]}
+            onPress={handleDismiss}
+          />
+        </Animated.View>
 
-        <View style={styles.card}>
+        <Animated.View
+          testID="deload-prompt-card"
+          style={[styles.card, cardAnimatedStyle]}
+        >
           <TouchableOpacity
             testID="deload-close-btn"
             accessibilityRole="button"
@@ -183,16 +205,18 @@ export function DeloadPromptModal({
             onPress={handleApply}
             style={styles.primaryButtonWrap}
           />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  backdrop: {
+    backgroundColor: Colors.surface.overlay,
+  },
   overlay: {
     flex: 1,
-    backgroundColor: Colors.surface.overlay,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: Spacing.md,

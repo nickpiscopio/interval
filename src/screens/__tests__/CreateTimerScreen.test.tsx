@@ -281,8 +281,11 @@ describe("CreateTimerScreen", () => {
       expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
     );
 
+    const bottomRowContent = within(bottomRow).getByTestId(
+      "timer-header-bottom-row-content"
+    );
     const bottomChildren = React.Children.toArray(
-      bottomRow.props.children
+      bottomRowContent.props.children
     ).filter(Boolean);
     const roundsSectionIdx = bottomChildren.findIndex(
       (child: any) => child?.props?.testID === "timer-header-rounds-section"
@@ -344,7 +347,16 @@ describe("CreateTimerScreen", () => {
       const expandedBottomRow = getByTestId("timer-header-bottom-row");
       expect(expandedBottomRow).toBeTruthy();
       expect(expandedBottomRow.props.pointerEvents).toBe("auto");
-      expect(StyleSheet.flatten(expandedBottomRow.props.style).opacity).toBe(1);
+      expect(expandedBottomRow.props.onLayout).toBeUndefined();
+      expect(
+        within(expandedBottomRow).getByTestId("timer-header-bottom-row-content")
+          .props.onLayout
+      ).toEqual(expect.any(Function));
+      const expandedBottomRowStyle = StyleSheet.flatten(
+        expandedBottomRow.props.style
+      );
+      expect(expandedBottomRowStyle.opacity).toBe(1);
+      expect(expandedBottomRowStyle.maxHeight).toBeUndefined();
       expect(getByTestId("timer-workout-color-palette")).toBeTruthy();
       expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
@@ -391,9 +403,15 @@ describe("CreateTimerScreen", () => {
       const collapsedMeta = within(nameField).getByTestId(
         "timer-header-collapsed-meta"
       );
+      expect(collapsedMeta.props.onLayout).toBeUndefined();
+      expect(
+        within(collapsedMeta).getByTestId("timer-header-collapsed-meta-content")
+          .props.onLayout
+      ).toEqual(expect.any(Function));
       const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
       expect(collapsedMetaStyle.opacity).toBe(1);
       expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
+      expect(collapsedMetaStyle.maxHeight).toBeUndefined();
       const colorDot = within(collapsedMeta).getByTestId(
         "timer-header-collapsed-color-dot"
       );
@@ -466,10 +484,11 @@ describe("CreateTimerScreen", () => {
       expect(getByTestId("timer-header-bottom-row").props.pointerEvents).toBe(
         "auto"
       );
-      expect(
-        StyleSheet.flatten(getByTestId("timer-header-bottom-row").props.style)
-          .opacity
-      ).toBe(1);
+      const reexpandedBottomRowStyle = StyleSheet.flatten(
+        getByTestId("timer-header-bottom-row").props.style
+      );
+      expect(reexpandedBottomRowStyle.opacity).toBe(1);
+      expect(reexpandedBottomRowStyle.maxHeight).toBeUndefined();
 
       // Clear color to None inline and decrement rounds to 1 ("1 rd"), then collapse:
       // subhead omits the color dot while keeping Rounds and Total Time
@@ -668,7 +687,11 @@ describe("CreateTimerScreen", () => {
 
     // Tapping OK dismisses the alert and keeps the user on the editor with draft intact
     fireEvent.press(getByText("OK"));
-    expect(queryByText("Please enter a name for your timer.")).toBeNull();
+    await waitFor(() => {
+      expect(
+        queryByText("Please enter a name for your timer.") === null
+      ).toBe(true);
+    });
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
     expect(getByTestId("timer-total-time-badge").props.accessibilityLabel).toBe(
       "Total Time: 3m"

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import {
   StyleSheet,
   View,
@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Modal,
   Animated,
-  Easing,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -18,6 +17,10 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import { t } from "../i18n";
+import {
+  useAnimatedAlertModal,
+  useRetainedModalData,
+} from "../hooks/useAnimatedAlertModal";
 
 export interface AlertButton {
   text: string;
@@ -51,35 +54,18 @@ export function CustomAlertModal({
 }: CustomAlertModalProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const scaleAnim = useRef(new Animated.Value(0.85)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const { shouldRender, backdropAnimatedStyle, cardAnimatedStyle } =
+    useAnimatedAlertModal(visible);
+  const activeOptions = useRetainedModalData(options, shouldRender);
 
   useEffect(() => {
     if (visible) {
       // Haptic feedback when alert pops up
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 8,
-          tension: 70,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.85);
-      opacityAnim.setValue(0);
     }
   }, [visible]);
 
-  if (!visible || !options) {
+  if (!shouldRender || !activeOptions) {
     return null;
   }
 
@@ -91,7 +77,7 @@ export function CustomAlertModal({
     cancelable = true,
     showCloseButton = false,
     onDismiss: onOptionDismiss,
-  } = options;
+  } = activeOptions;
 
   // Derive icon configuration
   function getIconConfig() {
@@ -160,6 +146,11 @@ export function CustomAlertModal({
     handleClosePress();
   }
 
+  function handleRequestClose() {
+    if (!visible) return;
+    handleBackdropPress();
+  }
+
   function handleButtonPress(btn: AlertButton) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onDismiss();
@@ -178,16 +169,16 @@ export function CustomAlertModal({
 
   return (
     <Modal
-      visible={visible}
+      visible={shouldRender}
       transparent
       statusBarTranslucent
       navigationBarTranslucent
       animationType="none"
-      onRequestClose={handleBackdropPress}
+      onRequestClose={handleRequestClose}
     >
-      <View style={styles.root}>
+      <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, { opacity: opacityAnim }]}
+          style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}
         >
           <Pressable
             testID="custom-alert-backdrop"
@@ -217,9 +208,8 @@ export function CustomAlertModal({
                 width: cardWidth,
                 maxWidth: MAX_ALERT_WIDTH,
                 maxHeight: maxCardHeight,
-                transform: [{ scale: scaleAnim }],
-                opacity: opacityAnim,
               },
+              cardAnimatedStyle,
             ]}
           >
             {/* Optional Upper-Right Close Button */}
