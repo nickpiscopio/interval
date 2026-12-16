@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback } from "react";
 import {
   StyleProp,
   StyleSheet,
@@ -21,10 +21,8 @@ import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 
 const SWATCH_PRESS_SCALE = 0.86;
-const SWATCH_SELECTED_SCALE = 1.06;
 const SWATCH_PRESS_SPRING = { damping: 18, stiffness: 340, mass: 0.55 };
 const SWATCH_RELEASE_SPRING = { damping: 14, stiffness: 260, mass: 0.65 };
-const SWATCH_SELECTION_SPRING = { damping: 16, stiffness: 280, mass: 0.65 };
 const SWATCH_HIT_SLOP = {
   top: Spacing.sm,
   bottom: Spacing.sm,
@@ -102,16 +100,6 @@ function AnimatedSwatchOption({
   children,
 }: AnimatedSwatchOptionProps) {
   const pressScale = useSharedValue(1);
-  const selectionProgress = useSharedValue(isSelected ? 1 : 0);
-  const lastSelectedTargetRef = useRef<0 | 1>(isSelected ? 1 : 0);
-
-  useEffect(() => {
-    const target: 0 | 1 = isSelected ? 1 : 0;
-    if (lastSelectedTargetRef.current !== target) {
-      lastSelectedTargetRef.current = target;
-      selectionProgress.value = withSpring(target, SWATCH_SELECTION_SPRING);
-    }
-  }, [isSelected, selectionProgress]);
 
   const handlePressIn = useCallback(() => {
     pressScale.value = withSpring(SWATCH_PRESS_SCALE, SWATCH_PRESS_SPRING);
@@ -121,13 +109,9 @@ function AnimatedSwatchOption({
     pressScale.value = withSpring(1, SWATCH_RELEASE_SPRING);
   }, [pressScale]);
 
-  const animatedStyle = useAnimatedStyle(() => {
-    const clamped = Math.max(0, Math.min(1, selectionProgress.value));
-    const selectedScale = 1 + (SWATCH_SELECTED_SCALE - 1) * clamped;
-    return {
-      transform: [{ scale: pressScale.value * selectedScale }],
-    };
-  });
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value }],
+  }));
 
   return (
     <AnimatedTouchableOpacity
