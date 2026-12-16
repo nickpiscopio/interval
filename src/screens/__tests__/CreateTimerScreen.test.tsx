@@ -257,11 +257,28 @@ describe("CreateTimerScreen", () => {
     expect(playDividerStyle.backgroundColor).toBe(Colors.borderDefault);
     expect(playDividerStyle.alignSelf).toBe("stretch");
 
-    const playBtn = within(bottomRow).getByTestId("btn-start-timer");
+    const playSlot = within(bottomRow).getByTestId(
+      "timer-header-expanded-play-slot"
+    );
+    const playSlotStyle = StyleSheet.flatten(playSlot.props.style);
+    expect(playSlotStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(playSlotStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(playSlotStyle.alignSelf).toBe("center");
+
+    const playBtn = getByTestId("btn-start-timer");
     const playBtnStyle = StyleSheet.flatten(playBtn.props.style);
     expect(playBtnStyle.width).toBe(TOUCH_TARGET.icon);
     expect(playBtnStyle.height).toBe(TOUCH_TARGET.icon);
-    expect(playBtnStyle.alignSelf).toBe("center");
+
+    const playAnimatedContainer = getByTestId(
+      "timer-header-play-button-animated"
+    );
+    const expandedPlayTransform = StyleSheet.flatten(
+      playAnimatedContainer.props.style
+    ).transform as Array<Record<string, number>>;
+    expect(expandedPlayTransform).toEqual(
+      expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+    );
 
     const bottomChildren = React.Children.toArray(
       bottomRow.props.children
@@ -276,7 +293,8 @@ describe("CreateTimerScreen", () => {
       (child: any) => child?.props?.testID === "timer-header-play-divider"
     );
     const playIdx = bottomChildren.findIndex(
-      (child: any) => child?.props?.testID === "btn-start-timer"
+      (child: any) =>
+        child?.props?.testID === "timer-header-expanded-play-slot"
     );
     expect(roundsSectionIdx).toBeGreaterThan(-1);
     expect(colorSectionIdx).toBeGreaterThan(roundsSectionIdx);
@@ -322,27 +340,59 @@ describe("CreateTimerScreen", () => {
       expect(expandedKebabIdx).toBeGreaterThan(expandedNameIdx);
 
       // Inline 2x4 palette is immediately visible inside Row 2 while expanded (no trigger or tray)
-      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      const expandedBottomRow = getByTestId("timer-header-bottom-row");
+      expect(expandedBottomRow).toBeTruthy();
+      expect(expandedBottomRow.props.pointerEvents).toBe("auto");
+      expect(StyleSheet.flatten(expandedBottomRow.props.style).opacity).toBe(1);
       expect(getByTestId("timer-workout-color-palette")).toBeTruthy();
       expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      const expandedPlayContainer = getByTestId(
+        "timer-header-play-button-animated"
+      );
+      const expandedPlayTransforms = StyleSheet.flatten(
+        expandedPlayContainer.props.style
+      ).transform as Array<Record<string, number>>;
+      const expandedTranslateY = expandedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      expect(expandedPlayTransforms).toEqual(
+        expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+      );
 
       // Scroll down past collapse hysteresis delta (> 8px)
       const list = getByTestId("interval-list");
       fireEvent.scroll(list, makeScrollEvent(40));
 
-      // Contracted state: 2-line read-only name, expanded bottom row and inline palette hidden
+      // Contracted state: 2-line read-only name, expanded bottom row animated to collapsed & non-interactive
       const collapsedName = getByTestId("timer-header-collapsed-name");
       expect(collapsedName.props.numberOfLines).toBe(EDITOR_NAME_MAX_LINES);
       expect(collapsedName.props.children).toBe(existingTimer.name);
+      expect(
+        getByTestId("input-timer-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
       expect(queryByTestId("timer-workout-color-palette")).toBeNull();
-      expect(queryByTestId("timer-header-bottom-row")).toBeNull();
+      const collapsedBottomRow = getByTestId("timer-header-bottom-row", {
+        includeHiddenElements: true,
+      });
+      expect(collapsedBottomRow.props.pointerEvents).toBe("none");
+      const collapsedBottomRowStyle = StyleSheet.flatten(
+        collapsedBottomRow.props.style
+      );
+      expect(collapsedBottomRowStyle.opacity).toBe(0);
+      expect(collapsedBottomRowStyle.marginTop).toBe(0);
+      expect(collapsedBottomRowStyle.maxHeight).toBe(0);
 
-      // Subhead sits directly beneath the name inside name field, showing 10x10 color dot + Rounds + Total Time
+      // Subhead sits directly beneath the name inside name field, animating in with 10x10 color dot + Rounds + Total Time
       const nameField = getByTestId("timer-header-name-field");
       const collapsedMeta = within(nameField).getByTestId(
         "timer-header-collapsed-meta"
       );
+      const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
+      expect(collapsedMetaStyle.opacity).toBe(1);
+      expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
       const colorDot = within(collapsedMeta).getByTestId(
         "timer-header-collapsed-color-dot"
       );
@@ -357,9 +407,13 @@ describe("CreateTimerScreen", () => {
       ).toBeTruthy();
       expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
 
-      // Play button is visible in top row immediately to the left of kebab menu with >= 44px touch target via hitSlop
+      // Single Play button smoothly translates and scales to compact top-right slot immediately left of kebab menu
       const headerRow = getByTestId("timer-header-content");
-      const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
+      const compactPlaySlot = within(headerRow).getByTestId(
+        "timer-header-compact-play-slot"
+      );
+      expect(StyleSheet.flatten(compactPlaySlot.props.style).width).toBe(36);
+      const compactPlayBtn = getByTestId("btn-start-timer");
       expect(compactPlayBtn).toBeTruthy();
       const compactPlayStyle = StyleSheet.flatten(compactPlayBtn.props.style);
       const compactHitSlop = compactPlayBtn.props.hitSlop ?? {
@@ -378,21 +432,43 @@ describe("CreateTimerScreen", () => {
           (compactHitSlop.top ?? 0) +
           (compactHitSlop.bottom ?? 0)
       ).toBeGreaterThanOrEqual(44);
+      const collapsedPlayTransforms = StyleSheet.flatten(
+        getByTestId("timer-header-play-button-animated").props.style
+      ).transform as Array<Record<string, number>>;
+      const collapsedTranslateX = collapsedPlayTransforms.find(
+        (t) => "translateX" in t
+      )?.translateX;
+      const collapsedTranslateY = collapsedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      const collapsedScale = collapsedPlayTransforms.find(
+        (t) => "scale" in t
+      )?.scale;
+      expect(collapsedTranslateX).toBeLessThan(0);
+      expect(collapsedTranslateY).toBeLessThan(expandedTranslateY!);
+      expect(collapsedScale).toBeCloseTo(36 / TOUCH_TARGET.icon, 5);
       expect(within(headerRow).getByTestId("btn-timer-menu")).toBeTruthy();
       const rowChildren = headerRow.props.children.filter(Boolean);
-      const playIdx = rowChildren.findIndex(
-        (child: any) => child?.props?.testID === "btn-start-timer"
+      const playSlotIdx = rowChildren.findIndex(
+        (child: any) =>
+          child?.props?.testID === "timer-header-compact-play-slot"
       );
       const kebabIdx = rowChildren.findIndex(
         (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
       );
-      expect(playIdx).toBeGreaterThan(-1);
-      expect(kebabIdx).toBe(playIdx + 1);
+      expect(playSlotIdx).toBeGreaterThan(-1);
+      expect(kebabIdx).toBe(playSlotIdx + 1);
 
-      // Tapping contracted header expands back to editable input
+      // Tapping contracted header expands back to editable input and restores bottom row + Play button
       fireEvent.press(getByTestId("timer-header-expand-trigger"));
-      expect(getByTestId("input-timer-name")).toBeTruthy();
-      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+      expect(getByTestId("timer-header-bottom-row").props.pointerEvents).toBe(
+        "auto"
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("timer-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
 
       // Clear color to None inline and decrement rounds to 1 ("1 rd"), then collapse:
       // subhead omits the color dot while keeping Rounds and Total Time

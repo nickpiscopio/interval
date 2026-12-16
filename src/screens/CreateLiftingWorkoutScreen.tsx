@@ -258,11 +258,20 @@ export default function CreateLiftingWorkoutScreen({
     nameInputRef,
     metrics,
     handleHeaderLayout,
+    handleBottomRowLayout,
+    handleCollapsedMetaLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
-  } = useCollapsibleEditorHeader();
+    bottomRowAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
+    collapsedMetaAnimatedStyle,
+  } = useCollapsibleEditorHeader({
+    defaultBottomRowHeight: 68,
+    defaultCollapsedMetaHeight: 20,
+  });
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{
@@ -658,8 +667,45 @@ export default function CreateLiftingWorkoutScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              {isHeaderCollapsed ? (
-                <>
+              <View style={editorHeaderStyles.titleTransitionContainer}>
+                <Animated.View
+                  testID="lifting-header-input-layer"
+                  pointerEvents={isHeaderCollapsed ? "none" : "auto"}
+                  accessibilityElementsHidden={isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "no-hide-descendants" : "auto"
+                  }
+                  style={titleInputAnimatedStyle}
+                >
+                  <TextInput
+                    ref={nameInputRef}
+                    testID="lifting-workout-name-input"
+                    accessibilityLabel={t("lifting.workoutNameLabel")}
+                    style={editorHeaderStyles.headerTextInput}
+                    value={workoutName}
+                    onChangeText={handleNameChange}
+                    placeholder={t("lifting.workoutNamePlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    editable={!isHeaderCollapsed}
+                    multiline
+                    blurOnSubmit
+                    returnKeyType="done"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                  />
+                </Animated.View>
+
+                <Animated.View
+                  testID="lifting-header-collapsed-name-layer"
+                  pointerEvents="none"
+                  accessibilityElementsHidden={!isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
+                  }
+                  style={[
+                    editorHeaderStyles.collapsedTitleOverlay,
+                    collapsedTitleAnimatedStyle,
+                  ]}
+                >
                   <Text
                     testID="lifting-header-collapsed-name"
                     numberOfLines={EDITOR_NAME_MAX_LINES}
@@ -672,35 +718,29 @@ export default function CreateLiftingWorkoutScreen({
                   >
                     {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
                   </Text>
+                </Animated.View>
+              </View>
 
-                  {workoutColor ? (
-                    <View
-                      testID="lifting-header-collapsed-meta"
-                      style={editorHeaderStyles.collapsedSubheadRow}
-                    >
-                      <CollapsedWorkoutColorDot
-                        color={workoutColor}
-                        testID="lifting-header-collapsed-color-dot"
-                      />
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                <TextInput
-                  ref={nameInputRef}
-                  testID="lifting-workout-name-input"
-                  accessibilityLabel={t("lifting.workoutNameLabel")}
-                  style={editorHeaderStyles.headerTextInput}
-                  value={workoutName}
-                  onChangeText={handleNameChange}
-                  placeholder={t("lifting.workoutNamePlaceholder")}
-                  placeholderTextColor={Colors.textScale.muted}
-                  multiline
-                  blurOnSubmit
-                  returnKeyType="done"
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                />
-              )}
+              {workoutColor ? (
+                <Animated.View
+                  testID="lifting-header-collapsed-meta"
+                  onLayout={handleCollapsedMetaLayout}
+                  pointerEvents={isHeaderCollapsed ? "auto" : "none"}
+                  accessibilityElementsHidden={!isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
+                  }
+                  style={[
+                    editorHeaderStyles.collapsedSubheadRow,
+                    collapsedMetaAnimatedStyle,
+                  ]}
+                >
+                  <CollapsedWorkoutColorDot
+                    color={workoutColor}
+                    testID="lifting-header-collapsed-color-dot"
+                  />
+                </Animated.View>
+              ) : null}
             </Animated.View>
 
             {isEditMode ? (
@@ -715,25 +755,32 @@ export default function CreateLiftingWorkoutScreen({
           </View>
         </Pressable>
 
-        {!isHeaderCollapsed ? (
-          <View
-            testID="lifting-header-bottom-row"
-            style={editorHeaderStyles.expandedIndentedRow}
+        <Animated.View
+          testID="lifting-header-bottom-row"
+          onLayout={handleBottomRowLayout}
+          pointerEvents={isHeaderCollapsed ? "none" : "auto"}
+          accessibilityElementsHidden={isHeaderCollapsed}
+          importantForAccessibility={
+            isHeaderCollapsed ? "no-hide-descendants" : "auto"
+          }
+          style={[
+            editorHeaderStyles.expandedIndentedRow,
+            bottomRowAnimatedStyle,
+          ]}
+        >
+          <Text
+            testID="lifting-header-color-label"
+            style={editorHeaderStyles.headerSectionLabel}
           >
-            <Text
-              testID="lifting-header-color-label"
-              style={editorHeaderStyles.headerSectionLabel}
-            >
-              {t("createTimer.colorLabel")}
-            </Text>
-            <WorkoutColorPalette
-              color={workoutColor}
-              onSelect={handleSelectColor}
-              layout="row"
-              testID="lifting-workout-color-palette"
-            />
-          </View>
-        ) : null}
+            {t("createTimer.colorLabel")}
+          </Text>
+          <WorkoutColorPalette
+            color={workoutColor}
+            onSelect={handleSelectColor}
+            layout="row"
+            testID="lifting-workout-color-palette"
+          />
+        </Animated.View>
       </Animated.View>
 
       {isImportMode && (
