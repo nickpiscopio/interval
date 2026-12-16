@@ -1,10 +1,12 @@
 import React from "react";
-import { Modal, StyleSheet, TouchableOpacity, Text } from "react-native";
+import { Animated, Modal, StyleSheet, TouchableOpacity, Text } from "react-native";
 import { render, fireEvent, act } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { CustomAlertModal } from "../CustomAlertModal";
 import { AlertProvider, useAlert } from "../../context/AlertContext";
 import Colors from "../../constants/Colors";
 import Spacing from "../../constants/Spacing";
+import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 
 const ReactNative = require("react-native");
 const SafeAreaContext = require("react-native-safe-area-context");
@@ -460,6 +462,171 @@ describe("CustomAlertModal Component", () => {
 
       expect(getByText("Validation Error")).toBeTruthy();
       expect(getByText("Name is required.")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("uses the shared snappy entrance animation and preserves medium haptic pulse on presentation", () => {
+    jest.useFakeTimers();
+    const springSpy = jest.spyOn(Animated, "spring");
+    const timingSpy = jest.spyOn(Animated, "timing");
+    const hapticSpy = jest.spyOn(Haptics, "impactAsync");
+
+    try {
+      const { UNSAFE_getByType } = render(
+        <CustomAlertModal
+          visible={true}
+          options={{
+            title: "Snappy Alert",
+            message: "Fast entrance.",
+          }}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      expect(UNSAFE_getByType(Modal).props.animationType).toBe("none");
+      expect(hapticSpy).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Medium);
+
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.ENTER_TARGET_SCALE,
+          stiffness: ALERT_MODAL_ANIMATION.ENTER_SPRING_STIFFNESS,
+          damping: ALERT_MODAL_ANIMATION.ENTER_SPRING_DAMPING,
+          overshootClamping: true,
+          useNativeDriver: true,
+        })
+      );
+
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 1,
+          duration: ALERT_MODAL_ANIMATION.ENTER_FADE_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+    } finally {
+      springSpy.mockRestore();
+      timingSpy.mockRestore();
+      hapticSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("animates out over 100ms before unmounting when dismissed, even if options becomes null", () => {
+    jest.useFakeTimers();
+    const timingSpy = jest.spyOn(Animated, "timing");
+
+    try {
+      const { getByText, queryByText, rerender } = render(
+        <CustomAlertModal
+          visible={true}
+          options={{
+            title: "Exiting Alert",
+            message: "Goodbye.",
+          }}
+          onDismiss={jest.fn()}
+        />
+      );
+
+      expect(getByText("Exiting Alert")).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      timingSpy.mockClear();
+
+      // Dismiss and clear options simultaneously
+      rerender(
+        <CustomAlertModal visible={false} options={null} onDismiss={jest.fn()} />
+      );
+
+      // Still mounted while exit transition runs
+      expect(getByText("Exiting Alert")).toBeTruthy();
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.EXIT_TARGET_SCALE,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      // Unmounts once exit completes
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(queryByText("Exiting Alert")).toBeNull();
+    } finally {
+      timingSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("cancels an in-flight exit animation when a follow-up alert opens mid-dismissal", () => {
+    jest.useFakeTimers();
+    try {
+      function Harness() {
+        const { showAlert, hideAlert } = useAlert();
+        return (
+          <>
+            <TouchableOpacity
+              testID="open-alert-1"
+              onPress={() => showAlert({ title: "First Alert" })}
+            >
+              <Text>Open 1</Text>
+            </TouchableOpacity>
+            <TouchableOpacity testID="dismiss-alert" onPress={hideAlert}>
+              <Text>Dismiss</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="open-alert-2"
+              onPress={() => showAlert({ title: "Second Alert" })}
+            >
+              <Text>Open 2</Text>
+            </TouchableOpacity>
+          </>
+        );
+      }
+
+      const { getByTestId, getByText } = render(
+        <AlertProvider>
+          <Harness />
+        </AlertProvider>
+      );
+
+      fireEvent.press(getByTestId("open-alert-1"));
+      expect(getByText("First Alert")).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      // Start dismissing First Alert
+      fireEvent.press(getByTestId("dismiss-alert"));
+      expect(getByText("First Alert")).toBeTruthy();
+
+      // Before exit completes, trigger Second Alert
+      act(() => {
+        jest.advanceTimersByTime(5);
+      });
+      fireEvent.press(getByTestId("open-alert-2"));
+      expect(getByText("Second Alert")).toBeTruthy();
+
+      // Well past both exit and hide timer durations, Second Alert stays visible
+      act(() => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(getByText("Second Alert")).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
