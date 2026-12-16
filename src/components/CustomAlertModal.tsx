@@ -146,6 +146,11 @@ export function CustomAlertModal({
     handleClosePress();
   }
 
+  function handleRequestClose() {
+    if (!visible) return;
+    handleBackdropPress();
+  }
+
   function handleButtonPress(btn: AlertButton) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onDismiss();
@@ -169,7 +174,7 @@ export function CustomAlertModal({
       statusBarTranslucent
       navigationBarTranslucent
       animationType="none"
-      onRequestClose={handleBackdropPress}
+      onRequestClose={handleRequestClose}
     >
       <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
         <Animated.View

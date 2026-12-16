@@ -173,7 +173,7 @@ export function useCollapsibleEditorHeader(
       if (!Number.isFinite(height) || height <= 0) return;
       if (
         !scrollCollapseRef.current.isCollapsed &&
-        collapseProgress.value === 0 &&
+        collapseProgress.value <= 0.01 &&
         Date.now() >= transitionLockUntilRef.current
       ) {
         bottomRowHeight.value = height;
@@ -186,11 +186,11 @@ export function useCollapsibleEditorHeader(
     (event: LayoutChangeEvent) => {
       const height = event.nativeEvent?.layout?.height;
       if (!Number.isFinite(height) || height <= 0) return;
-      if (
-        scrollCollapseRef.current.isCollapsed &&
-        collapseProgress.value === 1 &&
-        Date.now() >= transitionLockUntilRef.current
-      ) {
+      const p = collapseProgress.value;
+      const isAtRest =
+        (p <= 0.01 || p >= 0.99) &&
+        Date.now() >= transitionLockUntilRef.current;
+      if (isAtRest) {
         collapsedMetaHeight.value = height;
       }
     },

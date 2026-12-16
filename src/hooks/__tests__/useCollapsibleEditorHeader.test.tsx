@@ -405,4 +405,53 @@ describe("useCollapsibleEditorHeader", () => {
       withTimingSpy.mockRestore();
     }
   });
+
+  it("records collapsedMeta natural height on initial mount while expanded and ignores mid-animation measurements during transitions", () => {
+    const withTimingSpy = jest.spyOn(Reanimated, "withTiming");
+    try {
+      const { getByTestId } = render(<HeaderHarness />);
+      const list = getByTestId("list");
+      const collapsedMeta = getByTestId("collapsed-meta-layer");
+
+      // Initial mount while expanded (isCollapsed === false, p === 0):
+      // unconstrained inner collapsedSubheadContent fires onLayout with its natural 22px height
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+      fireEvent(collapsedMeta, "layout", {
+        nativeEvent: { layout: { height: 22 } },
+      });
+
+      // Very first collapse to p = 0.5 must use the measured 22px (22 * 0.5 = 11), not the 36px fallback (18)
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+      expect(
+        StyleSheet.flatten(getByTestId("collapsed-meta-layer").props.style)
+          .maxHeight
+      ).toBeCloseTo(11, 5);
+
+      // Mid-animation layout event (p = 0.5, inside lockout) must be ignored
+      fireEvent(collapsedMeta, "layout", {
+        nativeEvent: { layout: { height: 4 } },
+      });
+
+      // Settle to full collapse (p = 1) inside lockout -> layout event during lockout must still be ignored
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(0, 900, 400));
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
+      fireEvent(collapsedMeta, "layout", {
+        nativeEvent: { layout: { height: 5 } },
+      });
+
+      // After lockout expires, expanding to p = 0.5 still uses the original 22px (22 * 0.5 = 11)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+      expect(
+        StyleSheet.flatten(getByTestId("collapsed-meta-layer").props.style)
+          .maxHeight
+      ).toBeCloseTo(11, 5);
+    } finally {
+      withTimingSpy.mockRestore();
+    }
+  });
 });

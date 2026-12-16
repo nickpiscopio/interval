@@ -304,12 +304,14 @@ describe("AwardsScreen", () => {
         expect(getByTestId("awards-modal-content")).toBeTruthy();
       });
 
-      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
-      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
-      expect(overlayStyle.paddingTop).toBe(44 + Spacing.lg);
-      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
-      expect(overlayStyle.paddingLeft).toBe(12 + Spacing.lg);
-      expect(overlayStyle.paddingRight).toBe(12 + Spacing.lg);
+      // Safe-area-aware card container padding (Spacing.lg = 24 combined with safe-area insets)
+      const cardContainerStyle = StyleSheet.flatten(
+        getByTestId("awards-modal-card-container").props.style
+      );
+      expect(cardContainerStyle.paddingTop).toBe(44 + Spacing.lg);
+      expect(cardContainerStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(cardContainerStyle.paddingLeft).toBe(12 + Spacing.lg);
+      expect(cardContainerStyle.paddingRight).toBe(12 + Spacing.lg);
 
       // Centered-dialog card padding & maxWidth matching CustomAlertModal
       const contentStyle = StyleSheet.flatten(getByTestId("awards-modal-content").props.style);

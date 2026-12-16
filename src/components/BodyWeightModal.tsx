@@ -198,6 +198,11 @@ export function BodyWeightModal({
     onPressToday();
   };
 
+  const handleRequestClose = () => {
+    if (!visible) return;
+    onClose();
+  };
+
   return (
     <Modal
       visible={shouldRender}
@@ -205,7 +210,7 @@ export function BodyWeightModal({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
     >
       <View style={styles.root} pointerEvents={visible ? "auto" : "none"}>
         <KeyboardViewport

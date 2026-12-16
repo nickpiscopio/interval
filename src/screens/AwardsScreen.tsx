@@ -305,7 +305,10 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
           animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={() => setSelectedBadge(null)}
+          onRequestClose={() => {
+            if (!isBadgeModalVisible) return;
+            setSelectedBadge(null);
+          }}
         >
           <View
             style={styles.modalRoot}
@@ -316,21 +319,13 @@ export default function AwardsScreen({ navigation }: RootStackScreenProps<"Award
             >
               <Pressable
                 testID="modal-overlay"
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.modalOverlay,
-                  {
-                    paddingTop: insets.top + Spacing.lg,
-                    paddingBottom: insets.bottom + Spacing.lg,
-                    paddingLeft: insets.left + Spacing.lg,
-                    paddingRight: insets.right + Spacing.lg,
-                  },
-                ]}
+                style={[StyleSheet.absoluteFill, styles.modalOverlay]}
                 onPress={() => setSelectedBadge(null)}
               />
             </Animated.View>
 
             <View
+              testID="awards-modal-card-container"
               pointerEvents="box-none"
               style={[
                 styles.modalCardContainer,

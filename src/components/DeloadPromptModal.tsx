@@ -87,6 +87,11 @@ export function DeloadPromptModal({
     onDismiss();
   }
 
+  function handleRequestClose() {
+    if (!visible) return;
+    handleDismiss();
+  }
+
   return (
     <Modal
       visible={shouldRender}
@@ -94,7 +99,7 @@ export function DeloadPromptModal({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={handleDismiss}
+      onRequestClose={handleRequestClose}
     >
       <View
         style={styles.overlay}

@@ -631,4 +631,48 @@ describe("CustomAlertModal Component", () => {
       jest.useRealTimers();
     }
   });
+
+  it("ignores Android onRequestClose while the 100ms exit animation is in flight", () => {
+    jest.useFakeTimers();
+    try {
+      const onDismiss = jest.fn();
+      const onOptionDismiss = jest.fn();
+      const onCancel = jest.fn();
+
+      const { UNSAFE_getByType, rerender } = render(
+        <CustomAlertModal
+          visible={true}
+          options={{
+            title: "Exiting Alert",
+            onDismiss: onOptionDismiss,
+            buttons: [{ text: "Cancel", style: "cancel", onPress: onCancel }],
+          }}
+          onDismiss={onDismiss}
+        />
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      // Begin 100ms exit transition: visible is false, Modal remains mounted (shouldRender === true)
+      rerender(
+        <CustomAlertModal
+          visible={false}
+          options={null}
+          onDismiss={onDismiss}
+        />
+      );
+
+      const modal = UNSAFE_getByType(Modal);
+      expect(modal.props.visible).toBe(true);
+      modal.props.onRequestClose();
+
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(onOptionDismiss).not.toHaveBeenCalled();
+      expect(onCancel).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

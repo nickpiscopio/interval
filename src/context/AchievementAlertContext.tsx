@@ -152,7 +152,10 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
           animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={dismissCurrentBadge}
+          onRequestClose={() => {
+            if (!isModalVisible) return;
+            dismissCurrentBadge();
+          }}
         >
           <View
             style={styles.modalRoot}

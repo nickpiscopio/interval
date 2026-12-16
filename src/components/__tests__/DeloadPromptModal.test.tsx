@@ -311,4 +311,50 @@ describe("DeloadPromptModal", () => {
       jest.useRealTimers();
     }
   });
+
+  it("ignores Android onRequestClose while exiting so onDismiss and analytics are not double-invoked", () => {
+    jest.useFakeTimers();
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    (firebaseLogEvent as jest.Mock).mockClear();
+
+    try {
+      const onDismiss = jest.fn();
+      const { UNSAFE_getByType, rerender } = render(
+        <DeloadPromptModal
+          visible={true}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={onDismiss}
+        />
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      rerender(
+        <DeloadPromptModal
+          visible={false}
+          mode="inactivity"
+          daysInactive={9}
+          weightUnit="lbs"
+          onApply={jest.fn()}
+          onDismiss={onDismiss}
+        />
+      );
+
+      const modal = UNSAFE_getByType(Modal);
+      expect(modal.props.visible).toBe(true);
+      modal.props.onRequestClose();
+
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(firebaseLogEvent).not.toHaveBeenCalled();
+    } finally {
+      (global as any).__DEV__ = originalDev;
+      jest.useRealTimers();
+    }
+  });
 });

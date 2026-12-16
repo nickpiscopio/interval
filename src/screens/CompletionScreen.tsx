@@ -809,7 +809,10 @@ export default function CompletionScreen({
           animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={() => setActiveModalItem(null)}
+          onRequestClose={() => {
+            if (!isBadgeModalVisible) return;
+            setActiveModalItem(null);
+          }}
         >
           <View
             style={styles.modalRoot}
@@ -820,21 +823,13 @@ export default function CompletionScreen({
             >
               <Pressable
                 testID="modal-overlay"
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.modalOverlay,
-                  {
-                    paddingTop: insets.top + Spacing.lg,
-                    paddingBottom: insets.bottom + Spacing.lg,
-                    paddingLeft: insets.left + Spacing.lg,
-                    paddingRight: insets.right + Spacing.lg,
-                  },
-                ]}
+                style={[StyleSheet.absoluteFill, styles.modalOverlay]}
                 onPress={() => setActiveModalItem(null)}
               />
             </Animated.View>
 
             <View
+              testID="completion-modal-card-container"
               pointerEvents="box-none"
               style={[
                 styles.modalCardContainer,

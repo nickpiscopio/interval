@@ -662,12 +662,14 @@ describe("CompletionScreen", () => {
         expect(getByTestId("completion-modal-content")).toBeTruthy();
       });
 
-      // Safe-area-aware outer overlay padding (Spacing.lg = 24 combined with safe-area insets)
-      const overlayStyle = StyleSheet.flatten(getByTestId("modal-overlay").props.style);
-      expect(overlayStyle.paddingTop).toBe(48 + Spacing.lg);
-      expect(overlayStyle.paddingBottom).toBe(34 + Spacing.lg);
-      expect(overlayStyle.paddingLeft).toBe(16 + Spacing.lg);
-      expect(overlayStyle.paddingRight).toBe(16 + Spacing.lg);
+      // Safe-area-aware card container padding (Spacing.lg = 24 combined with safe-area insets)
+      const cardContainerStyle = StyleSheet.flatten(
+        getByTestId("completion-modal-card-container").props.style
+      );
+      expect(cardContainerStyle.paddingTop).toBe(48 + Spacing.lg);
+      expect(cardContainerStyle.paddingBottom).toBe(34 + Spacing.lg);
+      expect(cardContainerStyle.paddingLeft).toBe(16 + Spacing.lg);
+      expect(cardContainerStyle.paddingRight).toBe(16 + Spacing.lg);
 
       // Centered-dialog card padding & maxWidth matching CustomAlertModal
       const contentStyle = StyleSheet.flatten(
