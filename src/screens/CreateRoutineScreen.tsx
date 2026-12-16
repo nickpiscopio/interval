@@ -183,6 +183,8 @@ export default function CreateRoutineScreen({
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
   } = useCollapsibleEditorHeader();
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
@@ -720,35 +722,59 @@ export default function CreateRoutineScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              {isHeaderCollapsed ? (
-                <Text
-                  testID="routine-header-collapsed-name"
-                  numberOfLines={EDITOR_NAME_MAX_LINES}
-                  ellipsizeMode="tail"
+              <View style={editorHeaderStyles.titleTransitionContainer}>
+                <Animated.View
+                  testID="routine-header-input-layer"
+                  pointerEvents={isHeaderCollapsed ? "none" : "auto"}
+                  accessibilityElementsHidden={isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "no-hide-descendants" : "auto"
+                  }
+                  style={titleInputAnimatedStyle}
+                >
+                  <TextInput
+                    ref={nameInputRef}
+                    testID="input-routine-name"
+                    accessibilityLabel={t("routines.nameLabel")}
+                    style={editorHeaderStyles.headerTextInput}
+                    value={name}
+                    onChangeText={handleNameChange}
+                    placeholder={t("routines.namePlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    editable={!isHeaderCollapsed}
+                    multiline
+                    blurOnSubmit
+                    returnKeyType="done"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                  />
+                </Animated.View>
+
+                <Animated.View
+                  testID="routine-header-collapsed-name-layer"
+                  pointerEvents="none"
+                  accessibilityElementsHidden={!isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
+                  }
                   style={[
-                    editorHeaderStyles.collapsedNameText,
-                    !trimmedDisplayName &&
-                      editorHeaderStyles.collapsedNamePlaceholder,
+                    editorHeaderStyles.collapsedTitleOverlay,
+                    collapsedTitleAnimatedStyle,
                   ]}
                 >
-                  {trimmedDisplayName || t("routines.namePlaceholder")}
-                </Text>
-              ) : (
-                <TextInput
-                  ref={nameInputRef}
-                  testID="input-routine-name"
-                  accessibilityLabel={t("routines.nameLabel")}
-                  style={editorHeaderStyles.headerTextInput}
-                  value={name}
-                  onChangeText={handleNameChange}
-                  placeholder={t("routines.namePlaceholder")}
-                  placeholderTextColor={Colors.textScale.muted}
-                  multiline
-                  blurOnSubmit
-                  returnKeyType="done"
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                />
-              )}
+                  <Text
+                    testID="routine-header-collapsed-name"
+                    numberOfLines={EDITOR_NAME_MAX_LINES}
+                    ellipsizeMode="tail"
+                    style={[
+                      editorHeaderStyles.collapsedNameText,
+                      !trimmedDisplayName &&
+                        editorHeaderStyles.collapsedNamePlaceholder,
+                    ]}
+                  >
+                    {trimmedDisplayName || t("routines.namePlaceholder")}
+                  </Text>
+                </Animated.View>
+              </View>
             </Animated.View>
 
             {isEditing ? (

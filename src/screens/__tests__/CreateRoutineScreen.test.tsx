@@ -906,10 +906,24 @@ describe("CreateRoutineScreen", () => {
       // Starts active/expanded on mount with 2-line wrapping input where Done dismisses keyboard
       const initialInput = getByTestId("input-routine-name");
       expect(initialInput).toBeTruthy();
+      expect(initialInput.props.editable).toBe(true);
       expect(initialInput.props.multiline).toBe(true);
       expect(initialInput.props.blurOnSubmit).toBe(true);
       expect(initialInput.props.returnKeyType).toBe("done");
-      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(
+        StyleSheet.flatten(getByTestId("routine-header-input-layer").props.style)
+          .opacity
+      ).toBe(1);
+      expect(getByTestId("routine-header-input-layer").props.pointerEvents).toBe(
+        "auto"
+      );
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
 
       // Small downward scroll (<= 8px) stays active/expanded
       fireEvent.scroll(list, {
@@ -919,8 +933,14 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(getByTestId("input-routine-name")).toBeTruthy();
-      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
       expect(dismissSpy).not.toHaveBeenCalled();
 
       // Downward scroll past 8px collapses with muted placeholder when Routine name is empty
@@ -932,7 +952,20 @@ describe("CreateRoutineScreen", () => {
         },
       });
       expect(dismissSpy).toHaveBeenCalledTimes(1);
-      expect(queryByTestId("input-routine-name")).toBeNull();
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
+      const hiddenInputLayer = getByTestId("routine-header-input-layer", {
+        includeHiddenElements: true,
+      });
+      expect(StyleSheet.flatten(hiddenInputLayer.props.style).opacity).toBe(0);
+      expect(hiddenInputLayer.props.pointerEvents).toBe("none");
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer").props.style
+        ).opacity
+      ).toBe(1);
       const emptyCollapsedText = getByTestId("routine-header-collapsed-name");
       expect(emptyCollapsedText.props.children).toBe("e.g. Push / Pull / Legs");
       expect(emptyCollapsedText.props.numberOfLines).toBe(2);
@@ -960,8 +993,18 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(getByTestId("input-routine-name")).toBeTruthy();
-      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(
+        StyleSheet.flatten(getByTestId("routine-header-input-layer").props.style)
+          .opacity
+      ).toBe(1);
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
 
       // Pressing Done / newline in name input strips newlines and dismisses keyboard
       fireEvent.changeText(
@@ -983,7 +1026,15 @@ describe("CreateRoutineScreen", () => {
         },
       });
       expect(dismissSpy).toHaveBeenCalledTimes(3);
-      expect(queryByTestId("input-routine-name")).toBeNull();
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer").props.style
+        ).opacity
+      ).toBe(1);
       const namedCollapsedText = getByTestId("routine-header-collapsed-name");
       expect(namedCollapsedText.props.children).toBe(
         "Upper Lower Full Body Conditioning Split"
@@ -1017,8 +1068,14 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(getByTestId("input-routine-name")).toBeTruthy();
-      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
 
       // Long list collapses once and ignores immediate layout-induced bounce to 0
       fireEvent.scroll(list, {
@@ -1028,7 +1085,11 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer").props.style
+        ).opacity
+      ).toBe(1);
 
       now += 50;
       fireEvent.scroll(list, {
@@ -1038,8 +1099,15 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 560 },
         },
       });
-      expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
-      expect(queryByTestId("input-routine-name")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer").props.style
+        ).opacity
+      ).toBe(1);
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
     } finally {
       dateNowSpy.mockRestore();
     }
@@ -1115,16 +1183,29 @@ describe("CreateRoutineScreen", () => {
         layoutMeasurement: { width: 375, height: 500 },
       },
     });
-    expect(queryByTestId("input-routine-name")).toBeNull();
-    expect(getByTestId("routine-header-collapsed-name")).toBeTruthy();
+    expect(
+      getByTestId("input-routine-name", { includeHiddenElements: true }).props
+        .editable
+    ).toBe(false);
+    expect(
+      StyleSheet.flatten(
+        getByTestId("routine-header-collapsed-name-layer").props.style
+      ).opacity
+    ).toBe(1);
 
     // Tap the collapsed card -> expands and immediately focuses the Routine name input
     let now = Date.now();
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     try {
       fireEvent.press(getByTestId("routine-header-expand-trigger"));
-      expect(getByTestId("input-routine-name")).toBeTruthy();
-      expect(queryByTestId("routine-header-collapsed-name")).toBeNull();
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(
+        StyleSheet.flatten(
+          getByTestId("routine-header-collapsed-name-layer", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
       expect(focusSpy).toHaveBeenCalledTimes(1);
 
       // Collapse again after transition settles and verify kebab menu Delete still triggers delete confirmation while collapsed
@@ -1136,7 +1217,10 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(queryByTestId("input-routine-name")).toBeNull();
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
     } finally {
       dateNowSpy.mockRestore();
     }

@@ -648,6 +648,21 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray,
       // hides Row 2, and renders 10x10 color dot subhead under collapsed name
+      expect(
+        StyleSheet.flatten(getByTestId("lifting-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
+      expect(
+        getByTestId("lifting-header-bottom-row").props.pointerEvents
+      ).toBe("auto");
+      expect(
+        StyleSheet.flatten(
+          getByTestId("lifting-header-collapsed-meta", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
+
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 24 },
@@ -657,7 +672,21 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
-      expect(queryByTestId("lifting-header-bottom-row")).toBeNull();
+      expect(
+        getByTestId("lifting-workout-name-input", {
+          includeHiddenElements: true,
+        }).props.editable
+      ).toBe(false);
+      const hiddenBottomRow = getByTestId("lifting-header-bottom-row", {
+        includeHiddenElements: true,
+      });
+      expect(hiddenBottomRow.props.pointerEvents).toBe("none");
+      const collapsedBottomRowStyle = StyleSheet.flatten(
+        hiddenBottomRow.props.style
+      );
+      expect(collapsedBottomRowStyle.opacity).toBe(0);
+      expect(collapsedBottomRowStyle.marginTop).toBe(0);
+      expect(collapsedBottomRowStyle.maxHeight).toBe(0);
       expect(queryByTestId("lifting-workout-color-palette")).toBeNull();
       const collapsedName = getByTestId("lifting-header-collapsed-name");
       expect(collapsedName.props.children).toBe("Upper Hypertrophy");
@@ -667,6 +696,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       const collapsedMeta = within(nameField).getByTestId(
         "lifting-header-collapsed-meta"
       );
+      const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
+      expect(collapsedMetaStyle.opacity).toBe(1);
+      expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
       const colorDot = within(collapsedMeta).getByTestId(
         "lifting-header-collapsed-color-dot"
       );
@@ -679,8 +711,16 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Tap collapsed header expands and focuses workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
-      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
-      expect(getByTestId("lifting-header-bottom-row")).toBeTruthy();
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
+        true
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("lifting-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
+      expect(
+        getByTestId("lifting-header-bottom-row").props.pointerEvents
+      ).toBe("auto");
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).toHaveBeenCalledTimes(1);
 
