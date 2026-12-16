@@ -274,6 +274,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   paletteGrid: {
+    minHeight: TOUCH_TARGET.min,
+    justifyContent: "space-between",
     gap: Spacing.xs,
   },
   paletteGridRow: {

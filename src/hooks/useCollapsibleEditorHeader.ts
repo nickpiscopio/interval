@@ -341,7 +341,7 @@ export const editorHeaderStyles = StyleSheet.create({
   expandedIndentedRow: {
     paddingLeft: EDITOR_HEADER_CONTENT_INDENT,
     paddingRight: Spacing.screen,
-    marginTop: Spacing.sm,
+    marginTop: Spacing.md,
   },
   headerSectionLabel: {
     fontSize: FontSize.xs,

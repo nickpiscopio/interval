@@ -1160,9 +1160,12 @@ export default function CreateTimerScreen({
 
               <View
                 testID="timer-header-color-section"
-                style={styles.headerHalfSection}
+                style={[styles.headerHalfSection, styles.headerColorSection]}
               >
-                <View style={styles.headerLabelRow}>
+                <View
+                  testID="timer-header-color-label-row"
+                  style={styles.headerLabelRow}
+                >
                   <Text
                     testID="timer-header-color-label"
                     numberOfLines={1}
@@ -1179,6 +1182,7 @@ export default function CreateTimerScreen({
                   onSelect={handleSelectColor}
                   layout="grid"
                   testID="timer-workout-color-palette"
+                  style={styles.headerColorPalette}
                 />
               </View>
 
@@ -1330,11 +1334,17 @@ const styles = StyleSheet.create({
   headerHalfSection: {
     flex: 1,
     minWidth: 0,
-    justifyContent: "space-between",
+  },
+  headerColorSection: {
+    paddingHorizontal: Spacing.sm,
+  },
+  headerColorPalette: {
+    flex: 1,
   },
   headerLabelRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.xs,
     minHeight: FontSize.lineHeight.xs + Spacing.xxs * 2,
     marginBottom: Spacing.inputLabelGap,
@@ -1359,6 +1369,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
   },
   roundsControl: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
