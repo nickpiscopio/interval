@@ -1132,41 +1132,43 @@ export default function CreateTimerScreen({
 
                 <Animated.View
                   testID="timer-header-collapsed-meta"
-                  onLayout={handleCollapsedMetaLayout}
                   pointerEvents={isHeaderCollapsed ? "auto" : "none"}
                   accessibilityElementsHidden={!isHeaderCollapsed}
                   importantForAccessibility={
                     isHeaderCollapsed ? "auto" : "no-hide-descendants"
                   }
-                  style={[
-                    editorHeaderStyles.collapsedSubheadRow,
-                    collapsedMetaAnimatedStyle,
-                  ]}
+                  style={collapsedMetaAnimatedStyle}
                 >
-                  <CollapsedWorkoutColorDot
-                    color={workoutColor}
-                    testID="timer-header-collapsed-color-dot"
-                  />
-
                   <View
-                    testID="timer-rounds-compact"
-                    style={styles.compactRoundsBadge}
+                    testID="timer-header-collapsed-meta-content"
+                    onLayout={handleCollapsedMetaLayout}
+                    style={editorHeaderStyles.collapsedSubheadContent}
                   >
-                    <Ionicons
-                      name="repeat"
-                      size={12}
-                      color={Colors.textScale.secondary}
+                    <CollapsedWorkoutColorDot
+                      color={workoutColor}
+                      testID="timer-header-collapsed-color-dot"
                     />
-                    <Text style={styles.compactRoundsText}>
-                      {shortRoundsText}
-                    </Text>
-                  </View>
 
-                  {renderTotalTimeBadge(
-                    isHeaderCollapsed
-                      ? "timer-total-time-badge"
-                      : "timer-total-time-badge-collapsed"
-                  )}
+                    <View
+                      testID="timer-rounds-compact"
+                      style={styles.compactRoundsBadge}
+                    >
+                      <Ionicons
+                        name="repeat"
+                        size={12}
+                        color={Colors.textScale.secondary}
+                      />
+                      <Text style={styles.compactRoundsText}>
+                        {shortRoundsText}
+                      </Text>
+                    </View>
+
+                    {renderTotalTimeBadge(
+                      isHeaderCollapsed
+                        ? "timer-total-time-badge"
+                        : "timer-total-time-badge-collapsed"
+                    )}
+                  </View>
                 </Animated.View>
               </Animated.View>
 
@@ -1193,7 +1195,6 @@ export default function CreateTimerScreen({
 
           <Animated.View
             testID="timer-header-bottom-row"
-            onLayout={handleBottomRowLayout}
             pointerEvents={isHeaderCollapsed ? "none" : "auto"}
             accessibilityElementsHidden={isHeaderCollapsed}
             importantForAccessibility={
@@ -1206,9 +1207,14 @@ export default function CreateTimerScreen({
             ]}
           >
             <View
-              testID="timer-header-rounds-section"
-              style={styles.headerHalfSection}
+              testID="timer-header-bottom-row-content"
+              onLayout={handleBottomRowLayout}
+              style={styles.expandedHeaderSecondRowContent}
             >
+              <View
+                testID="timer-header-rounds-section"
+                style={styles.headerHalfSection}
+              >
               <View
                 testID="timer-header-rounds-label-row"
                 style={styles.headerLabelRow}
@@ -1305,6 +1311,7 @@ export default function CreateTimerScreen({
               pointerEvents="none"
               style={styles.expandedPlaySlot}
             />
+            </View>
           </Animated.View>
 
           <Animated.View
@@ -1452,6 +1459,11 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   expandedHeaderSecondRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  expandedHeaderSecondRowContent: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "stretch",
     gap: Spacing.sm,
