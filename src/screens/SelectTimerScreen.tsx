@@ -81,7 +81,7 @@ import {
   shouldPromptInactivityDeload,
 } from "../services/deloadService";
 import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
-import { WORKOUT_COLOR_ACCENT_WIDTH } from "../components/WorkoutColorDropdown";
+import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { t } from "../i18n";
@@ -873,18 +873,11 @@ export default function SelectTimerScreen({
           >
             <View
               testID={`lifting-card-surface-${workout.id}`}
-              style={styles.cardSurface}
+              style={[
+                styles.cardSurface,
+                getWorkoutColorAccentStyle(workout.color),
+              ]}
             >
-              {workout.color ? (
-                <View
-                  testID={`lifting-card-color-accent-${workout.id}`}
-                  style={[
-                    styles.cardColorAccent,
-                    { backgroundColor: workout.color },
-                  ]}
-                />
-              ) : null}
-
               <View style={styles.cardContent}>
                 <View style={styles.cardHeader}>
               {isSelectionActive && (
@@ -1037,18 +1030,11 @@ export default function SelectTimerScreen({
         >
           <View
             testID={`timer-card-surface-${timer.id}`}
-            style={styles.cardSurface}
+            style={[
+              styles.cardSurface,
+              getWorkoutColorAccentStyle(timer.color),
+            ]}
           >
-            {timer.color ? (
-              <View
-                testID={`timer-card-color-accent-${timer.id}`}
-                style={[
-                  styles.cardColorAccent,
-                  { backgroundColor: timer.color },
-                ]}
-              />
-            ) : null}
-
             <View style={styles.cardContent}>
               <View style={styles.cardHeader}>
             {isSelectionActive && (
@@ -1812,9 +1798,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     borderRadius: RADIUS.md,
     overflow: "hidden",
-  },
-  cardColorAccent: {
-    width: WORKOUT_COLOR_ACCENT_WIDTH,
   },
   cardContent: {
     flex: 1,
