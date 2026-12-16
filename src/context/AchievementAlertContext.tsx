@@ -7,6 +7,7 @@ import React, {
   ReactNode,
 } from "react";
 import {
+  Animated,
   StyleSheet,
   View,
   Text,
@@ -37,6 +38,10 @@ import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
+import {
+  useAnimatedAlertModal,
+  useRetainedModalData,
+} from "../hooks/useAnimatedAlertModal";
 
 const MAX_MODAL_WIDTH = 340;
 
@@ -97,6 +102,10 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
 
   const activeBadge = badgeQueue.length > 0 ? badgeQueue[0] : null;
   const remainingCount = Math.max(0, badgeQueue.length - 1);
+  const isModalVisible = Boolean(activeBadge);
+  const { shouldRender, backdropAnimatedStyle, cardAnimatedStyle } =
+    useAnimatedAlertModal(isModalVisible);
+  const displayedBadge = useRetainedModalData(activeBadge, shouldRender);
 
   async function handleShareBadge(badge: Badge) {
     try {
@@ -136,102 +145,115 @@ export function AchievementAlertProvider({ children }: { children: ReactNode }) 
     >
       {children}
 
-      {activeBadge && (
+      {shouldRender && displayedBadge && (
         <Modal
-          visible={Boolean(activeBadge)}
+          visible={shouldRender}
           transparent
-          animationType="fade"
+          animationType="none"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
           onRequestClose={dismissCurrentBadge}
         >
-          <Pressable
-            testID="instant-achievement-overlay"
-            style={[
-              styles.modalOverlay,
-              {
-                paddingTop: insets.top + Spacing.lg,
-                paddingBottom: insets.bottom + Spacing.lg,
-                paddingLeft: insets.left + Spacing.lg,
-                paddingRight: insets.right + Spacing.lg,
-              },
-            ]}
-            onPress={dismissCurrentBadge}
+          <View
+            style={styles.modalRoot}
+            pointerEvents={isModalVisible ? "auto" : "none"}
           >
-            <Pressable
-              testID="instant-achievement-modal-content"
-              style={styles.modalContent}
-              onPress={(e) => e.stopPropagation()}
+            <Animated.View
+              style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}
             >
-              <TouchableOpacity
-                testID="instant-achievement-close-btn"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-                style={styles.modalCloseBtn}
+              <Pressable
+                testID="instant-achievement-overlay"
+                style={[StyleSheet.absoluteFill, styles.modalOverlay]}
                 onPress={dismissCurrentBadge}
+              />
+            </Animated.View>
+
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.modalCardContainer,
+                {
+                  paddingTop: insets.top + Spacing.lg,
+                  paddingBottom: insets.bottom + Spacing.lg,
+                  paddingLeft: insets.left + Spacing.lg,
+                  paddingRight: insets.right + Spacing.lg,
+                },
+              ]}
+            >
+              <Animated.View
+                testID="instant-achievement-modal-content"
+                style={[styles.modalContent, cardAnimatedStyle]}
               >
-                <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
-              </TouchableOpacity>
-
-              <Text style={styles.modalBannerText}>{t("awards.instantUnlockBanner")}</Text>
-
-              <View style={styles.modalMedalWrap}>
-                <BadgeMedal
-                  badge={activeBadge}
-                  size={96}
-                  locked={false}
-                  testID={`instant-achievement-medal-${activeBadge.id}`}
-                />
-              </View>
-
-              <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                {activeBadge.name}
-              </Text>
-              <Text style={styles.modalBadgeTagline}>{activeBadge.tagline}</Text>
-              <Text style={styles.modalBadgeDesc}>{activeBadge.description}</Text>
-
-              <View style={styles.modalActions}>
-                <PrimaryButton
-                  testID="instant-achievement-share-btn"
-                  title={t("awards.shareBadge")}
-                  accessibilityLabel={t("awards.shareBadge")}
-                  icon={
-                    <Ionicons
-                      name="share-social-outline"
-                      size={18}
-                      color={Colors.white}
-                    />
-                  }
-                  onPress={() => handleShareBadge(activeBadge)}
-                />
-
-                <Pressable
-                  testID="instant-achievement-dismiss-btn"
+                <TouchableOpacity
+                  testID="instant-achievement-close-btn"
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    remainingCount > 0
-                      ? t("awards.instantUnlockNext", { remaining: remainingCount })
-                      : t("common.done")
-                  }
-                  style={({ pressed }) => [
-                    styles.modalDismissBtn,
-                    {
-                      backgroundColor: pressed
-                        ? Colors.borderDefault
-                        : Colors.neutralAction.surface,
-                    },
-                  ]}
+                  accessibilityLabel={t("common.close")}
+                  style={styles.modalCloseBtn}
                   onPress={dismissCurrentBadge}
                 >
-                  <Text style={styles.modalDismissBtnText}>
-                    {remainingCount > 0
-                      ? t("awards.instantUnlockNext", { remaining: remainingCount })
-                      : t("common.done")}
-                  </Text>
-                </Pressable>
-              </View>
-            </Pressable>
-          </Pressable>
+                  <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
+                </TouchableOpacity>
+
+                <Text style={styles.modalBannerText}>{t("awards.instantUnlockBanner")}</Text>
+
+                <View style={styles.modalMedalWrap}>
+                  <BadgeMedal
+                    badge={displayedBadge}
+                    size={96}
+                    locked={false}
+                    testID={`instant-achievement-medal-${displayedBadge.id}`}
+                  />
+                </View>
+
+                <Text accessibilityRole="header" style={styles.modalBadgeName}>
+                  {displayedBadge.name}
+                </Text>
+                <Text style={styles.modalBadgeTagline}>{displayedBadge.tagline}</Text>
+                <Text style={styles.modalBadgeDesc}>{displayedBadge.description}</Text>
+
+                <View style={styles.modalActions}>
+                  <PrimaryButton
+                    testID="instant-achievement-share-btn"
+                    title={t("awards.shareBadge")}
+                    accessibilityLabel={t("awards.shareBadge")}
+                    icon={
+                      <Ionicons
+                        name="share-social-outline"
+                        size={18}
+                        color={Colors.white}
+                      />
+                    }
+                    onPress={() => handleShareBadge(displayedBadge)}
+                  />
+
+                  <Pressable
+                    testID="instant-achievement-dismiss-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      remainingCount > 0
+                        ? t("awards.instantUnlockNext", { remaining: remainingCount })
+                        : t("common.done")
+                    }
+                    style={({ pressed }) => [
+                      styles.modalDismissBtn,
+                      {
+                        backgroundColor: pressed
+                          ? Colors.borderDefault
+                          : Colors.neutralAction.surface,
+                      },
+                    ]}
+                    onPress={dismissCurrentBadge}
+                  >
+                    <Text style={styles.modalDismissBtnText}>
+                      {remainingCount > 0
+                        ? t("awards.instantUnlockNext", { remaining: remainingCount })
+                        : t("common.done")}
+                    </Text>
+                  </Pressable>
+                </View>
+              </Animated.View>
+            </View>
+          </View>
         </Modal>
       )}
     </AchievementAlertContext.Provider>
@@ -264,9 +286,14 @@ export function useWorkoutSessionGuard(active = true): void {
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  modalRoot: {
     flex: 1,
+  },
+  modalOverlay: {
     backgroundColor: Colors.surface.overlay,
+  },
+  modalCardContainer: {
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
