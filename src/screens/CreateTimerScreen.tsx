@@ -355,7 +355,10 @@ export default function CreateTimerScreen({
       if (sanitized === timerName) return;
       pushSnapshot(
         { name: timerName, rounds, workoutColor, intervals },
-        { coalesceKey: "name" }
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
       );
       setTimerName(sanitized);
     },
@@ -365,7 +368,10 @@ export default function CreateTimerScreen({
   const handleSelectColor = useCallback(
     (nextColor: string | undefined) => {
       if (nextColor !== workoutColor) {
-        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        pushSnapshot(
+          { name: timerName, rounds, workoutColor, intervals },
+          { actionLabel: t("common.undoToast.colorSelection") }
+        );
         setWorkoutColor(nextColor);
       }
     },
@@ -375,24 +381,32 @@ export default function CreateTimerScreen({
   const handleDecrementRounds = useCallback(() => {
     const nextRounds = Math.max(1, rounds - 1);
     if (nextRounds === rounds) return;
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.roundsChange") }
+    );
     setRounds(nextRounds);
   }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
 
   const handleIncrementRounds = useCallback(() => {
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.roundsChange") }
+    );
     setRounds(rounds + 1);
   }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setTimerName(previous.name);
     setRounds(previous.rounds);
     setWorkoutColor(previous.workoutColor);
     setIntervals(previous.intervals);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   // Action: Open Edit Modal for Interval
   function handleSelectInterval(interval: Interval) {
@@ -443,7 +457,9 @@ export default function CreateTimerScreen({
         !hasPushedModalSnapshotRef.current &&
         intervalModalEntrySnapshotRef.current
       ) {
-        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        pushSnapshot(intervalModalEntrySnapshotRef.current, {
+          actionLabel: t("common.undoToast.edit"),
+        });
         hasPushedModalSnapshotRef.current = true;
       }
       setIntervals((prev) =>
@@ -523,7 +539,10 @@ export default function CreateTimerScreen({
         name: resolvedName,
         duration: resolvedDuration,
       };
-      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+      pushSnapshot(
+        { name: timerName, rounds, workoutColor, intervals },
+        { actionLabel: t("common.undoToast.add") }
+      );
       setIntervals((prev) =>
         prev.some((int) => int.id === finalInterval.id)
           ? prev.map((int) =>
@@ -556,7 +575,9 @@ export default function CreateTimerScreen({
         !hasPushedModalSnapshotRef.current &&
         intervalModalEntrySnapshotRef.current
       ) {
-        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        pushSnapshot(intervalModalEntrySnapshotRef.current, {
+          actionLabel: t("common.undoToast.edit"),
+        });
         hasPushedModalSnapshotRef.current = true;
       }
 
@@ -619,7 +640,10 @@ export default function CreateTimerScreen({
         exerciseId: currentEditing.exerciseId,
         sound: currentEditing.sound,
       };
-      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+      pushSnapshot(
+        { name: timerName, rounds, workoutColor, intervals },
+        { actionLabel: t("common.undoToast.duplicate") }
+      );
       setIntervals((prev) => [...prev, committedInterval, duplicated]);
       editingIntervalRef.current = duplicated;
       isAddingNewIntervalRef.current = false;
@@ -650,7 +674,10 @@ export default function CreateTimerScreen({
       duration: resolvedDuration,
     };
     updated.splice(index + 1, 0, duplicated);
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.duplicate") }
+    );
     setIntervals(updated);
     editingIntervalRef.current = duplicated;
     intervalModalEntrySnapshotRef.current = null;
@@ -689,7 +716,10 @@ export default function CreateTimerScreen({
     }
     const currentEditing = editingIntervalRef.current || editingInterval;
     if (!currentEditing) return;
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.delete") }
+    );
     const updated = intervals.filter((int) => int.id !== currentEditing.id);
     setIntervals(updated);
     isClosingModalRef.current = true;
@@ -894,7 +924,10 @@ export default function CreateTimerScreen({
         data.length !== intervals.length ||
         data.some((item, idx) => item.id !== intervals[idx]?.id);
       if (changed) {
-        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        pushSnapshot(
+          { name: timerName, rounds, workoutColor, intervals },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setIntervals(data);
       }
     },

@@ -164,8 +164,8 @@ An optional visual grouping color assigned to a Timer or Weight Lifting Workout 
 _Avoid_: Routine Slot Color, Tag Color, Category Color
 
 **Silent Auto-Save & Step-by-Step Undo**:
-The template-editing persistence model shared across the Timer, Routine, and Weight Lifting Workout editors in which valid edits save automatically on back navigation (showing a brief `"{name} saved."` toast) and on app backgrounding or inactivity without Save/Discard dialogs, while invalid modified drafts missing required fields present a validation alert with both **Discard** (destructive, exits without saving) and **OK** (stays to fix the missing info), paired with a contextual floating Undo button that steps backward one logical change at a time.
-_Avoid_: Explicit Save Bar, Save/Discard Modal, Save-as-New Prompt, Redo Stack
+The template-editing persistence model shared across the Timer, Routine, and Weight Lifting Workout editors in which valid edits save automatically on back navigation (showing a brief `"{name} saved."` toast) and on app backgrounding or inactivity without Save/Discard dialogs, while invalid modified drafts missing required fields present a validation alert with both **Discard** (destructive, exits without saving) and **OK** (stays to fix the missing info), paired with a contextual floating Undo button that steps backward one logical change at a time and displays an action-specific localized undo toast (such as `"Name change undone"`, `"Color selection undone"`, `"Rounds change undone"`, `"Move undone"`, `"Delete undone"`, `"Duplicate undone"`, `"Add undone"`, `"Edit undone"`, or the `"Previous action undone"` fallback), cleanly replacing any active toast on rapid consecutive Undo taps.
+_Avoid_: Explicit Save Bar, Save/Discard Modal, Save-as-New Prompt, Redo Stack, Silent Undo Feedback
 
 **Active Workout Checkpoint**:
 A persisted snapshot of an in-progress HIIT Timer or Weight Lifting Workout session—capturing start time, last active timestamp, routine origin, and latest exercise or interval progress—maintained while a workout is running and cleared upon normal completion or intentional exit.

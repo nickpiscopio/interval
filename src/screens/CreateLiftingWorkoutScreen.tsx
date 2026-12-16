@@ -292,7 +292,10 @@ export default function CreateLiftingWorkoutScreen({
       if (sanitized === workoutName) return;
       pushSnapshot(
         { workoutName, workoutColor, exercises },
-        { coalesceKey: "name" }
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
       );
       setWorkoutName(sanitized);
     },
@@ -302,7 +305,10 @@ export default function CreateLiftingWorkoutScreen({
   const handleSelectColor = useCallback(
     (nextColor?: string) => {
       if (nextColor !== workoutColor) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          { actionLabel: t("common.undoToast.colorSelection") }
+        );
         setWorkoutColor(nextColor);
       }
     },
@@ -310,13 +316,15 @@ export default function CreateLiftingWorkoutScreen({
   );
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setWorkoutName(previous.workoutName);
     setWorkoutColor(previous.workoutColor);
     setExercises(previous.exercises);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
@@ -368,7 +376,14 @@ export default function CreateLiftingWorkoutScreen({
         serializeLiftingDraft(workoutName, nextExercises, workoutColor) !==
         serializeLiftingDraft(workoutName, exercises, workoutColor)
       ) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          {
+            actionLabel: exists
+              ? t("common.undoToast.edit")
+              : t("common.undoToast.add"),
+          }
+        );
         setExercises(nextExercises);
       }
     },
@@ -377,7 +392,10 @@ export default function CreateLiftingWorkoutScreen({
 
   const handleDeleteExerciseFromSheet = useCallback(() => {
     if (editingSheet && !editingSheet.isNew) {
-      pushSnapshot({ workoutName, workoutColor, exercises });
+      pushSnapshot(
+        { workoutName, workoutColor, exercises },
+        { actionLabel: t("common.undoToast.delete") }
+      );
       setExercises((prev) =>
         prev.filter((ex) => ex.id !== editingSheet.exercise.id)
       );
@@ -399,7 +417,10 @@ export default function CreateLiftingWorkoutScreen({
         })),
       };
 
-      pushSnapshot({ workoutName, workoutColor, exercises });
+      pushSnapshot(
+        { workoutName, workoutColor, exercises },
+        { actionLabel: t("common.undoToast.duplicate") }
+      );
       setExercises((prev) => {
         const idx = prev.findIndex((ex) => ex.id === current.id);
         if (idx === -1) {
@@ -590,7 +611,10 @@ export default function CreateLiftingWorkoutScreen({
         data.length !== exercises.length ||
         data.some((item, idx) => item.id !== exercises[idx]?.id);
       if (changed) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setExercises(data);
       }
     },

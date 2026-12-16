@@ -32,7 +32,18 @@
     "unsavedChangesTitle": "Unsaved Changes",
     "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
     "discard": "Discard",
-    "savedToast": "%{name} saved."
+    "savedToast": "%{name} saved.",
+    "undoToast": {
+      "nameChange": "Name change undone",
+      "colorSelection": "Color selection undone",
+      "roundsChange": "Rounds change undone",
+      "move": "Move undone",
+      "delete": "Delete undone",
+      "duplicate": "Duplicate undone",
+      "add": "Add undone",
+      "edit": "Edit undone",
+      "fallback": "Previous action undone"
+    }
   },
   "selectTimer": {
     "greeting": "Let's Workout! ⚡️",

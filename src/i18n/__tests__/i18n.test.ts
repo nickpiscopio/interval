@@ -313,4 +313,36 @@ describe("i18n Localization Test Suite", () => {
       expect(dict.lifting.editExerciseHint).toBeTruthy();
     }
   });
+
+  it("provides localized action-specific undo toast keys across EN, ES, and FR", () => {
+    expect(en.common.undoToast).toEqual({
+      nameChange: "Name change undone",
+      colorSelection: "Color selection undone",
+      roundsChange: "Rounds change undone",
+      move: "Move undone",
+      delete: "Delete undone",
+      duplicate: "Duplicate undone",
+      add: "Add undone",
+      edit: "Edit undone",
+      fallback: "Previous action undone",
+    });
+
+    const expectedKeys = [
+      "nameChange",
+      "colorSelection",
+      "roundsChange",
+      "move",
+      "delete",
+      "duplicate",
+      "add",
+      "edit",
+      "fallback",
+    ];
+
+    for (const dict of [en, es, fr]) {
+      for (const key of expectedKeys) {
+        expect(dict.common.undoToast[key]).toBeTruthy();
+      }
+    }
+  });
 });

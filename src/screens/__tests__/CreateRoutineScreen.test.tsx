@@ -1687,20 +1687,96 @@ describe("CreateRoutineScreen", () => {
       fireEvent.press(getByTestId("pick-timer-timer_1"));
       expect(getAllByTestId(/^routine-slot-row-/)).toHaveLength(2);
 
-      // Undo 1 -> removes HIIT Blast
+      // Undo 1 -> removes HIIT Blast and shows Add undone toast
       fireEvent.press(getByTestId("btn-undo-routine"));
       expect(getAllByTestId(/^routine-slot-row-/)).toHaveLength(1);
       expect(getByTestId("input-routine-name").props.value).toBe("Push Pull");
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
-      // Undo 2 -> removes Push Day
+      // Undo 2 -> removes Push Day and shows Add undone toast
       fireEvent.press(getByTestId("btn-undo-routine"));
       expect(queryByTestId("empty-routine-slots")).toBeTruthy();
       expect(getByTestId("input-routine-name").props.value).toBe("Push Pull");
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
-      // Undo 3 -> clears name back to initial empty state and hides Undo button
+      // Undo 3 -> clears name back to initial empty state, shows Name change undone toast, and hides Undo button
       fireEvent.press(getByTestId("btn-undo-routine"));
       expect(getByTestId("input-routine-name").props.value).toBe("");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Name change undone"
+      );
       expect(queryByTestId("btn-undo-routine")).toBeNull();
+    });
+
+    it("shows Delete undone and Move undone toasts when undoing slot removal and reorder", async () => {
+      const ReorderableListModule = require("../../components/ReorderableList");
+      const { FlatList } = require("react-native");
+      let capturedProps: any = null;
+      const renderSpy = jest
+        .spyOn(ReorderableListModule.default, "render")
+        .mockImplementation((props: any, ref: any) => {
+          capturedProps = props;
+          return React.createElement(FlatList, {
+            ref,
+            testID: props.testID,
+            data: props.data,
+            keyExtractor: props.keyExtractor,
+            renderItem: ({ item }: any) =>
+              props.renderItem({ item, drag: jest.fn(), isActive: false }),
+          });
+        });
+
+      const existingRoutine: Routine = {
+        id: "routine_undo_toasts",
+        name: "Weekly Split",
+        slots: [
+          {
+            slotId: "slot_a",
+            workoutType: "lifting",
+            workoutId: "lift_1",
+          },
+          {
+            slotId: "slot_b",
+            workoutType: "timer",
+            workoutId: "timer_1",
+          },
+        ],
+        headIndex: 0,
+        createdAt: 1000,
+        updatedAt: 1000,
+      };
+
+      try {
+        const { navigation } = createGuardNav();
+        const { getByTestId, findByTestId } = renderScreen({
+          navigation,
+          route: { params: { routine: existingRoutine } },
+        });
+
+        await findByTestId("btn-remove-slot-slot_a");
+
+        // Reorder slots
+        act(() => {
+          capturedProps.onDragEnd({
+            data: [...capturedProps.data].reverse(),
+          });
+        });
+
+        // Remove slot_a
+        fireEvent.press(getByTestId("btn-remove-slot-slot_a"));
+
+        // Undo delete
+        fireEvent.press(getByTestId("btn-undo-routine"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Delete undone"
+        );
+
+        // Undo move
+        fireEvent.press(getByTestId("btn-undo-routine"));
+        expect(getByTestId("toast-message").props.children).toBe("Move undone");
+      } finally {
+        renderSpy.mockRestore();
+      }
     });
 
     it("auto-saves valid unsaved changes on AppState background/inactive without creating duplicate Routines on subsequent saves or back press", async () => {

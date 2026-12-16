@@ -32,7 +32,18 @@
     "unsavedChangesTitle": "Modifications Non Enregistrées",
     "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous enregistrer avant de quitter ?",
     "discard": "Ignorer",
-    "savedToast": "%{name} enregistré."
+    "savedToast": "%{name} enregistré.",
+    "undoToast": {
+      "nameChange": "Changement de nom annulé",
+      "colorSelection": "Sélection de couleur annulée",
+      "roundsChange": "Changement de tours annulé",
+      "move": "Déplacement annulé",
+      "delete": "Suppression annulée",
+      "duplicate": "Duplication annulée",
+      "add": "Ajout annulé",
+      "edit": "Modification annulée",
+      "fallback": "Action précédente annulée"
+    }
   },
   "selectTimer": {
     "greeting": "C'est l'heure du sport ! ⚡️",

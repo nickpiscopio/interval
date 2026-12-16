@@ -1944,29 +1944,118 @@ describe("CreateTimerScreen", () => {
         expect(getByText("Jog")).toBeTruthy();
       });
 
-      // Undo Step 5 -> Jog reverts to Walk
+      // Undo Step 5 -> Jog reverts to Walk and shows Edit undone toast
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByText("Walk")).toBeTruthy();
       expect(queryByText("Jog")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Edit undone");
 
-      // Undo Step 4 -> Interval 3 removed
+      // Undo Step 4 -> Interval 3 removed and replaces toast with Add undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(queryByText("Interval 3")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
-      // Undo Step 3 -> Rounds reverts 4 -> 3
+      // Undo Step 3 -> Rounds reverts 4 -> 3 and replaces toast with Rounds change undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByText("3")).toBeTruthy();
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Rounds change undone"
+      );
 
-      // Undo Step 2 -> Color reverts to None
+      // Undo Step 2 -> Color reverts to None and replaces toast with Color selection undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(
         getByTestId("workout-color-option-none").props.accessibilityState
       ).toEqual({ selected: true });
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Color selection undone"
+      );
 
-      // Undo Step 1 -> Name reverts to Original HIIT and Undo button hides
+      // Undo Step 1 -> Name reverts to Original HIIT, replaces toast with Name change undone, and Undo button hides
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByTestId("input-timer-name").props.value).toBe("Original HIIT");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Name change undone"
+      );
       expect(queryByTestId("btn-undo-timer")).toBeNull();
+    });
+
+    it("shows action-specific undo toasts for duplicate, delete, move, and rounds decrement", async () => {
+      const ReorderableListModule = require("../../components/ReorderableList");
+      let capturedProps: any = null;
+      const renderSpy = jest
+        .spyOn(ReorderableListModule.default, "render")
+        .mockImplementation((props: any, ref: any) => {
+          capturedProps = props;
+          return React.createElement(FlatList, {
+            ref,
+            testID: props.testID,
+            data: props.data,
+            keyExtractor: props.keyExtractor,
+            renderItem: ({ item }: any) =>
+              props.renderItem({ item, drag: jest.fn(), isActive: false }),
+          });
+        });
+
+      const existing: Timer = {
+        id: "timer-undo-2",
+        name: "Toast HIIT",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "u1", name: "Sprint", duration: 30, color: "#1ACC6C" },
+          { id: "u2", name: "Walk", duration: 15, color: "#3B82F6" },
+        ],
+      };
+
+      try {
+        const { getByTestId, getByText } = renderCreateTimerScreen({
+          timer: existing,
+        });
+
+        // Decrement rounds (3 -> 2)
+        fireEvent.press(getByTestId("btn-rounds-decrement"));
+
+        // Duplicate Walk
+        fireEvent.press(getByText("Walk"));
+        fireEvent.press(getByTestId("edit-interval-duplicate-btn"));
+        fireEvent.press(getByTestId("edit-interval-done-btn"));
+
+        // Delete Sprint
+        fireEvent.press(getByText("Sprint"));
+        fireEvent.press(getByTestId("edit-interval-delete-btn"));
+
+        // Reorder remaining intervals
+        act(() => {
+          capturedProps.onDragEnd({
+            data: [...capturedProps.data].reverse(),
+          });
+        });
+
+        // Undo move
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe("Move undone");
+
+        // Undo delete
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Delete undone"
+        );
+
+        // Undo duplicate
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Duplicate undone"
+        );
+
+        // Undo decrement rounds
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Rounds change undone"
+        );
+      } finally {
+        renderSpy.mockRestore();
+      }
     });
   });
 
