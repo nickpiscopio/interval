@@ -176,5 +176,5 @@ The silent cold-launch recovery flow that evaluates any surviving Active Workout
 _Avoid_: Session Resume Prompt, Crash Recovery Modal, Partial Workout Credit
 
 **Unpresented Achievement**:
-An achievement badge unlocked outside a live Completion screen presentation (such as during Killed-Session Recovery) that is queued and surfaced once as a dated line item on the user's next Completion screen before being cleared.
+An achievement badge unlocked outside a live Completion screen presentation (such as during Killed-Session Recovery) that is queued and surfaced once on the user's next Completion screen before being cleared, displaying a localized "Achieved on <date>" subtitle on both the Completion badge card and celebratory alert modal strictly when its unlock timestamp falls on a local calendar date prior to today (and omitting the date subtitle for same-day unlocks).
 _Avoid_: Pending Notification, Stale Badge, Unread Trophy
