@@ -1950,6 +1950,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Back Squat"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Delete undone");
 
       // Undo 2 -> reverts reorder
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1959,6 +1960,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Deadlift"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Move undone");
 
       // Undo 3 -> reverts edit ("Back Squat" -> "Squat")
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1966,15 +1968,18 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Deadlift"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Edit undone");
 
       // Undo 4 -> removes "Deadlift"
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("exercise-card-name-0").props.children).toBe("Squat");
       expect(queryByTestId("exercise-card-1")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
       // Undo 5 -> removes "Squat"
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("empty-exercises-card")).toBeTruthy();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
       // Undo 6 -> reverts Workout Color back to None
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1984,11 +1989,44 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.value).toBe(
         "Lower Strength"
       );
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Color selection undone"
+      );
 
       // Undo 7 -> reverts name back to "" and hides Undo button
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("lifting-workout-name-input").props.value).toBe("");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Name change undone"
+      );
       expect(queryByTestId("btn-undo-lifting")).toBeNull();
+    });
+
+    it("shows Duplicate undone toast when undoing an exercise duplication", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      // Add an exercise first
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+      fireEvent.changeText(
+        getByTestId("exercise-details-name-input"),
+        "Bench Press"
+      );
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+
+      // Duplicate it from the sheet
+      fireEvent.press(getByTestId("exercise-card-0"));
+      fireEvent.press(getByTestId("exercise-details-duplicate-btn"));
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+      expect(getByTestId("exercise-card-name-1").props.children).toBe(
+        "Bench Press (Copy)"
+      );
+
+      // Undo duplication
+      fireEvent.press(getByTestId("btn-undo-lifting"));
+      expect(queryByTestId("exercise-card-1")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Duplicate undone"
+      );
     });
 
     it("opens the Exercise Details Bottom Sheet with dynamic sizing, pinned header, native scroll/inputs, and scroll shadow", () => {

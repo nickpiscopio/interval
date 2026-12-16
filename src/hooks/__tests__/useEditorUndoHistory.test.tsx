@@ -20,23 +20,33 @@ function UndoHarness({
   maxHistory?: number;
 }) {
   const [draft, setDraft] = React.useState<Draft>(initial);
+  const [lastUndoneLabel, setLastUndoneLabel] = React.useState<string>("");
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<Draft>({ maxHistory });
 
   const handleRename = (nextName: string) => {
-    pushSnapshot(draft, { coalesceKey: "name" });
+    pushSnapshot(draft, {
+      coalesceKey: "name",
+      actionLabel: "Name change undone",
+    });
     setDraft((prev) => ({ ...prev, name: nextName }));
   };
 
   const handleAddItem = (item: string) => {
+    pushSnapshot(draft, { actionLabel: "Add undone" });
+    setDraft((prev) => ({ ...prev, items: [...prev.items, item] }));
+  };
+
+  const handleUnlabeledEdit = (item: string) => {
     pushSnapshot(draft);
     setDraft((prev) => ({ ...prev, items: [...prev.items, item] }));
   };
 
   const handleUndo = () => {
-    const previous = popSnapshot();
-    if (previous) {
-      setDraft(previous);
+    const popped = popSnapshot();
+    if (popped) {
+      setDraft(popped.snapshot);
+      setLastUndoneLabel(popped.actionLabel ?? "NONE");
     }
   };
 
@@ -45,6 +55,7 @@ function UndoHarness({
       <Text testID="draft-name">{draft.name}</Text>
       <Text testID="draft-items">{draft.items.join(",")}</Text>
       <Text testID="can-undo">{String(canUndo)}</Text>
+      <Text testID="last-undone-label">{lastUndoneLabel}</Text>
       <TouchableOpacity
         testID="rename-a"
         onPress={() => handleRename(`${draft.name}A`)}
@@ -52,6 +63,10 @@ function UndoHarness({
       <TouchableOpacity
         testID="add-item"
         onPress={() => handleAddItem(`item-${draft.items.length + 1}`)}
+      />
+      <TouchableOpacity
+        testID="unlabeled-edit"
+        onPress={() => handleUnlabeledEdit(`raw-${draft.items.length + 1}`)}
       />
       <TouchableOpacity testID="undo" onPress={handleUndo} />
       <TouchableOpacity testID="reset" onPress={resetHistory} />
@@ -149,5 +164,40 @@ describe("useEditorUndoHistory", () => {
     expect(getByTestId("can-undo").props.children).toBe("true");
     fireEvent.press(getByTestId("reset"));
     expect(getByTestId("can-undo").props.children).toBe("false");
+  });
+
+  it("preserves optional actionLabel on discrete, coalesced, and unlabeled snapshots", () => {
+    const { getByTestId } = render(
+      <UndoHarness initial={{ name: "", items: [] }} />
+    );
+
+    // Unlabeled edit
+    fireEvent.press(getByTestId("unlabeled-edit"));
+
+    // Coalesced typing burst with actionLabel
+    fireEvent.press(getByTestId("rename-a"));
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    fireEvent.press(getByTestId("rename-a"));
+
+    // Discrete labeled edit
+    fireEvent.press(getByTestId("add-item"));
+
+    // Pop discrete labeled edit
+    fireEvent.press(getByTestId("undo"));
+    expect(getByTestId("last-undone-label").props.children).toBe("Add undone");
+
+    // Pop coalesced burst — preserves its actionLabel
+    fireEvent.press(getByTestId("undo"));
+    expect(getByTestId("last-undone-label").props.children).toBe(
+      "Name change undone"
+    );
+    expect(getByTestId("draft-name").props.children).toBe("");
+
+    // Pop unlabeled edit — actionLabel is undefined
+    fireEvent.press(getByTestId("undo"));
+    expect(getByTestId("last-undone-label").props.children).toBe("NONE");
+    expect(getByTestId("draft-items").props.children).toBe("");
   });
 });

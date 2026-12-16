@@ -10,13 +10,19 @@ export interface UseEditorUndoHistoryOptions {
 
 export interface PushSnapshotOptions {
   coalesceKey?: string;
+  actionLabel?: string;
+}
+
+export interface UndoSnapshotEntry<T> {
+  snapshot: T;
+  actionLabel?: string;
 }
 
 export interface EditorUndoHistory<T> {
   canUndo: boolean;
   undoCount: number;
   pushSnapshot: (snapshot: T, options?: PushSnapshotOptions) => void;
-  popSnapshot: () => T | undefined;
+  popSnapshot: () => UndoSnapshotEntry<T> | undefined;
   resetHistory: () => void;
 }
 
@@ -26,7 +32,7 @@ export function useEditorUndoHistory<T>(
   const maxHistory = options?.maxHistory ?? DEFAULT_MAX_UNDO_HISTORY;
   const coalesceMs = options?.coalesceMs ?? DEFAULT_UNDO_COALESCE_MS;
 
-  const stackRef = useRef<T[]>([]);
+  const stackRef = useRef<UndoSnapshotEntry<T>[]>([]);
   const lastCoalesceRef = useRef<{ key: string; timestamp: number } | null>(
     null
   );
@@ -35,6 +41,7 @@ export function useEditorUndoHistory<T>(
   const pushSnapshot = useCallback(
     (snapshot: T, pushOptions?: PushSnapshotOptions) => {
       const coalesceKey = pushOptions?.coalesceKey;
+      const actionLabel = pushOptions?.actionLabel;
       const now = Date.now();
 
       if (
@@ -44,11 +51,18 @@ export function useEditorUndoHistory<T>(
         now - lastCoalesceRef.current.timestamp <= coalesceMs &&
         stackRef.current.length > 0
       ) {
+        const topEntry = stackRef.current[stackRef.current.length - 1];
+        if (!topEntry.actionLabel && actionLabel) {
+          topEntry.actionLabel = actionLabel;
+        }
         lastCoalesceRef.current = { key: coalesceKey, timestamp: now };
         return;
       }
 
-      const nextStack = [...stackRef.current, snapshot];
+      const nextStack: UndoSnapshotEntry<T>[] = [
+        ...stackRef.current,
+        { snapshot, actionLabel },
+      ];
       if (nextStack.length > maxHistory) {
         nextStack.splice(0, nextStack.length - maxHistory);
       }
@@ -61,7 +75,7 @@ export function useEditorUndoHistory<T>(
     [coalesceMs, maxHistory]
   );
 
-  const popSnapshot = useCallback((): T | undefined => {
+  const popSnapshot = useCallback((): UndoSnapshotEntry<T> | undefined => {
     if (stackRef.current.length === 0) {
       return undefined;
     }

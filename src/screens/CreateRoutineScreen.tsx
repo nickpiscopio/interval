@@ -281,7 +281,13 @@ export default function CreateRoutineScreen({
         Keyboard.dismiss();
       }
       if (sanitized === name) return;
-      pushSnapshot({ name, slots }, { coalesceKey: "name" });
+      pushSnapshot(
+        { name, slots },
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
+      );
       setName(sanitized);
     },
     [name, pushSnapshot, slots]
@@ -294,7 +300,7 @@ export default function CreateRoutineScreen({
     workoutColor?: string
   ) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    pushSnapshot({ name, slots });
+    pushSnapshot({ name, slots }, { actionLabel: t("common.undoToast.add") });
     setSlots((prev) => [
       ...prev,
       {
@@ -311,7 +317,10 @@ export default function CreateRoutineScreen({
   const handleRemoveSlot = useCallback(
     (slotId: string) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      pushSnapshot({ name, slots });
+      pushSnapshot(
+        { name, slots },
+        { actionLabel: t("common.undoToast.delete") }
+      );
       setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
     },
     [name, pushSnapshot, slots]
@@ -323,7 +332,10 @@ export default function CreateRoutineScreen({
         data.length !== slots.length ||
         data.some((item, idx) => item.slotId !== slots[idx]?.slotId);
       if (changed) {
-        pushSnapshot({ name, slots });
+        pushSnapshot(
+          { name, slots },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setSlots(data);
       }
     },
@@ -331,12 +343,14 @@ export default function CreateRoutineScreen({
   );
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setName(previous.name);
     setSlots(previous.slots);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   async function persistRoutine(options: {
     silent: boolean;
