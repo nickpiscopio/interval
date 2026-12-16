@@ -27,11 +27,11 @@ describe("WorkoutColorDropdown cleanup", () => {
     });
   });
 
-  it("provides spring press and selection visual feedback on inline palette swatches and the None swatch", () => {
+  it("keeps selected and deselected swatches at identical resting scale (1.0) in row and grid layouts while preserving press feedback and checkmark", () => {
     const withSpringSpy = jest.spyOn(Reanimated, "withSpring");
     try {
       const onSelect = jest.fn();
-      const { getByTestId } = render(
+      const { getByTestId, rerender } = render(
         <WorkoutColorPalette
           color={INTERVAL_COLORS.blue}
           onSelect={onSelect}
@@ -39,24 +39,52 @@ describe("WorkoutColorDropdown cleanup", () => {
         />
       );
 
-      const selectedSwatch = getByTestId(
-        `workout-color-option-${INTERVAL_COLORS.blue}`
+      const assertUniformRestingScale = () => {
+        const selectedSwatch = getByTestId(
+          `workout-color-option-${INTERVAL_COLORS.blue}`
+        );
+        const unselectedSwatch = getByTestId(
+          `workout-color-option-${INTERVAL_COLORS.red}`
+        );
+        const noneSwatch = getByTestId("workout-color-option-none");
+
+        const selectedStyle = StyleSheet.flatten(selectedSwatch.props.style);
+        const unselectedStyle = StyleSheet.flatten(unselectedSwatch.props.style);
+        const noneStyle = StyleSheet.flatten(noneSwatch.props.style);
+
+        expect(selectedStyle.transform?.[0]).toEqual({ scale: 1 });
+        expect(unselectedStyle.transform?.[0]).toEqual({ scale: 1 });
+        expect(noneStyle.transform?.[0]).toEqual({ scale: 1 });
+        expect(within(selectedSwatch).getByTestId("icon-checkmark")).toBeTruthy();
+        expect(within(unselectedSwatch).queryByTestId("icon-checkmark")).toBeNull();
+      };
+
+      // Row layout: uniform resting scale = 1.0
+      assertUniformRestingScale();
+
+      // Grid layout: uniform resting scale = 1.0
+      rerender(
+        <WorkoutColorPalette
+          color={INTERVAL_COLORS.blue}
+          onSelect={onSelect}
+          layout="grid"
+        />
       );
+      assertUniformRestingScale();
+
+      // Switch back to row and verify press-down / press-out spring feedback
+      rerender(
+        <WorkoutColorPalette
+          color={INTERVAL_COLORS.blue}
+          onSelect={onSelect}
+          layout="row"
+        />
+      );
+
       const unselectedSwatch = getByTestId(
         `workout-color-option-${INTERVAL_COLORS.red}`
       );
       const noneSwatch = getByTestId("workout-color-option-none");
-
-      const selectedStyle = StyleSheet.flatten(selectedSwatch.props.style);
-      const unselectedStyle = StyleSheet.flatten(unselectedSwatch.props.style);
-      expect(selectedStyle.transform?.[0]).toEqual({
-        scale: expect.any(Number),
-      });
-      expect(
-        (selectedStyle.transform?.[0] as { scale: number }).scale
-      ).toBeGreaterThan(
-        (unselectedStyle.transform?.[0] as { scale: number }).scale
-      );
 
       // Press feedback on palette swatch
       withSpringSpy.mockClear();
@@ -85,6 +113,31 @@ describe("WorkoutColorDropdown cleanup", () => {
 
       fireEvent.press(noneSwatch);
       expect(onSelect).toHaveBeenCalledWith(undefined);
+
+      // Selected None swatch also keeps resting scale = 1.0 in both row and grid layouts
+      rerender(
+        <WorkoutColorPalette
+          color={undefined}
+          onSelect={onSelect}
+          layout="row"
+        />
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("workout-color-option-none").props.style)
+          .transform?.[0]
+      ).toEqual({ scale: 1 });
+
+      rerender(
+        <WorkoutColorPalette
+          color={undefined}
+          onSelect={onSelect}
+          layout="grid"
+        />
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("workout-color-option-none").props.style)
+          .transform?.[0]
+      ).toEqual({ scale: 1 });
     } finally {
       withSpringSpy.mockRestore();
     }
