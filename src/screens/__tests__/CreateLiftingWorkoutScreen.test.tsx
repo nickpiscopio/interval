@@ -625,9 +625,15 @@ describe("CreateLiftingWorkoutScreen", () => {
         "lifting-header-bottom-row"
       );
       expect(bottomRow).toBeTruthy();
+      expect(bottomRow.props.onLayout).toBeUndefined();
+      expect(
+        within(bottomRow).getByTestId("lifting-header-bottom-row-content").props
+          .onLayout
+      ).toEqual(expect.any(Function));
       expect(StyleSheet.flatten(bottomRow.props.style).marginTop).toBe(
         Spacing.md
       );
+      expect(StyleSheet.flatten(bottomRow.props.style).maxHeight).toBeUndefined();
       expect(
         within(headerCard).getByTestId("lifting-workout-color-palette")
       ).toBeTruthy();
@@ -696,9 +702,16 @@ describe("CreateLiftingWorkoutScreen", () => {
       const collapsedMeta = within(nameField).getByTestId(
         "lifting-header-collapsed-meta"
       );
+      expect(collapsedMeta.props.onLayout).toBeUndefined();
+      expect(
+        within(collapsedMeta).getByTestId(
+          "lifting-header-collapsed-meta-content"
+        ).props.onLayout
+      ).toEqual(expect.any(Function));
       const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
       expect(collapsedMetaStyle.opacity).toBe(1);
       expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
+      expect(collapsedMetaStyle.maxHeight).toBeUndefined();
       const colorDot = within(collapsedMeta).getByTestId(
         "lifting-header-collapsed-color-dot"
       );
@@ -714,10 +727,11 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
         true
       );
-      expect(
-        StyleSheet.flatten(getByTestId("lifting-header-bottom-row").props.style)
-          .opacity
-      ).toBe(1);
+      const reexpandedBottomRowStyle = StyleSheet.flatten(
+        getByTestId("lifting-header-bottom-row").props.style
+      );
+      expect(reexpandedBottomRowStyle.opacity).toBe(1);
+      expect(reexpandedBottomRowStyle.maxHeight).toBeUndefined();
       expect(
         getByTestId("lifting-header-bottom-row").props.pointerEvents
       ).toBe("auto");

@@ -325,4 +325,84 @@ describe("useCollapsibleEditorHeader", () => {
       withTimingSpy.mockRestore();
     }
   });
+
+  it("recovers full natural height across repeated collapse → expand → collapse cycles without mid-animation onLayout locking either row near zero", () => {
+    const withTimingSpy = jest.spyOn(Reanimated, "withTiming");
+    try {
+      const { getByTestId } = render(<HeaderHarness />);
+      const list = getByTestId("list");
+      const bottomRow = getByTestId("bottom-row-layer");
+      const collapsedMeta = getByTestId("collapsed-meta-layer");
+
+      // Initial expanded rest: measure natural bottomRow height = 84px, and confirm maxHeight is unclamped at rest
+      fireEvent(bottomRow, "layout", {
+        nativeEvent: { layout: { height: 84 } },
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("bottom-row-layer").props.style).maxHeight
+      ).toBeUndefined();
+
+      // Cycle 1: Collapse (scroll down)
+      // Simulate mid-animation onLayout on collapsedMeta with tiny height (3px) during transition lockout
+      withTimingSpy.mockImplementationOnce(() => 0.25);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+      fireEvent(collapsedMeta, "layout", {
+        nativeEvent: { layout: { height: 3 } },
+      });
+      // Mid-animation tiny measurement must NOT shrink collapsedMeta target height
+      // Let transition complete to p = 1 and advance past lockout
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      // Force settle to p = 1 via a clean expand + collapse or settle check:
+      // Expand first, simulating mid-animation tiny onLayout (4px) on bottomRow while re-expanding!
+      withTimingSpy.mockImplementationOnce(() => 0.95);
+      fireEvent.scroll(list, makeScrollEvent(10, 900, 400));
+      fireEvent(bottomRow, "layout", {
+        nativeEvent: { layout: { height: 4 } },
+      });
+
+      // Even after the mid-animation 4px layout event, bottomRow must still target 84px (not 4px)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      // Collapse again to p = 0.5 -> bottomRow maxHeight must be 84 * 0.5 = 42 (not 4 * 0.5 = 2)
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      const midBottomAfterReexpand = StyleSheet.flatten(
+        getByTestId("bottom-row-layer").props.style
+      );
+      expect(midBottomAfterReexpand.maxHeight).toBeCloseTo(42, 5);
+
+      // Re-expand to full rest (p = 0) -> bottomRow must have opacity 1 and no maxHeight clamp
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(0, 900, 400));
+      const fullyExpandedBottom = StyleSheet.flatten(
+        getByTestId("bottom-row-layer").props.style
+      );
+      expect(fullyExpandedBottom.opacity).toBe(1);
+      expect(fullyExpandedBottom.maxHeight).toBeUndefined();
+
+      // Collapse to full rest (p = 1) -> collapsedMeta must have opacity 1 and no maxHeight clamp
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
+      const fullyCollapsedMeta = StyleSheet.flatten(
+        getByTestId("collapsed-meta-layer").props.style
+      );
+      expect(fullyCollapsedMeta.opacity).toBe(1);
+      expect(fullyCollapsedMeta.maxHeight).toBeUndefined();
+
+      // After lockout at full collapsed rest (p = 1), natural collapsedMeta height = 24px IS recorded
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent(collapsedMeta, "layout", {
+        nativeEvent: { layout: { height: 24 } },
+      });
+
+      // Mid-animation expand (p = 0.5) uses the true 24px collapsedMeta height (24 * 0.5 = 12)
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+      const midMetaAfterSettle = StyleSheet.flatten(
+        getByTestId("collapsed-meta-layer").props.style
+      );
+      expect(midMetaAfterSettle.maxHeight).toBeCloseTo(12, 5);
+    } finally {
+      withTimingSpy.mockRestore();
+    }
+  });
 });
