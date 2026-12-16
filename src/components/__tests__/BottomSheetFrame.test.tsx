@@ -1,5 +1,6 @@
 import React from "react";
 import { BackHandler, Dimensions, ScrollView, StyleSheet, Text } from "react-native";
+import { BottomSheetScrollView, BottomSheetView } from "@gorhom/bottom-sheet";
 import { render, fireEvent } from "@testing-library/react-native";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const SafeAreaContext = require("react-native-safe-area-context");
@@ -88,6 +89,33 @@ describe("BottomSheetFrame", () => {
       utils.getByTestId("bottom-sheet-content").props.style
     );
     expect(contentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
+    expect(contentStyle.flex).toBeUndefined();
+    expect(utils.UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(1);
+  });
+
+  it("hosts a direct scrollable dynamic-sizing child without BottomSheetView when scrollable is true", () => {
+    const utils = render(
+      <BottomSheetFrame visible onClose={jest.fn()} scrollable>
+        <BottomSheetScrollView testID="sheet-scroll" style={{ flexShrink: 1 }}>
+          <Text>scrollable body</Text>
+        </BottomSheetScrollView>
+      </BottomSheetFrame>
+    );
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
+    const props = sheetProps(utils);
+    expect(props.enableDynamicSizing).toBe(true);
+    expect(props.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
+    expect(props.snapPoints).toBeUndefined();
+
+    // Does not wrap scrollable children inside a conflicting BottomSheetView
+    expect(utils.UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(0);
+
+    // Keeps 90% viewport height cap, single safe-area bottom clearance, and dynamic sizing (no flex: 1)
+    const contentStyle = StyleSheet.flatten(
+      utils.getByTestId("bottom-sheet-content").props.style
+    );
+    expect(contentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
+    expect(contentStyle.paddingBottom).toBe(34 + Spacing.md);
     expect(contentStyle.flex).toBeUndefined();
   });
 
