@@ -687,7 +687,11 @@ describe("CreateTimerScreen", () => {
 
     // Tapping OK dismisses the alert and keeps the user on the editor with draft intact
     fireEvent.press(getByText("OK"));
-    expect(queryByText("Please enter a name for your timer.")).toBeNull();
+    await waitFor(() => {
+      expect(
+        queryByText("Please enter a name for your timer.") === null
+      ).toBe(true);
+    });
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
     expect(getByTestId("timer-total-time-badge").props.accessibilityLabel).toBe(
       "Total Time: 3m"

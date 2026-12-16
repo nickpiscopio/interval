@@ -1312,7 +1312,9 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Tapping OK dismisses the alert and keeps the draft intact on screen
       fireEvent.press(getByText("OK"));
-      expect(queryByText("Missing Information")).toBeNull();
+      await waitFor(() => {
+        expect(queryByText("Missing Information") === null).toBe(true);
+      });
       expect(getByTestId("lifting-workout-name-input").props.value).toBe(
         "Empty Exercises"
       );

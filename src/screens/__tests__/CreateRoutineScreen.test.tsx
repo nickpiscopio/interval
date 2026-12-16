@@ -167,7 +167,11 @@ describe("CreateRoutineScreen", () => {
     });
     expect(queryByTestId("toast-banner")).toBeNull();
     fireEvent.press(getByText("OK"));
-    expect(queryByText("Please enter a name for your routine.")).toBeNull();
+    await waitFor(() => {
+      expect(
+        queryByText("Please enter a name for your routine.") === null
+      ).toBe(true);
+    });
     expect(navigation.dispatch).not.toHaveBeenCalled();
 
     // Valid name with zero slots -> Back shows missing-slots validation with Discard and OK

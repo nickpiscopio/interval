@@ -112,6 +112,9 @@ describe("TimerScreen Voice Control", () => {
       fireEvent.press(getByText("Enable"));
     });
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     const expectedFallbackStartOptions = {
       lang: "en-US",
@@ -244,6 +247,9 @@ describe("TimerScreen Voice Control", () => {
       fireEvent.press(getByText("Enable"));
     });
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
     expect(within(getByTestId("timer-voice-toggle")).getByText("mic")).toBeTruthy();
     expect(getByText("pause")).toBeTruthy();
 
@@ -281,6 +287,9 @@ describe("TimerScreen Voice Control", () => {
       fireEvent.press(getByText("Enable"));
     });
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     expect(ExpoSpeechRecognitionModule.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith({
@@ -334,6 +343,9 @@ describe("TimerScreen Voice Control", () => {
       fireEvent.press(getByText("Enable"));
     });
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     expect(ExpoSpeechRecognitionModule.start).not.toHaveBeenCalled();
     expect(within(getByTestId("timer-voice-toggle")).getByText("mic-off")).toBeTruthy();
@@ -611,6 +623,9 @@ describe("TimerScreen Voice Control", () => {
     // Dismiss via upper-right X -> alert closes, timer stays paused, no extra sound
     fireEvent.press(getByTestId("custom-alert-close-button"));
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     expect(queryByText("Timer Paused")).toBeNull();
     expect(within(getByTestId("timer-play-pause-button")).getByText("play")).toBeTruthy();
@@ -627,6 +642,9 @@ describe("TimerScreen Voice Control", () => {
 
     fireEvent.press(getByTestId("custom-alert-backdrop"));
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
     expect(queryByText("Timer Paused")).toBeNull();
     expect(within(getByTestId("timer-play-pause-button")).getByText("play")).toBeTruthy();
 
@@ -640,6 +658,9 @@ describe("TimerScreen Voice Control", () => {
     const beforeResumeCalls = (createAudioPlayer as jest.Mock).mock.calls.length;
     fireEvent.press(getByText("Resume"));
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     expect(queryByText("Timer Paused")).toBeNull();
     expect(within(getByTestId("timer-play-pause-button")).getByText("pause")).toBeTruthy();
@@ -680,6 +701,9 @@ describe("TimerScreen Voice Control", () => {
       });
     });
     await flushMicrotasks();
+    act(() => {
+      jest.advanceTimersByTime(150);
+    });
 
     expect(queryByText("Timer Paused")).toBeNull();
     expect(within(getByTestId("timer-play-pause-button")).getByText("pause")).toBeTruthy();
