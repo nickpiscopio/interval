@@ -331,7 +331,7 @@ export function useCollapsibleEditorHeader(
       opacity: expandedRatio,
       marginVertical: p === 0 ? 0 : -Spacing.xs * p,
       transform: [
-        { translateY: p === 0 ? 0 : -4 * p },
+        { translateY: p === 0 ? 0 : -Spacing.xs * p },
         { scale: 1 - 0.02 * p },
       ],
     };
@@ -342,7 +342,7 @@ export function useCollapsibleEditorHeader(
     return {
       opacity: p,
       transform: [
-        { translateY: 4 * (1 - p) },
+        { translateY: Spacing.xs * (1 - p) },
         { scale: 0.96 + 0.04 * p },
       ],
     };
@@ -357,7 +357,7 @@ export function useCollapsibleEditorHeader(
       opacity: p,
       marginTop: Spacing.xs * p,
       overflow: "hidden" as const,
-      transform: [{ translateY: p === 1 ? 0 : -4 * (1 - p) }],
+      transform: [{ translateY: p === 1 ? 0 : -Spacing.xs * (1 - p) }],
       ...(p < 1 || measuredHeight > 0
         ? { maxHeight: targetHeight * p }
         : {}),

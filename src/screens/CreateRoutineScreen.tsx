@@ -4,7 +4,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -25,11 +24,11 @@ import {
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 
 import { RootStackScreenProps } from "../types";
@@ -664,7 +663,6 @@ export default function CreateRoutineScreen({
     [slots.length]
   );
 
-  const trimmedDisplayName = name.trim();
 
   function handleBackPress() {
     if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
@@ -722,59 +720,20 @@ export default function CreateRoutineScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              <View style={editorHeaderStyles.titleTransitionContainer}>
-                <Animated.View
-                  testID="routine-header-input-layer"
-                  pointerEvents={isHeaderCollapsed ? "none" : "auto"}
-                  accessibilityElementsHidden={isHeaderCollapsed}
-                  importantForAccessibility={
-                    isHeaderCollapsed ? "no-hide-descendants" : "auto"
-                  }
-                  style={titleInputAnimatedStyle}
-                >
-                  <TextInput
-                    ref={nameInputRef}
-                    testID="input-routine-name"
-                    accessibilityLabel={t("routines.nameLabel")}
-                    style={editorHeaderStyles.headerTextInput}
-                    value={name}
-                    onChangeText={handleNameChange}
-                    placeholder={t("routines.namePlaceholder")}
-                    placeholderTextColor={Colors.textScale.muted}
-                    editable={!isHeaderCollapsed}
-                    multiline
-                    blurOnSubmit
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-                </Animated.View>
-
-                <Animated.View
-                  testID="routine-header-collapsed-name-layer"
-                  pointerEvents="none"
-                  accessibilityElementsHidden={!isHeaderCollapsed}
-                  importantForAccessibility={
-                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
-                  }
-                  style={[
-                    editorHeaderStyles.collapsedTitleOverlay,
-                    collapsedTitleAnimatedStyle,
-                  ]}
-                >
-                  <Text
-                    testID="routine-header-collapsed-name"
-                    numberOfLines={EDITOR_NAME_MAX_LINES}
-                    ellipsizeMode="tail"
-                    style={[
-                      editorHeaderStyles.collapsedNameText,
-                      !trimmedDisplayName &&
-                        editorHeaderStyles.collapsedNamePlaceholder,
-                    ]}
-                  >
-                    {trimmedDisplayName || t("routines.namePlaceholder")}
-                  </Text>
-                </Animated.View>
-              </View>
+              <CollapsibleEditorTitle
+                value={name}
+                onChangeText={handleNameChange}
+                placeholder={t("routines.namePlaceholder")}
+                accessibilityLabel={t("routines.nameLabel")}
+                inputRef={nameInputRef}
+                isCollapsed={isHeaderCollapsed}
+                titleInputAnimatedStyle={titleInputAnimatedStyle}
+                collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                inputTestID="input-routine-name"
+                inputLayerTestID="routine-header-input-layer"
+                collapsedLayerTestID="routine-header-collapsed-name-layer"
+                collapsedNameTestID="routine-header-collapsed-name"
+              />
             </Animated.View>
 
             {isEditing ? (

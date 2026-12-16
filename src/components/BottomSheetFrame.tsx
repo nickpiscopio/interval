@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useRef } from "react";
-import { BackHandler, Dimensions, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  BackHandler,
+  Dimensions,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
 import {
   BottomSheetModal,
   BottomSheetView,
@@ -12,6 +18,38 @@ import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
 import Colors from "../constants/Colors";
 
 export const SHEET_MAX_HEIGHT_RATIO = 0.9;
+
+/**
+ * Returns the standard `BottomSheetFrame` content padding for scrollable
+ * children (e.g. `BottomSheetScrollView`'s `contentContainerStyle`) when
+ * `scrollable={true}` is used. Keeps `BottomSheetScrollView`'s
+ * `onContentSizeChange` measurement inclusive of the frame's top, horizontal,
+ * and safe-area bottom clearance tokens.
+ */
+export function getBottomSheetFrameScrollPadding(
+  bottomInset: number,
+  noPadding = false
+): ViewStyle {
+  return {
+    paddingTop: noPadding ? 0 : Spacing.md,
+    paddingHorizontal: noPadding ? 0 : Spacing.md,
+    paddingBottom: noPadding ? bottomInset : bottomInset + Spacing.md,
+  };
+}
+
+/**
+ * Hook variant of `getBottomSheetFrameScrollPadding` reading the current
+ * safe-area bottom inset for `BottomSheetScrollView`'s `contentContainerStyle`.
+ */
+export function useBottomSheetFrameScrollPadding(
+  noPadding = false
+): ViewStyle {
+  const insets = useSafeAreaInsets();
+  return useMemo(
+    () => getBottomSheetFrameScrollPadding(insets.bottom, noPadding),
+    [insets.bottom, noPadding]
+  );
+}
 
 export interface BottomSheetFrameProps {
   /** Whether the sheet is presented. */
@@ -27,8 +65,10 @@ export interface BottomSheetFrameProps {
   /**
    * Set to true when hosting a `@gorhom/bottom-sheet` scrollable child (such as
    * `BottomSheetScrollView`) under dynamic sizing (no explicit `snapPoints`).
-   * Mounts children inside a plain `View` capped at 90% viewport height instead
-   * of wrapping in `BottomSheetView`, avoiding conflicting dynamic-sizing containers.
+   * Mounts children directly inside `BottomSheetModal` (without `BottomSheetView`
+   * or an outer padding wrapper) so `BottomSheetScrollView`'s `onContentSizeChange`
+   * measures the full content height including padding. Pair with
+   * `useBottomSheetFrameScrollPadding()` on `contentContainerStyle`.
    */
   scrollable?: boolean;
   /** Whether to omit default container padding (useful when child manages its own margins). */
@@ -47,9 +87,10 @@ export interface BottomSheetFrameProps {
  * - Default dynamic sizing caps both `BottomSheetModal` (`maxDynamicContentSize`)
  *   and `BottomSheetView` (`maxHeight`) at 90% of window height.
  * - Callers rendering `BottomSheetScrollView` under dynamic sizing should pass
- *   `scrollable={true}` so the child mounts inside a plain `View` capped at 90%
- *   viewport height (without `BottomSheetView` or `flex: 1`), letting short
- *   content hug its natural height while longer content scrolls cleanly.
+ *   `scrollable={true}` so the child mounts directly inside `BottomSheetModal`
+ *   (without `BottomSheetView` or an outer `View` wrapper stealing vertical
+ *   padding from `onContentSizeChange`), and apply `useBottomSheetFrameScrollPadding()`
+ *   to `BottomSheetScrollView`'s `contentContainerStyle`.
  * - Callers rendering full-height `BottomSheetScrollView` or `BottomSheetFlatList`
  *   sheets can provide explicit `snapPoints` (e.g. `["90%"]`) to mount inside a
  *   `flex: 1` container.
@@ -167,18 +208,7 @@ export function BottomSheetFrame({
           {children}
         </View>
       ) : scrollable ? (
-        <View
-          testID="bottom-sheet-content"
-          style={[
-            noPadding ? styles.noPadding : styles.content,
-            {
-              maxHeight: maxDynamicHeight,
-              paddingBottom: bottomPadding,
-            },
-          ]}
-        >
-          {children}
-        </View>
+        children
       ) : (
         <BottomSheetView
           testID="bottom-sheet-content"

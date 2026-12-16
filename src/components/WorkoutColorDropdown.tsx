@@ -48,10 +48,14 @@ const GRID_SWATCH_HIT_SLOP = {
 const AnimatedTouchableOpacity =
   Animated.createAnimatedComponent(TouchableOpacity);
 
+export const WORKOUT_COLOR_ACCENT_WIDTH = 6;
+
 export function getWorkoutColorAccentStyle(
   color?: string
 ): ViewStyle | undefined {
-  return color ? { borderLeftWidth: 6, borderLeftColor: color } : undefined;
+  return color
+    ? { borderLeftWidth: WORKOUT_COLOR_ACCENT_WIDTH, borderLeftColor: color }
+    : undefined;
 }
 
 export interface CollapsedWorkoutColorDotProps {

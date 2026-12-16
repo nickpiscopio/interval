@@ -25,10 +25,11 @@ import {
   toggleEditableSetResistanceType,
   updateEditableSetField,
 } from "../utils/liftingSetHelpers";
-import { BottomSheetFrame } from "./BottomSheetFrame";
+import {
+  BottomSheetFrame,
+  useBottomSheetFrameScrollPadding,
+} from "./BottomSheetFrame";
 import { ExercisePickerView } from "./ExercisePickerView";
-import { ScrollShadow } from "./ScrollShadow";
-import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -85,8 +86,7 @@ export function ExerciseDetailsBottomSheet({
   const [viewMode, setViewMode] = useState<"edit" | "library">("edit");
   const [draft, setDraft] = useState<EditableExerciseDraft | null>(exercise);
   const [nameError, setNameError] = useState<string | null>(null);
-  const scrollShadow = useScrollShadow();
-  const { reset: resetScrollShadow } = scrollShadow;
+  const scrollFramePadding = useBottomSheetFrameScrollPadding();
 
   const currentSyncKey = visible && exercise ? exercise.id : null;
   if (currentSyncKey !== prevSyncKey) {
@@ -120,10 +120,6 @@ export function ExerciseDetailsBottomSheet({
     // Sync open refs when opening or switching to a different exercise (e.g., after Duplicate).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, exercise?.id]);
-
-  useEffect(() => {
-    resetScrollShadow();
-  }, [isSheetOpen, viewMode, activeDraft?.id, resetScrollShadow]);
 
   useEffect(() => {
     if (!isSheetOpen) return;
@@ -291,51 +287,41 @@ export function ExerciseDetailsBottomSheet({
           onSelect={handleSelectLibraryExercise}
         />
       ) : (
-        <View testID="exercise-details-sheet" style={styles.sheetContainer}>
-          {/* Pinned Header Bar */}
-          <View testID="exercise-details-header" style={styles.header}>
-            <Text
-              testID="exercise-details-title"
-              accessibilityRole="header"
-              numberOfLines={2}
-              style={styles.title}
-            >
-              {headerTitle}
-            </Text>
-            <TouchableOpacity
-              testID="exercise-details-done-btn"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.done")}
-              onPress={handleDone}
-              style={styles.doneIconButton}
-            >
-              <Ionicons
-                name="checkmark-sharp"
-                size={24}
-                color={Colors.primary}
-                style={styles.doneIcon}
-                testID="exercise-details-done-icon"
-              />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.scrollWrapper}>
-            <ScrollShadow
-              edge="top"
-              visible={scrollShadow.showTopShadow}
-              style={styles.scrollShadow}
-              testID="exercise-details-scroll-shadow"
-            />
-            <BottomSheetScrollView
-              testID="exercise-details-scroll"
-              style={styles.sheetScroll}
-              contentContainerStyle={styles.scrollContent}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              automaticallyAdjustKeyboardInsets={true}
-              showsVerticalScrollIndicator={false}
-              {...scrollShadow.scrollProps}
-            >
+        <BottomSheetScrollView
+          testID="exercise-details-scroll"
+          contentContainerStyle={scrollFramePadding}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={true}
+          showsVerticalScrollIndicator={false}
+        >
+          <View testID="exercise-details-sheet">
+            {/* Header Bar */}
+            <View testID="exercise-details-header" style={styles.header}>
+              <Text
+                testID="exercise-details-title"
+                accessibilityRole="header"
+                numberOfLines={2}
+                style={styles.title}
+              >
+                {headerTitle}
+              </Text>
+              <TouchableOpacity
+                testID="exercise-details-done-btn"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.done")}
+                onPress={handleDone}
+                style={styles.doneIconButton}
+              >
+                <Ionicons
+                  name="checkmark-sharp"
+                  size={24}
+                  color={Colors.primary}
+                  style={styles.doneIcon}
+                  testID="exercise-details-done-icon"
+                />
+              </TouchableOpacity>
+            </View>
 
           {/* Name Input + Library Shortcut (Editor Mode only) */}
           {isEditorMode && (
@@ -537,38 +523,19 @@ export function ExerciseDetailsBottomSheet({
               </TouchableOpacity>
             </View>
           )}
-            </BottomSheetScrollView>
           </View>
-        </View>
+        </BottomSheetScrollView>
       )}
     </BottomSheetFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetContainer: {
-    flexShrink: 1,
-  },
-  scrollWrapper: {
-    flexShrink: 1,
-    position: "relative",
-  },
-  scrollShadow: {
-    left: -Spacing.md,
-    right: -Spacing.md,
-  },
-  sheetScroll: {
-    flexShrink: 1,
-  },
-  scrollContent: {
-    paddingTop: Spacing.xs,
-    paddingBottom: 0,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   title: {
     flex: 1,

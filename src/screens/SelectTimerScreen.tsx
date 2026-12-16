@@ -81,6 +81,7 @@ import {
   shouldPromptInactivityDeload,
 } from "../services/deloadService";
 import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
+import { WORKOUT_COLOR_ACCENT_WIDTH } from "../components/WorkoutColorDropdown";
 import { useAlert } from "../context/AlertContext";
 import { usePreferences } from "../context/PreferencesContext";
 import { t } from "../i18n";
@@ -97,7 +98,6 @@ const INITIALIZED_KEY = "@hiit_initialized";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
 const PRIMARY_FAB_SIZE = 56;
-const WORKOUT_COLOR_ACCENT_WIDTH = 6;
 const TAB_COUNT = 4;
 const TAB_INDICATOR_SPRING_CONFIG = {
   damping: 20,

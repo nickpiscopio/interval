@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -26,11 +25,11 @@ import {
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import ReorderableList, {
   ReorderableListRef,
   ReorderableListRenderItemParams,
@@ -71,7 +70,8 @@ const STORAGE_KEY = "@hiit_timers";
 const COMPACT_PLAY_BUTTON_SIZE = 36;
 const COMPACT_PLAY_SCALE = COMPACT_PLAY_BUTTON_SIZE / TOUCH_TARGET.icon;
 const DEFAULT_TIMER_BOTTOM_ROW_HEIGHT = 74;
-const KEBAB_OCCUPIED_WIDTH = TOUCH_TARGET.icon - 10;
+const KEBAB_OPTICAL_BLEED = Spacing.sm + Spacing.xxs;
+const KEBAB_OCCUPIED_WIDTH = TOUCH_TARGET.icon - KEBAB_OPTICAL_BLEED;
 
 interface TimerDraftSnapshot {
   name: string;
@@ -1009,7 +1009,6 @@ export default function CreateTimerScreen({
     []
   );
 
-  const trimmedDisplayName = timerName.trim();
 
   const renderTotalTimeBadge = (testID: string) => (
     <View
@@ -1116,60 +1115,20 @@ export default function CreateTimerScreen({
                   nameFieldAnimatedStyle,
                 ]}
               >
-                <View style={editorHeaderStyles.titleTransitionContainer}>
-                  <Animated.View
-                    testID="timer-header-input-layer"
-                    pointerEvents={isHeaderCollapsed ? "none" : "auto"}
-                    accessibilityElementsHidden={isHeaderCollapsed}
-                    importantForAccessibility={
-                      isHeaderCollapsed ? "no-hide-descendants" : "auto"
-                    }
-                    style={titleInputAnimatedStyle}
-                  >
-                    <TextInput
-                      ref={nameInputRef}
-                      testID="input-timer-name"
-                      accessibilityLabel={t("createTimer.timerNameLabel")}
-                      style={editorHeaderStyles.headerTextInput}
-                      value={timerName}
-                      onChangeText={handleNameChange}
-                      placeholder={t("createTimer.timerNamePlaceholder")}
-                      placeholderTextColor={Colors.textScale.muted}
-                      editable={!isHeaderCollapsed}
-                      multiline
-                      blurOnSubmit
-                      returnKeyType="done"
-                      onSubmitEditing={() => Keyboard.dismiss()}
-                    />
-                  </Animated.View>
-
-                  <Animated.View
-                    testID="timer-header-collapsed-name-layer"
-                    pointerEvents="none"
-                    accessibilityElementsHidden={!isHeaderCollapsed}
-                    importantForAccessibility={
-                      isHeaderCollapsed ? "auto" : "no-hide-descendants"
-                    }
-                    style={[
-                      editorHeaderStyles.collapsedTitleOverlay,
-                      collapsedTitleAnimatedStyle,
-                    ]}
-                  >
-                    <Text
-                      testID="timer-header-collapsed-name"
-                      numberOfLines={EDITOR_NAME_MAX_LINES}
-                      ellipsizeMode="tail"
-                      style={[
-                        editorHeaderStyles.collapsedNameText,
-                        !trimmedDisplayName &&
-                          editorHeaderStyles.collapsedNamePlaceholder,
-                      ]}
-                    >
-                      {trimmedDisplayName ||
-                        t("createTimer.timerNamePlaceholder")}
-                    </Text>
-                  </Animated.View>
-                </View>
+                <CollapsibleEditorTitle
+                  value={timerName}
+                  onChangeText={handleNameChange}
+                  placeholder={t("createTimer.timerNamePlaceholder")}
+                  accessibilityLabel={t("createTimer.timerNameLabel")}
+                  inputRef={nameInputRef}
+                  isCollapsed={isHeaderCollapsed}
+                  titleInputAnimatedStyle={titleInputAnimatedStyle}
+                  collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                  inputTestID="input-timer-name"
+                  inputLayerTestID="timer-header-input-layer"
+                  collapsedLayerTestID="timer-header-collapsed-name-layer"
+                  collapsedNameTestID="timer-header-collapsed-name"
+                />
 
                 <Animated.View
                   testID="timer-header-collapsed-meta"
@@ -1363,7 +1322,9 @@ export default function CreateTimerScreen({
               })}
               onPress={startTimer}
               style={styles.startIconButton}
-              hitSlop={Spacing.compact.chip.hitSlop}
+              hitSlop={
+                isHeaderCollapsed ? Spacing.compact.chip.hitSlop : undefined
+              }
               activeOpacity={0.8}
             >
               <Ionicons name="play" size={20} color={Colors.white} />

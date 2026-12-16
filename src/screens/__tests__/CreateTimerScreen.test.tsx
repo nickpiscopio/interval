@@ -269,6 +269,7 @@ describe("CreateTimerScreen", () => {
     const playBtnStyle = StyleSheet.flatten(playBtn.props.style);
     expect(playBtnStyle.width).toBe(TOUCH_TARGET.icon);
     expect(playBtnStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(playBtn.props.hitSlop).toBeUndefined();
 
     const playAnimatedContainer = getByTestId(
       "timer-header-play-button-animated"

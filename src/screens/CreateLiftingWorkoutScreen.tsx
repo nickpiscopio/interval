@@ -4,7 +4,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -53,11 +52,11 @@ import {
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
   buildValidationAlertButtons,
@@ -621,7 +620,6 @@ export default function CreateLiftingWorkoutScreen({
     [exercises, pushSnapshot, workoutColor, workoutName]
   );
 
-  const trimmedDisplayName = workoutName.trim();
 
   const listHeader = (
     <Text style={styles.sectionHeading}>{t("lifting.exercisesHeading")}</Text>
@@ -691,59 +689,20 @@ export default function CreateLiftingWorkoutScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              <View style={editorHeaderStyles.titleTransitionContainer}>
-                <Animated.View
-                  testID="lifting-header-input-layer"
-                  pointerEvents={isHeaderCollapsed ? "none" : "auto"}
-                  accessibilityElementsHidden={isHeaderCollapsed}
-                  importantForAccessibility={
-                    isHeaderCollapsed ? "no-hide-descendants" : "auto"
-                  }
-                  style={titleInputAnimatedStyle}
-                >
-                  <TextInput
-                    ref={nameInputRef}
-                    testID="lifting-workout-name-input"
-                    accessibilityLabel={t("lifting.workoutNameLabel")}
-                    style={editorHeaderStyles.headerTextInput}
-                    value={workoutName}
-                    onChangeText={handleNameChange}
-                    placeholder={t("lifting.workoutNamePlaceholder")}
-                    placeholderTextColor={Colors.textScale.muted}
-                    editable={!isHeaderCollapsed}
-                    multiline
-                    blurOnSubmit
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-                </Animated.View>
-
-                <Animated.View
-                  testID="lifting-header-collapsed-name-layer"
-                  pointerEvents="none"
-                  accessibilityElementsHidden={!isHeaderCollapsed}
-                  importantForAccessibility={
-                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
-                  }
-                  style={[
-                    editorHeaderStyles.collapsedTitleOverlay,
-                    collapsedTitleAnimatedStyle,
-                  ]}
-                >
-                  <Text
-                    testID="lifting-header-collapsed-name"
-                    numberOfLines={EDITOR_NAME_MAX_LINES}
-                    ellipsizeMode="tail"
-                    style={[
-                      editorHeaderStyles.collapsedNameText,
-                      !trimmedDisplayName &&
-                        editorHeaderStyles.collapsedNamePlaceholder,
-                    ]}
-                  >
-                    {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
-                  </Text>
-                </Animated.View>
-              </View>
+              <CollapsibleEditorTitle
+                value={workoutName}
+                onChangeText={handleNameChange}
+                placeholder={t("lifting.workoutNamePlaceholder")}
+                accessibilityLabel={t("lifting.workoutNameLabel")}
+                inputRef={nameInputRef}
+                isCollapsed={isHeaderCollapsed}
+                titleInputAnimatedStyle={titleInputAnimatedStyle}
+                collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                inputTestID="lifting-workout-name-input"
+                inputLayerTestID="lifting-header-input-layer"
+                collapsedLayerTestID="lifting-header-collapsed-name-layer"
+                collapsedNameTestID="lifting-header-collapsed-name"
+              />
 
               {workoutColor ? (
                 <Animated.View
