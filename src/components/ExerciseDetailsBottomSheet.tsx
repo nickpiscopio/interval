@@ -4,11 +4,13 @@ import {
   Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
+import {
+  BottomSheetScrollView,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -280,6 +282,7 @@ export function ExerciseDetailsBottomSheet({
       visible={isSheetOpen}
       onClose={handleBackdropOrBackDismiss}
       snapPoints={isSheetOpen && viewMode === "library" ? LIBRARY_SNAP_POINTS : undefined}
+      scrollable={isSheetOpen && viewMode !== "library"}
       noPadding={isSheetOpen && viewMode === "library"}
     >
       {!isSheetOpen || !activeDraft ? null : viewMode === "library" ? (
@@ -323,11 +326,10 @@ export function ExerciseDetailsBottomSheet({
               style={styles.scrollShadow}
               testID="exercise-details-scroll-shadow"
             />
-            <ScrollView
+            <BottomSheetScrollView
               testID="exercise-details-scroll"
               style={styles.sheetScroll}
               contentContainerStyle={styles.scrollContent}
-              nestedScrollEnabled={true}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets={true}
@@ -370,7 +372,7 @@ export function ExerciseDetailsBottomSheet({
                   </Text>
                 </TouchableOpacity>
               </View>
-              <TextInput
+              <BottomSheetTextInput
                 testID="exercise-details-name-input"
                 accessibilityLabel={t("lifting.nameLabel")}
                 style={[
@@ -451,6 +453,7 @@ export function ExerciseDetailsBottomSheet({
                   bandPickerTestID={`exercise-details-set-band-picker-${setIndex}`}
                   bandColorTestIDPrefix={`exercise-details-set-band-color-${setIndex}`}
                   removeButtonTestID={`exercise-details-remove-set-btn-${setIndex}`}
+                  TextInputComponent={BottomSheetTextInput}
                 />
                 {showBaselineHint && (
                   <Text
@@ -489,7 +492,7 @@ export function ExerciseDetailsBottomSheet({
             ]}
           >
             <Text style={styles.inputLabel}>{t("lifting.notesLabel")}</Text>
-            <TextInput
+            <BottomSheetTextInput
               testID="exercise-details-notes-input"
               accessibilityLabel={t("lifting.notesLabel")}
               style={[styles.editorTextInput, styles.notesInput]}
@@ -534,7 +537,7 @@ export function ExerciseDetailsBottomSheet({
               </TouchableOpacity>
             </View>
           )}
-            </ScrollView>
+            </BottomSheetScrollView>
           </View>
         </View>
       )}
