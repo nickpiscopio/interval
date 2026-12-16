@@ -32,7 +32,18 @@
     "unsavedChangesTitle": "Cambios Sin Guardar",
     "unsavedChangesMessage": "Tienes cambios sin guardar. ¿Quieres guardarlos antes de salir?",
     "discard": "Descartar",
-    "savedToast": "%{name} guardado."
+    "savedToast": "%{name} guardado.",
+    "undoToast": {
+      "nameChange": "Cambio de nombre deshecho",
+      "colorSelection": "Selección de color deshecha",
+      "roundsChange": "Cambio de rondas deshecho",
+      "move": "Movimiento deshecho",
+      "delete": "Eliminación deshecha",
+      "duplicate": "Duplicación deshecha",
+      "add": "Adición deshecha",
+      "edit": "Edición deshecha",
+      "fallback": "Acción anterior deshecha"
+    }
   },
   "selectTimer": {
     "greeting": "¡A Entrenar! ⚡️",
