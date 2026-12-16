@@ -10,6 +10,7 @@ import {
   editorHeaderStyles,
   useCollapsibleEditorHeader,
 } from "../useCollapsibleEditorHeader";
+import Spacing from "../../constants/Spacing";
 
 function HeaderHarness({
   onCollapse,
@@ -193,5 +194,13 @@ describe("useCollapsibleEditorHeader", () => {
     expect(inputStyle.includeFontPadding).toBe(false);
     expect(inputStyle.minHeight).toBeUndefined();
     expect(inputStyle.maxHeight).toBe(EDITOR_NAME_INPUT_MAX_HEIGHT);
+  });
+
+  it("uses Spacing.md (16px) top margin on the shared expanded second-row style", () => {
+    const expandedRowStyle = StyleSheet.flatten(
+      editorHeaderStyles.expandedIndentedRow
+    );
+    expect(expandedRowStyle.marginTop).toBe(Spacing.md);
+    expect(expandedRowStyle.marginTop).toBe(16);
   });
 });

@@ -60,6 +60,21 @@ interface PresentedBadgeItem {
   achievedAt?: number;
 }
 
+function getLocalDateKey(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isPriorCalendarDate(
+  timestampMs: number,
+  nowMs: number = Date.now()
+): boolean {
+  return getLocalDateKey(timestampMs) < getLocalDateKey(nowMs);
+}
+
 function formatAchievedDate(timestampMs: number): string {
   const locale = getLocale() || "en-US";
   return new Date(timestampMs).toLocaleDateString(locale, {
@@ -154,9 +169,8 @@ export default function CompletionScreen({
 
   const [presentedBadges, setPresentedBadges] =
     useState<PresentedBadgeItem[]>(initialLiftingBadges);
-  const [activeModalBadge, setActiveModalBadge] = useState<Badge | null>(
-    initialLiftingBadges[0]?.badge ?? null
-  );
+  const [activeModalItem, setActiveModalItem] =
+    useState<PresentedBadgeItem | null>(initialLiftingBadges[0] ?? null);
   const [userStats, setUserStats] = useState<UserStats | null>(
     isLiftingMode && params.userStats ? params.userStats : null
   );
@@ -303,7 +317,7 @@ export default function CompletionScreen({
           if (merged.length > 0) {
             setPresentedBadges(merged);
             if (localizedDeferred.length > 0) {
-              setActiveModalBadge(localizedDeferred[0].badge);
+              setActiveModalItem(localizedDeferred[0]);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             }
           }
@@ -349,7 +363,7 @@ export default function CompletionScreen({
         if (merged.length > 0) {
           setPresentedBadges(merged);
           if (currentSessionItems.length > 0) {
-            setActiveModalBadge(currentSessionItems[0].badge);
+            setActiveModalItem(currentSessionItems[0]);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
         }
@@ -420,7 +434,7 @@ export default function CompletionScreen({
               localizedList.map((badge) => ({ badge }))
             )
           );
-          setActiveModalBadge(localizedList[0]);
+          setActiveModalItem({ badge: localizedList[0] });
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       }
@@ -469,7 +483,7 @@ export default function CompletionScreen({
               localizedList.map((badge) => ({ badge }))
             )
           );
-          setActiveModalBadge(localizedList[0]);
+          setActiveModalItem({ badge: localizedList[0] });
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       }
@@ -685,14 +699,14 @@ export default function CompletionScreen({
                     badge_id: badge.id,
                     category: badge.category,
                   });
-                  setActiveModalBadge(badge);
+                  setActiveModalItem({ badge, achievedAt });
                 }}
               >
                 <BadgeMedal badge={badge} size={44} locked={false} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
-                  {achievedAt !== undefined && (
+                  {achievedAt !== undefined && isPriorCalendarDate(achievedAt) && (
                     <Text
                       testID={`unpresented-badge-date-${badge.id}`}
                       style={styles.unlockedBadgeDate}
@@ -773,14 +787,14 @@ export default function CompletionScreen({
       </View>
 
       {/* Celebratory Award Unlock Popup Modal */}
-      {activeModalBadge && (
+      {activeModalItem && (
         <Modal
-          visible={Boolean(activeModalBadge)}
+          visible={Boolean(activeModalItem)}
           transparent
           animationType="fade"
           statusBarTranslucent={true}
           navigationBarTranslucent={true}
-          onRequestClose={() => setActiveModalBadge(null)}
+          onRequestClose={() => setActiveModalItem(null)}
         >
           <Pressable
             testID="modal-overlay"
@@ -793,7 +807,7 @@ export default function CompletionScreen({
                 paddingRight: insets.right + Spacing.lg,
               },
             ]}
-            onPress={() => setActiveModalBadge(null)}
+            onPress={() => setActiveModalItem(null)}
           >
             <Pressable
               testID="completion-modal-content"
@@ -809,26 +823,37 @@ export default function CompletionScreen({
 
               <View style={styles.modalMedalWrap}>
                 <BadgeMedal
-                  badge={activeModalBadge}
+                  badge={activeModalItem.badge}
                   size={96}
                   locked={false}
-                  testID={`modal-badge-medal-${activeModalBadge.id}`}
+                  testID={`modal-badge-medal-${activeModalItem.badge.id}`}
                 />
               </View>
 
               <Text accessibilityRole="header" style={styles.modalBadgeName}>
-                {activeModalBadge.name}
+                {activeModalItem.badge.name}
               </Text>
-              <Text style={styles.modalBadgeTagline}>{activeModalBadge.tagline}</Text>
+              <Text style={styles.modalBadgeTagline}>{activeModalItem.badge.tagline}</Text>
+              {activeModalItem.achievedAt !== undefined &&
+                isPriorCalendarDate(activeModalItem.achievedAt) && (
+                  <Text
+                    testID="completion-modal-badge-date"
+                    style={styles.modalBadgeDate}
+                  >
+                    {t("completion.achievedOn", {
+                      date: formatAchievedDate(activeModalItem.achievedAt),
+                    })}
+                  </Text>
+                )}
               <Text testID="completion-modal-badge-desc" style={styles.modalBadgeDesc}>
-                {activeModalBadge.description}
+                {activeModalItem.badge.description}
               </Text>
 
               <PrimaryButton
                 testID="completion-modal-share-btn"
                 title={t("completion.shareBadge")}
                 icon={<Ionicons name="share-social" size={20} color={Colors.white} />}
-                onPress={() => handleShareBadge(activeModalBadge)}
+                onPress={() => handleShareBadge(activeModalItem.badge)}
                 style={styles.modalShareBtnWrap}
               />
 
@@ -838,7 +863,7 @@ export default function CompletionScreen({
                 accessibilityLabel={t("common.ok")}
                 style={styles.modalContinueBtn}
                 activeOpacity={0.8}
-                onPress={() => setActiveModalBadge(null)}
+                onPress={() => setActiveModalItem(null)}
               >
                 <Text style={styles.modalContinueText}>{t("common.ok")}</Text>
               </TouchableOpacity>
@@ -1123,6 +1148,14 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
     color: Colors.primary,
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+  },
+  modalBadgeDate: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.medium,
+    color: Colors.textScale.muted,
     textAlign: "center",
     marginBottom: Spacing.sm,
   },
