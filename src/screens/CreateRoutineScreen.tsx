@@ -4,7 +4,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -25,11 +24,11 @@ import {
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 
 import { RootStackScreenProps } from "../types";
@@ -183,6 +182,8 @@ export default function CreateRoutineScreen({
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
   } = useCollapsibleEditorHeader();
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
@@ -281,7 +282,13 @@ export default function CreateRoutineScreen({
         Keyboard.dismiss();
       }
       if (sanitized === name) return;
-      pushSnapshot({ name, slots }, { coalesceKey: "name" });
+      pushSnapshot(
+        { name, slots },
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
+      );
       setName(sanitized);
     },
     [name, pushSnapshot, slots]
@@ -294,7 +301,7 @@ export default function CreateRoutineScreen({
     workoutColor?: string
   ) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    pushSnapshot({ name, slots });
+    pushSnapshot({ name, slots }, { actionLabel: t("common.undoToast.add") });
     setSlots((prev) => [
       ...prev,
       {
@@ -311,7 +318,10 @@ export default function CreateRoutineScreen({
   const handleRemoveSlot = useCallback(
     (slotId: string) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      pushSnapshot({ name, slots });
+      pushSnapshot(
+        { name, slots },
+        { actionLabel: t("common.undoToast.delete") }
+      );
       setSlots((prev) => prev.filter((item) => item.slotId !== slotId));
     },
     [name, pushSnapshot, slots]
@@ -323,7 +333,10 @@ export default function CreateRoutineScreen({
         data.length !== slots.length ||
         data.some((item, idx) => item.slotId !== slots[idx]?.slotId);
       if (changed) {
-        pushSnapshot({ name, slots });
+        pushSnapshot(
+          { name, slots },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setSlots(data);
       }
     },
@@ -331,12 +344,14 @@ export default function CreateRoutineScreen({
   );
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setName(previous.name);
     setSlots(previous.slots);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   async function persistRoutine(options: {
     silent: boolean;
@@ -648,7 +663,6 @@ export default function CreateRoutineScreen({
     [slots.length]
   );
 
-  const trimmedDisplayName = name.trim();
 
   function handleBackPress() {
     if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
@@ -706,35 +720,20 @@ export default function CreateRoutineScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              {isHeaderCollapsed ? (
-                <Text
-                  testID="routine-header-collapsed-name"
-                  numberOfLines={EDITOR_NAME_MAX_LINES}
-                  ellipsizeMode="tail"
-                  style={[
-                    editorHeaderStyles.collapsedNameText,
-                    !trimmedDisplayName &&
-                      editorHeaderStyles.collapsedNamePlaceholder,
-                  ]}
-                >
-                  {trimmedDisplayName || t("routines.namePlaceholder")}
-                </Text>
-              ) : (
-                <TextInput
-                  ref={nameInputRef}
-                  testID="input-routine-name"
-                  accessibilityLabel={t("routines.nameLabel")}
-                  style={editorHeaderStyles.headerTextInput}
-                  value={name}
-                  onChangeText={handleNameChange}
-                  placeholder={t("routines.namePlaceholder")}
-                  placeholderTextColor={Colors.textScale.muted}
-                  multiline
-                  blurOnSubmit
-                  returnKeyType="done"
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                />
-              )}
+              <CollapsibleEditorTitle
+                value={name}
+                onChangeText={handleNameChange}
+                placeholder={t("routines.namePlaceholder")}
+                accessibilityLabel={t("routines.nameLabel")}
+                inputRef={nameInputRef}
+                isCollapsed={isHeaderCollapsed}
+                titleInputAnimatedStyle={titleInputAnimatedStyle}
+                collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                inputTestID="input-routine-name"
+                inputLayerTestID="routine-header-input-layer"
+                collapsedLayerTestID="routine-header-collapsed-name-layer"
+                collapsedNameTestID="routine-header-collapsed-name"
+              />
             </Animated.View>
 
             {isEditing ? (

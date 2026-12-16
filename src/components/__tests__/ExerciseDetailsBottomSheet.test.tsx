@@ -15,7 +15,12 @@ import {
   ExerciseDetailsBottomSheet,
 } from "../ExerciseDetailsBottomSheet";
 import * as SetResistanceRowModule from "../SetResistanceRow";
-import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import {
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetTextInput,
+  BottomSheetView,
+} from "@gorhom/bottom-sheet";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
@@ -229,7 +234,7 @@ describe("ExerciseDetailsBottomSheet", () => {
 
   it("sizes dynamically up to 90% in form mode with single bottom padding, and switches to 90% full height in Library mode", () => {
     const expectedMaxHeight = Dimensions.get("window").height * 0.9;
-    const { getByTestId } = render(
+    const { getByTestId, queryByTestId, UNSAFE_queryAllByType } = render(
       <ExerciseDetailsBottomSheet
         visible={true}
         mode="editor"
@@ -243,30 +248,22 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
     expect(modal.props.sheetProps.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
     expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+    expect(UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(0);
 
-    // BottomSheetFrame applies single bottom padding (34 mocked safe area + 16px)
-    const frameContentStyle = StyleSheet.flatten(
-      getByTestId("bottom-sheet-content").props.style
-    );
-    expect(frameContentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
-    expect(frameContentStyle.paddingBottom).toBe(34 + Spacing.md);
+    // BottomSheetScrollView mounts directly inside BottomSheetModal (no outer wrapper stealing vertical padding)
+    expect(queryByTestId("bottom-sheet-content")).toBeNull();
 
-    // Form container & scroll view shrink-to-fit rather than forcing flex: 1
-    const sheetContainerStyle = StyleSheet.flatten(
-      getByTestId("exercise-details-sheet").props.style
-    );
-    expect(sheetContainerStyle.flexShrink).toBe(1);
-    expect(sheetContainerStyle.flex).toBeUndefined();
-
-    // No duplicate safe-area bottom padding inside ScrollView contentContainerStyle
+    // BottomSheetScrollView contentContainerStyle owns the single frame padding (16px top/sides, 34 + 16px bottom)
     const scrollView = getByTestId("exercise-details-scroll");
-    const scrollStyle = StyleSheet.flatten(scrollView.props.style);
-    expect(scrollStyle.flexShrink).toBe(1);
-    expect(scrollStyle.flex).toBeUndefined();
     const scrollContentStyle = StyleSheet.flatten(scrollView.props.contentContainerStyle);
-    expect(scrollContentStyle.paddingBottom ?? 0).toBe(0);
+    expect(scrollContentStyle).toMatchObject({
+      paddingTop: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      paddingBottom: 34 + Spacing.md,
+    });
 
-    // Bottom controls remain reachable inside scroll view without trailing margin
+    // Header and bottom controls live inside BottomSheetScrollView so onContentSizeChange measures full height
+    expect(within(scrollView).getByTestId("exercise-details-header")).toBeTruthy();
     expect(within(scrollView).getByTestId("exercise-details-add-set-btn")).toBeTruthy();
     expect(within(scrollView).getByTestId("exercise-details-notes-input")).toBeTruthy();
     expect(within(scrollView).getByTestId("exercise-details-delete-btn")).toBeTruthy();
@@ -287,8 +284,8 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
   });
 
-  it("pins the header outside the scroll container and toggles a top scroll shadow on scroll", () => {
-    const { getByTestId, queryByTestId, rerender } = render(
+  it("renders the header inside BottomSheetScrollView as the first child in editor mode so dynamic sizing measures full content height", () => {
+    const { getByTestId, queryByTestId } = render(
       <ExerciseDetailsBottomSheet
         visible={true}
         mode="editor"
@@ -298,71 +295,30 @@ describe("ExerciseDetailsBottomSheet", () => {
       />
     );
 
-    const sheet = getByTestId("exercise-details-sheet");
     const scrollView = getByTestId("exercise-details-scroll");
+    const sheet = getByTestId("exercise-details-sheet");
 
-    // Header is pinned inside the sheet container and outside the scroll container
+    // No outer padding wrapper outside BottomSheetScrollView
+    expect(queryByTestId("bottom-sheet-content")).toBeNull();
+
+    // Header lives inside BottomSheetScrollView as the first element of the sheet content
+    expect(within(scrollView).getByTestId("exercise-details-header")).toBeTruthy();
     expect(within(sheet).getByTestId("exercise-details-header")).toBeTruthy();
-    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
-
-    // Top scroll shadow is hidden at offset 0
-    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
-
-    // Scrolling down reveals the top scroll shadow directly beneath the pinned header
-    fireEvent.scroll(scrollView, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 24 },
-        contentSize: { width: 360, height: 900 },
-        layoutMeasurement: { width: 360, height: 500 },
-      },
+    expect(
+      StyleSheet.flatten(scrollView.props.contentContainerStyle)
+    ).toMatchObject({
+      paddingTop: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      paddingBottom: 34 + Spacing.md,
     });
-    const shadow = getByTestId("exercise-details-scroll-shadow");
-    expect(shadow).toBeTruthy();
-    expect(within(scrollView).queryByTestId("exercise-details-scroll-shadow")).toBeNull();
-    expect(StyleSheet.flatten(shadow.props.style)).toMatchObject({
-      top: 0,
-      left: -Spacing.md,
-      right: -Spacing.md,
-    });
-
-    // Scrolling back to top hides the shadow
-    fireEvent.scroll(scrollView, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 0 },
-        contentSize: { width: 360, height: 900 },
-        layoutMeasurement: { width: 360, height: 500 },
-      },
-    });
-    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
-
-    // Switching exercises resets an active scroll shadow back to hidden
-    fireEvent.scroll(scrollView, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 40 },
-        contentSize: { width: 360, height: 900 },
-        layoutMeasurement: { width: 360, height: 500 },
-      },
-    });
-    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
-
-    rerender(
-      <ExerciseDetailsBottomSheet
-        visible={true}
-        mode="editor"
-        exercise={{ ...sampleExercise, id: "lex_2", name: "Incline Press" }}
-        weightUnit="lbs"
-        onClose={jest.fn()}
-      />
-    );
-    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
   });
 
-  it("uses gesture-handler ScrollView with nested scrolling and native TextInput while preserving keyboard interaction", () => {
+  it("uses BottomSheetScrollView and BottomSheetTextInput directly under dynamic sizing while preserving keyboard interaction", () => {
     const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
 
     try {
-      const { getByTestId, UNSAFE_getByType } = render(
+      const { getByTestId, UNSAFE_getByType, UNSAFE_queryAllByType } = render(
         <ExerciseDetailsBottomSheet
           visible={true}
           mode="editor"
@@ -372,41 +328,45 @@ describe("ExerciseDetailsBottomSheet", () => {
         />
       );
 
-      // Gesture-handler ScrollView with nested scrolling and keyboard-friendly props
-      const ghScrollView = UNSAFE_getByType(GestureHandler.ScrollView);
-      expect(ghScrollView.props).toMatchObject({
+      // Direct BottomSheetScrollView without BottomSheetView or nested gesture-handler ScrollView
+      expect(UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(0);
+      expect(UNSAFE_queryAllByType(GestureHandler.ScrollView)).toHaveLength(0);
+      const bsScrollView = UNSAFE_getByType(BottomSheetScrollView);
+      expect(bsScrollView.props).toMatchObject({
         testID: "exercise-details-scroll",
-        nestedScrollEnabled: true,
         keyboardShouldPersistTaps: "handled",
         keyboardDismissMode: "on-drag",
         automaticallyAdjustKeyboardInsets: true,
       });
 
       const scrollView = getByTestId("exercise-details-scroll");
-      expect(scrollView.props.nestedScrollEnabled).toBe(true);
       expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
       expect(scrollView.props.keyboardDismissMode).toBe("on-drag");
       expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBe(true);
-      expect(scrollView.props.disableScrollViewPanResponder).toBe(true);
       expect(scrollView.props.scrollEnabled).not.toBe(false);
 
-      // SetResistanceRow uses its default native TextInput (no BottomSheetTextInput wrapper)
+      // SetResistanceRow receives BottomSheetTextInput for per-set weight and reps inputs
       expect(setRowSpy).toHaveBeenCalled();
       for (const [rowProps] of setRowSpy.mock.calls) {
-        expect(rowProps.TextInputComponent).toBeUndefined();
+        expect(rowProps.TextInputComponent).toBe(BottomSheetTextInput);
       }
 
-      // Name, notes, and set inputs are native TextInputs that preserve keyboard interaction
-      const nameInput = getByTestId("exercise-details-name-input");
-      const notesInput = getByTestId("exercise-details-notes-input");
-      const weightInput = getByTestId("exercise-details-set-weight-input-0");
-      const repsInput = getByTestId("exercise-details-set-reps-input-0");
-      expect(nameInput.type).toBe("TextInput");
-      expect(notesInput.type).toBe("TextInput");
-      expect(weightInput.type).toBe("TextInput");
-      expect(repsInput.type).toBe("TextInput");
+      // Name, notes, and set inputs render via BottomSheetTextInput and preserve keyboard interaction
+      const bsInputs = UNSAFE_queryAllByType(BottomSheetTextInput);
+      const bsInputTestIDs = bsInputs.map((node) => node.props.testID);
+      expect(bsInputTestIDs).toEqual(
+        expect.arrayContaining([
+          "exercise-details-name-input",
+          "exercise-details-notes-input",
+          "exercise-details-set-weight-input-0",
+          "exercise-details-set-reps-input-0",
+          "exercise-details-set-weight-input-1",
+          "exercise-details-set-reps-input-1",
+        ])
+      );
 
       // Submitting name input dismisses the keyboard cleanly
+      const nameInput = getByTestId("exercise-details-name-input");
       fireEvent(nameInput, "submitEditing");
       expect(dismissSpy).toHaveBeenCalled();
     } finally {
@@ -684,8 +644,8 @@ describe("ExerciseDetailsBottomSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("pins the header outside the gesture-handler scroll container and toggles the top scroll shadow in perform mode", () => {
-    const { getByTestId, queryByTestId, UNSAFE_getByType } = render(
+  it("renders the header inside BottomSheetScrollView with frame padding in perform mode so dynamic sizing measures full height", () => {
+    const { getByTestId, queryByTestId, UNSAFE_getByType, UNSAFE_queryAllByType } = render(
       <ExerciseDetailsBottomSheet
         visible={true}
         mode="perform"
@@ -696,38 +656,26 @@ describe("ExerciseDetailsBottomSheet", () => {
       />
     );
 
-    expect(UNSAFE_getByType(GestureHandler.ScrollView)).toBeTruthy();
+    expect(UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(0);
+    expect(UNSAFE_queryAllByType(GestureHandler.ScrollView)).toHaveLength(0);
+    expect(UNSAFE_getByType(BottomSheetScrollView)).toBeTruthy();
+    expect(queryByTestId("bottom-sheet-content")).toBeNull();
 
-    const sheet = getByTestId("exercise-details-sheet");
     const scrollView = getByTestId("exercise-details-scroll");
 
-    expect(within(sheet).getByTestId("exercise-details-header")).toBeTruthy();
-    expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
+    expect(within(scrollView).getByTestId("exercise-details-header")).toBeTruthy();
     expect(within(scrollView).getByTestId("exercise-details-baseline-hint-0")).toBeTruthy();
     expect(within(scrollView).getByTestId("exercise-details-notes-input")).toBeTruthy();
-
-    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 20 },
-        contentSize: { width: 360, height: 800 },
-        layoutMeasurement: { width: 360, height: 480 },
-      },
+    expect(
+      StyleSheet.flatten(scrollView.props.contentContainerStyle)
+    ).toMatchObject({
+      paddingTop: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      paddingBottom: 34 + Spacing.md,
     });
-    expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
-
-    fireEvent.scroll(scrollView, {
-      nativeEvent: {
-        contentOffset: { x: 0, y: 0 },
-        contentSize: { width: 360, height: 800 },
-        layoutMeasurement: { width: 360, height: 480 },
-      },
-    });
-    expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
   });
 
-  it("enables automaticallyAdjustKeyboardInsets on the gesture-handler ScrollView for keyboard avoidance", () => {
+  it("enables automaticallyAdjustKeyboardInsets on BottomSheetScrollView for keyboard avoidance", () => {
     const { getByTestId } = render(
       <ExerciseDetailsBottomSheet
         visible={true}

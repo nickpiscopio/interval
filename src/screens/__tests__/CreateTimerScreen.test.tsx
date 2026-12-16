@@ -150,6 +150,7 @@ describe("CreateTimerScreen", () => {
     // Row 2: indented under name field -> [Rounds + Total Time / − count +] | [Color / 2x4 palette] | [1px divider] [44x44 Play]
     const bottomRow = getByTestId("timer-header-bottom-row");
     const bottomRowStyle = StyleSheet.flatten(bottomRow.props.style);
+    expect(bottomRowStyle.marginTop).toBe(Spacing.md);
     expect(bottomRowStyle.paddingLeft).toBe(
       Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm
     );
@@ -170,9 +171,9 @@ describe("CreateTimerScreen", () => {
     const roundsLabelRow = within(roundsSection).getByTestId(
       "timer-header-rounds-label-row"
     );
-    expect(StyleSheet.flatten(roundsLabelRow.props.style).flexDirection).toBe(
-      "row"
-    );
+    const roundsLabelRowStyle = StyleSheet.flatten(roundsLabelRow.props.style);
+    expect(roundsLabelRowStyle.flexDirection).toBe("row");
+    expect(roundsLabelRowStyle.justifyContent).toBe("space-between");
     const roundsLabel = within(roundsLabelRow).getByTestId(
       "timer-header-rounds-label"
     );
@@ -192,9 +193,9 @@ describe("CreateTimerScreen", () => {
     const roundsControl = within(roundsSection).getByTestId(
       "timer-rounds-control"
     );
-    expect(StyleSheet.flatten(roundsControl.props.style).minHeight).toBe(
-      TOUCH_TARGET.min
-    );
+    const roundsControlStyle = StyleSheet.flatten(roundsControl.props.style);
+    expect(roundsControlStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(roundsControlStyle.flex).toBe(1);
     expect(within(roundsControl).getByTestId("btn-rounds-decrement")).toBeTruthy();
     expect(within(roundsControl).getByText("3")).toBeTruthy();
     expect(within(roundsControl).getByTestId("btn-rounds-increment")).toBeTruthy();
@@ -207,8 +208,18 @@ describe("CreateTimerScreen", () => {
     const colorSectionStyle = StyleSheet.flatten(colorSection.props.style);
     expect(colorSectionStyle.flex).toBe(1);
     expect(colorSectionStyle.minWidth).toBe(0);
+    expect(colorSectionStyle.paddingHorizontal).toBe(Spacing.sm);
 
-    const colorLabel = within(colorSection).getByTestId(
+    const colorLabelRow = within(colorSection).getByTestId(
+      "timer-header-color-label-row"
+    );
+    const colorLabelRowStyle = StyleSheet.flatten(colorLabelRow.props.style);
+    expect(colorLabelRowStyle.minHeight).toBe(roundsLabelRowStyle.minHeight);
+    expect(colorLabelRowStyle.marginBottom).toBe(
+      roundsLabelRowStyle.marginBottom
+    );
+
+    const colorLabel = within(colorLabelRow).getByTestId(
       "timer-header-color-label"
     );
     expect(colorLabel.props.children).toBe("Color");
@@ -220,6 +231,10 @@ describe("CreateTimerScreen", () => {
     const inlinePalette = within(colorSection).getByTestId(
       "timer-workout-color-palette"
     );
+    const inlinePaletteStyle = StyleSheet.flatten(inlinePalette.props.style);
+    expect(inlinePaletteStyle.flex).toBe(1);
+    expect(inlinePaletteStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(inlinePaletteStyle.justifyContent).toBe("space-between");
     expect(within(inlinePalette).getByTestId("workout-color-palette-row-0")).toBeTruthy();
     expect(within(inlinePalette).getByTestId("workout-color-palette-row-1")).toBeTruthy();
     const noneOption = within(inlinePalette).getByTestId(
@@ -242,11 +257,29 @@ describe("CreateTimerScreen", () => {
     expect(playDividerStyle.backgroundColor).toBe(Colors.borderDefault);
     expect(playDividerStyle.alignSelf).toBe("stretch");
 
-    const playBtn = within(bottomRow).getByTestId("btn-start-timer");
+    const playSlot = within(bottomRow).getByTestId(
+      "timer-header-expanded-play-slot"
+    );
+    const playSlotStyle = StyleSheet.flatten(playSlot.props.style);
+    expect(playSlotStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(playSlotStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(playSlotStyle.alignSelf).toBe("center");
+
+    const playBtn = getByTestId("btn-start-timer");
     const playBtnStyle = StyleSheet.flatten(playBtn.props.style);
     expect(playBtnStyle.width).toBe(TOUCH_TARGET.icon);
     expect(playBtnStyle.height).toBe(TOUCH_TARGET.icon);
-    expect(playBtnStyle.alignSelf).toBe("center");
+    expect(playBtn.props.hitSlop).toBeUndefined();
+
+    const playAnimatedContainer = getByTestId(
+      "timer-header-play-button-animated"
+    );
+    const expandedPlayTransform = StyleSheet.flatten(
+      playAnimatedContainer.props.style
+    ).transform as Array<Record<string, number>>;
+    expect(expandedPlayTransform).toEqual(
+      expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+    );
 
     const bottomChildren = React.Children.toArray(
       bottomRow.props.children
@@ -261,7 +294,8 @@ describe("CreateTimerScreen", () => {
       (child: any) => child?.props?.testID === "timer-header-play-divider"
     );
     const playIdx = bottomChildren.findIndex(
-      (child: any) => child?.props?.testID === "btn-start-timer"
+      (child: any) =>
+        child?.props?.testID === "timer-header-expanded-play-slot"
     );
     expect(roundsSectionIdx).toBeGreaterThan(-1);
     expect(colorSectionIdx).toBeGreaterThan(roundsSectionIdx);
@@ -307,27 +341,59 @@ describe("CreateTimerScreen", () => {
       expect(expandedKebabIdx).toBeGreaterThan(expandedNameIdx);
 
       // Inline 2x4 palette is immediately visible inside Row 2 while expanded (no trigger or tray)
-      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      const expandedBottomRow = getByTestId("timer-header-bottom-row");
+      expect(expandedBottomRow).toBeTruthy();
+      expect(expandedBottomRow.props.pointerEvents).toBe("auto");
+      expect(StyleSheet.flatten(expandedBottomRow.props.style).opacity).toBe(1);
       expect(getByTestId("timer-workout-color-palette")).toBeTruthy();
       expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
+
+      const expandedPlayContainer = getByTestId(
+        "timer-header-play-button-animated"
+      );
+      const expandedPlayTransforms = StyleSheet.flatten(
+        expandedPlayContainer.props.style
+      ).transform as Array<Record<string, number>>;
+      const expandedTranslateY = expandedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      expect(expandedPlayTransforms).toEqual(
+        expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+      );
 
       // Scroll down past collapse hysteresis delta (> 8px)
       const list = getByTestId("interval-list");
       fireEvent.scroll(list, makeScrollEvent(40));
 
-      // Contracted state: 2-line read-only name, expanded bottom row and inline palette hidden
+      // Contracted state: 2-line read-only name, expanded bottom row animated to collapsed & non-interactive
       const collapsedName = getByTestId("timer-header-collapsed-name");
       expect(collapsedName.props.numberOfLines).toBe(EDITOR_NAME_MAX_LINES);
       expect(collapsedName.props.children).toBe(existingTimer.name);
+      expect(
+        getByTestId("input-timer-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
       expect(queryByTestId("timer-workout-color-palette")).toBeNull();
-      expect(queryByTestId("timer-header-bottom-row")).toBeNull();
+      const collapsedBottomRow = getByTestId("timer-header-bottom-row", {
+        includeHiddenElements: true,
+      });
+      expect(collapsedBottomRow.props.pointerEvents).toBe("none");
+      const collapsedBottomRowStyle = StyleSheet.flatten(
+        collapsedBottomRow.props.style
+      );
+      expect(collapsedBottomRowStyle.opacity).toBe(0);
+      expect(collapsedBottomRowStyle.marginTop).toBe(0);
+      expect(collapsedBottomRowStyle.maxHeight).toBe(0);
 
-      // Subhead sits directly beneath the name inside name field, showing 10x10 color dot + Rounds + Total Time
+      // Subhead sits directly beneath the name inside name field, animating in with 10x10 color dot + Rounds + Total Time
       const nameField = getByTestId("timer-header-name-field");
       const collapsedMeta = within(nameField).getByTestId(
         "timer-header-collapsed-meta"
       );
+      const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
+      expect(collapsedMetaStyle.opacity).toBe(1);
+      expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
       const colorDot = within(collapsedMeta).getByTestId(
         "timer-header-collapsed-color-dot"
       );
@@ -342,9 +408,13 @@ describe("CreateTimerScreen", () => {
       ).toBeTruthy();
       expect(within(collapsedMeta).getByText("2m 15s")).toBeTruthy();
 
-      // Play button is visible in top row immediately to the left of kebab menu with >= 44px touch target via hitSlop
+      // Single Play button smoothly translates and scales to compact top-right slot immediately left of kebab menu
       const headerRow = getByTestId("timer-header-content");
-      const compactPlayBtn = within(headerRow).getByTestId("btn-start-timer");
+      const compactPlaySlot = within(headerRow).getByTestId(
+        "timer-header-compact-play-slot"
+      );
+      expect(StyleSheet.flatten(compactPlaySlot.props.style).width).toBe(36);
+      const compactPlayBtn = getByTestId("btn-start-timer");
       expect(compactPlayBtn).toBeTruthy();
       const compactPlayStyle = StyleSheet.flatten(compactPlayBtn.props.style);
       const compactHitSlop = compactPlayBtn.props.hitSlop ?? {
@@ -363,21 +433,43 @@ describe("CreateTimerScreen", () => {
           (compactHitSlop.top ?? 0) +
           (compactHitSlop.bottom ?? 0)
       ).toBeGreaterThanOrEqual(44);
+      const collapsedPlayTransforms = StyleSheet.flatten(
+        getByTestId("timer-header-play-button-animated").props.style
+      ).transform as Array<Record<string, number>>;
+      const collapsedTranslateX = collapsedPlayTransforms.find(
+        (t) => "translateX" in t
+      )?.translateX;
+      const collapsedTranslateY = collapsedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      const collapsedScale = collapsedPlayTransforms.find(
+        (t) => "scale" in t
+      )?.scale;
+      expect(collapsedTranslateX).toBeLessThan(0);
+      expect(collapsedTranslateY).toBeLessThan(expandedTranslateY!);
+      expect(collapsedScale).toBeCloseTo(36 / TOUCH_TARGET.icon, 5);
       expect(within(headerRow).getByTestId("btn-timer-menu")).toBeTruthy();
       const rowChildren = headerRow.props.children.filter(Boolean);
-      const playIdx = rowChildren.findIndex(
-        (child: any) => child?.props?.testID === "btn-start-timer"
+      const playSlotIdx = rowChildren.findIndex(
+        (child: any) =>
+          child?.props?.testID === "timer-header-compact-play-slot"
       );
       const kebabIdx = rowChildren.findIndex(
         (child: any) => child?.props?.triggerTestID === "btn-timer-menu"
       );
-      expect(playIdx).toBeGreaterThan(-1);
-      expect(kebabIdx).toBe(playIdx + 1);
+      expect(playSlotIdx).toBeGreaterThan(-1);
+      expect(kebabIdx).toBe(playSlotIdx + 1);
 
-      // Tapping contracted header expands back to editable input
+      // Tapping contracted header expands back to editable input and restores bottom row + Play button
       fireEvent.press(getByTestId("timer-header-expand-trigger"));
-      expect(getByTestId("input-timer-name")).toBeTruthy();
-      expect(getByTestId("timer-header-bottom-row")).toBeTruthy();
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+      expect(getByTestId("timer-header-bottom-row").props.pointerEvents).toBe(
+        "auto"
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("timer-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
 
       // Clear color to None inline and decrement rounds to 1 ("1 rd"), then collapse:
       // subhead omits the color dot while keeping Rounds and Total Time
@@ -1853,29 +1945,118 @@ describe("CreateTimerScreen", () => {
         expect(getByText("Jog")).toBeTruthy();
       });
 
-      // Undo Step 5 -> Jog reverts to Walk
+      // Undo Step 5 -> Jog reverts to Walk and shows Edit undone toast
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByText("Walk")).toBeTruthy();
       expect(queryByText("Jog")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Edit undone");
 
-      // Undo Step 4 -> Interval 3 removed
+      // Undo Step 4 -> Interval 3 removed and replaces toast with Add undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(queryByText("Interval 3")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
-      // Undo Step 3 -> Rounds reverts 4 -> 3
+      // Undo Step 3 -> Rounds reverts 4 -> 3 and replaces toast with Rounds change undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByText("3")).toBeTruthy();
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Rounds change undone"
+      );
 
-      // Undo Step 2 -> Color reverts to None
+      // Undo Step 2 -> Color reverts to None and replaces toast with Color selection undone
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(
         getByTestId("workout-color-option-none").props.accessibilityState
       ).toEqual({ selected: true });
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Color selection undone"
+      );
 
-      // Undo Step 1 -> Name reverts to Original HIIT and Undo button hides
+      // Undo Step 1 -> Name reverts to Original HIIT, replaces toast with Name change undone, and Undo button hides
       fireEvent.press(getByTestId("btn-undo-timer"));
       expect(getByTestId("input-timer-name").props.value).toBe("Original HIIT");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Name change undone"
+      );
       expect(queryByTestId("btn-undo-timer")).toBeNull();
+    });
+
+    it("shows action-specific undo toasts for duplicate, delete, move, and rounds decrement", async () => {
+      const ReorderableListModule = require("../../components/ReorderableList");
+      let capturedProps: any = null;
+      const renderSpy = jest
+        .spyOn(ReorderableListModule.default, "render")
+        .mockImplementation((props: any, ref: any) => {
+          capturedProps = props;
+          return React.createElement(FlatList, {
+            ref,
+            testID: props.testID,
+            data: props.data,
+            keyExtractor: props.keyExtractor,
+            renderItem: ({ item }: any) =>
+              props.renderItem({ item, drag: jest.fn(), isActive: false }),
+          });
+        });
+
+      const existing: Timer = {
+        id: "timer-undo-2",
+        name: "Toast HIIT",
+        rounds: 3,
+        createdAt: 1700000000000,
+        intervals: [
+          { id: "u1", name: "Sprint", duration: 30, color: "#1ACC6C" },
+          { id: "u2", name: "Walk", duration: 15, color: "#3B82F6" },
+        ],
+      };
+
+      try {
+        const { getByTestId, getByText } = renderCreateTimerScreen({
+          timer: existing,
+        });
+
+        // Decrement rounds (3 -> 2)
+        fireEvent.press(getByTestId("btn-rounds-decrement"));
+
+        // Duplicate Walk
+        fireEvent.press(getByText("Walk"));
+        fireEvent.press(getByTestId("edit-interval-duplicate-btn"));
+        fireEvent.press(getByTestId("edit-interval-done-btn"));
+
+        // Delete Sprint
+        fireEvent.press(getByText("Sprint"));
+        fireEvent.press(getByTestId("edit-interval-delete-btn"));
+
+        // Reorder remaining intervals
+        act(() => {
+          capturedProps.onDragEnd({
+            data: [...capturedProps.data].reverse(),
+          });
+        });
+
+        // Undo move
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe("Move undone");
+
+        // Undo delete
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Delete undone"
+        );
+
+        // Undo duplicate
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Duplicate undone"
+        );
+
+        // Undo decrement rounds
+        fireEvent.press(getByTestId("btn-undo-timer"));
+        expect(getByTestId("toast-message").props.children).toBe(
+          "Rounds change undone"
+        );
+      } finally {
+        renderSpy.mockRestore();
+      }
     });
   });
 

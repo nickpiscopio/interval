@@ -621,7 +621,13 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Expanded header renders indented Row 2 with inline palette directly inside header card
       const headerCard = getByTestId("lifting-editor-header");
-      expect(within(headerCard).getByTestId("lifting-header-bottom-row")).toBeTruthy();
+      const bottomRow = within(headerCard).getByTestId(
+        "lifting-header-bottom-row"
+      );
+      expect(bottomRow).toBeTruthy();
+      expect(StyleSheet.flatten(bottomRow.props.style).marginTop).toBe(
+        Spacing.md
+      );
       expect(
         within(headerCard).getByTestId("lifting-workout-color-palette")
       ).toBeTruthy();
@@ -642,6 +648,21 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Downward scroll past 8px collapses header, dismisses keyboard, closes color tray,
       // hides Row 2, and renders 10x10 color dot subhead under collapsed name
+      expect(
+        StyleSheet.flatten(getByTestId("lifting-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
+      expect(
+        getByTestId("lifting-header-bottom-row").props.pointerEvents
+      ).toBe("auto");
+      expect(
+        StyleSheet.flatten(
+          getByTestId("lifting-header-collapsed-meta", {
+            includeHiddenElements: true,
+          }).props.style
+        ).opacity
+      ).toBe(0);
+
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 24 },
@@ -651,7 +672,21 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
-      expect(queryByTestId("lifting-header-bottom-row")).toBeNull();
+      expect(
+        getByTestId("lifting-workout-name-input", {
+          includeHiddenElements: true,
+        }).props.editable
+      ).toBe(false);
+      const hiddenBottomRow = getByTestId("lifting-header-bottom-row", {
+        includeHiddenElements: true,
+      });
+      expect(hiddenBottomRow.props.pointerEvents).toBe("none");
+      const collapsedBottomRowStyle = StyleSheet.flatten(
+        hiddenBottomRow.props.style
+      );
+      expect(collapsedBottomRowStyle.opacity).toBe(0);
+      expect(collapsedBottomRowStyle.marginTop).toBe(0);
+      expect(collapsedBottomRowStyle.maxHeight).toBe(0);
       expect(queryByTestId("lifting-workout-color-palette")).toBeNull();
       const collapsedName = getByTestId("lifting-header-collapsed-name");
       expect(collapsedName.props.children).toBe("Upper Hypertrophy");
@@ -661,6 +696,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       const collapsedMeta = within(nameField).getByTestId(
         "lifting-header-collapsed-meta"
       );
+      const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
+      expect(collapsedMetaStyle.opacity).toBe(1);
+      expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
       const colorDot = within(collapsedMeta).getByTestId(
         "lifting-header-collapsed-color-dot"
       );
@@ -673,8 +711,16 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Tap collapsed header expands and focuses workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
-      expect(getByTestId("lifting-workout-name-input")).toBeTruthy();
-      expect(getByTestId("lifting-header-bottom-row")).toBeTruthy();
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
+        true
+      );
+      expect(
+        StyleSheet.flatten(getByTestId("lifting-header-bottom-row").props.style)
+          .opacity
+      ).toBe(1);
+      expect(
+        getByTestId("lifting-header-bottom-row").props.pointerEvents
+      ).toBe("auto");
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).toHaveBeenCalledTimes(1);
 
@@ -1950,6 +1996,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Back Squat"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Delete undone");
 
       // Undo 2 -> reverts reorder
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1959,6 +2006,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Deadlift"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Move undone");
 
       // Undo 3 -> reverts edit ("Back Squat" -> "Squat")
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1966,15 +2014,18 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("exercise-card-name-1").props.children).toBe(
         "Deadlift"
       );
+      expect(getByTestId("toast-message").props.children).toBe("Edit undone");
 
       // Undo 4 -> removes "Deadlift"
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("exercise-card-name-0").props.children).toBe("Squat");
       expect(queryByTestId("exercise-card-1")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
       // Undo 5 -> removes "Squat"
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("empty-exercises-card")).toBeTruthy();
+      expect(getByTestId("toast-message").props.children).toBe("Add undone");
 
       // Undo 6 -> reverts Workout Color back to None
       fireEvent.press(getByTestId("btn-undo-lifting"));
@@ -1984,14 +2035,47 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(getByTestId("lifting-workout-name-input").props.value).toBe(
         "Lower Strength"
       );
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Color selection undone"
+      );
 
       // Undo 7 -> reverts name back to "" and hides Undo button
       fireEvent.press(getByTestId("btn-undo-lifting"));
       expect(getByTestId("lifting-workout-name-input").props.value).toBe("");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Name change undone"
+      );
       expect(queryByTestId("btn-undo-lifting")).toBeNull();
     });
 
-    it("opens the Exercise Details Bottom Sheet with dynamic sizing, pinned header, native scroll/inputs, and scroll shadow", () => {
+    it("shows Duplicate undone toast when undoing an exercise duplication", () => {
+      const { getByTestId, queryByTestId } = renderScreen();
+
+      // Add an exercise first
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+      fireEvent.changeText(
+        getByTestId("exercise-details-name-input"),
+        "Bench Press"
+      );
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+
+      // Duplicate it from the sheet
+      fireEvent.press(getByTestId("exercise-card-0"));
+      fireEvent.press(getByTestId("exercise-details-duplicate-btn"));
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+      expect(getByTestId("exercise-card-name-1").props.children).toBe(
+        "Bench Press (Copy)"
+      );
+
+      // Undo duplication
+      fireEvent.press(getByTestId("btn-undo-lifting"));
+      expect(queryByTestId("exercise-card-1")).toBeNull();
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Duplicate undone"
+      );
+    });
+
+    it("opens the Exercise Details Bottom Sheet with dynamic sizing, direct BottomSheetScrollView, and header inside scroll content", () => {
       const { getByTestId, queryByTestId } = renderScreen();
 
       fireEvent.press(getByTestId("btn-add-lifting-exercise"));
@@ -1999,30 +2083,11 @@ describe("CreateLiftingWorkoutScreen", () => {
       const modal = getByTestId("bottom-sheet-modal");
       expect(modal.props.sheetProps.enableDynamicSizing).toBe(true);
       expect(modal.props.sheetProps.snapPoints).toBeUndefined();
+      expect(queryByTestId("bottom-sheet-content")).toBeNull();
 
       const scrollView = getByTestId("exercise-details-scroll");
       expect(scrollView.type).toBe("RCTScrollView");
-      expect(within(scrollView).queryByTestId("exercise-details-header")).toBeNull();
-      expect(getByTestId("exercise-details-header")).toBeTruthy();
-
-      // Scroll shadow hidden initially, shown on scroll, hidden at top
-      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
-      fireEvent.scroll(scrollView, {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 20 },
-          contentSize: { width: 360, height: 800 },
-          layoutMeasurement: { width: 360, height: 500 },
-        },
-      });
-      expect(getByTestId("exercise-details-scroll-shadow")).toBeTruthy();
-      fireEvent.scroll(scrollView, {
-        nativeEvent: {
-          contentOffset: { x: 0, y: 0 },
-          contentSize: { width: 360, height: 800 },
-          layoutMeasurement: { width: 360, height: 500 },
-        },
-      });
-      expect(queryByTestId("exercise-details-scroll-shadow")).toBeNull();
+      expect(within(scrollView).getByTestId("exercise-details-header")).toBeTruthy();
     });
   });
 

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
+  LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -12,7 +12,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import Animated from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
 import {
@@ -22,11 +25,11 @@ import {
 import { useEditorAutoSaveOnBackground } from "../hooks/useEditorAutoSaveOnBackground";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import ReorderableList, {
   ReorderableListRef,
   ReorderableListRenderItemParams,
@@ -64,6 +67,11 @@ import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
 const STORAGE_KEY = "@hiit_timers";
+const COMPACT_PLAY_BUTTON_SIZE = 36;
+const COMPACT_PLAY_SCALE = COMPACT_PLAY_BUTTON_SIZE / TOUCH_TARGET.icon;
+const DEFAULT_TIMER_BOTTOM_ROW_HEIGHT = 74;
+const KEBAB_OPTICAL_BLEED = Spacing.sm + Spacing.xxs;
+const KEBAB_OCCUPIED_WIDTH = TOUCH_TARGET.icon - KEBAB_OPTICAL_BLEED;
 
 interface TimerDraftSnapshot {
   name: string;
@@ -180,16 +188,86 @@ export default function CreateTimerScreen({
 
   const {
     isHeaderCollapsed,
+    collapseProgress,
+    bottomRowHeight,
     nameInputRef,
     metrics,
     handleHeaderLayout,
+    handleBottomRowLayout,
+    handleCollapsedMetaLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
+    bottomRowAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
+    collapsedMetaAnimatedStyle,
   } = useCollapsibleEditorHeader({
     paused: showEditIntervalModal,
+    defaultBottomRowHeight: DEFAULT_TIMER_BOTTOM_ROW_HEIGHT,
   });
+
+  const expandedRow1Height = useSharedValue<number>(TOUCH_TARGET.min);
+  const collapsedRow1Height = useSharedValue<number>(TOUCH_TARGET.icon);
+
+  const handleHeaderRow1Layout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const height = event.nativeEvent?.layout?.height;
+      if (!Number.isFinite(height) || height <= 0) return;
+      if (isHeaderCollapsed) {
+        collapsedRow1Height.value = height;
+      } else {
+        expandedRow1Height.value = height;
+      }
+    },
+    [collapsedRow1Height, expandedRow1Height, isHeaderCollapsed]
+  );
+
+  const compactPlaySlotAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    return {
+      width: COMPACT_PLAY_BUTTON_SIZE * p,
+      marginLeft: -Spacing.sm * (1 - p),
+    };
+  });
+
+  const playButtonAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const scale = 1 + (COMPACT_PLAY_SCALE - 1) * p;
+    const halfSizeDiff = (TOUCH_TARGET.icon - COMPACT_PLAY_BUTTON_SIZE) / 2;
+    const collapsedTranslateX = isEditMode
+      ? -(KEBAB_OCCUPIED_WIDTH + Spacing.sm) + halfSizeDiff
+      : halfSizeDiff;
+    const translateX = p === 0 ? 0 : collapsedTranslateX * p;
+
+    const row2Height =
+      bottomRowHeight.value > 0
+        ? bottomRowHeight.value
+        : DEFAULT_TIMER_BOTTOM_ROW_HEIGHT;
+    const expandedCenterY =
+      metrics.expandedTopPadding +
+      expandedRow1Height.value +
+      Spacing.md +
+      row2Height / 2;
+    const collapsedCenterY =
+      metrics.collapsedTopPadding + collapsedRow1Height.value / 2;
+    const expandedTranslateY = expandedCenterY - TOUCH_TARGET.icon / 2;
+    const collapsedTranslateY = collapsedCenterY - TOUCH_TARGET.icon / 2;
+    const translateY =
+      expandedTranslateY + (collapsedTranslateY - expandedTranslateY) * p;
+
+    return {
+      transform: [{ translateX }, { translateY }, { scale }],
+    };
+  }, [
+    bottomRowHeight,
+    collapsedRow1Height,
+    expandedRow1Height,
+    isEditMode,
+    metrics.collapsedTopPadding,
+    metrics.expandedTopPadding,
+  ]);
 
   // Initialize form if in edit/import mode
   useEffect(() => {
@@ -277,7 +355,10 @@ export default function CreateTimerScreen({
       if (sanitized === timerName) return;
       pushSnapshot(
         { name: timerName, rounds, workoutColor, intervals },
-        { coalesceKey: "name" }
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
       );
       setTimerName(sanitized);
     },
@@ -287,7 +368,10 @@ export default function CreateTimerScreen({
   const handleSelectColor = useCallback(
     (nextColor: string | undefined) => {
       if (nextColor !== workoutColor) {
-        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        pushSnapshot(
+          { name: timerName, rounds, workoutColor, intervals },
+          { actionLabel: t("common.undoToast.colorSelection") }
+        );
         setWorkoutColor(nextColor);
       }
     },
@@ -297,24 +381,32 @@ export default function CreateTimerScreen({
   const handleDecrementRounds = useCallback(() => {
     const nextRounds = Math.max(1, rounds - 1);
     if (nextRounds === rounds) return;
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.roundsChange") }
+    );
     setRounds(nextRounds);
   }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
 
   const handleIncrementRounds = useCallback(() => {
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.roundsChange") }
+    );
     setRounds(rounds + 1);
   }, [intervals, pushSnapshot, rounds, timerName, workoutColor]);
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setTimerName(previous.name);
     setRounds(previous.rounds);
     setWorkoutColor(previous.workoutColor);
     setIntervals(previous.intervals);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   // Action: Open Edit Modal for Interval
   function handleSelectInterval(interval: Interval) {
@@ -365,7 +457,9 @@ export default function CreateTimerScreen({
         !hasPushedModalSnapshotRef.current &&
         intervalModalEntrySnapshotRef.current
       ) {
-        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        pushSnapshot(intervalModalEntrySnapshotRef.current, {
+          actionLabel: t("common.undoToast.edit"),
+        });
         hasPushedModalSnapshotRef.current = true;
       }
       setIntervals((prev) =>
@@ -445,7 +539,10 @@ export default function CreateTimerScreen({
         name: resolvedName,
         duration: resolvedDuration,
       };
-      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+      pushSnapshot(
+        { name: timerName, rounds, workoutColor, intervals },
+        { actionLabel: t("common.undoToast.add") }
+      );
       setIntervals((prev) =>
         prev.some((int) => int.id === finalInterval.id)
           ? prev.map((int) =>
@@ -478,7 +575,9 @@ export default function CreateTimerScreen({
         !hasPushedModalSnapshotRef.current &&
         intervalModalEntrySnapshotRef.current
       ) {
-        pushSnapshot(intervalModalEntrySnapshotRef.current);
+        pushSnapshot(intervalModalEntrySnapshotRef.current, {
+          actionLabel: t("common.undoToast.edit"),
+        });
         hasPushedModalSnapshotRef.current = true;
       }
 
@@ -541,7 +640,10 @@ export default function CreateTimerScreen({
         exerciseId: currentEditing.exerciseId,
         sound: currentEditing.sound,
       };
-      pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+      pushSnapshot(
+        { name: timerName, rounds, workoutColor, intervals },
+        { actionLabel: t("common.undoToast.duplicate") }
+      );
       setIntervals((prev) => [...prev, committedInterval, duplicated]);
       editingIntervalRef.current = duplicated;
       isAddingNewIntervalRef.current = false;
@@ -572,7 +674,10 @@ export default function CreateTimerScreen({
       duration: resolvedDuration,
     };
     updated.splice(index + 1, 0, duplicated);
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.duplicate") }
+    );
     setIntervals(updated);
     editingIntervalRef.current = duplicated;
     intervalModalEntrySnapshotRef.current = null;
@@ -611,7 +716,10 @@ export default function CreateTimerScreen({
     }
     const currentEditing = editingIntervalRef.current || editingInterval;
     if (!currentEditing) return;
-    pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+    pushSnapshot(
+      { name: timerName, rounds, workoutColor, intervals },
+      { actionLabel: t("common.undoToast.delete") }
+    );
     const updated = intervals.filter((int) => int.id !== currentEditing.id);
     setIntervals(updated);
     isClosingModalRef.current = true;
@@ -816,7 +924,10 @@ export default function CreateTimerScreen({
         data.length !== intervals.length ||
         data.some((item, idx) => item.id !== intervals[idx]?.id);
       if (changed) {
-        pushSnapshot({ name: timerName, rounds, workoutColor, intervals });
+        pushSnapshot(
+          { name: timerName, rounds, workoutColor, intervals },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setIntervals(data);
       }
     },
@@ -898,11 +1009,10 @@ export default function CreateTimerScreen({
     []
   );
 
-  const trimmedDisplayName = timerName.trim();
 
-  const totalTimeBadge = (
+  const renderTotalTimeBadge = (testID: string) => (
     <View
-      testID="timer-total-time-badge"
+      testID={testID}
       accessibilityLabel={`${t("common.totalTime")}: ${formattedTotalTime}`}
       style={styles.totalTimeBadge}
     >
@@ -977,6 +1087,7 @@ export default function CreateTimerScreen({
           >
             <View
               testID="timer-header-content"
+              onLayout={handleHeaderRow1Layout}
               style={editorHeaderStyles.topCardRow}
             >
               <TouchableOpacity
@@ -1004,81 +1115,69 @@ export default function CreateTimerScreen({
                   nameFieldAnimatedStyle,
                 ]}
               >
-                {isHeaderCollapsed ? (
-                  <>
-                    <Text
-                      testID="timer-header-collapsed-name"
-                      numberOfLines={EDITOR_NAME_MAX_LINES}
-                      ellipsizeMode="tail"
-                      style={[
-                        editorHeaderStyles.collapsedNameText,
-                        !trimmedDisplayName &&
-                          editorHeaderStyles.collapsedNamePlaceholder,
-                      ]}
-                    >
-                      {trimmedDisplayName ||
-                        t("createTimer.timerNamePlaceholder")}
-                    </Text>
+                <CollapsibleEditorTitle
+                  value={timerName}
+                  onChangeText={handleNameChange}
+                  placeholder={t("createTimer.timerNamePlaceholder")}
+                  accessibilityLabel={t("createTimer.timerNameLabel")}
+                  inputRef={nameInputRef}
+                  isCollapsed={isHeaderCollapsed}
+                  titleInputAnimatedStyle={titleInputAnimatedStyle}
+                  collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                  inputTestID="input-timer-name"
+                  inputLayerTestID="timer-header-input-layer"
+                  collapsedLayerTestID="timer-header-collapsed-name-layer"
+                  collapsedNameTestID="timer-header-collapsed-name"
+                />
 
-                    <View
-                      testID="timer-header-collapsed-meta"
-                      style={editorHeaderStyles.collapsedSubheadRow}
-                    >
-                      <CollapsedWorkoutColorDot
-                        color={workoutColor}
-                        testID="timer-header-collapsed-color-dot"
-                      />
-
-                      <View
-                        testID="timer-rounds-compact"
-                        style={styles.compactRoundsBadge}
-                      >
-                        <Ionicons
-                          name="repeat"
-                          size={12}
-                          color={Colors.textScale.secondary}
-                        />
-                        <Text style={styles.compactRoundsText}>
-                          {shortRoundsText}
-                        </Text>
-                      </View>
-
-                      {totalTimeBadge}
-                    </View>
-                  </>
-                ) : (
-                  <TextInput
-                    ref={nameInputRef}
-                    testID="input-timer-name"
-                    accessibilityLabel={t("createTimer.timerNameLabel")}
-                    style={editorHeaderStyles.headerTextInput}
-                    value={timerName}
-                    onChangeText={handleNameChange}
-                    placeholder={t("createTimer.timerNamePlaceholder")}
-                    placeholderTextColor={Colors.textScale.muted}
-                    multiline
-                    blurOnSubmit
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
+                <Animated.View
+                  testID="timer-header-collapsed-meta"
+                  onLayout={handleCollapsedMetaLayout}
+                  pointerEvents={isHeaderCollapsed ? "auto" : "none"}
+                  accessibilityElementsHidden={!isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
+                  }
+                  style={[
+                    editorHeaderStyles.collapsedSubheadRow,
+                    collapsedMetaAnimatedStyle,
+                  ]}
+                >
+                  <CollapsedWorkoutColorDot
+                    color={workoutColor}
+                    testID="timer-header-collapsed-color-dot"
                   />
-                )}
+
+                  <View
+                    testID="timer-rounds-compact"
+                    style={styles.compactRoundsBadge}
+                  >
+                    <Ionicons
+                      name="repeat"
+                      size={12}
+                      color={Colors.textScale.secondary}
+                    />
+                    <Text style={styles.compactRoundsText}>
+                      {shortRoundsText}
+                    </Text>
+                  </View>
+
+                  {renderTotalTimeBadge(
+                    isHeaderCollapsed
+                      ? "timer-total-time-badge"
+                      : "timer-total-time-badge-collapsed"
+                  )}
+                </Animated.View>
               </Animated.View>
 
-              {isHeaderCollapsed ? (
-                <TouchableOpacity
-                  testID="btn-start-timer"
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.play", {
-                    defaultValue: "Start",
-                  })}
-                  onPress={startTimer}
-                  style={styles.compactStartButton}
-                  hitSlop={Spacing.compact.chip.hitSlop}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="play" size={18} color={Colors.white} />
-                </TouchableOpacity>
-              ) : null}
+              <Animated.View
+                testID="timer-header-compact-play-slot"
+                pointerEvents="none"
+                style={[
+                  styles.compactPlaySlot,
+                  compactPlaySlotAnimatedStyle,
+                ]}
+              />
 
               {isEditMode ? (
                 <EditorKebabMenu
@@ -1092,115 +1191,145 @@ export default function CreateTimerScreen({
             </View>
           </Pressable>
 
-          {!isHeaderCollapsed ? (
+          <Animated.View
+            testID="timer-header-bottom-row"
+            onLayout={handleBottomRowLayout}
+            pointerEvents={isHeaderCollapsed ? "none" : "auto"}
+            accessibilityElementsHidden={isHeaderCollapsed}
+            importantForAccessibility={
+              isHeaderCollapsed ? "no-hide-descendants" : "auto"
+            }
+            style={[
+              editorHeaderStyles.expandedIndentedRow,
+              styles.expandedHeaderSecondRow,
+              bottomRowAnimatedStyle,
+            ]}
+          >
             <View
-              testID="timer-header-bottom-row"
-              style={[
-                editorHeaderStyles.expandedIndentedRow,
-                styles.expandedHeaderSecondRow,
-              ]}
+              testID="timer-header-rounds-section"
+              style={styles.headerHalfSection}
             >
               <View
-                testID="timer-header-rounds-section"
-                style={styles.headerHalfSection}
+                testID="timer-header-rounds-label-row"
+                style={styles.headerLabelRow}
               >
-                <View
-                  testID="timer-header-rounds-label-row"
-                  style={styles.headerLabelRow}
+                <Text
+                  testID="timer-header-rounds-label"
+                  numberOfLines={1}
+                  style={[
+                    editorHeaderStyles.headerSectionLabel,
+                    styles.headerInlineLabel,
+                  ]}
                 >
-                  <Text
-                    testID="timer-header-rounds-label"
-                    numberOfLines={1}
-                    style={[
-                      editorHeaderStyles.headerSectionLabel,
-                      styles.headerInlineLabel,
-                    ]}
-                  >
-                    {t("createTimer.rounds")}
-                  </Text>
-                  {totalTimeBadge}
-                </View>
-
-                <View
-                  testID="timer-rounds-control"
-                  style={styles.roundsControl}
-                >
-                  <TouchableOpacity
-                    testID="btn-rounds-decrement"
-                    accessibilityRole="button"
-                    accessibilityLabel={t("accessibility.decreaseRounds")}
-                    accessibilityState={{ disabled: rounds <= 1 }}
-                    onPress={handleDecrementRounds}
-                    style={styles.roundButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons
-                      name="remove"
-                      size={16}
-                      color={Colors.neutralAction.text}
-                    />
-                  </TouchableOpacity>
-                  <Text style={styles.roundsValue}>{rounds}</Text>
-                  <TouchableOpacity
-                    testID="btn-rounds-increment"
-                    accessibilityRole="button"
-                    accessibilityLabel={t("accessibility.increaseRounds")}
-                    onPress={handleIncrementRounds}
-                    style={styles.roundButton}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons
-                      name="add"
-                      size={16}
-                      color={Colors.neutralAction.text}
-                    />
-                  </TouchableOpacity>
-                </View>
+                  {t("createTimer.rounds")}
+                </Text>
+                {renderTotalTimeBadge(
+                  isHeaderCollapsed
+                    ? "timer-total-time-badge-expanded"
+                    : "timer-total-time-badge"
+                )}
               </View>
 
               <View
-                testID="timer-header-color-section"
-                style={styles.headerHalfSection}
+                testID="timer-rounds-control"
+                style={styles.roundsControl}
               >
-                <View style={styles.headerLabelRow}>
-                  <Text
-                    testID="timer-header-color-label"
-                    numberOfLines={1}
-                    style={[
-                      editorHeaderStyles.headerSectionLabel,
-                      styles.headerInlineLabel,
-                    ]}
-                  >
-                    {t("createTimer.colorLabel")}
-                  </Text>
-                </View>
-                <WorkoutColorPalette
-                  color={workoutColor}
-                  onSelect={handleSelectColor}
-                  layout="grid"
-                  testID="timer-workout-color-palette"
-                />
+                <TouchableOpacity
+                  testID="btn-rounds-decrement"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.decreaseRounds")}
+                  accessibilityState={{ disabled: rounds <= 1 }}
+                  onPress={handleDecrementRounds}
+                  style={styles.roundButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons
+                    name="remove"
+                    size={16}
+                    color={Colors.neutralAction.text}
+                  />
+                </TouchableOpacity>
+                <Text style={styles.roundsValue}>{rounds}</Text>
+                <TouchableOpacity
+                  testID="btn-rounds-increment"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("accessibility.increaseRounds")}
+                  onPress={handleIncrementRounds}
+                  style={styles.roundButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons
+                    name="add"
+                    size={16}
+                    color={Colors.neutralAction.text}
+                  />
+                </TouchableOpacity>
               </View>
-
-              <View
-                testID="timer-header-play-divider"
-                style={styles.headerPlayDivider}
-              />
-
-              <TouchableOpacity
-                testID="btn-start-timer"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.play", {
-                  defaultValue: "Start",
-                })}
-                onPress={startTimer}
-                style={styles.startIconButton}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="play" size={20} color={Colors.white} />
-              </TouchableOpacity>
             </View>
-          ) : null}
+
+            <View
+              testID="timer-header-color-section"
+              style={[styles.headerHalfSection, styles.headerColorSection]}
+            >
+              <View
+                testID="timer-header-color-label-row"
+                style={styles.headerLabelRow}
+              >
+                <Text
+                  testID="timer-header-color-label"
+                  numberOfLines={1}
+                  style={[
+                    editorHeaderStyles.headerSectionLabel,
+                    styles.headerInlineLabel,
+                  ]}
+                >
+                  {t("createTimer.colorLabel")}
+                </Text>
+              </View>
+              <WorkoutColorPalette
+                color={workoutColor}
+                onSelect={handleSelectColor}
+                layout="grid"
+                testID="timer-workout-color-palette"
+                style={styles.headerColorPalette}
+              />
+            </View>
+
+            <View
+              testID="timer-header-play-divider"
+              style={styles.headerPlayDivider}
+            />
+
+            <View
+              testID="timer-header-expanded-play-slot"
+              pointerEvents="none"
+              style={styles.expandedPlaySlot}
+            />
+          </Animated.View>
+
+          <Animated.View
+            testID="timer-header-play-button-animated"
+            style={[
+              styles.floatingPlayButtonContainer,
+              playButtonAnimatedStyle,
+            ]}
+          >
+            <TouchableOpacity
+              testID="btn-start-timer"
+              accessibilityRole="button"
+              accessibilityLabel={t("common.play", {
+                defaultValue: "Start",
+              })}
+              onPress={startTimer}
+              style={styles.startIconButton}
+              hitSlop={
+                isHeaderCollapsed ? Spacing.compact.chip.hitSlop : undefined
+              }
+              activeOpacity={0.8}
+            >
+              <Ionicons name="play" size={20} color={Colors.white} />
+            </TouchableOpacity>
+          </Animated.View>
         </Animated.View>
       )}
 
@@ -1330,11 +1459,17 @@ const styles = StyleSheet.create({
   headerHalfSection: {
     flex: 1,
     minWidth: 0,
-    justifyContent: "space-between",
+  },
+  headerColorSection: {
+    paddingHorizontal: Spacing.sm,
+  },
+  headerColorPalette: {
+    flex: 1,
   },
   headerLabelRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.xs,
     minHeight: FontSize.lineHeight.xs + Spacing.xxs * 2,
     marginBottom: Spacing.inputLabelGap,
@@ -1359,6 +1494,7 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
   },
   roundsControl: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
@@ -1413,15 +1549,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",
+  },
+  floatingPlayButtonContainer: {
+    position: "absolute",
+    top: 0,
+    right: Spacing.screen,
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    zIndex: 2,
+  },
+  expandedPlaySlot: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
     alignSelf: "center",
   },
-  compactStartButton: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
+  compactPlaySlot: {
+    height: COMPACT_PLAY_BUTTON_SIZE,
   },
   listContainer: {
     flex: 1,

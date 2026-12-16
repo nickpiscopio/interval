@@ -4,7 +4,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -53,11 +52,11 @@ import {
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
-  EDITOR_NAME_MAX_LINES,
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
   buildValidationAlertButtons,
@@ -258,11 +257,20 @@ export default function CreateLiftingWorkoutScreen({
     nameInputRef,
     metrics,
     handleHeaderLayout,
+    handleBottomRowLayout,
+    handleCollapsedMetaLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
-  } = useCollapsibleEditorHeader();
+    bottomRowAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
+    collapsedMetaAnimatedStyle,
+  } = useCollapsibleEditorHeader({
+    defaultBottomRowHeight: 68,
+    defaultCollapsedMetaHeight: 20,
+  });
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{
@@ -283,7 +291,10 @@ export default function CreateLiftingWorkoutScreen({
       if (sanitized === workoutName) return;
       pushSnapshot(
         { workoutName, workoutColor, exercises },
-        { coalesceKey: "name" }
+        {
+          coalesceKey: "name",
+          actionLabel: t("common.undoToast.nameChange"),
+        }
       );
       setWorkoutName(sanitized);
     },
@@ -293,7 +304,10 @@ export default function CreateLiftingWorkoutScreen({
   const handleSelectColor = useCallback(
     (nextColor?: string) => {
       if (nextColor !== workoutColor) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          { actionLabel: t("common.undoToast.colorSelection") }
+        );
         setWorkoutColor(nextColor);
       }
     },
@@ -301,13 +315,15 @@ export default function CreateLiftingWorkoutScreen({
   );
 
   const handleUndo = useCallback(() => {
-    const previous = popSnapshot();
-    if (!previous) return;
+    const popped = popSnapshot();
+    if (!popped) return;
+    const { snapshot: previous, actionLabel } = popped;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setWorkoutName(previous.workoutName);
     setWorkoutColor(previous.workoutColor);
     setExercises(previous.exercises);
-  }, [popSnapshot]);
+    showToast(actionLabel ?? t("common.undoToast.fallback"));
+  }, [popSnapshot, showToast]);
 
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
@@ -359,7 +375,14 @@ export default function CreateLiftingWorkoutScreen({
         serializeLiftingDraft(workoutName, nextExercises, workoutColor) !==
         serializeLiftingDraft(workoutName, exercises, workoutColor)
       ) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          {
+            actionLabel: exists
+              ? t("common.undoToast.edit")
+              : t("common.undoToast.add"),
+          }
+        );
         setExercises(nextExercises);
       }
     },
@@ -368,7 +391,10 @@ export default function CreateLiftingWorkoutScreen({
 
   const handleDeleteExerciseFromSheet = useCallback(() => {
     if (editingSheet && !editingSheet.isNew) {
-      pushSnapshot({ workoutName, workoutColor, exercises });
+      pushSnapshot(
+        { workoutName, workoutColor, exercises },
+        { actionLabel: t("common.undoToast.delete") }
+      );
       setExercises((prev) =>
         prev.filter((ex) => ex.id !== editingSheet.exercise.id)
       );
@@ -390,7 +416,10 @@ export default function CreateLiftingWorkoutScreen({
         })),
       };
 
-      pushSnapshot({ workoutName, workoutColor, exercises });
+      pushSnapshot(
+        { workoutName, workoutColor, exercises },
+        { actionLabel: t("common.undoToast.duplicate") }
+      );
       setExercises((prev) => {
         const idx = prev.findIndex((ex) => ex.id === current.id);
         if (idx === -1) {
@@ -581,14 +610,16 @@ export default function CreateLiftingWorkoutScreen({
         data.length !== exercises.length ||
         data.some((item, idx) => item.id !== exercises[idx]?.id);
       if (changed) {
-        pushSnapshot({ workoutName, workoutColor, exercises });
+        pushSnapshot(
+          { workoutName, workoutColor, exercises },
+          { actionLabel: t("common.undoToast.move") }
+        );
         setExercises(data);
       }
     },
     [exercises, pushSnapshot, workoutColor, workoutName]
   );
 
-  const trimmedDisplayName = workoutName.trim();
 
   const listHeader = (
     <Text style={styles.sectionHeading}>{t("lifting.exercisesHeading")}</Text>
@@ -658,49 +689,41 @@ export default function CreateLiftingWorkoutScreen({
                 nameFieldAnimatedStyle,
               ]}
             >
-              {isHeaderCollapsed ? (
-                <>
-                  <Text
-                    testID="lifting-header-collapsed-name"
-                    numberOfLines={EDITOR_NAME_MAX_LINES}
-                    ellipsizeMode="tail"
-                    style={[
-                      editorHeaderStyles.collapsedNameText,
-                      !trimmedDisplayName &&
-                        editorHeaderStyles.collapsedNamePlaceholder,
-                    ]}
-                  >
-                    {trimmedDisplayName || t("lifting.workoutNamePlaceholder")}
-                  </Text>
+              <CollapsibleEditorTitle
+                value={workoutName}
+                onChangeText={handleNameChange}
+                placeholder={t("lifting.workoutNamePlaceholder")}
+                accessibilityLabel={t("lifting.workoutNameLabel")}
+                inputRef={nameInputRef}
+                isCollapsed={isHeaderCollapsed}
+                titleInputAnimatedStyle={titleInputAnimatedStyle}
+                collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                inputTestID="lifting-workout-name-input"
+                inputLayerTestID="lifting-header-input-layer"
+                collapsedLayerTestID="lifting-header-collapsed-name-layer"
+                collapsedNameTestID="lifting-header-collapsed-name"
+              />
 
-                  {workoutColor ? (
-                    <View
-                      testID="lifting-header-collapsed-meta"
-                      style={editorHeaderStyles.collapsedSubheadRow}
-                    >
-                      <CollapsedWorkoutColorDot
-                        color={workoutColor}
-                        testID="lifting-header-collapsed-color-dot"
-                      />
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                <TextInput
-                  ref={nameInputRef}
-                  testID="lifting-workout-name-input"
-                  accessibilityLabel={t("lifting.workoutNameLabel")}
-                  style={editorHeaderStyles.headerTextInput}
-                  value={workoutName}
-                  onChangeText={handleNameChange}
-                  placeholder={t("lifting.workoutNamePlaceholder")}
-                  placeholderTextColor={Colors.textScale.muted}
-                  multiline
-                  blurOnSubmit
-                  returnKeyType="done"
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                />
-              )}
+              {workoutColor ? (
+                <Animated.View
+                  testID="lifting-header-collapsed-meta"
+                  onLayout={handleCollapsedMetaLayout}
+                  pointerEvents={isHeaderCollapsed ? "auto" : "none"}
+                  accessibilityElementsHidden={!isHeaderCollapsed}
+                  importantForAccessibility={
+                    isHeaderCollapsed ? "auto" : "no-hide-descendants"
+                  }
+                  style={[
+                    editorHeaderStyles.collapsedSubheadRow,
+                    collapsedMetaAnimatedStyle,
+                  ]}
+                >
+                  <CollapsedWorkoutColorDot
+                    color={workoutColor}
+                    testID="lifting-header-collapsed-color-dot"
+                  />
+                </Animated.View>
+              ) : null}
             </Animated.View>
 
             {isEditMode ? (
@@ -715,25 +738,32 @@ export default function CreateLiftingWorkoutScreen({
           </View>
         </Pressable>
 
-        {!isHeaderCollapsed ? (
-          <View
-            testID="lifting-header-bottom-row"
-            style={editorHeaderStyles.expandedIndentedRow}
+        <Animated.View
+          testID="lifting-header-bottom-row"
+          onLayout={handleBottomRowLayout}
+          pointerEvents={isHeaderCollapsed ? "none" : "auto"}
+          accessibilityElementsHidden={isHeaderCollapsed}
+          importantForAccessibility={
+            isHeaderCollapsed ? "no-hide-descendants" : "auto"
+          }
+          style={[
+            editorHeaderStyles.expandedIndentedRow,
+            bottomRowAnimatedStyle,
+          ]}
+        >
+          <Text
+            testID="lifting-header-color-label"
+            style={editorHeaderStyles.headerSectionLabel}
           >
-            <Text
-              testID="lifting-header-color-label"
-              style={editorHeaderStyles.headerSectionLabel}
-            >
-              {t("createTimer.colorLabel")}
-            </Text>
-            <WorkoutColorPalette
-              color={workoutColor}
-              onSelect={handleSelectColor}
-              layout="row"
-              testID="lifting-workout-color-palette"
-            />
-          </View>
-        ) : null}
+            {t("createTimer.colorLabel")}
+          </Text>
+          <WorkoutColorPalette
+            color={workoutColor}
+            onSelect={handleSelectColor}
+            layout="row"
+            testID="lifting-workout-color-palette"
+          />
+        </Animated.View>
       </Animated.View>
 
       {isImportMode && (

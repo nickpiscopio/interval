@@ -1,15 +1,18 @@
 import React from "react";
 import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import * as Reanimated from "react-native-reanimated";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import {
   DEFAULT_HEADER_HEIGHT_DELTA,
   EDITOR_NAME_INPUT_MAX_HEIGHT,
+  HEADER_ANIMATION_DURATION_MS,
   HEADER_COLLAPSE_SCROLL_DELTA,
   HEADER_TRANSITION_LOCKOUT_MS,
   editorHeaderStyles,
   useCollapsibleEditorHeader,
 } from "../useCollapsibleEditorHeader";
+import Spacing from "../../constants/Spacing";
 
 function HeaderHarness({
   onCollapse,
@@ -22,7 +25,13 @@ function HeaderHarness({
     isHeaderCollapsed,
     handleListScroll,
     handleHeaderLayout,
+    handleBottomRowLayout,
+    handleCollapsedMetaLayout,
     handleExpandAndFocus,
+    bottomRowAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
+    collapsedMetaAnimatedStyle,
   } = useCollapsibleEditorHeader({ onCollapse, paused });
 
   return (
@@ -32,6 +41,18 @@ function HeaderHarness({
         <TouchableOpacity
           testID="expand-trigger"
           onPress={handleExpandAndFocus}
+        />
+        <View testID="title-input-layer" style={titleInputAnimatedStyle} />
+        <View testID="collapsed-title-layer" style={collapsedTitleAnimatedStyle} />
+        <View
+          testID="collapsed-meta-layer"
+          onLayout={handleCollapsedMetaLayout}
+          style={collapsedMetaAnimatedStyle}
+        />
+        <View
+          testID="bottom-row-layer"
+          onLayout={handleBottomRowLayout}
+          style={bottomRowAnimatedStyle}
         />
       </View>
       <ScrollView testID="list" onScroll={handleListScroll} />
@@ -193,5 +214,115 @@ describe("useCollapsibleEditorHeader", () => {
     expect(inputStyle.includeFontPadding).toBe(false);
     expect(inputStyle.minHeight).toBeUndefined();
     expect(inputStyle.maxHeight).toBe(EDITOR_NAME_INPUT_MAX_HEIGHT);
+  });
+
+  it("uses Spacing.md (16px) top margin on the shared expanded second-row style", () => {
+    const expandedRowStyle = StyleSheet.flatten(
+      editorHeaderStyles.expandedIndentedRow
+    );
+    expect(expandedRowStyle.marginTop).toBe(Spacing.md);
+    expect(expandedRowStyle.marginTop).toBe(16);
+  });
+
+  it("drives bottom row, title cross-fade, and collapsed metadata animated styles continuously from collapseProgress on a 220ms timing transition", () => {
+    expect(HEADER_ANIMATION_DURATION_MS).toBe(220);
+
+    const withTimingSpy = jest.spyOn(Reanimated, "withTiming");
+    try {
+      const { getByTestId } = render(<HeaderHarness />);
+      const list = getByTestId("list");
+      const bottomRow = getByTestId("bottom-row-layer");
+
+      // Expanded (p = 0): bottom row visible at full margin, input visible, collapsed title & meta hidden
+      const expandedBottom = StyleSheet.flatten(bottomRow.props.style);
+      expect(expandedBottom.opacity).toBe(1);
+      expect(expandedBottom.marginTop).toBe(Spacing.md);
+      expect(expandedBottom.overflow).toBe("hidden");
+
+      const expandedInput = StyleSheet.flatten(
+        getByTestId("title-input-layer").props.style
+      );
+      expect(expandedInput.opacity).toBe(1);
+
+      const expandedCollapsedTitle = StyleSheet.flatten(
+        getByTestId("collapsed-title-layer").props.style
+      );
+      expect(expandedCollapsedTitle.opacity).toBe(0);
+
+      const expandedMeta = StyleSheet.flatten(
+        getByTestId("collapsed-meta-layer").props.style
+      );
+      expect(expandedMeta.opacity).toBe(0);
+      expect(expandedMeta.marginTop).toBe(0);
+      expect(expandedMeta.maxHeight).toBe(0);
+
+      // Measure expanded bottom row natural height = 84px
+      fireEvent(bottomRow, "layout", {
+        nativeEvent: { layout: { height: 84 } },
+      });
+
+      // Mid-transition (p = 0.5): all animated styles interpolate smoothly between 0 and 1
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+
+      expect(withTimingSpy).toHaveBeenCalledWith(1, {
+        duration: HEADER_ANIMATION_DURATION_MS,
+      });
+
+      const midBottom = StyleSheet.flatten(
+        getByTestId("bottom-row-layer").props.style
+      );
+      expect(midBottom.opacity).toBeCloseTo(0.5, 5);
+      expect(midBottom.marginTop).toBeCloseTo(Spacing.md / 2, 5);
+      expect(midBottom.maxHeight).toBeCloseTo(42, 5);
+
+      const midInput = StyleSheet.flatten(
+        getByTestId("title-input-layer").props.style
+      );
+      expect(midInput.opacity).toBeCloseTo(0.5, 5);
+
+      const midCollapsedTitle = StyleSheet.flatten(
+        getByTestId("collapsed-title-layer").props.style
+      );
+      expect(midCollapsedTitle.opacity).toBeCloseTo(0.5, 5);
+
+      const midMeta = StyleSheet.flatten(
+        getByTestId("collapsed-meta-layer").props.style
+      );
+      expect(midMeta.opacity).toBeCloseTo(0.5, 5);
+      expect(midMeta.marginTop).toBeCloseTo(Spacing.xs / 2, 5);
+      expect(midMeta.maxHeight).toBeGreaterThan(0);
+
+      // Expand and collapse cleanly to full collapsed (p = 1)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.press(getByTestId("expand-trigger"));
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
+
+      const collapsedBottom = StyleSheet.flatten(
+        getByTestId("bottom-row-layer").props.style
+      );
+      expect(collapsedBottom.opacity).toBe(0);
+      expect(collapsedBottom.marginTop).toBe(0);
+      expect(collapsedBottom.maxHeight).toBe(0);
+
+      const collapsedInput = StyleSheet.flatten(
+        getByTestId("title-input-layer").props.style
+      );
+      expect(collapsedInput.opacity).toBe(0);
+
+      const collapsedTitle = StyleSheet.flatten(
+        getByTestId("collapsed-title-layer").props.style
+      );
+      expect(collapsedTitle.opacity).toBe(1);
+
+      const collapsedMeta = StyleSheet.flatten(
+        getByTestId("collapsed-meta-layer").props.style
+      );
+      expect(collapsedMeta.opacity).toBe(1);
+      expect(collapsedMeta.marginTop).toBe(Spacing.xs);
+    } finally {
+      withTimingSpy.mockRestore();
+    }
   });
 });

@@ -23,9 +23,11 @@ export const PRIMARY_FAB_SIZE = 56;
 export const UNDO_FAB_SIZE = 44;
 export const FAB_ROW_GAP = 12;
 export const HEADER_COLLAPSE_SCROLL_DELTA = 8;
-export const HEADER_ANIMATION_DURATION_MS = 200;
+export const HEADER_ANIMATION_DURATION_MS = 220;
 export const HEADER_TRANSITION_LOCKOUT_MS = HEADER_ANIMATION_DURATION_MS + 100;
 export const DEFAULT_HEADER_HEIGHT_DELTA = 80;
+export const DEFAULT_BOTTOM_ROW_HEIGHT = 88;
+export const DEFAULT_COLLAPSED_META_HEIGHT = 36;
 export const EDITOR_NAME_MAX_LINES = 2;
 export const EDITOR_NAME_INPUT_MAX_HEIGHT =
   FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
@@ -77,6 +79,8 @@ export function sanitizeEditorNameInput(text: string): string {
 export interface UseCollapsibleEditorHeaderOptions {
   onCollapse?: () => void;
   paused?: boolean;
+  defaultBottomRowHeight?: number;
+  defaultCollapsedMetaHeight?: number;
 }
 
 export function useCollapsibleEditorHeader(
@@ -124,9 +128,16 @@ export function useCollapsibleEditorHeader(
   });
 
   const collapseProgress = useSharedValue(0);
+  const bottomRowHeight = useSharedValue(0);
+  const collapsedMetaHeight = useSharedValue(0);
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const pendingFocusRef = useRef(false);
   const transitionLockUntilRef = useRef(0);
+
+  const defaultBottomRowHeight =
+    options?.defaultBottomRowHeight ?? DEFAULT_BOTTOM_ROW_HEIGHT;
+  const defaultCollapsedMetaHeight =
+    options?.defaultCollapsedMetaHeight ?? DEFAULT_COLLAPSED_META_HEIGHT;
 
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
@@ -155,6 +166,28 @@ export function useCollapsibleEditorHeader(
       headerHeightsRef.current.expanded = height;
     }
   }, []);
+
+  const handleBottomRowLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const height = event.nativeEvent?.layout?.height;
+      if (!Number.isFinite(height) || height <= 0) return;
+      if (!scrollCollapseRef.current.isCollapsed) {
+        bottomRowHeight.value = height;
+      }
+    },
+    [bottomRowHeight]
+  );
+
+  const handleCollapsedMetaLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const height = event.nativeEvent?.layout?.height;
+      if (!Number.isFinite(height) || height <= 0) return;
+      if (scrollCollapseRef.current.isCollapsed) {
+        collapsedMetaHeight.value = height;
+      }
+    },
+    [collapsedMetaHeight]
+  );
 
   const handleListScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -275,17 +308,80 @@ export function useCollapsibleEditorHeader(
     };
   });
 
+  const bottomRowAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const expandedRatio = 1 - p;
+    const measuredHeight = bottomRowHeight.value;
+    const targetHeight =
+      measuredHeight > 0 ? measuredHeight : defaultBottomRowHeight;
+    return {
+      opacity: expandedRatio,
+      marginTop: Spacing.md * expandedRatio,
+      overflow: "hidden" as const,
+      ...(p > 0 || measuredHeight > 0
+        ? { maxHeight: targetHeight * expandedRatio }
+        : {}),
+    };
+  }, [bottomRowHeight, defaultBottomRowHeight]);
+
+  const titleInputAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const expandedRatio = 1 - p;
+    return {
+      opacity: expandedRatio,
+      marginVertical: p === 0 ? 0 : -Spacing.xs * p,
+      transform: [
+        { translateY: p === 0 ? 0 : -Spacing.xs * p },
+        { scale: 1 - 0.02 * p },
+      ],
+    };
+  });
+
+  const collapsedTitleAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    return {
+      opacity: p,
+      transform: [
+        { translateY: Spacing.xs * (1 - p) },
+        { scale: 0.96 + 0.04 * p },
+      ],
+    };
+  });
+
+  const collapsedMetaAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const measuredHeight = collapsedMetaHeight.value;
+    const targetHeight =
+      measuredHeight > 0 ? measuredHeight : defaultCollapsedMetaHeight;
+    return {
+      opacity: p,
+      marginTop: Spacing.xs * p,
+      overflow: "hidden" as const,
+      transform: [{ translateY: p === 1 ? 0 : -Spacing.xs * (1 - p) }],
+      ...(p < 1 || measuredHeight > 0
+        ? { maxHeight: targetHeight * p }
+        : {}),
+    };
+  }, [collapsedMetaHeight, defaultCollapsedMetaHeight]);
+
   return {
     isHeaderCollapsed,
     collapseProgress,
+    bottomRowHeight,
     nameInputRef,
     metrics,
     setHeaderCollapsed,
     handleHeaderLayout,
+    handleBottomRowLayout,
+    handleCollapsedMetaLayout,
     handleListScroll,
     handleExpandAndFocus,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
+    bottomRowAnimatedStyle,
+    titleInputAnimatedStyle,
+    collapsedTitleAnimatedStyle,
+    collapsedMetaAnimatedStyle,
   };
 }
 
@@ -315,6 +411,16 @@ export const editorHeaderStyles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
+  titleTransitionContainer: {
+    position: "relative",
+    justifyContent: "center",
+  },
+  collapsedTitleOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    justifyContent: "center",
+  },
   collapsedNameText: {
     fontSize: FontSize.lg,
     lineHeight: FontSize.lineHeight.lg,
@@ -341,7 +447,7 @@ export const editorHeaderStyles = StyleSheet.create({
   expandedIndentedRow: {
     paddingLeft: EDITOR_HEADER_CONTENT_INDENT,
     paddingRight: Spacing.screen,
-    marginTop: Spacing.sm,
+    marginTop: Spacing.md,
   },
   headerSectionLabel: {
     fontSize: FontSize.xs,

@@ -1,9 +1,14 @@
 import React from "react";
 import { BackHandler, Dimensions, ScrollView, StyleSheet, Text } from "react-native";
+import { BottomSheetScrollView, BottomSheetView } from "@gorhom/bottom-sheet";
 import { render, fireEvent } from "@testing-library/react-native";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const SafeAreaContext = require("react-native-safe-area-context");
-import { BottomSheetFrame } from "../BottomSheetFrame";
+import {
+  BottomSheetFrame,
+  getBottomSheetFrameScrollPadding,
+  useBottomSheetFrameScrollPadding,
+} from "../BottomSheetFrame";
 import Spacing from "../../constants/Spacing";
 
 type BackListener = () => boolean | null | undefined;
@@ -89,6 +94,56 @@ describe("BottomSheetFrame", () => {
     );
     expect(contentStyle.maxHeight).toBeCloseTo(expectedMaxHeight);
     expect(contentStyle.flex).toBeUndefined();
+    expect(utils.UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(1);
+  });
+
+  it("mounts a direct scrollable dynamic-sizing child without BottomSheetView or outer wrapper when scrollable is true", () => {
+    function ScrollableBody() {
+      const scrollPadding = useBottomSheetFrameScrollPadding();
+      return (
+        <BottomSheetScrollView
+          testID="sheet-scroll"
+          contentContainerStyle={scrollPadding}
+        >
+          <Text>scrollable body</Text>
+        </BottomSheetScrollView>
+      );
+    }
+
+    const utils = render(
+      <BottomSheetFrame visible onClose={jest.fn()} scrollable>
+        <ScrollableBody />
+      </BottomSheetFrame>
+    );
+    const expectedMaxHeight = Dimensions.get("window").height * 0.9;
+    const props = sheetProps(utils);
+    expect(props.enableDynamicSizing).toBe(true);
+    expect(props.maxDynamicContentSize).toBeCloseTo(expectedMaxHeight);
+    expect(props.snapPoints).toBeUndefined();
+
+    // Does not wrap scrollable children inside BottomSheetView or an outer padding View
+    expect(utils.UNSAFE_queryAllByType(BottomSheetView)).toHaveLength(0);
+    expect(utils.queryByTestId("bottom-sheet-content")).toBeNull();
+
+    // Scrollable child receives the exact frame clearance tokens via useBottomSheetFrameScrollPadding
+    const scrollContentStyle = StyleSheet.flatten(
+      utils.getByTestId("sheet-scroll").props.contentContainerStyle
+    );
+    expect(scrollContentStyle).toMatchObject({
+      paddingTop: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      paddingBottom: 34 + Spacing.md,
+    });
+    expect(getBottomSheetFrameScrollPadding(0)).toEqual({
+      paddingTop: Spacing.md,
+      paddingHorizontal: Spacing.md,
+      paddingBottom: Spacing.md,
+    });
+    expect(getBottomSheetFrameScrollPadding(34, true)).toEqual({
+      paddingTop: 0,
+      paddingHorizontal: 0,
+      paddingBottom: 34,
+    });
   });
 
   it("pads 16px on top and sides, and bottom matches 16px plus the safe-area inset once", () => {
