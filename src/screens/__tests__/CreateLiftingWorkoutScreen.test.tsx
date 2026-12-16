@@ -621,7 +621,13 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Expanded header renders indented Row 2 with inline palette directly inside header card
       const headerCard = getByTestId("lifting-editor-header");
-      expect(within(headerCard).getByTestId("lifting-header-bottom-row")).toBeTruthy();
+      const bottomRow = within(headerCard).getByTestId(
+        "lifting-header-bottom-row"
+      );
+      expect(bottomRow).toBeTruthy();
+      expect(StyleSheet.flatten(bottomRow.props.style).marginTop).toBe(
+        Spacing.md
+      );
       expect(
         within(headerCard).getByTestId("lifting-workout-color-palette")
       ).toBeTruthy();

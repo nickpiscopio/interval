@@ -150,6 +150,7 @@ describe("CreateTimerScreen", () => {
     // Row 2: indented under name field -> [Rounds + Total Time / − count +] | [Color / 2x4 palette] | [1px divider] [44x44 Play]
     const bottomRow = getByTestId("timer-header-bottom-row");
     const bottomRowStyle = StyleSheet.flatten(bottomRow.props.style);
+    expect(bottomRowStyle.marginTop).toBe(Spacing.md);
     expect(bottomRowStyle.paddingLeft).toBe(
       Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm
     );
@@ -170,9 +171,9 @@ describe("CreateTimerScreen", () => {
     const roundsLabelRow = within(roundsSection).getByTestId(
       "timer-header-rounds-label-row"
     );
-    expect(StyleSheet.flatten(roundsLabelRow.props.style).flexDirection).toBe(
-      "row"
-    );
+    const roundsLabelRowStyle = StyleSheet.flatten(roundsLabelRow.props.style);
+    expect(roundsLabelRowStyle.flexDirection).toBe("row");
+    expect(roundsLabelRowStyle.justifyContent).toBe("space-between");
     const roundsLabel = within(roundsLabelRow).getByTestId(
       "timer-header-rounds-label"
     );
@@ -192,9 +193,9 @@ describe("CreateTimerScreen", () => {
     const roundsControl = within(roundsSection).getByTestId(
       "timer-rounds-control"
     );
-    expect(StyleSheet.flatten(roundsControl.props.style).minHeight).toBe(
-      TOUCH_TARGET.min
-    );
+    const roundsControlStyle = StyleSheet.flatten(roundsControl.props.style);
+    expect(roundsControlStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(roundsControlStyle.flex).toBe(1);
     expect(within(roundsControl).getByTestId("btn-rounds-decrement")).toBeTruthy();
     expect(within(roundsControl).getByText("3")).toBeTruthy();
     expect(within(roundsControl).getByTestId("btn-rounds-increment")).toBeTruthy();
@@ -207,8 +208,18 @@ describe("CreateTimerScreen", () => {
     const colorSectionStyle = StyleSheet.flatten(colorSection.props.style);
     expect(colorSectionStyle.flex).toBe(1);
     expect(colorSectionStyle.minWidth).toBe(0);
+    expect(colorSectionStyle.paddingHorizontal).toBe(Spacing.sm);
 
-    const colorLabel = within(colorSection).getByTestId(
+    const colorLabelRow = within(colorSection).getByTestId(
+      "timer-header-color-label-row"
+    );
+    const colorLabelRowStyle = StyleSheet.flatten(colorLabelRow.props.style);
+    expect(colorLabelRowStyle.minHeight).toBe(roundsLabelRowStyle.minHeight);
+    expect(colorLabelRowStyle.marginBottom).toBe(
+      roundsLabelRowStyle.marginBottom
+    );
+
+    const colorLabel = within(colorLabelRow).getByTestId(
       "timer-header-color-label"
     );
     expect(colorLabel.props.children).toBe("Color");
@@ -220,6 +231,10 @@ describe("CreateTimerScreen", () => {
     const inlinePalette = within(colorSection).getByTestId(
       "timer-workout-color-palette"
     );
+    const inlinePaletteStyle = StyleSheet.flatten(inlinePalette.props.style);
+    expect(inlinePaletteStyle.flex).toBe(1);
+    expect(inlinePaletteStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(inlinePaletteStyle.justifyContent).toBe("space-between");
     expect(within(inlinePalette).getByTestId("workout-color-palette-row-0")).toBeTruthy();
     expect(within(inlinePalette).getByTestId("workout-color-palette-row-1")).toBeTruthy();
     const noneOption = within(inlinePalette).getByTestId(

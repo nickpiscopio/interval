@@ -13,7 +13,6 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { ScrollShadow } from "../components/ScrollShadow";
-import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import Animated, {
   useAnimatedStyle,
@@ -98,6 +97,7 @@ const INITIALIZED_KEY = "@hiit_initialized";
 const LEGAL_ACCEPTED_KEY = "@legal_disclaimer_accepted";
 const LEGAL_ACCEPTED_DATE_KEY = "@legal_disclaimer_accepted_date";
 const PRIMARY_FAB_SIZE = 56;
+const WORKOUT_COLOR_ACCENT_WIDTH = 6;
 const TAB_COUNT = 4;
 const TAB_INDICATOR_SPRING_CONFIG = {
   damping: 20,
@@ -853,7 +853,6 @@ export default function SelectTimerScreen({
             style={[
               styles.card,
               { marginBottom: Spacing.cardGap },
-              getWorkoutColorAccentStyle(workout.color),
             ]}
             activeOpacity={0.8}
             onPress={() => {
@@ -872,15 +871,22 @@ export default function SelectTimerScreen({
             }}
             delayLongPress={250}
           >
-            {isSelected && (
-              <View
-                testID="card-selected-border"
-                style={styles.cardSelectedBorder}
-                pointerEvents="none"
-              />
-            )}
+            <View
+              testID={`lifting-card-surface-${workout.id}`}
+              style={styles.cardSurface}
+            >
+              {workout.color ? (
+                <View
+                  testID={`lifting-card-color-accent-${workout.id}`}
+                  style={[
+                    styles.cardColorAccent,
+                    { backgroundColor: workout.color },
+                  ]}
+                />
+              ) : null}
 
-            <View style={styles.cardHeader}>
+              <View style={styles.cardContent}>
+                <View style={styles.cardHeader}>
               {isSelectionActive && (
                 <View style={styles.selectIndicator}>
                   <Ionicons
@@ -976,7 +982,17 @@ export default function SelectTimerScreen({
                   <Ionicons name="play" size={20} color={Colors.white} />
                 </TouchableOpacity>
               )}
+                </View>
+              </View>
             </View>
+
+            {isSelected && (
+              <View
+                testID="card-selected-border"
+                style={styles.cardSelectedBorder}
+                pointerEvents="none"
+              />
+            )}
           </TouchableOpacity>
         );
       }
@@ -1001,7 +1017,6 @@ export default function SelectTimerScreen({
           style={[
             styles.card,
             { marginBottom: Spacing.cardGap },
-            getWorkoutColorAccentStyle(timer.color),
           ]}
           activeOpacity={0.8}
           onPress={() => {
@@ -1020,15 +1035,22 @@ export default function SelectTimerScreen({
           }}
           delayLongPress={250}
         >
-          {isSelected && (
-            <View
-              testID="card-selected-border"
-              style={styles.cardSelectedBorder}
-              pointerEvents="none"
-            />
-          )}
+          <View
+            testID={`timer-card-surface-${timer.id}`}
+            style={styles.cardSurface}
+          >
+            {timer.color ? (
+              <View
+                testID={`timer-card-color-accent-${timer.id}`}
+                style={[
+                  styles.cardColorAccent,
+                  { backgroundColor: timer.color },
+                ]}
+              />
+            ) : null}
 
-          <View style={styles.cardHeader}>
+            <View style={styles.cardContent}>
+              <View style={styles.cardHeader}>
             {isSelectionActive && (
               <View style={styles.selectIndicator}>
                 <Ionicons
@@ -1108,7 +1130,17 @@ export default function SelectTimerScreen({
                 <Ionicons name="play" size={20} color="#FFFFFF" />
               </TouchableOpacity>
             )}
+              </View>
+            </View>
           </View>
+
+          {isSelected && (
+            <View
+              testID="card-selected-border"
+              style={styles.cardSelectedBorder}
+              pointerEvents="none"
+            />
+          )}
         </TouchableOpacity>
       );
     },
@@ -1774,8 +1806,19 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
-    padding: Spacing.md,
     ...SHADOWS.card,
+  },
+  cardSurface: {
+    flexDirection: "row",
+    borderRadius: RADIUS.md,
+    overflow: "hidden",
+  },
+  cardColorAccent: {
+    width: WORKOUT_COLOR_ACCENT_WIDTH,
+  },
+  cardContent: {
+    flex: 1,
+    padding: Spacing.md,
   },
   cardSelectedBorder: {
     ...StyleSheet.absoluteFill,

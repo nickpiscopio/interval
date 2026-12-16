@@ -11,7 +11,6 @@ import {
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer, AudioPlayer, setAudioModeAsync } from "expo-audio";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   Interval,
@@ -74,7 +73,6 @@ export function EditIntervalModal({
   onOpenExercisePicker,
   onSelectExercise,
 }: EditIntervalModalProps) {
-  const insets = useSafeAreaInsets();
   const [viewMode, setViewMode] = useState<"edit" | "library">("edit");
   const [nameInputDefault, setNameInputDefault] = useState<string>(interval?.name ?? "");
   const [nameInputKey, setNameInputKey] = useState<number>(0);
@@ -261,10 +259,7 @@ export function EditIntervalModal({
         <ScrollView
           testID="edit-interval-sheet"
           style={styles.sheetScroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom + Spacing.lg, 24) },
-          ]}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -447,7 +442,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   scrollContent: {
-    paddingBottom: Spacing.md,
+    paddingBottom: 0,
   },
   header: {
     flexDirection: "row",
@@ -566,7 +561,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginTop: 0,
-    marginBottom: Spacing.xs,
+    marginBottom: 0,
   },
   deleteIconButton: {
     width: TOUCH_TARGET.icon,

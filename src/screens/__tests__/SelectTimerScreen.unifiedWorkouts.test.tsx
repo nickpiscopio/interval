@@ -7,7 +7,7 @@ import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import SelectTimerScreen from "../SelectTimerScreen";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
-import { TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
@@ -674,7 +674,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     }
   });
 
-  it("renders a left-edge color accent bar on Timer and Weight Lifting cards when color is set, omits it when unset, and normalizes loaded timer colors", async () => {
+  it("renders a 6px left-edge color accent strip inside a radius-clipped card surface on Timer and Weight Lifting cards when color is set, omits it when unset, and preserves card shadows and spacing", async () => {
     const coloredTimer: Timer = {
       ...SAMPLE_TIMER,
       id: "timer_colored",
@@ -700,7 +700,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     );
     await saveLiftingWorkouts([SAMPLE_LIFTING, coloredLifting]);
 
-    const { getByTestId } = renderSelectTimerScreen();
+    const { getByTestId, queryByTestId } = renderSelectTimerScreen();
 
     await waitFor(
       () => {
@@ -713,18 +713,68 @@ describe("SelectTimerScreen unified Workouts list", () => {
       { timeout: 3500 }
     );
 
-    expect(
-      StyleSheet.flatten(getByTestId("timer-card-timer_colored").props.style)
-    ).toMatchObject({
-      borderLeftWidth: 6,
-      borderLeftColor: "#3B82F6",
+    const coloredTimerCard = getByTestId("timer-card-timer_colored");
+    const coloredTimerStyle = StyleSheet.flatten(coloredTimerCard.props.style);
+    expect(coloredTimerStyle.borderLeftWidth).toBeUndefined();
+    expect(coloredTimerStyle.borderLeftColor).toBeUndefined();
+    expect(coloredTimerStyle.overflow).toBeUndefined();
+    expect(coloredTimerStyle).toMatchObject({
+      backgroundColor: Colors.surface.card,
+      borderRadius: RADIUS.md,
+      marginBottom: Spacing.cardGap,
+      ...SHADOWS.card,
     });
 
+    const coloredTimerSurface = within(coloredTimerCard).getByTestId(
+      "timer-card-surface-timer_colored"
+    );
+    expect(StyleSheet.flatten(coloredTimerSurface.props.style)).toMatchObject({
+      borderRadius: RADIUS.md,
+      overflow: "hidden",
+    });
     expect(
-      StyleSheet.flatten(getByTestId("lifting-card-lift_colored").props.style)
+      StyleSheet.flatten(
+        within(coloredTimerSurface).getByTestId(
+          "timer-card-color-accent-timer_colored"
+        ).props.style
+      )
     ).toMatchObject({
-      borderLeftWidth: 6,
-      borderLeftColor: "#F95738",
+      width: 6,
+      backgroundColor: "#3B82F6",
+    });
+
+    const coloredLiftingCard = getByTestId("lifting-card-lift_colored");
+    const coloredLiftingStyle = StyleSheet.flatten(
+      coloredLiftingCard.props.style
+    );
+    expect(coloredLiftingStyle.borderLeftWidth).toBeUndefined();
+    expect(coloredLiftingStyle.borderLeftColor).toBeUndefined();
+    expect(coloredLiftingStyle.overflow).toBeUndefined();
+    expect(coloredLiftingStyle).toMatchObject({
+      backgroundColor: Colors.surface.card,
+      borderRadius: RADIUS.md,
+      marginBottom: Spacing.cardGap,
+      ...SHADOWS.card,
+    });
+
+    const coloredLiftingSurface = within(coloredLiftingCard).getByTestId(
+      "lifting-card-surface-lift_colored"
+    );
+    expect(StyleSheet.flatten(coloredLiftingSurface.props.style)).toMatchObject(
+      {
+        borderRadius: RADIUS.md,
+        overflow: "hidden",
+      }
+    );
+    expect(
+      StyleSheet.flatten(
+        within(coloredLiftingSurface).getByTestId(
+          "lifting-card-color-accent-lift_colored"
+        ).props.style
+      )
+    ).toMatchObject({
+      width: 6,
+      backgroundColor: "#F95738",
     });
 
     const plainTimerStyle = StyleSheet.flatten(
@@ -732,18 +782,118 @@ describe("SelectTimerScreen unified Workouts list", () => {
     );
     expect(plainTimerStyle.borderLeftWidth).toBeUndefined();
     expect(plainTimerStyle.borderLeftColor).toBeUndefined();
+    expect(plainTimerStyle).toMatchObject({
+      marginBottom: Spacing.cardGap,
+      ...SHADOWS.card,
+    });
+    expect(queryByTestId("timer-card-color-accent-timer_hiit_1")).toBeNull();
 
     const offPaletteTimerStyle = StyleSheet.flatten(
       getByTestId("timer-card-timer_off_palette").props.style
     );
     expect(offPaletteTimerStyle.borderLeftWidth).toBeUndefined();
     expect(offPaletteTimerStyle.borderLeftColor).toBeUndefined();
+    expect(
+      queryByTestId("timer-card-color-accent-timer_off_palette")
+    ).toBeNull();
 
     const plainLiftingStyle = StyleSheet.flatten(
       getByTestId("lifting-card-lift_push_1").props.style
     );
     expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
     expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
+    expect(plainLiftingStyle).toMatchObject({
+      marginBottom: Spacing.cardGap,
+      ...SHADOWS.card,
+    });
+    expect(queryByTestId("lifting-card-color-accent-lift_push_1")).toBeNull();
+  });
+
+  it("encloses the entire card including the 6px Workout Color left strip inside the 2px primary selection border for both Timer and Weight Lifting cards", async () => {
+    const coloredTimer: Timer = {
+      ...SAMPLE_TIMER,
+      id: "timer_colored",
+      name: "Colored Sprint",
+      color: "#3B82F6",
+    };
+    const coloredLifting: LiftingWorkout = {
+      ...SAMPLE_LIFTING,
+      id: "lift_colored",
+      name: "Colored Push",
+      color: "#F95738",
+    };
+
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([coloredTimer]));
+    await saveLiftingWorkouts([coloredLifting]);
+
+    const { getByTestId } = renderSelectTimerScreen();
+
+    await waitFor(
+      () => {
+        expect(getByTestId("timer-card-timer_colored")).toBeTruthy();
+        expect(getByTestId("lifting-card-lift_colored")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    // Long-press the colored Timer card to enter Contextual Selection Mode,
+    // then tap the colored Weight Lifting Workout card to select both.
+    fireEvent(getByTestId("timer-card-timer_colored"), "longPress");
+    fireEvent.press(getByTestId("lifting-card-lift_colored"));
+
+    const timerCard = getByTestId("timer-card-timer_colored");
+    const liftingCard = getByTestId("lifting-card-lift_colored");
+
+    expect(timerCard.props.accessibilityState).toEqual({ selected: true });
+    expect(liftingCard.props.accessibilityState).toEqual({ selected: true });
+
+    for (const { card, surfaceId, accentId, color } of [
+      {
+        card: timerCard,
+        surfaceId: "timer-card-surface-timer_colored",
+        accentId: "timer-card-color-accent-timer_colored",
+        color: "#3B82F6",
+      },
+      {
+        card: liftingCard,
+        surfaceId: "lifting-card-surface-lift_colored",
+        accentId: "lifting-card-color-accent-lift_colored",
+        color: "#F95738",
+      },
+    ]) {
+      // Outer card has no borderLeftWidth inset so absoluteFill covers the full card edge-to-edge
+      const outerStyle = StyleSheet.flatten(card.props.style);
+      expect(outerStyle.borderLeftWidth).toBeUndefined();
+      expect(outerStyle.borderRadius).toBe(RADIUS.md);
+
+      // Color strip is inside the clipped surface
+      const surface = within(card).getByTestId(surfaceId);
+      expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
+        borderRadius: RADIUS.md,
+        overflow: "hidden",
+      });
+      expect(
+        StyleSheet.flatten(within(surface).getByTestId(accentId).props.style)
+      ).toMatchObject({
+        width: 6,
+        backgroundColor: color,
+      });
+
+      // Selection border overlays the entire outer card bounds (not nested inside the surface)
+      const selectionBorder = within(card).getByTestId("card-selected-border");
+      expect(within(surface).queryByTestId("card-selected-border")).toBeNull();
+      expect(selectionBorder.props.pointerEvents).toBe("none");
+      expect(StyleSheet.flatten(selectionBorder.props.style)).toMatchObject({
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        borderRadius: RADIUS.md,
+        borderWidth: 2,
+        borderColor: Colors.primary,
+      });
+    }
   });
 
   it("unifies Workouts tab Weight Lifting play button, type tag, and HIIT duration badge to Colors.primary on Colors.surface.tintActive", async () => {

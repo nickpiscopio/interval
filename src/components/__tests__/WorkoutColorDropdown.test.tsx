@@ -172,6 +172,8 @@ describe("WorkoutColorPalette", () => {
     expect(paletteStyle.borderWidth).toBeUndefined();
     expect(paletteStyle.borderColor).toBeUndefined();
     expect(paletteStyle.backgroundColor).toBeUndefined();
+    expect(paletteStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(paletteStyle.justifyContent).toBe("space-between");
 
     const row0 = getByTestId("workout-color-palette-row-0");
     const row1 = getByTestId("workout-color-palette-row-1");
