@@ -1,7 +1,8 @@
 import React from "react";
-import { Keyboard, Modal, Platform, StyleSheet } from "react-native";
+import { Animated, Keyboard, Modal, Platform, StyleSheet } from "react-native";
 import { act, render, fireEvent } from "@testing-library/react-native";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { BodyWeightModal } from "../BodyWeightModal";
 
 describe("BodyWeightModal", () => {
@@ -258,6 +259,71 @@ describe("BodyWeightModal", () => {
         value: originalOS,
       });
       addListenerSpy.mockRestore();
+    }
+  });
+
+  it("uses the shared snappy alert entrance and 100ms exit animation instead of native fade", () => {
+    const springSpy = jest.spyOn(Animated, "spring");
+    const timingSpy = jest.spyOn(Animated, "timing");
+
+    try {
+      const { UNSAFE_getByType, getByTestId, queryByTestId, rerender } = render(
+        <BodyWeightModal {...baseProps} visible={true} />
+      );
+
+      expect(UNSAFE_getByType(Modal).props.animationType).toBe("none");
+      expect(springSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.ENTER_TARGET_SCALE,
+          stiffness: ALERT_MODAL_ANIMATION.ENTER_SPRING_STIFFNESS,
+          damping: ALERT_MODAL_ANIMATION.ENTER_SPRING_DAMPING,
+          overshootClamping: true,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 1,
+          duration: ALERT_MODAL_ANIMATION.ENTER_FADE_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+      timingSpy.mockClear();
+
+      // Dismiss -> remains mounted while 100ms exit animation runs
+      rerender(<BodyWeightModal {...baseProps} visible={false} />);
+      expect(getByTestId("body-weight-modal")).toBeTruthy();
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: 0,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+      expect(timingSpy).toHaveBeenCalledWith(
+        expect.any(Animated.Value),
+        expect.objectContaining({
+          toValue: ALERT_MODAL_ANIMATION.EXIT_TARGET_SCALE,
+          duration: ALERT_MODAL_ANIMATION.EXIT_DURATION_MS,
+          useNativeDriver: true,
+        })
+      );
+
+      // Unmounts once exit completes
+      act(() => {
+        jest.advanceTimersByTime(150);
+      });
+      expect(queryByTestId("body-weight-modal")).toBeNull();
+    } finally {
+      springSpy.mockRestore();
+      timingSpy.mockRestore();
     }
   });
 });
