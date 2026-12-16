@@ -334,13 +334,13 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(getByTestId("edit-interval-done-icon").props.children).toBe("checkmark-sharp");
   });
 
-  it("separates sections by 24px and gives actions bottom margin", () => {
+  it("separates sections by 24px and omits extra bottom margin on actions", () => {
     const { getByTestId } = renderSheet();
     expect(styleOf(getByTestId("edit-interval-input-row")).marginBottom).toBe(Spacing.lg);
     expect(styleOf(getByTestId("edit-interval-color-palette")).marginBottom).toBe(Spacing.lg);
     expect(styleOf(getByTestId("edit-interval-sound-palette")).marginBottom).toBe(Spacing.lg);
     expect(styleOf(getByTestId("edit-interval-actions")).marginTop ?? 0).toBe(0);
-    expect(styleOf(getByTestId("edit-interval-actions")).marginBottom).toBe(Spacing.xs);
+    expect(styleOf(getByTestId("edit-interval-actions")).marginBottom ?? 0).toBe(0);
   });
 
   it("bolds section titles in Title Case with Poppins-Bold", () => {
@@ -505,15 +505,18 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(iconStyle.transform).toEqual([{ translateY: 0 }, { translateX: -1 }]);
   });
 
-  it("applies safe-area-aware bottom padding on the scroll container and bottom margin on action buttons", () => {
+  it("relies solely on BottomSheetFrame for safe-area bottom clearance without stacking inner bottom padding or action margin", () => {
     const { getByTestId } = renderSheet();
+    const frameContent = styleOf(getByTestId("bottom-sheet-content"));
+    // In jest.setup, insets.bottom = 34. BottomSheetFrame owns insets.bottom + Spacing.md (16) = 50.
+    expect(frameContent.paddingBottom).toBe(34 + Spacing.md);
+
     const sheet = getByTestId("edit-interval-sheet");
-    const contentStyle = StyleSheet.flatten(sheet.props.contentContainerStyle);
-    // In jest.setup, insets.bottom = 34. 34 + Spacing.lg (24) = 58.
-    expect(contentStyle.paddingBottom).toBe(34 + Spacing.lg);
+    const contentStyle = StyleSheet.flatten(sheet.props.contentContainerStyle) ?? {};
+    expect(contentStyle.paddingBottom ?? 0).toBe(0);
 
     const actions = styleOf(getByTestId("edit-interval-actions"));
-    expect(actions.marginBottom).toBe(Spacing.xs);
+    expect(actions.marginBottom ?? 0).toBe(0);
   });
 
   it("navigates into library in the same bottom sheet and returns via back button", () => {

@@ -1313,5 +1313,149 @@ describe("CompletionScreen", () => {
         setLocale(prevLocale);
       }
     });
+
+    it("shows localized 'Achieved on' subtitle in both the card and celebratory alert modal for a prior-day unpresented achievement, and omits it in the modal for current-session unlocks", async () => {
+      const prevLocale = getLocale();
+      setLocale("en");
+      try {
+        await saveUserStats({
+          ...DEFAULT_USER_STATS,
+          totalWorkouts: 0,
+          unlockedBadgeIds: BADGE_CATALOG.filter(
+            (b) => b.id !== "first_step_hero"
+          ).map((b) => b.id),
+        });
+
+        const now = new Date();
+        const priorDay = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 2,
+          9,
+          30,
+          0
+        );
+        const expectedDateText = `Achieved ${priorDay.toLocaleDateString("en", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })}`;
+
+        await badgeService.enqueueUnpresentedBadgeUnlocks([
+          { badgeId: "ten_minute_tornado", unlockedAt: priorDay.getTime() },
+        ]);
+
+        const { getByText, getByTestId, queryByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        );
+
+        // Auto-opened modal for current-session unlock (First Step Hero) omits the date subtitle
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("unpresented-badge-date-ten_minute_tornado")).toBeTruthy();
+        });
+        expect(queryByTestId("completion-modal-badge-date")).toBeNull();
+        expect(getByTestId("unpresented-badge-date-ten_minute_tornado").props.children).toBe(
+          expectedDateText
+        );
+
+        // Dismiss current-session modal and inspect the prior-day unpresented achievement
+        fireEvent.press(getByTestId("completion-modal-continue-btn"));
+        expect(queryByTestId("completion-modal-content")).toBeNull();
+
+        fireEvent.press(getByText("Ten-Minute Tornado"));
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("completion-modal-badge-date")).toBeTruthy();
+        });
+        expect(getByTestId("completion-modal-badge-date").props.children).toBe(
+          expectedDateText
+        );
+      } finally {
+        setLocale(prevLocale);
+      }
+    });
+
+    it("omits 'Achieved on' subtitle in both the card and celebratory alert modal for a same-day unpresented achievement while still showing it for a prior-day achievement", async () => {
+      const prevLocale = getLocale();
+      setLocale("en");
+      try {
+        await saveUserStats({
+          ...DEFAULT_USER_STATS,
+          totalWorkouts: 5,
+          unlockedBadgeIds: BADGE_CATALOG.map((b) => b.id),
+        });
+
+        const now = new Date();
+        const earlierToday = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          0,
+          5,
+          0
+        );
+        const yesterday = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 1,
+          23,
+          55,
+          0
+        );
+        const expectedYesterdayText = `Achieved ${yesterday.toLocaleDateString("en", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })}`;
+
+        await badgeService.enqueueUnpresentedBadgeUnlocks([
+          { badgeId: "weekend_warrior", unlockedAt: earlierToday.getTime() },
+          { badgeId: "ten_minute_tornado", unlockedAt: yesterday.getTime() },
+        ]);
+
+        const { getByText, getByTestId, queryByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{ params: { timer: mockTimer } } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByText("Weekend Warrior")).toBeTruthy();
+          expect(getByText("Ten-Minute Tornado")).toBeTruthy();
+        });
+
+        // Same-day unpresented badge omits achieved date on its card; prior-day badge shows it
+        expect(queryByTestId("unpresented-badge-date-weekend_warrior")).toBeNull();
+        expect(getByTestId("unpresented-badge-date-ten_minute_tornado").props.children).toBe(
+          expectedYesterdayText
+        );
+
+        // Opening the modal for the same-day unpresented badge omits the achieved date subtitle
+        fireEvent.press(getByText("Weekend Warrior"));
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("modal-badge-medal-weekend_warrior")).toBeTruthy();
+        });
+        expect(queryByTestId("completion-modal-badge-date")).toBeNull();
+
+        // Dismiss and open the modal for the prior-day unpresented badge -> shows the achieved date
+        fireEvent.press(getByTestId("completion-modal-continue-btn"));
+        fireEvent.press(getByText("Ten-Minute Tornado"));
+        await waitFor(() => {
+          expect(getByTestId("completion-modal-content")).toBeTruthy();
+          expect(getByTestId("completion-modal-badge-date")).toBeTruthy();
+        });
+        expect(getByTestId("completion-modal-badge-date").props.children).toBe(
+          expectedYesterdayText
+        );
+      } finally {
+        setLocale(prevLocale);
+      }
+    });
   });
 });
