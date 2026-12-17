@@ -80,8 +80,8 @@ describe("CompletionScreen", () => {
       expect(getByText("Workout Complete! ⚡️")).toBeTruthy();
     });
 
-    // Old "Back to Timers" text button is replaced by top-right close X button
-    expect(queryByText("Back to Timers")).toBeNull();
+    // Old "Back to Workouts" text button is replaced by top-right close X button
+    expect(queryByText("Back to Workouts")).toBeNull();
     const closeBtn = getByTestId("btn-close-completion");
     fireEvent.press(closeBtn);
 
