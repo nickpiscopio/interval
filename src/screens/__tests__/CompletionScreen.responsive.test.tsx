@@ -787,5 +787,60 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
         }
       }
     );
+
+    it("preserves equal 3-column alignment at mild accessibility fontScale 1.25 on 320px narrow viewport", async () => {
+      const dimSpy = jest
+        .spyOn(ReactNative, "useWindowDimensions")
+        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.25 });
+
+      try {
+        const { getByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession: MOCK_LIFTING_SESSION,
+                liftingWorkout: MOCK_LIFTING_WORKOUT,
+                userStats: MOCK_STATS_WITH_STREAK,
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+        });
+
+        const statsCardStyle = StyleSheet.flatten(
+          getByTestId("completion-stats-card").props.style
+        );
+        const availableCardWidth =
+          320 -
+          (statsCardStyle.marginHorizontal as number) * 2 -
+          (statsCardStyle.padding as number) * 2;
+
+        const { boxes, rowCount } = simulateStatsGridLayout(
+          getByTestId("completion-stats-grid"),
+          availableCardWidth,
+          1.25
+        );
+
+        expect(rowCount).toBe(2);
+        const [streakBox, setsBox, exercisesBox, volumeBox] = boxes;
+        expect(streakBox.row).toBe(0);
+        expect(setsBox.row).toBe(0);
+        expect(exercisesBox.row).toBe(0);
+        expect(volumeBox.row).toBe(1);
+        expect(streakBox.width).toBeCloseTo(setsBox.width, 1);
+        expect(exercisesBox.width).toBeCloseTo(setsBox.width, 1);
+        expect(volumeBox.x + volumeBox.width / 2).toBeCloseTo(
+          setsBox.x + setsBox.width / 2,
+          1
+        );
+      } finally {
+        dimSpy.mockRestore();
+      }
+    });
   });
 });

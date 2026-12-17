@@ -1,17 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
-  LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -60,6 +56,10 @@ import {
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import {
+  animatedHeaderPlayButtonStyles,
+  useAnimatedHeaderPlayButton,
+} from "../hooks/useAnimatedHeaderPlayButton";
 import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -202,11 +202,7 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
   );
 });
 
-const COMPACT_PLAY_BUTTON_SIZE = 36;
-const COMPACT_PLAY_SCALE = COMPACT_PLAY_BUTTON_SIZE / TOUCH_TARGET.icon;
 const DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT = 68;
-const KEBAB_OPTICAL_BLEED = Spacing.sm + Spacing.xxs;
-const KEBAB_OCCUPIED_WIDTH = TOUCH_TARGET.icon - KEBAB_OPTICAL_BLEED;
 
 export default function CreateLiftingWorkoutScreen({
   route,
@@ -283,71 +279,23 @@ export default function CreateLiftingWorkoutScreen({
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
   } = useCollapsibleEditorHeader({
-    paused: editingSheet !== null,
     defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
     defaultCollapsedMetaHeight: 20,
   });
 
-  const expandedRow1Height = useSharedValue<number>(TOUCH_TARGET.min);
-  const collapsedRow1Height = useSharedValue<number>(TOUCH_TARGET.icon);
-
-  const handleHeaderRow1Layout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const height = event.nativeEvent?.layout?.height;
-      if (!Number.isFinite(height) || height <= 0) return;
-      if (isHeaderCollapsed) {
-        collapsedRow1Height.value = height;
-      } else {
-        expandedRow1Height.value = height;
-      }
-    },
-    [collapsedRow1Height, expandedRow1Height, isHeaderCollapsed]
-  );
-
-  const compactPlaySlotAnimatedStyle = useAnimatedStyle(() => {
-    const p = Math.max(0, Math.min(1, collapseProgress.value));
-    return {
-      width: COMPACT_PLAY_BUTTON_SIZE * p,
-      marginLeft: -Spacing.sm * (1 - p),
-    };
-  });
-
-  const playButtonAnimatedStyle = useAnimatedStyle(() => {
-    const p = Math.max(0, Math.min(1, collapseProgress.value));
-    const scale = 1 + (COMPACT_PLAY_SCALE - 1) * p;
-    const halfSizeDiff = (TOUCH_TARGET.icon - COMPACT_PLAY_BUTTON_SIZE) / 2;
-    const collapsedTranslateX = isEditMode
-      ? -(KEBAB_OCCUPIED_WIDTH + Spacing.sm) + halfSizeDiff
-      : halfSizeDiff;
-    const translateX = p === 0 ? 0 : collapsedTranslateX * p;
-
-    const row2Height =
-      bottomRowHeight.value > 0
-        ? bottomRowHeight.value
-        : DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT;
-    const expandedCenterY =
-      metrics.expandedTopPadding +
-      expandedRow1Height.value +
-      Spacing.md +
-      row2Height / 2;
-    const collapsedCenterY =
-      metrics.collapsedTopPadding + collapsedRow1Height.value / 2;
-    const expandedTranslateY = expandedCenterY - TOUCH_TARGET.icon / 2;
-    const collapsedTranslateY = collapsedCenterY - TOUCH_TARGET.icon / 2;
-    const translateY =
-      expandedTranslateY + (collapsedTranslateY - expandedTranslateY) * p;
-
-    return {
-      transform: [{ translateX }, { translateY }, { scale }],
-    };
-  }, [
+  const {
+    handleHeaderRow1Layout,
+    compactPlaySlotAnimatedStyle,
+    playButtonAnimatedStyle,
+  } = useAnimatedHeaderPlayButton({
+    collapseProgress,
     bottomRowHeight,
-    collapsedRow1Height,
-    expandedRow1Height,
+    isHeaderCollapsed,
     isEditMode,
-    metrics.collapsedTopPadding,
-    metrics.expandedTopPadding,
-  ]);
+    defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
+    expandedTopPadding: metrics.expandedTopPadding,
+    collapsedTopPadding: metrics.collapsedTopPadding,
+  });
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{
@@ -826,7 +774,10 @@ export default function CreateLiftingWorkoutScreen({
             <Animated.View
               testID="lifting-header-compact-play-slot"
               pointerEvents="none"
-              style={[styles.compactPlaySlot, compactPlaySlotAnimatedStyle]}
+              style={[
+                animatedHeaderPlayButtonStyles.compactPlaySlot,
+                compactPlaySlotAnimatedStyle,
+              ]}
             />
 
             {isEditMode ? (
@@ -850,14 +801,14 @@ export default function CreateLiftingWorkoutScreen({
           }
           style={[
             editorHeaderStyles.expandedIndentedRow,
-            styles.expandedHeaderSecondRow,
+            animatedHeaderPlayButtonStyles.expandedHeaderSecondRow,
             bottomRowAnimatedStyle,
           ]}
         >
           <View
             testID="lifting-header-bottom-row-content"
             onLayout={handleBottomRowLayout}
-            style={styles.expandedHeaderSecondRowContent}
+            style={animatedHeaderPlayButtonStyles.expandedHeaderSecondRowContent}
           >
             <View
               testID="lifting-header-color-section"
@@ -879,20 +830,23 @@ export default function CreateLiftingWorkoutScreen({
 
             <View
               testID="lifting-header-play-divider"
-              style={styles.headerPlayDivider}
+              style={animatedHeaderPlayButtonStyles.headerPlayDivider}
             />
 
             <View
               testID="lifting-header-expanded-play-slot"
               pointerEvents="none"
-              style={styles.expandedPlaySlot}
+              style={animatedHeaderPlayButtonStyles.expandedPlaySlot}
             />
           </View>
         </Animated.View>
 
         <Animated.View
           testID="lifting-header-play-button-animated"
-          style={[styles.floatingPlayButtonContainer, playButtonAnimatedStyle]}
+          style={[
+            animatedHeaderPlayButtonStyles.floatingPlayButtonContainer,
+            playButtonAnimatedStyle,
+          ]}
         >
           <TouchableOpacity
             testID="btn-start-lifting-workout"
@@ -901,7 +855,7 @@ export default function CreateLiftingWorkoutScreen({
               defaultValue: "Start",
             })}
             onPress={handleStartWorkout}
-            style={styles.startIconButton}
+            style={animatedHeaderPlayButtonStyles.startIconButton}
             hitSlop={
               isHeaderCollapsed ? Spacing.compact.chip.hitSlop : undefined
             }
@@ -1069,48 +1023,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginLeft: -Spacing.xs,
   },
-  expandedHeaderSecondRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
-  expandedHeaderSecondRowContent: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "stretch",
-    gap: Spacing.sm,
-  },
   headerColorSection: {
     flex: 1,
     minWidth: 0,
     justifyContent: "center",
-  },
-  headerPlayDivider: {
-    width: 1,
-    alignSelf: "stretch",
-    backgroundColor: Colors.borderDefault,
-  },
-  expandedPlaySlot: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    alignSelf: "center",
-  },
-  compactPlaySlot: {
-    height: COMPACT_PLAY_BUTTON_SIZE,
-  },
-  floatingPlayButtonContainer: {
-    position: "absolute",
-    top: 0,
-    right: Spacing.screen,
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    zIndex: 2,
-  },
-  startIconButton: {
-    width: TOUCH_TARGET.icon,
-    height: TOUCH_TARGET.icon,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
   },
 });

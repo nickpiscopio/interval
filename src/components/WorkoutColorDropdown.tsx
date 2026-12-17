@@ -161,29 +161,8 @@ export function WorkoutColorPalette({
 }: WorkoutColorPaletteProps) {
   const normalizedColor = normalizeWorkoutColor(color);
   const isNoneSelected = normalizedColor === undefined;
-  const isGrid = layout === "grid";
-  const isCompactRow = layout === "compactRow";
-
-  const hitSlop = isGrid
-    ? GRID_SWATCH_HIT_SLOP
-    : isCompactRow
-      ? COMPACT_ROW_SWATCH_HIT_SLOP
-      : SWATCH_HIT_SLOP;
-  const swatchSizeStyle = isGrid
-    ? styles.gridSwatchSize
-    : isCompactRow
-      ? styles.compactRowSwatchSize
-      : styles.rowSwatchSize;
-  const noneSlashSizeStyle = isGrid
-    ? styles.gridNoneSlash
-    : isCompactRow
-      ? styles.compactRowNoneSlash
-      : styles.rowNoneSlash;
-  const checkmarkSize = isGrid
-    ? GRID_CHECKMARK_SIZE
-    : isCompactRow
-      ? COMPACT_ROW_CHECKMARK_SIZE
-      : ROW_CHECKMARK_SIZE;
+  const { hitSlop, swatchSizeStyle, noneSlashSizeStyle, checkmarkSize } =
+    PALETTE_LAYOUT_CONFIG[layout];
 
   const renderNoneOption = () => (
     <AnimatedSwatchOption
@@ -239,7 +218,7 @@ export function WorkoutColorPalette({
     );
   };
 
-  if (isGrid) {
+  if (layout === "grid") {
     const firstRowColors = INTERVAL_COLOR_PALETTE.slice(0, 3);
     const secondRowColors = INTERVAL_COLOR_PALETTE.slice(3);
     return (
@@ -338,3 +317,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+interface PaletteLayoutConfig {
+  hitSlop: { top: number; bottom: number; left: number; right: number };
+  swatchSizeStyle: ViewStyle;
+  noneSlashSizeStyle: ViewStyle;
+  checkmarkSize: number;
+}
+
+const PALETTE_LAYOUT_CONFIG: Record<
+  WorkoutColorPaletteLayout,
+  PaletteLayoutConfig
+> = {
+  row: {
+    hitSlop: SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.rowSwatchSize,
+    noneSlashSizeStyle: styles.rowNoneSlash,
+    checkmarkSize: ROW_CHECKMARK_SIZE,
+  },
+  compactRow: {
+    hitSlop: COMPACT_ROW_SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.compactRowSwatchSize,
+    noneSlashSizeStyle: styles.compactRowNoneSlash,
+    checkmarkSize: COMPACT_ROW_CHECKMARK_SIZE,
+  },
+  grid: {
+    hitSlop: GRID_SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.gridSwatchSize,
+    noneSlashSizeStyle: styles.gridNoneSlash,
+    checkmarkSize: GRID_CHECKMARK_SIZE,
+  },
+};

@@ -61,7 +61,7 @@ import {
 
 const MAX_MODAL_WIDTH = 340;
 const DEFAULT_ACTIONS_BAR_HEIGHT = TOUCH_TARGET.cta + Spacing.xl + Spacing.md;
-const MIN_THREE_COLUMN_STAT_WIDTH = 76;
+const MIN_THREE_COLUMN_STAT_WIDTH = 64;
 
 interface PresentedBadgeItem {
   badge: Badge;
@@ -550,6 +550,36 @@ export default function CompletionScreen({
 
   const actionsBarHeight = actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT;
 
+  const hasActiveStreak = Boolean(userStats && userStats.currentStreak > 0);
+  const statTileCount =
+    isLiftingMode && liftingSession
+      ? hasActiveStreak
+        ? 4
+        : 3
+      : hasActiveStreak
+        ? 3
+        : 2;
+  const availableStatsCardWidth = Math.max(0, windowWidth - Spacing.md * 4);
+  const threeColumnWidth = (availableStatsCardWidth - Spacing.sm * 2) / 3;
+  const useThreeColumnStats =
+    statTileCount >= 3 &&
+    threeColumnWidth >= MIN_THREE_COLUMN_STAT_WIDTH * fontScale;
+  const statTileStyle = useThreeColumnStats
+    ? [styles.statBox, styles.statBoxThreeCol]
+    : styles.statBox;
+
+  const streakStatTile =
+    hasActiveStreak && userStats ? (
+      <View testID="completion-stat-tile-streak" style={statTileStyle}>
+        <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
+        <Text
+          style={[styles.statValue, { color: Colors.celebration.accentDark }]}
+        >
+          🔥 {userStats.currentStreak}d
+        </Text>
+      </View>
+    ) : null;
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -611,125 +641,78 @@ export default function CompletionScreen({
             {workoutDisplayName}
           </Text>
 
-          {(() => {
-            const hasActiveStreak = Boolean(userStats && userStats.currentStreak > 0);
-            const statTileCount = isLiftingMode && liftingSession
-              ? (hasActiveStreak ? 4 : 3)
-              : (hasActiveStreak ? 3 : 2);
-            const availableStatsCardWidth = Math.max(0, windowWidth - Spacing.md * 4);
-            const threeColumnWidth = (availableStatsCardWidth - Spacing.sm * 2) / 3;
-            const useThreeColumnStats =
-              statTileCount >= 3 &&
-              threeColumnWidth >= MIN_THREE_COLUMN_STAT_WIDTH * fontScale;
-            const statTileStyle = useThreeColumnStats
-              ? [styles.statBox, styles.statBoxThreeCol]
-              : styles.statBox;
-
-            return isLiftingMode && liftingSession ? (
-              <>
-                <View testID="completion-stats-grid" style={styles.statsRow}>
-                  {hasActiveStreak && userStats && (
-                    <View
-                      testID="completion-stat-tile-streak"
-                      style={statTileStyle}
-                    >
-                      <Text style={styles.statLabel}>
-                        {t("awards.currentStreak")}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.statValue,
-                          { color: Colors.celebration.accentDark },
-                        ]}
-                      >
-                        🔥 {userStats.currentStreak}d
-                      </Text>
-                    </View>
-                  )}
-                  <View testID="completion-stat-tile-sets" style={statTileStyle}>
-                    <Text style={styles.statLabel}>
-                      {t("lifting.completedSetsLabel")}
-                    </Text>
-                    <Text style={styles.statValue}>{completedSetsCount}</Text>
-                  </View>
-                  <View
-                    testID="completion-stat-tile-exercises"
-                    style={statTileStyle}
-                  >
-                    <Text style={styles.statLabel}>
-                      {t("lifting.exercisesLoggedLabel")}
-                    </Text>
-                    <Text style={styles.statValue}>
-                      {liftingSession.exercises.length}
-                    </Text>
-                  </View>
-                  <View testID="completion-stat-tile-volume" style={statTileStyle}>
-                    <Text style={styles.statLabel}>
-                      {t("lifting.totalVolumeLabel")}
-                    </Text>
-                    <Text style={styles.statValue}>
-                      {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
-                    </Text>
-                  </View>
+          {isLiftingMode && liftingSession ? (
+            <>
+              <View testID="completion-stats-grid" style={styles.statsRow}>
+                {streakStatTile}
+                <View testID="completion-stat-tile-sets" style={statTileStyle}>
+                  <Text style={styles.statLabel}>
+                    {t("lifting.completedSetsLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>{completedSetsCount}</Text>
                 </View>
-
-                <View style={styles.infoRow}>
-                  <Ionicons
-                    name="time-outline"
-                    size={18}
-                    color={Colors.neutralAction.text}
-                  />
-                  <Text
-                    testID="lifting-completion-time-summary"
-                    style={styles.infoText}
-                  >
-                    {liftingTimeRangeSummary}
+                <View
+                  testID="completion-stat-tile-exercises"
+                  style={statTileStyle}
+                >
+                  <Text style={styles.statLabel}>
+                    {t("lifting.exercisesLoggedLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>
+                    {liftingSession.exercises.length}
                   </Text>
                 </View>
-              </>
-            ) : (
-              <>
-                <View testID="completion-stats-grid" style={styles.statsRow}>
-                  {hasActiveStreak && userStats && (
-                    <View
-                      testID="completion-stat-tile-streak"
-                      style={statTileStyle}
-                    >
-                      <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-                      <Text
-                        style={[
-                          styles.statValue,
-                          { color: Colors.celebration.accentDark },
-                        ]}
-                      >
-                        🔥 {userStats.currentStreak}d
-                      </Text>
-                    </View>
-                  )}
-                  <View testID="completion-stat-tile-time" style={statTileStyle}>
-                    <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
-                    <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
-                  </View>
-                  <View testID="completion-stat-tile-rounds" style={statTileStyle}>
-                    <Text style={styles.statLabel}>{t("common.rounds")}</Text>
-                    <Text style={styles.statValue}>
-                      {timer?.rounds ?? 0} {t("common.rounds")}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.infoRow}>
-                  <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
-                  <Text
-                    testID="hiit-completion-intervals-summary"
-                    style={styles.infoText}
-                  >
-                    {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
+                <View testID="completion-stat-tile-volume" style={statTileStyle}>
+                  <Text style={styles.statLabel}>
+                    {t("lifting.totalVolumeLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>
+                    {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
                   </Text>
                 </View>
-              </>
-            );
-          })()}
+              </View>
+
+              <View style={styles.infoRow}>
+                <Ionicons
+                  name="time-outline"
+                  size={18}
+                  color={Colors.neutralAction.text}
+                />
+                <Text
+                  testID="lifting-completion-time-summary"
+                  style={styles.infoText}
+                >
+                  {liftingTimeRangeSummary}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <View testID="completion-stats-grid" style={styles.statsRow}>
+                {streakStatTile}
+                <View testID="completion-stat-tile-time" style={statTileStyle}>
+                  <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
+                  <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
+                </View>
+                <View testID="completion-stat-tile-rounds" style={statTileStyle}>
+                  <Text style={styles.statLabel}>{t("common.rounds")}</Text>
+                  <Text style={styles.statValue}>
+                    {timer?.rounds ?? 0} {t("common.rounds")}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.infoRow}>
+                <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
+                <Text
+                  testID="hiit-completion-intervals-summary"
+                  style={styles.infoText}
+                >
+                  {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
+                </Text>
+              </View>
+            </>
+          )}
         </View>
 
         {/* Newly Unlocked Badges Section or Centered Trophy Button */}
