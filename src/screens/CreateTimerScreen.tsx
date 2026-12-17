@@ -188,6 +188,7 @@ export default function CreateTimerScreen({
 
   const {
     isHeaderCollapsed,
+    isEditingHeaderTitle,
     collapseProgress,
     bottomRowHeight,
     nameInputRef,
@@ -196,7 +197,9 @@ export default function CreateTimerScreen({
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
     handleListScroll,
-    handleExpandAndFocus,
+    handleHeaderPress,
+    handleTitleFocus,
+    handleTitleBlur,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,
@@ -1082,8 +1085,8 @@ export default function CreateTimerScreen({
         >
           <Pressable
             testID="timer-header-expand-trigger"
-            disabled={!isHeaderCollapsed}
-            onPress={handleExpandAndFocus}
+            disabled={!isHeaderCollapsed && !isEditingHeaderTitle}
+            onPress={handleHeaderPress}
           >
             <View
               testID="timer-header-content"
@@ -1118,6 +1121,8 @@ export default function CreateTimerScreen({
                 <CollapsibleEditorTitle
                   value={timerName}
                   onChangeText={handleNameChange}
+                  onFocus={handleTitleFocus}
+                  onBlur={handleTitleBlur}
                   placeholder={t("createTimer.timerNamePlaceholder")}
                   accessibilityLabel={t("createTimer.timerNameLabel")}
                   inputRef={nameInputRef}

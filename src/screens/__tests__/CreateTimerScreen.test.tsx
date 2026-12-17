@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, FlatList, Keyboard, Platform, StyleSheet } from "react-native";
+import { AppState, FlatList, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   render,
@@ -23,6 +23,7 @@ import {
   EDITOR_NAME_MAX_LINES,
   HEADER_TRANSITION_LOCKOUT_MS,
   PRIMARY_FAB_SIZE,
+  UNCLAMPED_HEADER_MAX_HEIGHT,
   UNDO_FAB_SIZE,
 } from "../../hooks/useCollapsibleEditorHeader";
 
@@ -356,7 +357,9 @@ describe("CreateTimerScreen", () => {
         expandedBottomRow.props.style
       );
       expect(expandedBottomRowStyle.opacity).toBe(1);
-      expect(expandedBottomRowStyle.maxHeight).toBeUndefined();
+      expect(expandedBottomRowStyle.maxHeight).toBe(
+        UNCLAMPED_HEADER_MAX_HEIGHT
+      );
       expect(getByTestId("timer-workout-color-palette")).toBeTruthy();
       expect(queryByTestId("workout-color-trigger")).toBeNull();
       expect(queryByTestId("workout-color-tray")).toBeNull();
@@ -411,7 +414,7 @@ describe("CreateTimerScreen", () => {
       const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
       expect(collapsedMetaStyle.opacity).toBe(1);
       expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
-      expect(collapsedMetaStyle.maxHeight).toBeUndefined();
+      expect(collapsedMetaStyle.maxHeight).toBe(UNCLAMPED_HEADER_MAX_HEIGHT);
       const colorDot = within(collapsedMeta).getByTestId(
         "timer-header-collapsed-color-dot"
       );
@@ -494,7 +497,9 @@ describe("CreateTimerScreen", () => {
         getByTestId("timer-header-bottom-row").props.style
       );
       expect(reexpandedBottomRowStyle.opacity).toBe(1);
-      expect(reexpandedBottomRowStyle.maxHeight).toBeUndefined();
+      expect(reexpandedBottomRowStyle.maxHeight).toBe(
+        UNCLAMPED_HEADER_MAX_HEIGHT
+      );
 
       // Clear color to None inline and decrement rounds to 1, then collapse:
       // subhead omits the color dot while keeping minimal numeric Rounds chip ("1", a11y "1 round") and Total Time
@@ -617,6 +622,83 @@ describe("CreateTimerScreen", () => {
       expect(queryByTestId("input-timer-name")).toBeNull();
     } finally {
       dismissSpy.mockRestore();
+    }
+  });
+
+  it("locks header expanded while renaming with keyboard open, dismisses keyboard on outside tap without collapsing, reconciles lockout scroll-top, and expands collapsed header without auto-focus", () => {
+    jest.useFakeTimers();
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const focusSpy = jest
+      .spyOn(TextInput.prototype, "focus")
+      .mockImplementation(jest.fn());
+
+    try {
+      const { getByTestId, queryByTestId } = renderCreateTimerScreen();
+      const list = getByTestId("interval-list");
+      const nameInput = getByTestId("input-timer-name");
+      expect(list.props.keyboardDismissMode).toBe("none");
+
+      // Focus title input and open keyboard -> scrolling up/down locks header expanded and never dismisses keyboard
+      fireEvent(nameInput, "focus");
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, makeScrollEvent(120, 1200, 400));
+      fireEvent.scroll(list, makeScrollEvent(40, 1200, 400));
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+      expect(queryByTestId("timer-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Tapping outside title input on header dismisses keyboard cleanly and keeps header expanded
+      fireEvent.press(getByTestId("timer-header-expand-trigger"));
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+      fireEvent(nameInput, "blur");
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, makeScrollEvent(0, 1200, 400));
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+
+      // Legitimate downward scroll collapses header; y <= 0 during lockout reconciles after lockout expires
+      fireEvent.scroll(list, makeScrollEvent(60, 1200, 400));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      jest.advanceTimersByTime(50);
+      fireEvent.scroll(list, makeScrollEvent(0, 1200, 480));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
+      });
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+
+      // Collapse again, then tap collapsed header -> expands without auto-focusing title input
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      });
+      fireEvent.scroll(list, makeScrollEvent(80, 1200, 400));
+      expect(getByTestId("timer-header-collapsed-name")).toBeTruthy();
+      fireEvent.press(getByTestId("timer-header-expand-trigger"));
+      expect(getByTestId("input-timer-name").props.editable).toBe(true);
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      addListenerSpy.mockRestore();
+      dismissSpy.mockRestore();
+      focusSpy.mockRestore();
+      jest.useRealTimers();
     }
   });
 
