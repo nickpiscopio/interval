@@ -32,6 +32,17 @@ const SWATCH_HIT_SLOP = {
 const ROW_SWATCH_SIZE = 28;
 const ROW_NONE_SLASH_WIDTH = 24;
 const ROW_CHECKMARK_SIZE = 16;
+const COMPACT_ROW_SWATCH_SIZE = 20;
+const COMPACT_ROW_NONE_SLASH_WIDTH = 18;
+const COMPACT_ROW_CHECKMARK_SIZE = 12;
+const COMPACT_ROW_SWATCH_HIT_SLOP_INSET =
+  (TOUCH_TARGET.icon - COMPACT_ROW_SWATCH_SIZE) / 2;
+const COMPACT_ROW_SWATCH_HIT_SLOP = {
+  top: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  bottom: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  left: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  right: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+};
 const GRID_SWATCH_SIZE = 22;
 const GRID_NONE_SLASH_WIDTH = 20;
 const GRID_CHECKMARK_SIZE = 14;
@@ -131,7 +142,7 @@ function AnimatedSwatchOption({
   );
 }
 
-export type WorkoutColorPaletteLayout = "row" | "grid";
+export type WorkoutColorPaletteLayout = "row" | "compactRow" | "grid";
 
 export interface WorkoutColorPaletteProps {
   color?: string;
@@ -151,13 +162,28 @@ export function WorkoutColorPalette({
   const normalizedColor = normalizeWorkoutColor(color);
   const isNoneSelected = normalizedColor === undefined;
   const isGrid = layout === "grid";
+  const isCompactRow = layout === "compactRow";
 
-  const hitSlop = isGrid ? GRID_SWATCH_HIT_SLOP : SWATCH_HIT_SLOP;
-  const swatchSizeStyle = isGrid ? styles.gridSwatchSize : styles.rowSwatchSize;
+  const hitSlop = isGrid
+    ? GRID_SWATCH_HIT_SLOP
+    : isCompactRow
+      ? COMPACT_ROW_SWATCH_HIT_SLOP
+      : SWATCH_HIT_SLOP;
+  const swatchSizeStyle = isGrid
+    ? styles.gridSwatchSize
+    : isCompactRow
+      ? styles.compactRowSwatchSize
+      : styles.rowSwatchSize;
   const noneSlashSizeStyle = isGrid
     ? styles.gridNoneSlash
-    : styles.rowNoneSlash;
-  const checkmarkSize = isGrid ? GRID_CHECKMARK_SIZE : ROW_CHECKMARK_SIZE;
+    : isCompactRow
+      ? styles.compactRowNoneSlash
+      : styles.rowNoneSlash;
+  const checkmarkSize = isGrid
+    ? GRID_CHECKMARK_SIZE
+    : isCompactRow
+      ? COMPACT_ROW_CHECKMARK_SIZE
+      : ROW_CHECKMARK_SIZE;
 
   const renderNoneOption = () => (
     <AnimatedSwatchOption
@@ -275,6 +301,10 @@ const styles = StyleSheet.create({
     width: ROW_SWATCH_SIZE,
     height: ROW_SWATCH_SIZE,
   },
+  compactRowSwatchSize: {
+    width: COMPACT_ROW_SWATCH_SIZE,
+    height: COMPACT_ROW_SWATCH_SIZE,
+  },
   gridSwatchSize: {
     width: GRID_SWATCH_SIZE,
     height: GRID_SWATCH_SIZE,
@@ -295,6 +325,9 @@ const styles = StyleSheet.create({
   },
   rowNoneSlash: {
     width: ROW_NONE_SLASH_WIDTH,
+  },
+  compactRowNoneSlash: {
+    width: COMPACT_ROW_NONE_SLASH_WIDTH,
   },
   gridNoneSlash: {
     width: GRID_NONE_SLASH_WIDTH,
