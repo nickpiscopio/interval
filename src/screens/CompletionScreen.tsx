@@ -11,6 +11,7 @@ import {
   Pressable,
   Platform,
   Linking,
+  useWindowDimensions,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -60,6 +61,7 @@ import {
 
 const MAX_MODAL_WIDTH = 340;
 const DEFAULT_ACTIONS_BAR_HEIGHT = TOUCH_TARGET.cta + Spacing.xl + Spacing.md;
+const MIN_THREE_COLUMN_STAT_WIDTH = 64;
 
 interface PresentedBadgeItem {
   badge: Badge;
@@ -148,6 +150,7 @@ export default function CompletionScreen({
   navigation,
 }: RootStackScreenProps<"Completion">) {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const { weightUnit } = usePreferences();
   const params = route.params;
   const isLiftingMode = params.mode === "lifting";
@@ -547,6 +550,36 @@ export default function CompletionScreen({
 
   const actionsBarHeight = actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT;
 
+  const hasActiveStreak = Boolean(userStats && userStats.currentStreak > 0);
+  const statTileCount =
+    isLiftingMode && liftingSession
+      ? hasActiveStreak
+        ? 4
+        : 3
+      : hasActiveStreak
+        ? 3
+        : 2;
+  const availableStatsCardWidth = Math.max(0, windowWidth - Spacing.md * 4);
+  const threeColumnWidth = (availableStatsCardWidth - Spacing.sm * 2) / 3;
+  const useThreeColumnStats =
+    statTileCount >= 3 &&
+    threeColumnWidth >= MIN_THREE_COLUMN_STAT_WIDTH * fontScale;
+  const statTileStyle = useThreeColumnStats
+    ? [styles.statBox, styles.statBoxThreeCol]
+    : styles.statBox;
+
+  const streakStatTile =
+    hasActiveStreak && userStats ? (
+      <View testID="completion-stat-tile-streak" style={statTileStyle}>
+        <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
+        <Text
+          style={[styles.statValue, { color: Colors.celebration.accentDark }]}
+        >
+          🔥 {userStats.currentStreak}d
+        </Text>
+      </View>
+    ) : null;
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -611,15 +644,8 @@ export default function CompletionScreen({
           {isLiftingMode && liftingSession ? (
             <>
               <View testID="completion-stats-grid" style={styles.statsRow}>
-                <View testID="completion-stat-tile-volume" style={styles.statBox}>
-                  <Text style={styles.statLabel}>
-                    {t("lifting.totalVolumeLabel")}
-                  </Text>
-                  <Text style={styles.statValue}>
-                    {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
-                  </Text>
-                </View>
-                <View testID="completion-stat-tile-sets" style={styles.statBox}>
+                {streakStatTile}
+                <View testID="completion-stat-tile-sets" style={statTileStyle}>
                   <Text style={styles.statLabel}>
                     {t("lifting.completedSetsLabel")}
                   </Text>
@@ -627,7 +653,7 @@ export default function CompletionScreen({
                 </View>
                 <View
                   testID="completion-stat-tile-exercises"
-                  style={styles.statBox}
+                  style={statTileStyle}
                 >
                   <Text style={styles.statLabel}>
                     {t("lifting.exercisesLoggedLabel")}
@@ -636,24 +662,14 @@ export default function CompletionScreen({
                     {liftingSession.exercises.length}
                   </Text>
                 </View>
-                {userStats && userStats.currentStreak > 0 && (
-                  <View
-                    testID="completion-stat-tile-streak"
-                    style={styles.statBox}
-                  >
-                    <Text style={styles.statLabel}>
-                      {t("awards.currentStreak")}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.statValue,
-                        { color: Colors.celebration.accentDark },
-                      ]}
-                    >
-                      🔥 {userStats.currentStreak}d
-                    </Text>
-                  </View>
-                )}
+                <View testID="completion-stat-tile-volume" style={statTileStyle}>
+                  <Text style={styles.statLabel}>
+                    {t("lifting.totalVolumeLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>
+                    {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
+                  </Text>
+                </View>
               </View>
 
               <View style={styles.infoRow}>
@@ -673,32 +689,17 @@ export default function CompletionScreen({
           ) : (
             <>
               <View testID="completion-stats-grid" style={styles.statsRow}>
-                <View testID="completion-stat-tile-time" style={styles.statBox}>
+                {streakStatTile}
+                <View testID="completion-stat-tile-time" style={statTileStyle}>
                   <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
                   <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
                 </View>
-                <View testID="completion-stat-tile-rounds" style={styles.statBox}>
+                <View testID="completion-stat-tile-rounds" style={statTileStyle}>
                   <Text style={styles.statLabel}>{t("common.rounds")}</Text>
                   <Text style={styles.statValue}>
                     {timer?.rounds ?? 0} {t("common.rounds")}
                   </Text>
                 </View>
-                {userStats && userStats.currentStreak > 0 && (
-                  <View
-                    testID="completion-stat-tile-streak"
-                    style={styles.statBox}
-                  >
-                    <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-                    <Text
-                      style={[
-                        styles.statValue,
-                        { color: Colors.celebration.accentDark },
-                      ]}
-                    >
-                      🔥 {userStats.currentStreak}d
-                    </Text>
-                  </View>
-                )}
               </View>
 
               <View style={styles.infoRow}>
@@ -1025,8 +1026,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexGrow: 1,
     maxWidth: "100%",
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.xs,
+  },
+  statBoxThreeCol: {
+    flexBasis: "30%",
   },
   statLabel: {
     fontSize: FontSize.xs,
@@ -1061,6 +1065,7 @@ const styles = StyleSheet.create({
     color: Colors.neutralAction.text,
     textAlign: "center",
     flexShrink: 1,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   trophyIconWrap: {
     width: TOUCH_TARGET.icon,

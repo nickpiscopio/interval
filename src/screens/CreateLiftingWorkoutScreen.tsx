@@ -56,6 +56,10 @@ import {
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
 } from "../hooks/useCollapsibleEditorHeader";
+import {
+  animatedHeaderPlayButtonStyles,
+  useAnimatedHeaderPlayButton,
+} from "../hooks/useAnimatedHeaderPlayButton";
 import { CollapsibleEditorTitle } from "../components/CollapsibleEditorTitle";
 import { useEditorUndoHistory } from "../hooks/useEditorUndoHistory";
 import {
@@ -198,6 +202,8 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
   );
 });
 
+const DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT = 68;
+
 export default function CreateLiftingWorkoutScreen({
   route,
   navigation,
@@ -255,6 +261,8 @@ export default function CreateLiftingWorkoutScreen({
   const {
     isHeaderCollapsed,
     isEditingHeaderTitle,
+    collapseProgress,
+    bottomRowHeight,
     nameInputRef,
     metrics,
     handleHeaderLayout,
@@ -271,8 +279,22 @@ export default function CreateLiftingWorkoutScreen({
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
   } = useCollapsibleEditorHeader({
-    defaultBottomRowHeight: 68,
+    defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
     defaultCollapsedMetaHeight: 20,
+  });
+
+  const {
+    handleHeaderRow1Layout,
+    compactPlaySlotAnimatedStyle,
+    playButtonAnimatedStyle,
+  } = useAnimatedHeaderPlayButton({
+    collapseProgress,
+    bottomRowHeight,
+    isHeaderCollapsed,
+    isEditMode,
+    defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
+    expandedTopPadding: metrics.expandedTopPadding,
+    collapsedTopPadding: metrics.collapsedTopPadding,
   });
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
@@ -446,15 +468,18 @@ export default function CreateLiftingWorkoutScreen({
 
   async function persistWorkout(options: {
     silent: boolean;
+    showValidationAlerts?: boolean;
     onDiscard?: () => void;
-  }): Promise<boolean> {
-    if (isSavingRef.current) return false;
+  }): Promise<LiftingWorkout | null> {
+    if (isSavingRef.current) return null;
 
+    const shouldShowValidationAlerts =
+      options.showValidationAlerts ?? !options.silent;
     const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
@@ -462,7 +487,7 @@ export default function CreateLiftingWorkoutScreen({
           buttons: validationButtons,
         });
       }
-      return false;
+      return null;
     }
 
     const validExercises: LiftingExercise[] = exercises
@@ -470,7 +495,7 @@ export default function CreateLiftingWorkoutScreen({
       .map((ex) => serializeDraftExercise(ex, weightUnit));
 
     if (validExercises.length === 0) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
@@ -478,7 +503,7 @@ export default function CreateLiftingWorkoutScreen({
           buttons: validationButtons,
         });
       }
-      return false;
+      return null;
     }
 
     isSavingRef.current = true;
@@ -530,23 +555,35 @@ export default function CreateLiftingWorkoutScreen({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showToast(t("common.savedToast", { name: trimmedName }));
       }
-      return true;
+      return workoutToSave;
     } finally {
       isSavingRef.current = false;
     }
   }
 
+  async function handleStartWorkout() {
+    Keyboard.dismiss();
+    const savedWorkout = await persistWorkout({
+      silent: true,
+      showValidationAlerts: true,
+    });
+    if (!savedWorkout) return;
+    navigation.navigate("LiftingWorkout", { workout: savedWorkout });
+  }
+
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: (context) =>
-      persistWorkout({ silent: false, onDiscard: context?.onDiscard }),
+    onSave: async (context) =>
+      Boolean(
+        await persistWorkout({ silent: false, onDiscard: context?.onDiscard })
+      ),
     autoSaveOnBack: true,
   });
 
   useEditorAutoSaveOnBackground({
     hasUnsavedChanges,
-    onAutoSave: () => persistWorkout({ silent: true }),
+    onAutoSave: async () => Boolean(await persistWorkout({ silent: true })),
   });
 
   function handleDelete() {
@@ -665,6 +702,7 @@ export default function CreateLiftingWorkoutScreen({
         >
           <View
             testID="lifting-header-content"
+            onLayout={handleHeaderRow1Layout}
             style={editorHeaderStyles.topCardRow}
           >
             <TouchableOpacity
@@ -733,6 +771,15 @@ export default function CreateLiftingWorkoutScreen({
               ) : null}
             </Animated.View>
 
+            <Animated.View
+              testID="lifting-header-compact-play-slot"
+              pointerEvents="none"
+              style={[
+                animatedHeaderPlayButtonStyles.compactPlaySlot,
+                compactPlaySlotAnimatedStyle,
+              ]}
+            />
+
             {isEditMode ? (
               <EditorKebabMenu
                 onDelete={handleDelete}
@@ -754,26 +801,68 @@ export default function CreateLiftingWorkoutScreen({
           }
           style={[
             editorHeaderStyles.expandedIndentedRow,
+            animatedHeaderPlayButtonStyles.expandedHeaderSecondRow,
             bottomRowAnimatedStyle,
           ]}
         >
           <View
             testID="lifting-header-bottom-row-content"
             onLayout={handleBottomRowLayout}
+            style={animatedHeaderPlayButtonStyles.expandedHeaderSecondRowContent}
           >
-            <Text
-              testID="lifting-header-color-label"
-              style={editorHeaderStyles.headerSectionLabel}
+            <View
+              testID="lifting-header-color-section"
+              style={styles.headerColorSection}
             >
-              {t("createTimer.colorLabel")}
-            </Text>
-            <WorkoutColorPalette
-              color={workoutColor}
-              onSelect={handleSelectColor}
-              layout="row"
-              testID="lifting-workout-color-palette"
+              <Text
+                testID="lifting-header-color-label"
+                style={editorHeaderStyles.headerSectionLabel}
+              >
+                {t("createTimer.colorLabel")}
+              </Text>
+              <WorkoutColorPalette
+                color={workoutColor}
+                onSelect={handleSelectColor}
+                layout="compactRow"
+                testID="lifting-workout-color-palette"
+              />
+            </View>
+
+            <View
+              testID="lifting-header-play-divider"
+              style={animatedHeaderPlayButtonStyles.headerPlayDivider}
+            />
+
+            <View
+              testID="lifting-header-expanded-play-slot"
+              pointerEvents="none"
+              style={animatedHeaderPlayButtonStyles.expandedPlaySlot}
             />
           </View>
+        </Animated.View>
+
+        <Animated.View
+          testID="lifting-header-play-button-animated"
+          style={[
+            animatedHeaderPlayButtonStyles.floatingPlayButtonContainer,
+            playButtonAnimatedStyle,
+          ]}
+        >
+          <TouchableOpacity
+            testID="btn-start-lifting-workout"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.play", {
+              defaultValue: "Start",
+            })}
+            onPress={handleStartWorkout}
+            style={animatedHeaderPlayButtonStyles.startIconButton}
+            hitSlop={
+              isHeaderCollapsed ? Spacing.compact.chip.hitSlop : undefined
+            }
+            activeOpacity={0.8}
+          >
+            <Ionicons name="play" size={20} color={Colors.white} />
+          </TouchableOpacity>
         </Animated.View>
       </Animated.View>
 
@@ -933,5 +1022,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginLeft: -Spacing.xs,
+  },
+  headerColorSection: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
   },
 });

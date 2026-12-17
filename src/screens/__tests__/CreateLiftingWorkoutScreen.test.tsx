@@ -2273,4 +2273,412 @@ describe("CreateLiftingWorkoutScreen", () => {
     expect(nameStyle.includeFontPadding).toBe(false);
     expect(summaryStyle.includeFontPadding).toBe(false);
   });
+
+  describe("Header Play button", () => {
+    it("renders compact single-row color palette, 1px vertical divider, expanded Play slot, and primary 44x44 Ionicons play button in Row 2", () => {
+      const { getByTestId } = renderScreen();
+
+      const header = getByTestId("lifting-editor-header");
+      const bottomRowContent = within(header).getByTestId(
+        "lifting-header-bottom-row-content"
+      );
+      const bottomRowContentStyle = StyleSheet.flatten(
+        bottomRowContent.props.style
+      );
+      expect(bottomRowContentStyle.flexDirection).toBe("row");
+      expect(bottomRowContentStyle.gap).toBe(Spacing.sm);
+
+      // Order in Row 2: [Color section] [1px divider] [44x44 expanded Play slot]
+      const row2Children = bottomRowContent.props.children.filter(Boolean);
+      const colorSectionIdx = row2Children.findIndex(
+        (child: any) => child?.props?.testID === "lifting-header-color-section"
+      );
+      const dividerIdx = row2Children.findIndex(
+        (child: any) => child?.props?.testID === "lifting-header-play-divider"
+      );
+      const playSlotIdx = row2Children.findIndex(
+        (child: any) =>
+          child?.props?.testID === "lifting-header-expanded-play-slot"
+      );
+      expect(colorSectionIdx).toBeGreaterThan(-1);
+      expect(dividerIdx).toBe(colorSectionIdx + 1);
+      expect(playSlotIdx).toBe(dividerIdx + 1);
+
+      const dividerStyle = StyleSheet.flatten(
+        within(bottomRowContent).getByTestId("lifting-header-play-divider")
+          .props.style
+      );
+      expect(dividerStyle.width).toBe(1);
+      expect(dividerStyle.alignSelf).toBe("stretch");
+      expect(dividerStyle.backgroundColor).toBe(Colors.borderDefault);
+
+      const expandedPlaySlotStyle = StyleSheet.flatten(
+        within(bottomRowContent).getByTestId(
+          "lifting-header-expanded-play-slot"
+        ).props.style
+      );
+      expect(expandedPlaySlotStyle.width).toBe(TOUCH_TARGET.icon);
+      expect(expandedPlaySlotStyle.height).toBe(TOUCH_TARGET.icon);
+
+      // Compact single-row color palette: 8 swatches (20px each) fit cleanly on 320px viewport without overlap
+      const palette = within(bottomRowContent).getByTestId(
+        "lifting-workout-color-palette"
+      );
+      expect(StyleSheet.flatten(palette.props.style).flexDirection).toBe("row");
+      const noneSwatch = within(palette).getByTestId(
+        "workout-color-option-none"
+      );
+      const noneSwatchStyle = StyleSheet.flatten(noneSwatch.props.style);
+      expect(noneSwatchStyle.width).toBe(20);
+      expect(noneSwatchStyle.height).toBe(20);
+      expect(
+        noneSwatchStyle.width +
+          noneSwatch.props.hitSlop.left +
+          noneSwatch.props.hitSlop.right
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+      const availablePaletteWidthOn320 =
+        320 -
+        (Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm) -
+        Spacing.screen -
+        TOUCH_TARGET.icon -
+        1 -
+        Spacing.sm * 2;
+      expect(
+        (1 + INTERVAL_COLOR_PALETTE.length) * noneSwatchStyle.width
+      ).toBeLessThan(availablePaletteWidthOn320);
+
+      // Floating primary 44x44 Play button with standardized Ionicons play glyph
+      const playButton = within(header).getByTestId(
+        "btn-start-lifting-workout"
+      );
+      expect(playButton.props.accessibilityRole).toBe("button");
+      const playButtonStyle = StyleSheet.flatten(playButton.props.style);
+      expect(playButtonStyle).toMatchObject({
+        width: TOUCH_TARGET.icon,
+        height: TOUCH_TARGET.icon,
+        borderRadius: RADIUS.md,
+        backgroundColor: Colors.primary,
+      });
+      expect(within(playButton).getByTestId("icon-play")).toBeTruthy();
+    });
+
+    it("animates the Play button into a 36x36 Row 1 slot left of kebab in edit mode and flush right in create and import modes, with expanded hitSlop when collapsed", () => {
+      const scrollEvent = (y: number) => ({
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+
+      const existing: LiftingWorkout = {
+        id: "lift_play_collapse",
+        name: "Push Day",
+        color: "#3B82F6",
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" }],
+          },
+        ],
+      };
+
+      // Edit mode: Play animates left of kebab menu
+      const editScreen = renderScreen(existing);
+      const expandedPlayTransforms = StyleSheet.flatten(
+        editScreen.getByTestId("lifting-header-play-button-animated").props
+          .style
+      ).transform as Array<Record<string, number>>;
+      const expandedTranslateY = expandedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      expect(expandedPlayTransforms).toEqual(
+        expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+      );
+      expect(
+        StyleSheet.flatten(
+          editScreen.getByTestId("lifting-header-compact-play-slot").props.style
+        ).width
+      ).toBe(0);
+      expect(
+        editScreen.getByTestId("btn-start-lifting-workout").props.hitSlop
+      ).toBeUndefined();
+
+      fireEvent.scroll(
+        editScreen.getByTestId("lifting-exercises-reorderable-list"),
+        scrollEvent(40)
+      );
+
+      const headerRow = editScreen.getByTestId("lifting-header-content");
+      const compactSlot = within(headerRow).getByTestId(
+        "lifting-header-compact-play-slot"
+      );
+      expect(StyleSheet.flatten(compactSlot.props.style).width).toBe(36);
+      const rowChildren = headerRow.props.children.filter(Boolean);
+      const playSlotIdx = rowChildren.findIndex(
+        (child: any) =>
+          child?.props?.testID === "lifting-header-compact-play-slot"
+      );
+      const kebabIdx = rowChildren.findIndex(
+        (child: any) => child?.props?.triggerTestID === "btn-lifting-menu"
+      );
+      expect(playSlotIdx).toBeGreaterThan(-1);
+      expect(kebabIdx).toBe(playSlotIdx + 1);
+
+      const collapsedPlayBtn = editScreen.getByTestId(
+        "btn-start-lifting-workout"
+      );
+      expect(collapsedPlayBtn.props.hitSlop).toEqual(
+        Spacing.compact.chip.hitSlop
+      );
+      const collapsedPlayTransforms = StyleSheet.flatten(
+        editScreen.getByTestId("lifting-header-play-button-animated").props
+          .style
+      ).transform as Array<Record<string, number>>;
+      const collapsedTranslateX = collapsedPlayTransforms.find(
+        (t) => "translateX" in t
+      )?.translateX;
+      const collapsedTranslateY = collapsedPlayTransforms.find(
+        (t) => "translateY" in t
+      )?.translateY;
+      const collapsedScale = collapsedPlayTransforms.find(
+        (t) => "scale" in t
+      )?.scale;
+      expect(collapsedTranslateX).toBeLessThan(0);
+      expect(collapsedTranslateY).toBeLessThan(expandedTranslateY!);
+      expect(collapsedScale).toBeCloseTo(36 / TOUCH_TARGET.icon, 5);
+
+      // Tapping collapsed header expands back and resets Play transform + hitSlop
+      fireEvent.press(editScreen.getByTestId("lifting-header-expand-trigger"));
+      const reExpandedTransforms = StyleSheet.flatten(
+        editScreen.getByTestId("lifting-header-play-button-animated").props
+          .style
+      ).transform as Array<Record<string, number>>;
+      expect(reExpandedTransforms).toEqual(
+        expect.arrayContaining([{ translateX: 0 }, { scale: 1 }])
+      );
+      expect(
+        editScreen.getByTestId("btn-start-lifting-workout").props.hitSlop
+      ).toBeUndefined();
+      editScreen.unmount();
+
+      // Create mode (no kebab menu): Play aligns flush right in Row 1
+      const createScreen = renderScreen();
+      fireEvent.scroll(
+        createScreen.getByTestId("lifting-exercises-reorderable-list"),
+        scrollEvent(40)
+      );
+      expect(createScreen.queryByTestId("btn-lifting-menu")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          createScreen.getByTestId("lifting-header-compact-play-slot").props
+            .style
+        ).width
+      ).toBe(36);
+      const createCollapsedTransforms = StyleSheet.flatten(
+        createScreen.getByTestId("lifting-header-play-button-animated").props
+          .style
+      ).transform as Array<Record<string, number>>;
+      const createTranslateX = createCollapsedTransforms.find(
+        (t) => "translateX" in t
+      )?.translateX;
+      const createScale = createCollapsedTransforms.find(
+        (t) => "scale" in t
+      )?.scale;
+      expect(createTranslateX).toBe((TOUCH_TARGET.icon - 36) / 2);
+      expect(createScale).toBeCloseTo(36 / TOUCH_TARGET.icon, 5);
+      createScreen.unmount();
+
+      // Import mode (no kebab menu): Play also aligns flush right in Row 1
+      const importScreen = renderScreen(
+        { ...existing, id: "shared_lift_play", createdAt: 0 },
+        true
+      );
+      fireEvent.scroll(
+        importScreen.getByTestId("lifting-exercises-reorderable-list"),
+        scrollEvent(40)
+      );
+      expect(importScreen.queryByTestId("btn-lifting-menu")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          importScreen.getByTestId("lifting-header-compact-play-slot").props
+            .style
+        ).width
+      ).toBe(36);
+      const importCollapsedTransforms = StyleSheet.flatten(
+        importScreen.getByTestId("lifting-header-play-button-animated").props
+          .style
+      ).transform as Array<Record<string, number>>;
+      expect(
+        importCollapsedTransforms.find((t) => "translateX" in t)?.translateX
+      ).toBe((TOUCH_TARGET.icon - 36) / 2);
+      importScreen.unmount();
+    });
+
+    it("shows the existing validation alert without saving or navigating when tapping Play with a missing name or no exercises", async () => {
+      const { getByTestId, getByText, queryByText, mockNavigation } =
+        renderScreen();
+
+      // Missing name (whitespace-only)
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "   "
+      );
+      fireEvent.press(getByTestId("btn-start-lifting-workout"));
+
+      expect(
+        getByText("Please enter a name for your lifting workout.")
+      ).toBeTruthy();
+      expect(queryByText("Discard")).toBeNull();
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+
+      fireEvent.press(getByText("OK"));
+
+      // Valid name, but no exercises
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Leg Day"
+      );
+      fireEvent.press(getByTestId("btn-start-lifting-workout"));
+
+      expect(
+        getByText("Please add at least one exercise with a name.")
+      ).toBeTruthy();
+      expect(queryByText("Discard")).toBeNull();
+      expect(mockNavigation.navigate).not.toHaveBeenCalled();
+      expect(await getLiftingWorkouts()).toHaveLength(0);
+    });
+
+    it("silently saves the draft without a toast, clears dirty state, and navigates to LiftingWorkout on Play in create mode", async () => {
+      const { getByTestId, queryByText, mockNavigation, emitBeforeRemove } =
+        renderScreen();
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "  Upper Power  "
+      );
+      fireEvent.press(getByTestId("workout-color-option-#1ACC6C"));
+      fireEvent.press(getByTestId("btn-add-lifting-exercise"));
+      fireEvent.changeText(
+        getByTestId("exercise-details-name-input"),
+        "Overhead Press"
+      );
+      fireEvent.press(getByTestId("exercise-details-done-btn"));
+
+      fireEvent.press(getByTestId("btn-start-lifting-workout"));
+
+      await waitFor(() => {
+        expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+      });
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Upper Power");
+      expect(saved[0].color).toBe("#1ACC6C");
+      expect(saved[0].exercises).toHaveLength(1);
+      expect(saved[0].exercises[0].name).toBe("Overhead Press");
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+        workout: saved[0],
+      });
+      expect(queryByText("Upper Power saved.")).toBeNull();
+
+      // Snapshot is clean after Play save, so navigating back does not intercept or re-save
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it("silently saves edits preserving template metadata without a toast and navigates to LiftingWorkout on Play in edit mode", async () => {
+      const existing: LiftingWorkout = {
+        id: "lift_edit_play",
+        name: "Pull Day",
+        color: "#3B82F6",
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        lastPerformedAt: 1700000500000,
+        exercises: [
+          {
+            id: "lex_pull_1",
+            name: "Barbell Row",
+            sets: [{ id: "set_1", weightLbs: 155, reps: 8 }],
+          },
+        ],
+      };
+      await saveLiftingWorkouts([existing]);
+
+      const { getByTestId, queryByText, mockNavigation, emitBeforeRemove } =
+        renderScreen(existing);
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Pull Day Heavy"
+      );
+      fireEvent.press(getByTestId("btn-start-lifting-workout"));
+
+      await waitFor(() => {
+        expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+      });
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].id).toBe("lift_edit_play");
+      expect(saved[0].name).toBe("Pull Day Heavy");
+      expect(saved[0].createdAt).toBe(1700000000000);
+      expect(saved[0].lastPerformedAt).toBe(1700000500000);
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+        workout: saved[0],
+      });
+      expect(queryByText("Pull Day Heavy saved.")).toBeNull();
+
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it("silently persists an imported workout without a toast, marks import persisted, and navigates to LiftingWorkout on Play in import mode", async () => {
+      const importedWorkout: LiftingWorkout = {
+        id: "shared_lift_import_play",
+        name: "Shared Full Body",
+        color: "#F95738",
+        createdAt: 0,
+        updatedAt: 0,
+        exercises: [
+          {
+            id: "lex_imp_1",
+            name: "Deadlift",
+            sets: [{ id: "set_imp_1", weightLbs: 225, reps: 5 }],
+          },
+        ],
+      };
+
+      const { getByTestId, queryByText, mockNavigation, emitBeforeRemove } =
+        renderScreen(importedWorkout, true);
+
+      fireEvent.press(getByTestId("btn-start-lifting-workout"));
+
+      await waitFor(() => {
+        expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+      });
+
+      const saved = await getLiftingWorkouts();
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe("Shared Full Body");
+      expect(saved[0].color).toBe("#F95738");
+      expect(saved[0].createdAt).toBeGreaterThan(0);
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+        workout: saved[0],
+      });
+      expect(queryByText("Shared Full Body saved.")).toBeNull();
+
+      // Import persistence ref is updated so back navigation does not re-save or show a toast
+      const evt = emitBeforeRemove({ type: "GO_BACK" });
+      expect(evt.preventDefault).not.toHaveBeenCalled();
+    });
+  });
 });

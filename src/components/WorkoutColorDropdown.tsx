@@ -32,6 +32,17 @@ const SWATCH_HIT_SLOP = {
 const ROW_SWATCH_SIZE = 28;
 const ROW_NONE_SLASH_WIDTH = 24;
 const ROW_CHECKMARK_SIZE = 16;
+const COMPACT_ROW_SWATCH_SIZE = 20;
+const COMPACT_ROW_NONE_SLASH_WIDTH = 18;
+const COMPACT_ROW_CHECKMARK_SIZE = 12;
+const COMPACT_ROW_SWATCH_HIT_SLOP_INSET =
+  (TOUCH_TARGET.icon - COMPACT_ROW_SWATCH_SIZE) / 2;
+const COMPACT_ROW_SWATCH_HIT_SLOP = {
+  top: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  bottom: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  left: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+  right: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
+};
 const GRID_SWATCH_SIZE = 22;
 const GRID_NONE_SLASH_WIDTH = 20;
 const GRID_CHECKMARK_SIZE = 14;
@@ -131,7 +142,7 @@ function AnimatedSwatchOption({
   );
 }
 
-export type WorkoutColorPaletteLayout = "row" | "grid";
+export type WorkoutColorPaletteLayout = "row" | "compactRow" | "grid";
 
 export interface WorkoutColorPaletteProps {
   color?: string;
@@ -150,14 +161,8 @@ export function WorkoutColorPalette({
 }: WorkoutColorPaletteProps) {
   const normalizedColor = normalizeWorkoutColor(color);
   const isNoneSelected = normalizedColor === undefined;
-  const isGrid = layout === "grid";
-
-  const hitSlop = isGrid ? GRID_SWATCH_HIT_SLOP : SWATCH_HIT_SLOP;
-  const swatchSizeStyle = isGrid ? styles.gridSwatchSize : styles.rowSwatchSize;
-  const noneSlashSizeStyle = isGrid
-    ? styles.gridNoneSlash
-    : styles.rowNoneSlash;
-  const checkmarkSize = isGrid ? GRID_CHECKMARK_SIZE : ROW_CHECKMARK_SIZE;
+  const { hitSlop, swatchSizeStyle, noneSlashSizeStyle, checkmarkSize } =
+    PALETTE_LAYOUT_CONFIG[layout];
 
   const renderNoneOption = () => (
     <AnimatedSwatchOption
@@ -213,7 +218,7 @@ export function WorkoutColorPalette({
     );
   };
 
-  if (isGrid) {
+  if (layout === "grid") {
     const firstRowColors = INTERVAL_COLOR_PALETTE.slice(0, 3);
     const secondRowColors = INTERVAL_COLOR_PALETTE.slice(3);
     return (
@@ -275,6 +280,10 @@ const styles = StyleSheet.create({
     width: ROW_SWATCH_SIZE,
     height: ROW_SWATCH_SIZE,
   },
+  compactRowSwatchSize: {
+    width: COMPACT_ROW_SWATCH_SIZE,
+    height: COMPACT_ROW_SWATCH_SIZE,
+  },
   gridSwatchSize: {
     width: GRID_SWATCH_SIZE,
     height: GRID_SWATCH_SIZE,
@@ -296,6 +305,9 @@ const styles = StyleSheet.create({
   rowNoneSlash: {
     width: ROW_NONE_SLASH_WIDTH,
   },
+  compactRowNoneSlash: {
+    width: COMPACT_ROW_NONE_SLASH_WIDTH,
+  },
   gridNoneSlash: {
     width: GRID_NONE_SLASH_WIDTH,
   },
@@ -305,3 +317,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+interface PaletteLayoutConfig {
+  hitSlop: { top: number; bottom: number; left: number; right: number };
+  swatchSizeStyle: ViewStyle;
+  noneSlashSizeStyle: ViewStyle;
+  checkmarkSize: number;
+}
+
+const PALETTE_LAYOUT_CONFIG: Record<
+  WorkoutColorPaletteLayout,
+  PaletteLayoutConfig
+> = {
+  row: {
+    hitSlop: SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.rowSwatchSize,
+    noneSlashSizeStyle: styles.rowNoneSlash,
+    checkmarkSize: ROW_CHECKMARK_SIZE,
+  },
+  compactRow: {
+    hitSlop: COMPACT_ROW_SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.compactRowSwatchSize,
+    noneSlashSizeStyle: styles.compactRowNoneSlash,
+    checkmarkSize: COMPACT_ROW_CHECKMARK_SIZE,
+  },
+  grid: {
+    hitSlop: GRID_SWATCH_HIT_SLOP,
+    swatchSizeStyle: styles.gridSwatchSize,
+    noneSlashSizeStyle: styles.gridNoneSlash,
+    checkmarkSize: GRID_CHECKMARK_SIZE,
+  },
+};

@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
-import * as ReactNative from "react-native";
 import { StyleSheet, Text } from "react-native";
+const ReactNative = require("react-native");
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import CompletionScreen from "../CompletionScreen";
@@ -116,6 +116,7 @@ const MOCK_STATS_WITH_STREAK = {
 };
 
 interface TileBox {
+  testID: string;
   x: number;
   y: number;
   width: number;
@@ -208,39 +209,86 @@ function simulateStatsGridLayout(
       totalHeight += lines * lineHeight + marginBottom;
     }
 
-    const tileWidth = Math.min(naturalWidth, maxTileWidth);
-    return { width: tileWidth, height: totalHeight };
+    const naturalTileWidth = Math.min(naturalWidth, maxTileWidth);
+    let baseWidth = naturalTileWidth;
+    if (typeof tileStyle.flexBasis === "number") {
+      baseWidth = Math.min(tileStyle.flexBasis, maxTileWidth);
+    } else if (
+      typeof tileStyle.flexBasis === "string" &&
+      tileStyle.flexBasis.endsWith("%")
+    ) {
+      const pct = parseFloat(tileStyle.flexBasis);
+      if (!Number.isNaN(pct)) {
+        baseWidth = Math.min((pct / 100) * availableWidth, maxTileWidth);
+      }
+    }
+    const flexGrow =
+      typeof tileStyle.flexGrow === "number" ? tileStyle.flexGrow : 0;
+
+    return {
+      testID: String(tile.props.testID),
+      baseWidth,
+      flexGrow,
+      maxTileWidth,
+      height: totalHeight,
+    };
   });
 
   // Pack tiles into rows
-  const rows: Array<Array<{ width: number; height: number }>> = [[]];
+  const rows: Array<
+    Array<{
+      testID: string;
+      baseWidth: number;
+      flexGrow: number;
+      maxTileWidth: number;
+      height: number;
+    }>
+  > = [[]];
   let currentRowWidth = 0;
 
   for (const item of measured) {
     const row = rows[rows.length - 1];
-    const needed = row.length === 0 ? item.width : columnGap + item.width;
-    if (wraps && row.length > 0 && currentRowWidth + needed > availableWidth) {
+    const needed = row.length === 0 ? item.baseWidth : columnGap + item.baseWidth;
+    if (wraps && row.length > 0 && currentRowWidth + needed > availableWidth + 0.01) {
       rows.push([item]);
-      currentRowWidth = item.width;
+      currentRowWidth = item.baseWidth;
     } else {
       row.push(item);
       currentRowWidth += needed;
     }
   }
 
-  // Assign centered (x, y) coordinates per row
+  // Distribute remaining row space by flexGrow and assign centered (x, y) coordinates per row
   const boxes: TileBox[] = [];
   let cursorY = 0;
 
   rows.forEach((row, rowIndex) => {
-    const rowTotalWidth =
-      row.reduce((sum, item) => sum + item.width, 0) +
+    const rowBaseTotal =
+      row.reduce((sum, item) => sum + item.baseWidth, 0) +
       Math.max(0, row.length - 1) * columnGap;
-    const rowHeight = row.reduce((max, item) => Math.max(max, item.height), 0);
+    const freeSpace = Math.max(0, availableWidth - rowBaseTotal);
+    const totalGrow = row.reduce((sum, item) => sum + item.flexGrow, 0);
+
+    const resolvedItems = row.map((item) => {
+      const grownWidth =
+        totalGrow > 0
+          ? item.baseWidth + (freeSpace * item.flexGrow) / totalGrow
+          : item.baseWidth;
+      return {
+        ...item,
+        width: Math.min(grownWidth, item.maxTileWidth),
+      };
+    });
+
+    const rowTotalWidth =
+      resolvedItems.reduce((sum, item) => sum + item.width, 0) +
+      Math.max(0, resolvedItems.length - 1) * columnGap;
+    const rowHeight = resolvedItems.reduce((max, item) => Math.max(max, item.height), 0);
     let cursorX = (availableWidth - rowTotalWidth) / 2;
 
-    for (const item of row) {
+    for (const item of resolvedItems) {
       boxes.push({
+        testID: item.testID,
         x: cursorX,
         y: cursorY,
         width: item.width,
@@ -394,6 +442,8 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             expect(infoTextStyle.textAlign).toBe("center");
             expect(infoTextStyle.flexShrink).toBe(1);
             expect(infoTextStyle.height).toBeUndefined();
+            expect(infoTextStyle.includeFontPadding).toBe(false);
+            expect(infoTextStyle.textAlignVertical).toBe("center");
 
             // 4. Action buttons use minHeight rather than rigid fixed height, and main content scrolls with dynamic bottom cushion
             const shareActionStyle = StyleSheet.flatten(
@@ -543,5 +593,254 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
       dimSpy.mockRestore();
       setLocale("en");
     }
+  });
+
+  describe("equal three-column Row 1 sizing and Row 2 centered column alignment", () => {
+    it.each(SCREEN_WIDTHS)(
+      "places Weight Lifting active-streak stats in 3 equal Row 1 columns with Total Volume centered beneath Completed Sets on $label",
+      async ({ width, height }) => {
+        const dimSpy = jest
+          .spyOn(ReactNative, "useWindowDimensions")
+          .mockReturnValue({ width, height, scale: 2, fontScale: 1.0 });
+
+        try {
+          const { getByTestId } = render(
+            <CompletionScreen
+              navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+              route={{
+                params: {
+                  mode: "lifting",
+                  liftingSession: MOCK_LIFTING_SESSION,
+                  liftingWorkout: MOCK_LIFTING_WORKOUT,
+                  userStats: MOCK_STATS_WITH_STREAK,
+                },
+              } as any}
+            />
+          );
+
+          await waitFor(() => {
+            expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+          });
+
+          const statsCardStyle = StyleSheet.flatten(
+            getByTestId("completion-stats-card").props.style
+          );
+          const availableCardWidth =
+            width -
+            (statsCardStyle.marginHorizontal as number) * 2 -
+            (statsCardStyle.padding as number) * 2;
+
+          const { boxes, rowCount } = simulateStatsGridLayout(
+            getByTestId("completion-stats-grid"),
+            availableCardWidth,
+            1.0
+          );
+
+          expect(rowCount).toBe(2);
+          expect(boxes.map((b) => b.testID)).toEqual([
+            "completion-stat-tile-streak",
+            "completion-stat-tile-sets",
+            "completion-stat-tile-exercises",
+            "completion-stat-tile-volume",
+          ]);
+
+          const [streakBox, setsBox, exercisesBox, volumeBox] = boxes;
+          expect(streakBox.row).toBe(0);
+          expect(setsBox.row).toBe(0);
+          expect(exercisesBox.row).toBe(0);
+          expect(volumeBox.row).toBe(1);
+
+          // Equal three-column widths on Row 1
+          expect(streakBox.width).toBeCloseTo(setsBox.width, 1);
+          expect(exercisesBox.width).toBeCloseTo(setsBox.width, 1);
+
+          // Completed Sets sits dead-center on the card's horizontal axis
+          const cardCenterX = availableCardWidth / 2;
+          const setsCenterX = setsBox.x + setsBox.width / 2;
+          const volumeCenterX = volumeBox.x + volumeBox.width / 2;
+          expect(setsCenterX).toBeCloseTo(cardCenterX, 1);
+          expect(volumeCenterX).toBeCloseTo(setsCenterX, 1);
+        } finally {
+          dimSpy.mockRestore();
+        }
+      }
+    );
+
+    it.each(SCREEN_WIDTHS)(
+      "places Weight Lifting no-streak stats in a single balanced 3-column Row 1 on $label",
+      async ({ width, height }) => {
+        const dimSpy = jest
+          .spyOn(ReactNative, "useWindowDimensions")
+          .mockReturnValue({ width, height, scale: 2, fontScale: 1.0 });
+
+        try {
+          const { getByTestId } = render(
+            <CompletionScreen
+              navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+              route={{
+                params: {
+                  mode: "lifting",
+                  liftingSession: MOCK_LIFTING_SESSION,
+                  liftingWorkout: MOCK_LIFTING_WORKOUT,
+                  userStats: { ...DEFAULT_USER_STATS, currentStreak: 0 },
+                },
+              } as any}
+            />
+          );
+
+          await waitFor(() => {
+            expect(getByTestId("completion-stats-grid")).toBeTruthy();
+          });
+
+          const statsCardStyle = StyleSheet.flatten(
+            getByTestId("completion-stats-card").props.style
+          );
+          const availableCardWidth =
+            width -
+            (statsCardStyle.marginHorizontal as number) * 2 -
+            (statsCardStyle.padding as number) * 2;
+
+          const { boxes, rowCount } = simulateStatsGridLayout(
+            getByTestId("completion-stats-grid"),
+            availableCardWidth,
+            1.0
+          );
+
+          expect(rowCount).toBe(1);
+          expect(boxes.map((b) => b.testID)).toEqual([
+            "completion-stat-tile-sets",
+            "completion-stat-tile-exercises",
+            "completion-stat-tile-volume",
+          ]);
+
+          const [setsBox, exercisesBox, volumeBox] = boxes;
+          expect(setsBox.width).toBeCloseTo(exercisesBox.width, 1);
+          expect(volumeBox.width).toBeCloseTo(exercisesBox.width, 1);
+          expect(exercisesBox.x + exercisesBox.width / 2).toBeCloseTo(
+            availableCardWidth / 2,
+            1
+          );
+        } finally {
+          dimSpy.mockRestore();
+        }
+      }
+    );
+
+    it.each(SCREEN_WIDTHS)(
+      "places HIIT active-streak stats in 3 equal Row 1 columns with Total Time dead-center on $label",
+      async ({ width, height }) => {
+        const dimSpy = jest
+          .spyOn(ReactNative, "useWindowDimensions")
+          .mockReturnValue({ width, height, scale: 2, fontScale: 1.0 });
+
+        try {
+          await saveUserStats(MOCK_STATS_WITH_STREAK);
+
+          const { getByTestId } = render(
+            <CompletionScreen
+              navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+              route={{
+                params: {
+                  timer: MOCK_TIMER,
+                  performedSeconds: 240,
+                  completedIntervals: 8,
+                  qualifiesForCredit: false,
+                },
+              } as any}
+            />
+          );
+
+          await waitFor(() => {
+            expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+          });
+
+          const statsCardStyle = StyleSheet.flatten(
+            getByTestId("completion-stats-card").props.style
+          );
+          const availableCardWidth =
+            width -
+            (statsCardStyle.marginHorizontal as number) * 2 -
+            (statsCardStyle.padding as number) * 2;
+
+          const { boxes, rowCount } = simulateStatsGridLayout(
+            getByTestId("completion-stats-grid"),
+            availableCardWidth,
+            1.0
+          );
+
+          expect(rowCount).toBe(1);
+          expect(boxes.map((b) => b.testID)).toEqual([
+            "completion-stat-tile-streak",
+            "completion-stat-tile-time",
+            "completion-stat-tile-rounds",
+          ]);
+
+          const [streakBox, timeBox, roundsBox] = boxes;
+          expect(streakBox.width).toBeCloseTo(timeBox.width, 1);
+          expect(roundsBox.width).toBeCloseTo(timeBox.width, 1);
+          expect(timeBox.x + timeBox.width / 2).toBeCloseTo(
+            availableCardWidth / 2,
+            1
+          );
+        } finally {
+          dimSpy.mockRestore();
+        }
+      }
+    );
+
+    it("preserves equal 3-column alignment at mild accessibility fontScale 1.25 on 320px narrow viewport", async () => {
+      const dimSpy = jest
+        .spyOn(ReactNative, "useWindowDimensions")
+        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.25 });
+
+      try {
+        const { getByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession: MOCK_LIFTING_SESSION,
+                liftingWorkout: MOCK_LIFTING_WORKOUT,
+                userStats: MOCK_STATS_WITH_STREAK,
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+        });
+
+        const statsCardStyle = StyleSheet.flatten(
+          getByTestId("completion-stats-card").props.style
+        );
+        const availableCardWidth =
+          320 -
+          (statsCardStyle.marginHorizontal as number) * 2 -
+          (statsCardStyle.padding as number) * 2;
+
+        const { boxes, rowCount } = simulateStatsGridLayout(
+          getByTestId("completion-stats-grid"),
+          availableCardWidth,
+          1.25
+        );
+
+        expect(rowCount).toBe(2);
+        const [streakBox, setsBox, exercisesBox, volumeBox] = boxes;
+        expect(streakBox.row).toBe(0);
+        expect(setsBox.row).toBe(0);
+        expect(exercisesBox.row).toBe(0);
+        expect(volumeBox.row).toBe(1);
+        expect(streakBox.width).toBeCloseTo(setsBox.width, 1);
+        expect(exercisesBox.width).toBeCloseTo(setsBox.width, 1);
+        expect(volumeBox.x + volumeBox.width / 2).toBeCloseTo(
+          setsBox.x + setsBox.width / 2,
+          1
+        );
+      } finally {
+        dimSpy.mockRestore();
+      }
+    });
   });
 });
