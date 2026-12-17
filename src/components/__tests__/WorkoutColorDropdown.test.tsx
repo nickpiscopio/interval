@@ -290,6 +290,85 @@ describe("WorkoutColorPalette", () => {
     expect(onSelect).toHaveBeenCalledWith(undefined);
   });
 
+  it("renders a borderless 1x8 compactRow of 20px swatches that fit cleanly on a 320px header row without overlapping while preserving >= 44px touch targets", () => {
+    const onSelect = jest.fn();
+    const { getByTestId } = render(
+      <WorkoutColorPalette
+        color={INTERVAL_COLORS.green}
+        onSelect={onSelect}
+        layout="compactRow"
+      />
+    );
+
+    const palette = getByTestId("workout-color-palette");
+    const paletteStyle = StyleSheet.flatten(palette.props.style);
+    expect(paletteStyle.flexDirection).toBe("row");
+    expect(paletteStyle.justifyContent).toBe("space-between");
+    expect(paletteStyle.borderWidth).toBeUndefined();
+    expect(paletteStyle.borderColor).toBeUndefined();
+    expect(paletteStyle.backgroundColor).toBeUndefined();
+
+    const childTestIds = React.Children.toArray(palette.props.children).map(
+      (child: any) => child?.props?.testID
+    );
+    expect(childTestIds).toEqual([
+      "workout-color-option-none",
+      ...INTERVAL_COLOR_PALETTE.map((hex) => `workout-color-option-${hex}`),
+    ]);
+
+    const noneOption = getByTestId("workout-color-option-none");
+    const noneStyle = StyleSheet.flatten(noneOption.props.style);
+    expect(noneStyle.width).toBe(20);
+    expect(noneStyle.height).toBe(20);
+    expect(noneStyle.borderRadius).toBe(RADIUS.full);
+    expect(noneOption.props.accessibilityState).toEqual({ selected: false });
+    expect(
+      noneStyle.width +
+        noneOption.props.hitSlop.left +
+        noneOption.props.hitSlop.right
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+    expect(
+      noneStyle.height +
+        noneOption.props.hitSlop.top +
+        noneOption.props.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+    // 8 compact swatches must fit comfortably within the 185px available width on a 320px viewport
+    // (320 - 58 indent - 16 right padding - 44 play slot - 1 divider - 16 gaps = 185px)
+    const totalSwatchWidth = (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width;
+    expect(totalSwatchWidth).toBeLessThan(185);
+
+    for (const hex of INTERVAL_COLOR_PALETTE) {
+      const swatch = getByTestId(`workout-color-option-${hex}`);
+      const swatchStyle = StyleSheet.flatten(swatch.props.style);
+      expect(swatchStyle.width).toBe(20);
+      expect(swatchStyle.height).toBe(20);
+      expect(swatchStyle.borderRadius).toBe(RADIUS.full);
+      expect(swatchStyle.backgroundColor).toBe(hex);
+      expect(
+        swatchStyle.width +
+          swatch.props.hitSlop.left +
+          swatch.props.hitSlop.right
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+      expect(
+        swatchStyle.height +
+          swatch.props.hitSlop.top +
+          swatch.props.hitSlop.bottom
+      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
+      if (hex === INTERVAL_COLORS.green) {
+        expect(swatch.props.accessibilityState).toEqual({ selected: true });
+        expect(within(swatch).getByTestId("icon-checkmark")).toBeTruthy();
+      } else {
+        expect(swatch.props.accessibilityState).toEqual({ selected: false });
+        expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+      }
+    }
+
+    fireEvent.press(noneOption);
+    expect(onSelect).toHaveBeenCalledWith(undefined);
+  });
+
   it("normalizes off-palette colors to None and keeps CollapsedWorkoutColorDot intact", () => {
     const onSelect = jest.fn();
     const { getByTestId, rerender } = render(
