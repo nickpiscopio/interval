@@ -399,19 +399,19 @@ const styles = StyleSheet.create({
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
   defaultButton: {
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.surface.tintActive,
   },
   defaultButtonText: {
-    color: Colors.white,
+    color: Colors.primary,
   },
   destructiveButton: {
-    backgroundColor: Colors.destructive,
+    backgroundColor: Colors.destructiveSurface,
   },
   destructiveButtonText: {
-    color: Colors.white,
+    color: Colors.destructive,
   },
   cancelButton: {
-    backgroundColor: Colors.neutralAction.surface,
+    backgroundColor: Colors.transparent,
   },
   cancelButtonText: {
     color: Colors.neutralAction.text,
