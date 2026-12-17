@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
+  LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -198,6 +202,12 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
   );
 });
 
+const COMPACT_PLAY_BUTTON_SIZE = 36;
+const COMPACT_PLAY_SCALE = COMPACT_PLAY_BUTTON_SIZE / TOUCH_TARGET.icon;
+const DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT = 68;
+const KEBAB_OPTICAL_BLEED = Spacing.sm + Spacing.xxs;
+const KEBAB_OCCUPIED_WIDTH = TOUCH_TARGET.icon - KEBAB_OPTICAL_BLEED;
+
 export default function CreateLiftingWorkoutScreen({
   route,
   navigation,
@@ -255,6 +265,8 @@ export default function CreateLiftingWorkoutScreen({
   const {
     isHeaderCollapsed,
     isEditingHeaderTitle,
+    collapseProgress,
+    bottomRowHeight,
     nameInputRef,
     metrics,
     handleHeaderLayout,
@@ -271,9 +283,71 @@ export default function CreateLiftingWorkoutScreen({
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
   } = useCollapsibleEditorHeader({
-    defaultBottomRowHeight: 68,
+    paused: editingSheet !== null,
+    defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
     defaultCollapsedMetaHeight: 20,
   });
+
+  const expandedRow1Height = useSharedValue<number>(TOUCH_TARGET.min);
+  const collapsedRow1Height = useSharedValue<number>(TOUCH_TARGET.icon);
+
+  const handleHeaderRow1Layout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const height = event.nativeEvent?.layout?.height;
+      if (!Number.isFinite(height) || height <= 0) return;
+      if (isHeaderCollapsed) {
+        collapsedRow1Height.value = height;
+      } else {
+        expandedRow1Height.value = height;
+      }
+    },
+    [collapsedRow1Height, expandedRow1Height, isHeaderCollapsed]
+  );
+
+  const compactPlaySlotAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    return {
+      width: COMPACT_PLAY_BUTTON_SIZE * p,
+      marginLeft: -Spacing.sm * (1 - p),
+    };
+  });
+
+  const playButtonAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const scale = 1 + (COMPACT_PLAY_SCALE - 1) * p;
+    const halfSizeDiff = (TOUCH_TARGET.icon - COMPACT_PLAY_BUTTON_SIZE) / 2;
+    const collapsedTranslateX = isEditMode
+      ? -(KEBAB_OCCUPIED_WIDTH + Spacing.sm) + halfSizeDiff
+      : halfSizeDiff;
+    const translateX = p === 0 ? 0 : collapsedTranslateX * p;
+
+    const row2Height =
+      bottomRowHeight.value > 0
+        ? bottomRowHeight.value
+        : DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT;
+    const expandedCenterY =
+      metrics.expandedTopPadding +
+      expandedRow1Height.value +
+      Spacing.md +
+      row2Height / 2;
+    const collapsedCenterY =
+      metrics.collapsedTopPadding + collapsedRow1Height.value / 2;
+    const expandedTranslateY = expandedCenterY - TOUCH_TARGET.icon / 2;
+    const collapsedTranslateY = collapsedCenterY - TOUCH_TARGET.icon / 2;
+    const translateY =
+      expandedTranslateY + (collapsedTranslateY - expandedTranslateY) * p;
+
+    return {
+      transform: [{ translateX }, { translateY }, { scale }],
+    };
+  }, [
+    bottomRowHeight,
+    collapsedRow1Height,
+    expandedRow1Height,
+    isEditMode,
+    metrics.collapsedTopPadding,
+    metrics.expandedTopPadding,
+  ]);
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{
@@ -446,15 +520,18 @@ export default function CreateLiftingWorkoutScreen({
 
   async function persistWorkout(options: {
     silent: boolean;
+    showValidationAlerts?: boolean;
     onDiscard?: () => void;
-  }): Promise<boolean> {
-    if (isSavingRef.current) return false;
+  }): Promise<LiftingWorkout | null> {
+    if (isSavingRef.current) return null;
 
+    const shouldShowValidationAlerts =
+      options.showValidationAlerts ?? !options.silent;
     const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
@@ -462,7 +539,7 @@ export default function CreateLiftingWorkoutScreen({
           buttons: validationButtons,
         });
       }
-      return false;
+      return null;
     }
 
     const validExercises: LiftingExercise[] = exercises
@@ -470,7 +547,7 @@ export default function CreateLiftingWorkoutScreen({
       .map((ex) => serializeDraftExercise(ex, weightUnit));
 
     if (validExercises.length === 0) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
@@ -478,7 +555,7 @@ export default function CreateLiftingWorkoutScreen({
           buttons: validationButtons,
         });
       }
-      return false;
+      return null;
     }
 
     isSavingRef.current = true;
@@ -530,23 +607,35 @@ export default function CreateLiftingWorkoutScreen({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         showToast(t("common.savedToast", { name: trimmedName }));
       }
-      return true;
+      return workoutToSave;
     } finally {
       isSavingRef.current = false;
     }
   }
 
+  async function handleStartWorkout() {
+    Keyboard.dismiss();
+    const savedWorkout = await persistWorkout({
+      silent: true,
+      showValidationAlerts: true,
+    });
+    if (!savedWorkout) return;
+    navigation.navigate("LiftingWorkout", { workout: savedWorkout });
+  }
+
   const { allowNextExit } = useUnsavedChangesGuard({
     navigation,
     hasUnsavedChanges,
-    onSave: (context) =>
-      persistWorkout({ silent: false, onDiscard: context?.onDiscard }),
+    onSave: async (context) =>
+      Boolean(
+        await persistWorkout({ silent: false, onDiscard: context?.onDiscard })
+      ),
     autoSaveOnBack: true,
   });
 
   useEditorAutoSaveOnBackground({
     hasUnsavedChanges,
-    onAutoSave: () => persistWorkout({ silent: true }),
+    onAutoSave: async () => Boolean(await persistWorkout({ silent: true })),
   });
 
   function handleDelete() {
@@ -665,6 +754,7 @@ export default function CreateLiftingWorkoutScreen({
         >
           <View
             testID="lifting-header-content"
+            onLayout={handleHeaderRow1Layout}
             style={editorHeaderStyles.topCardRow}
           >
             <TouchableOpacity
@@ -733,6 +823,12 @@ export default function CreateLiftingWorkoutScreen({
               ) : null}
             </Animated.View>
 
+            <Animated.View
+              testID="lifting-header-compact-play-slot"
+              pointerEvents="none"
+              style={[styles.compactPlaySlot, compactPlaySlotAnimatedStyle]}
+            />
+
             {isEditMode ? (
               <EditorKebabMenu
                 onDelete={handleDelete}
@@ -754,26 +850,65 @@ export default function CreateLiftingWorkoutScreen({
           }
           style={[
             editorHeaderStyles.expandedIndentedRow,
+            styles.expandedHeaderSecondRow,
             bottomRowAnimatedStyle,
           ]}
         >
           <View
             testID="lifting-header-bottom-row-content"
             onLayout={handleBottomRowLayout}
+            style={styles.expandedHeaderSecondRowContent}
           >
-            <Text
-              testID="lifting-header-color-label"
-              style={editorHeaderStyles.headerSectionLabel}
+            <View
+              testID="lifting-header-color-section"
+              style={styles.headerColorSection}
             >
-              {t("createTimer.colorLabel")}
-            </Text>
-            <WorkoutColorPalette
-              color={workoutColor}
-              onSelect={handleSelectColor}
-              layout="row"
-              testID="lifting-workout-color-palette"
+              <Text
+                testID="lifting-header-color-label"
+                style={editorHeaderStyles.headerSectionLabel}
+              >
+                {t("createTimer.colorLabel")}
+              </Text>
+              <WorkoutColorPalette
+                color={workoutColor}
+                onSelect={handleSelectColor}
+                layout="compactRow"
+                testID="lifting-workout-color-palette"
+              />
+            </View>
+
+            <View
+              testID="lifting-header-play-divider"
+              style={styles.headerPlayDivider}
+            />
+
+            <View
+              testID="lifting-header-expanded-play-slot"
+              pointerEvents="none"
+              style={styles.expandedPlaySlot}
             />
           </View>
+        </Animated.View>
+
+        <Animated.View
+          testID="lifting-header-play-button-animated"
+          style={[styles.floatingPlayButtonContainer, playButtonAnimatedStyle]}
+        >
+          <TouchableOpacity
+            testID="btn-start-lifting-workout"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.play", {
+              defaultValue: "Start",
+            })}
+            onPress={handleStartWorkout}
+            style={styles.startIconButton}
+            hitSlop={
+              isHeaderCollapsed ? Spacing.compact.chip.hitSlop : undefined
+            }
+            activeOpacity={0.8}
+          >
+            <Ionicons name="play" size={20} color={Colors.white} />
+          </TouchableOpacity>
         </Animated.View>
       </Animated.View>
 
@@ -933,5 +1068,49 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginLeft: -Spacing.xs,
+  },
+  expandedHeaderSecondRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  expandedHeaderSecondRowContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: Spacing.sm,
+  },
+  headerColorSection: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+  },
+  headerPlayDivider: {
+    width: 1,
+    alignSelf: "stretch",
+    backgroundColor: Colors.borderDefault,
+  },
+  expandedPlaySlot: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    alignSelf: "center",
+  },
+  compactPlaySlot: {
+    height: COMPACT_PLAY_BUTTON_SIZE,
+  },
+  floatingPlayButtonContainer: {
+    position: "absolute",
+    top: 0,
+    right: Spacing.screen,
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    zIndex: 2,
+  },
+  startIconButton: {
+    width: TOUCH_TARGET.icon,
+    height: TOUCH_TARGET.icon,
+    borderRadius: RADIUS.md,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
