@@ -214,16 +214,31 @@ export default function CompletionScreen({
     );
   }, [liftingSession]);
 
-  const liftingTimeRangeSummary = useMemo(() => {
-    if (!liftingSession) return "";
+  const liftingTimeSummary = useMemo(() => {
+    if (!liftingSession) {
+      return {
+        start: "",
+        end: "",
+        duration: "",
+        accessibilityLabel: "",
+      };
+    }
     const sessionStartedAt =
       liftingSession.startedAt ??
       liftingSession.completedAt - liftingSession.durationSeconds * 1000;
-    return t("lifting.sessionTimeSummary", {
-      start: formatClockTime(sessionStartedAt),
-      end: formatClockTime(liftingSession.completedAt),
-      duration: formatElapsedDuration(liftingSession.durationSeconds),
-    });
+    const start = formatClockTime(sessionStartedAt);
+    const end = formatClockTime(liftingSession.completedAt);
+    const duration = formatElapsedDuration(liftingSession.durationSeconds);
+    return {
+      start,
+      end,
+      duration,
+      accessibilityLabel: t("lifting.sessionTimeSummary", {
+        start,
+        end,
+        duration,
+      }),
+    };
   }, [liftingSession]);
 
   const workoutDisplayName = isLiftingMode
@@ -677,13 +692,48 @@ export default function CompletionScreen({
                   name="time-outline"
                   size={18}
                   color={Colors.neutralAction.text}
+                  accessible={false}
+                  importantForAccessibility="no"
                 />
-                <Text
+                <View
                   testID="lifting-completion-time-summary"
-                  style={styles.infoText}
+                  accessible
+                  accessibilityLabel={liftingTimeSummary.accessibilityLabel}
+                  style={styles.liftingTimeSummaryRow}
                 >
-                  {liftingTimeRangeSummary}
-                </Text>
+                  <Text
+                    testID="lifting-completion-time-start"
+                    style={styles.infoText}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  >
+                    {liftingTimeSummary.start}
+                  </Text>
+                  <Ionicons
+                    testID="lifting-completion-time-arrow"
+                    name="arrow-forward"
+                    size={14}
+                    color={Colors.neutralAction.text}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  />
+                  <Text
+                    testID="lifting-completion-time-end"
+                    style={styles.infoText}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  >
+                    {liftingTimeSummary.end}
+                  </Text>
+                  <Text
+                    testID="lifting-completion-time-duration"
+                    style={styles.infoText}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  >
+                    {`• ${liftingTimeSummary.duration}`}
+                  </Text>
+                </View>
               </View>
             </>
           ) : (
@@ -1057,6 +1107,15 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.neutralAction.surface,
     paddingTop: Spacing.md,
     justifyContent: "center",
+  },
+  liftingTimeSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    flexShrink: 1,
+    columnGap: Spacing.xs,
+    rowGap: Spacing.xxs,
   },
   infoText: {
     fontSize: FontSize.sm,
