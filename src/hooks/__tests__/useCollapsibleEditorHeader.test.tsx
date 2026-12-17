@@ -1,7 +1,15 @@
 import React from "react";
-import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import * as Reanimated from "react-native-reanimated";
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import {
   DEFAULT_HEADER_HEIGHT_DELTA,
@@ -9,6 +17,7 @@ import {
   HEADER_ANIMATION_DURATION_MS,
   HEADER_COLLAPSE_SCROLL_DELTA,
   HEADER_TRANSITION_LOCKOUT_MS,
+  UNCLAMPED_HEADER_MAX_HEIGHT,
   editorHeaderStyles,
   useCollapsibleEditorHeader,
 } from "../useCollapsibleEditorHeader";
@@ -23,11 +32,15 @@ function HeaderHarness({
 }) {
   const {
     isHeaderCollapsed,
+    isEditingHeaderTitle,
+    nameInputRef,
     handleListScroll,
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
-    handleExpandAndFocus,
+    handleHeaderPress,
+    handleTitleFocus,
+    handleTitleBlur,
     bottomRowAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
@@ -38,9 +51,17 @@ function HeaderHarness({
     <View>
       <View testID="header" onLayout={handleHeaderLayout}>
         <Text testID="collapsed-state">{String(isHeaderCollapsed)}</Text>
+        <Text testID="editing-state">{String(isEditingHeaderTitle)}</Text>
         <TouchableOpacity
           testID="expand-trigger"
-          onPress={handleExpandAndFocus}
+          disabled={!isHeaderCollapsed && !isEditingHeaderTitle}
+          onPress={handleHeaderPress}
+        />
+        <TextInput
+          ref={nameInputRef}
+          testID="title-input"
+          onFocus={handleTitleFocus}
+          onBlur={handleTitleBlur}
         />
         <View testID="title-input-layer" style={titleInputAnimatedStyle} />
         <View testID="collapsed-title-layer" style={collapsedTitleAnimatedStyle} />
@@ -117,11 +138,9 @@ describe("useCollapsibleEditorHeader", () => {
     fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
     expect(getByTestId("collapsed-state").props.children).toBe("true");
 
-    // Immediately after collapse, viewport grows and layout clamps scroll offset upward and even to 0
+    // Immediately after collapse, viewport grows and layout clamps scroll offset upward (> 0)
     jest.advanceTimersByTime(50);
     fireEvent.scroll(list, makeScrollEvent(15, 900, 480));
-    expect(getByTestId("collapsed-state").props.children).toBe("true");
-    fireEvent.scroll(list, makeScrollEvent(0, 900, 480));
     expect(getByTestId("collapsed-state").props.children).toBe("true");
 
     // After the transition lockout window expires, scrolling up expands smoothly once
@@ -140,6 +159,44 @@ describe("useCollapsibleEditorHeader", () => {
     jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
     fireEvent.scroll(list, makeScrollEvent(110, 900, 400));
     expect(getByTestId("collapsed-state").props.children).toBe("true");
+  });
+
+  it("reconciles a scroll-to-top clamp (y <= 0) arriving during collapse lockout once the lockout expires so the header never gets stuck collapsed", () => {
+    const { getByTestId } = render(<HeaderHarness />);
+    const list = getByTestId("list");
+
+    // Scroll down -> collapses header and starts transition lockout
+    fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+    expect(getByTestId("collapsed-state").props.children).toBe("true");
+
+    // During lockout, scroll clamps to y = 0 -> stays collapsed during lockout
+    jest.advanceTimersByTime(50);
+    fireEvent.scroll(list, makeScrollEvent(0, 900, 480));
+    expect(getByTestId("collapsed-state").props.children).toBe("true");
+
+    // Once lockout expires without any further scroll events, header reconciles and re-expands
+    act(() => {
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
+    });
+    expect(getByTestId("collapsed-state").props.children).toBe("false");
+
+    // Collapse again, clamp to y = 0 during lockout, then scroll back down to y = 50 before lockout ends -> stays collapsed
+    act(() => {
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+    });
+    fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+    expect(getByTestId("collapsed-state").props.children).toBe("true");
+    jest.advanceTimersByTime(50);
+    fireEvent.scroll(list, makeScrollEvent(0, 900, 480));
+    fireEvent.scroll(list, makeScrollEvent(50, 900, 480));
+    act(() => {
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
+    });
+    expect(getByTestId("collapsed-state").props.children).toBe("true");
+
+    // A y <= 0 scroll arriving immediately after lockout expires expands cleanly
+    fireEvent.scroll(list, makeScrollEvent(0, 900, 480));
+    expect(getByTestId("collapsed-state").props.children).toBe("false");
   });
 
   it("uses measured expanded vs collapsed header height delta once both states have laid out", () => {
@@ -187,11 +244,11 @@ describe("useCollapsibleEditorHeader", () => {
       expect(getByTestId("collapsed-state").props.children).toBe("false");
       expect(dismissSpy).not.toHaveBeenCalled();
 
-      // Intentional downward scroll past threshold collapses normally once unpaused
+      // Intentional downward scroll past threshold collapses normally once unpaused without dismissing keyboard
       fireEvent.scroll(list, makeScrollEvent(150, 900, 400));
       expect(getByTestId("collapsed-state").props.children).toBe("true");
       expect(onCollapse).toHaveBeenCalledTimes(1);
-      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(dismissSpy).not.toHaveBeenCalled();
 
       // Pause again while collapsed: layout shift to y=0 does not expand while paused
       jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
@@ -199,6 +256,69 @@ describe("useCollapsibleEditorHeader", () => {
       fireEvent.scroll(list, makeScrollEvent(0, 900, 300));
       expect(getByTestId("collapsed-state").props.children).toBe("true");
     } finally {
+      dismissSpy.mockRestore();
+    }
+  });
+
+  it("locks header expanded while title is focused or keyboard is open, never dismisses keyboard on scroll, and dismisses keyboard cleanly on outside header tap", () => {
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const onCollapse = jest.fn();
+
+    try {
+      const { getByTestId } = render(<HeaderHarness onCollapse={onCollapse} />);
+      const list = getByTestId("list");
+      const titleInput = getByTestId("title-input");
+
+      // Focus title input and open keyboard
+      fireEvent(titleInput, "focus");
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
+      });
+      expect(getByTestId("editing-state").props.children).toBe("true");
+
+      // Scrolling down and up while keyboard is open neither collapses header nor dismisses keyboard
+      fireEvent.scroll(list, makeScrollEvent(120, 900, 400));
+      fireEvent.scroll(list, makeScrollEvent(240, 900, 400));
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+      expect(onCollapse).not.toHaveBeenCalled();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Tapping outside title input on header dismisses keyboard and keeps header expanded
+      fireEvent.press(getByTestId("expand-trigger"));
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+
+      // Simulate blur + keyboard hide -> header remains expanded even if scroll clamps to 0
+      fireEvent(titleInput, "blur");
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
+      });
+      expect(getByTestId("editing-state").props.children).toBe("false");
+      fireEvent.scroll(list, makeScrollEvent(0, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+
+      // After keyboard is dismissed, intentional downward scroll collapses header normally without calling Keyboard.dismiss
+      fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+      expect(onCollapse).toHaveBeenCalledTimes(1);
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      addListenerSpy.mockRestore();
       dismissSpy.mockRestore();
     }
   });
@@ -334,13 +454,15 @@ describe("useCollapsibleEditorHeader", () => {
       const bottomRow = getByTestId("bottom-row-layer");
       const collapsedMeta = getByTestId("collapsed-meta-layer");
 
-      // Initial expanded rest: measure natural bottomRow height = 84px, and confirm maxHeight is unclamped at rest
+      // Initial expanded rest: measure natural bottomRow height = 84px, and confirm maxHeight uses numeric unclamped ceiling (never undefined)
       fireEvent(bottomRow, "layout", {
         nativeEvent: { layout: { height: 84 } },
       });
-      expect(
-        StyleSheet.flatten(getByTestId("bottom-row-layer").props.style).maxHeight
-      ).toBeUndefined();
+      const initialExpandedMaxHeight = StyleSheet.flatten(
+        getByTestId("bottom-row-layer").props.style
+      ).maxHeight;
+      expect(typeof initialExpandedMaxHeight).toBe("number");
+      expect(initialExpandedMaxHeight).toBe(UNCLAMPED_HEADER_MAX_HEIGHT);
 
       // Cycle 1: Collapse (scroll down)
       // Simulate mid-animation onLayout on collapsedMeta with tiny height (3px) during transition lockout
@@ -370,23 +492,23 @@ describe("useCollapsibleEditorHeader", () => {
       );
       expect(midBottomAfterReexpand.maxHeight).toBeCloseTo(42, 5);
 
-      // Re-expand to full rest (p = 0) -> bottomRow must have opacity 1 and no maxHeight clamp
+      // Re-expand to full rest (p = 0) -> bottomRow must have opacity 1 and numeric unclamped maxHeight (clearing any native maxHeight: 0)
       jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
       fireEvent.scroll(list, makeScrollEvent(0, 900, 400));
       const fullyExpandedBottom = StyleSheet.flatten(
         getByTestId("bottom-row-layer").props.style
       );
       expect(fullyExpandedBottom.opacity).toBe(1);
-      expect(fullyExpandedBottom.maxHeight).toBeUndefined();
+      expect(fullyExpandedBottom.maxHeight).toBe(UNCLAMPED_HEADER_MAX_HEIGHT);
 
-      // Collapse to full rest (p = 1) -> collapsedMeta must have opacity 1 and no maxHeight clamp
+      // Collapse to full rest (p = 1) -> collapsedMeta must have opacity 1 and numeric unclamped maxHeight
       jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
       fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
       const fullyCollapsedMeta = StyleSheet.flatten(
         getByTestId("collapsed-meta-layer").props.style
       );
       expect(fullyCollapsedMeta.opacity).toBe(1);
-      expect(fullyCollapsedMeta.maxHeight).toBeUndefined();
+      expect(fullyCollapsedMeta.maxHeight).toBe(UNCLAMPED_HEADER_MAX_HEIGHT);
 
       // After lockout at full collapsed rest (p = 1), natural collapsedMeta height = 24px IS recorded
       jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
@@ -452,6 +574,27 @@ describe("useCollapsibleEditorHeader", () => {
       ).toBeCloseTo(11, 5);
     } finally {
       withTimingSpy.mockRestore();
+    }
+  });
+
+  it("expands a collapsed header on tap without auto-focusing the title input", () => {
+    const focusSpy = jest
+      .spyOn(TextInput.prototype, "focus")
+      .mockImplementation(jest.fn());
+    try {
+      const { getByTestId } = render(<HeaderHarness />);
+      const list = getByTestId("list");
+
+      // Scroll down to collapse header legitimately
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+
+      // Tap collapsed header -> expands cleanly without focusing title input
+      fireEvent.press(getByTestId("expand-trigger"));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      focusSpy.mockRestore();
     }
   });
 });

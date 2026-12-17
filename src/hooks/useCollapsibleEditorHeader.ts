@@ -28,6 +28,12 @@ export const HEADER_TRANSITION_LOCKOUT_MS = HEADER_ANIMATION_DURATION_MS + 100;
 export const DEFAULT_HEADER_HEIGHT_DELTA = 80;
 export const DEFAULT_BOTTOM_ROW_HEIGHT = 88;
 export const DEFAULT_COLLAPSED_META_HEIGHT = 36;
+/**
+ * Large finite numeric ceiling used at animated rest instead of `undefined`,
+ * so Reanimated always overwrites a prior numeric `maxHeight: 0` constraint
+ * in native Yoga layout when re-expanding or re-collapsing.
+ */
+export const UNCLAMPED_HEADER_MAX_HEIGHT = 9999;
 export const EDITOR_NAME_MAX_LINES = 2;
 export const EDITOR_NAME_INPUT_MAX_HEIGHT =
   FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
@@ -115,6 +121,9 @@ export function useCollapsibleEditorHeader(
   }, []);
 
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const [isEditingHeaderTitle, setIsEditingHeaderTitle] = useState(false);
+  const isTitleFocusedRef = useRef(false);
+  const isKeyboardVisibleRef = useRef(false);
   const scrollCollapseRef = useRef<{
     isCollapsed: boolean;
     lastY: number;
@@ -127,12 +136,33 @@ export function useCollapsibleEditorHeader(
     direction: null,
   });
 
+  const syncEditingState = useCallback(() => {
+    const nextEditing =
+      isTitleFocusedRef.current || isKeyboardVisibleRef.current;
+    setIsEditingHeaderTitle((prev) => (prev === nextEditing ? prev : nextEditing));
+  }, []);
+
   const collapseProgress = useSharedValue(0);
   const bottomRowHeight = useSharedValue(0);
   const collapsedMetaHeight = useSharedValue(0);
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const pendingFocusRef = useRef(false);
   const transitionLockUntilRef = useRef(0);
+  const lockoutReconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
+  const clearLockoutReconcileTimer = useCallback(() => {
+    if (lockoutReconcileTimerRef.current !== null) {
+      clearTimeout(lockoutReconcileTimerRef.current);
+      lockoutReconcileTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearLockoutReconcileTimer();
+    };
+  }, [clearLockoutReconcileTimer]);
 
   const defaultBottomRowHeight =
     options?.defaultBottomRowHeight ?? DEFAULT_BOTTOM_ROW_HEIGHT;
@@ -141,7 +171,14 @@ export function useCollapsibleEditorHeader(
 
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
+      if (
+        collapsed &&
+        (isTitleFocusedRef.current || isKeyboardVisibleRef.current)
+      ) {
+        return;
+      }
       if (scrollCollapseRef.current.isCollapsed === collapsed) return;
+      clearLockoutReconcileTimer();
       scrollCollapseRef.current.isCollapsed = collapsed;
       transitionLockUntilRef.current =
         Date.now() + HEADER_TRANSITION_LOCKOUT_MS;
@@ -150,12 +187,62 @@ export function useCollapsibleEditorHeader(
         duration: HEADER_ANIMATION_DURATION_MS,
       });
       if (collapsed) {
-        Keyboard.dismiss();
         onCollapseRef.current?.();
       }
     },
-    [collapseProgress]
+    [clearLockoutReconcileTimer, collapseProgress]
   );
+
+  useEffect(() => {
+    const handleKeyboardShow = () => {
+      isKeyboardVisibleRef.current = true;
+      scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
+      scrollCollapseRef.current.direction = null;
+      syncEditingState();
+    };
+    const handleKeyboardHide = () => {
+      isKeyboardVisibleRef.current = false;
+      scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
+      scrollCollapseRef.current.direction = null;
+      syncEditingState();
+    };
+
+    const willShowSub = Keyboard.addListener(
+      "keyboardWillShow",
+      handleKeyboardShow
+    );
+    const didShowSub = Keyboard.addListener(
+      "keyboardDidShow",
+      handleKeyboardShow
+    );
+    const didHideSub = Keyboard.addListener(
+      "keyboardDidHide",
+      handleKeyboardHide
+    );
+
+    return () => {
+      willShowSub.remove();
+      didShowSub.remove();
+      didHideSub.remove();
+    };
+  }, [syncEditingState]);
+
+  const handleTitleFocus = useCallback(() => {
+    isTitleFocusedRef.current = true;
+    scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
+    scrollCollapseRef.current.direction = null;
+    syncEditingState();
+    if (scrollCollapseRef.current.isCollapsed) {
+      setHeaderCollapsed(false);
+    }
+  }, [setHeaderCollapsed, syncEditingState]);
+
+  const handleTitleBlur = useCallback(() => {
+    isTitleFocusedRef.current = false;
+    scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
+    scrollCollapseRef.current.direction = null;
+    syncEditingState();
+  }, [syncEditingState]);
 
   const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
     const height = event.nativeEvent?.layout?.height;
@@ -212,10 +299,40 @@ export function useCollapsibleEditorHeader(
 
       const state = scrollCollapseRef.current;
       const clampedY = Math.max(0, rawOffsetY);
-      if (pausedRef.current || Date.now() < transitionLockUntilRef.current) {
+      if (
+        pausedRef.current ||
+        isTitleFocusedRef.current ||
+        isKeyboardVisibleRef.current
+      ) {
         state.lastY = clampedY;
         state.anchorY = clampedY;
         state.direction = null;
+        return;
+      }
+
+      if (Date.now() < transitionLockUntilRef.current) {
+        state.lastY = clampedY;
+        state.anchorY = clampedY;
+        state.direction = null;
+        if (state.isCollapsed && clampedY <= 0) {
+          clearLockoutReconcileTimer();
+          const remainingMs = Math.max(
+            0,
+            transitionLockUntilRef.current - Date.now()
+          );
+          lockoutReconcileTimerRef.current = setTimeout(() => {
+            lockoutReconcileTimerRef.current = null;
+            if (
+              !pausedRef.current &&
+              scrollCollapseRef.current.isCollapsed &&
+              scrollCollapseRef.current.lastY <= 0
+            ) {
+              setHeaderCollapsed(false);
+            }
+          }, remainingMs);
+        } else if (clampedY > 0) {
+          clearLockoutReconcileTimer();
+        }
         return;
       }
 
@@ -253,24 +370,21 @@ export function useCollapsibleEditorHeader(
 
       state.lastY = clampedY;
     },
-    [getHeaderHeightDelta, setHeaderCollapsed]
+    [clearLockoutReconcileTimer, getHeaderHeightDelta, setHeaderCollapsed]
   );
 
-  const handleExpandAndFocus = useCallback(() => {
+  const handleHeaderPress = useCallback(() => {
     const state = scrollCollapseRef.current;
-    if (!state.isCollapsed) return;
-    pendingFocusRef.current = true;
-    state.anchorY = state.lastY;
-    state.direction = null;
-    setHeaderCollapsed(false);
-  }, [setHeaderCollapsed]);
-
-  useEffect(() => {
-    if (!isHeaderCollapsed && pendingFocusRef.current) {
-      pendingFocusRef.current = false;
-      nameInputRef.current?.focus();
+    if (state.isCollapsed) {
+      state.anchorY = state.lastY;
+      state.direction = null;
+      setHeaderCollapsed(false);
+      return;
     }
-  }, [isHeaderCollapsed]);
+    if (isTitleFocusedRef.current || isKeyboardVisibleRef.current) {
+      Keyboard.dismiss();
+    }
+  }, [setHeaderCollapsed]);
 
   const {
     expandedTopPadding,
@@ -326,7 +440,8 @@ export function useCollapsibleEditorHeader(
       opacity: expandedRatio,
       marginTop: Spacing.md * expandedRatio,
       overflow: "hidden" as const,
-      maxHeight: p > 0 ? targetHeight * expandedRatio : undefined,
+      maxHeight:
+        p > 0 ? targetHeight * expandedRatio : UNCLAMPED_HEADER_MAX_HEIGHT,
     };
   }, [bottomRowHeight, defaultBottomRowHeight]);
 
@@ -364,12 +479,13 @@ export function useCollapsibleEditorHeader(
       marginTop: Spacing.xs * p,
       overflow: "hidden" as const,
       transform: [{ translateY: p === 1 ? 0 : -Spacing.xs * (1 - p) }],
-      maxHeight: p < 1 ? targetHeight * p : undefined,
+      maxHeight: p < 1 ? targetHeight * p : UNCLAMPED_HEADER_MAX_HEIGHT,
     };
   }, [collapsedMetaHeight, defaultCollapsedMetaHeight]);
 
   return {
     isHeaderCollapsed,
+    isEditingHeaderTitle,
     collapseProgress,
     bottomRowHeight,
     nameInputRef,
@@ -379,7 +495,9 @@ export function useCollapsibleEditorHeader(
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
     handleListScroll,
-    handleExpandAndFocus,
+    handleHeaderPress,
+    handleTitleFocus,
+    handleTitleBlur,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,

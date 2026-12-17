@@ -885,7 +885,7 @@ describe("CreateRoutineScreen", () => {
     expect(queryByTestId("routine-editor-footer-shadow")).toBeNull();
   });
 
-  it("collapses the top card into 2-line bold text and dismisses the keyboard on downward scroll (> 8px), supports 2-line expanded name input where Done dismisses keyboard, shows muted placeholder when empty, and expands on upward scroll", () => {
+  it("collapses the top card into 2-line bold text without dismissing the keyboard on downward scroll (> 8px), supports 2-line expanded name input where Done dismisses keyboard, shows muted placeholder when empty, and expands on upward scroll", () => {
     let now = 1_000_000;
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
@@ -947,7 +947,7 @@ describe("CreateRoutineScreen", () => {
       ).toBe(0);
       expect(dismissSpy).not.toHaveBeenCalled();
 
-      // Downward scroll past 8px collapses with muted placeholder when Routine name is empty
+      // Downward scroll past 8px collapses with muted placeholder when Routine name is empty without dismissing keyboard
       fireEvent.scroll(list, {
         nativeEvent: {
           contentOffset: { x: 0, y: 24 },
@@ -955,7 +955,7 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(dismissSpy).not.toHaveBeenCalled();
       expect(
         getByTestId("input-routine-name", { includeHiddenElements: true }).props
           .editable
@@ -1018,7 +1018,7 @@ describe("CreateRoutineScreen", () => {
       expect(getByTestId("input-routine-name").props.value).toBe(
         "Upper Lower Full Body Conditioning Split"
       );
-      expect(dismissSpy).toHaveBeenCalledTimes(2);
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
 
       // Scroll down again after transition settles -> displays 2-line bold Routine name
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
@@ -1029,7 +1029,7 @@ describe("CreateRoutineScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(dismissSpy).toHaveBeenCalledTimes(3);
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
       expect(
         getByTestId("input-routine-name", { includeHiddenElements: true }).props
           .editable
@@ -1154,7 +1154,7 @@ describe("CreateRoutineScreen", () => {
     }
   });
 
-  it("expands the collapsed top card and focuses the Routine name input when tapped outside Back and Delete, while keeping Back and Delete interactive", async () => {
+  it("expands the collapsed top card without auto-focusing the Routine name input when tapped outside Back and Delete, while keeping Back and Delete interactive", async () => {
     const focusSpy = jest
       .spyOn(TextInput.prototype, "focus")
       .mockImplementation(jest.fn());
@@ -1201,6 +1201,7 @@ describe("CreateRoutineScreen", () => {
     let now = Date.now();
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     try {
+      // Tap the collapsed card -> expands without auto-focusing the Routine name input
       fireEvent.press(getByTestId("routine-header-expand-trigger"));
       expect(getByTestId("input-routine-name").props.editable).toBe(true);
       expect(
@@ -1210,7 +1211,7 @@ describe("CreateRoutineScreen", () => {
           }).props.style
         ).opacity
       ).toBe(0);
-      expect(focusSpy).toHaveBeenCalledTimes(1);
+      expect(focusSpy).not.toHaveBeenCalled();
 
       // Collapse again after transition settles and verify kebab menu Delete still triggers delete confirmation while collapsed
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
@@ -1237,6 +1238,130 @@ describe("CreateRoutineScreen", () => {
     expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
 
     focusSpy.mockRestore();
+  });
+
+  it("locks header expanded while renaming with keyboard open, dismisses keyboard on outside tap without collapsing, reconciles lockout scroll-top, and expands collapsed header without auto-focus", () => {
+    jest.useFakeTimers();
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const focusSpy = jest
+      .spyOn(TextInput.prototype, "focus")
+      .mockImplementation(jest.fn());
+
+    try {
+      const { getByTestId } = renderScreen({
+        navigation: { goBack: jest.fn(), navigate: jest.fn() },
+        route: { params: undefined },
+      });
+      const list = getByTestId("routine-slots-reorderable-list");
+      const nameInput = getByTestId("input-routine-name");
+      expect(list.props.keyboardDismissMode).toBe("none");
+
+      // Focus title input and open keyboard -> scrolling up/down locks header expanded and never dismisses keyboard
+      fireEvent(nameInput, "focus");
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 40 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Tapping outside title input on header dismisses keyboard cleanly and keeps header expanded
+      fireEvent.press(getByTestId("routine-header-expand-trigger"));
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      fireEvent(nameInput, "blur");
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+
+      // Legitimate downward scroll collapses header; y <= 0 during lockout reconciles after lockout expires
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 60 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
+      jest.advanceTimersByTime(50);
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 560 },
+        },
+      });
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
+      });
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+
+      // Collapse again, then tap collapsed header -> expands without auto-focusing title input
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 80 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(
+        getByTestId("input-routine-name", { includeHiddenElements: true }).props
+          .editable
+      ).toBe(false);
+      fireEvent.press(getByTestId("routine-header-expand-trigger"));
+      expect(getByTestId("input-routine-name").props.editable).toBe(true);
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      addListenerSpy.mockRestore();
+      dismissSpy.mockRestore();
+      focusSpy.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it("anchors the FAB above the bottom safe area with matching list clearance and keeps the keyboard open on drag", () => {

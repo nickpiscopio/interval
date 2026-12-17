@@ -254,13 +254,16 @@ export default function CreateLiftingWorkoutScreen({
 
   const {
     isHeaderCollapsed,
+    isEditingHeaderTitle,
     nameInputRef,
     metrics,
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
     handleListScroll,
-    handleExpandAndFocus,
+    handleHeaderPress,
+    handleTitleFocus,
+    handleTitleBlur,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,
@@ -657,8 +660,8 @@ export default function CreateLiftingWorkoutScreen({
       >
         <Pressable
           testID="lifting-header-expand-trigger"
-          disabled={!isHeaderCollapsed}
-          onPress={handleExpandAndFocus}
+          disabled={!isHeaderCollapsed && !isEditingHeaderTitle}
+          onPress={handleHeaderPress}
         >
           <View
             testID="lifting-header-content"
@@ -692,6 +695,8 @@ export default function CreateLiftingWorkoutScreen({
               <CollapsibleEditorTitle
                 value={workoutName}
                 onChangeText={handleNameChange}
+                onFocus={handleTitleFocus}
+                onBlur={handleTitleBlur}
                 placeholder={t("lifting.workoutNamePlaceholder")}
                 accessibilityLabel={t("lifting.workoutNameLabel")}
                 inputRef={nameInputRef}
