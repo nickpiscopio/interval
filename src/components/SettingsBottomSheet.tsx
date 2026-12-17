@@ -196,11 +196,10 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
   },
   sectionDescription: {
     fontSize: FontSize.sm,

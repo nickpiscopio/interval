@@ -4,7 +4,8 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { SettingsBottomSheet } from "../SettingsBottomSheet";
 import Colors from "../../constants/Colors";
-import { RADIUS } from "../../constants/Spacing";
+import Spacing, { RADIUS } from "../../constants/Spacing";
+import FontSize, { FONT_FAMILY } from "../../constants/FontSize";
 
 describe("SettingsBottomSheet", () => {
   it("renders weight unit toggle with active selection and toggles between lbs and kg", () => {
@@ -82,6 +83,36 @@ describe("SettingsBottomSheet", () => {
     );
 
     expect(getByText("Review terms and medical disclaimer")).toBeTruthy();
+  });
+
+  it("renders Weight Unit and About & Legal section labels in normal case using standard Input Label typography", () => {
+    const { getByText } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    const weightUnitStyle = StyleSheet.flatten(
+      getByText("Weight Unit").props.style
+    );
+    const legalSectionStyle = StyleSheet.flatten(
+      getByText("About & Legal").props.style
+    );
+
+    for (const labelStyle of [weightUnitStyle, legalSectionStyle]) {
+      expect(labelStyle.fontSize).toBe(FontSize.xs);
+      expect(labelStyle.lineHeight).toBe(FontSize.lineHeight.xs);
+      expect(labelStyle.fontFamily).toBe(FONT_FAMILY.bold);
+      expect(labelStyle.color).toBe(Colors.textScale.secondary);
+      expect(labelStyle.marginBottom).toBe(Spacing.inputLabelGap);
+      expect(labelStyle.textTransform).toBeUndefined();
+      expect(labelStyle.letterSpacing).toBeUndefined();
+    }
   });
 
   it("styles weight unit segmented control with neutral gray deselected surface, primary blue selected surface, and RADIUS.md corners on outer and inner elements", () => {

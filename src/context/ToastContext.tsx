@@ -261,11 +261,12 @@ const styles = StyleSheet.create({
   },
   banner: {
     maxWidth: "100%",
-    backgroundColor: Colors.textScale.primary,
+    backgroundColor: Colors.surface.toast,
     borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm + Spacing.xs,
     ...SHADOWS.floating,
+    elevation: 0,
   },
   messageText: {
     fontSize: FontSize.sm,
