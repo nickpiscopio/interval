@@ -182,6 +182,11 @@ export function useCollapsibleEditorHeader(
   const defaultCollapsedMetaHeight =
     options?.defaultCollapsedMetaHeight ?? DEFAULT_COLLAPSED_META_HEIGHT;
 
+  const blurTitleInput = useCallback(() => {
+    isTitleFocusedRef.current = false;
+    nameInputRef.current?.blur();
+  }, []);
+
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
       if (collapsed && isKeyboardVisibleRef.current) {
@@ -198,14 +203,18 @@ export function useCollapsibleEditorHeader(
       });
       if (collapsed) {
         if (isTitleFocusedRef.current) {
-          isTitleFocusedRef.current = false;
-          nameInputRef.current?.blur();
+          blurTitleInput();
           syncEditingState();
         }
         onCollapseRef.current?.();
       }
     },
-    [clearLockoutReconcileTimer, collapseProgress, syncEditingState]
+    [
+      blurTitleInput,
+      clearLockoutReconcileTimer,
+      collapseProgress,
+      syncEditingState,
+    ]
   );
 
   useEffect(() => {
@@ -216,8 +225,7 @@ export function useCollapsibleEditorHeader(
     };
     const handleKeyboardHide = () => {
       isKeyboardVisibleRef.current = false;
-      isTitleFocusedRef.current = false;
-      nameInputRef.current?.blur();
+      blurTitleInput();
       resetScrollAnchor();
       syncEditingState();
     };
@@ -245,7 +253,7 @@ export function useCollapsibleEditorHeader(
       willHideSub.remove();
       didHideSub.remove();
     };
-  }, [resetScrollAnchor, syncEditingState]);
+  }, [blurTitleInput, resetScrollAnchor, syncEditingState]);
 
   const handleTitleFocus = useCallback(() => {
     isTitleFocusedRef.current = true;

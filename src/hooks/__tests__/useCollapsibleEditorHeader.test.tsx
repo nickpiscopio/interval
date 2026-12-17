@@ -95,6 +95,34 @@ function makeScrollEvent(
   };
 }
 
+function mockKeyboardListeners() {
+  const listeners: Record<string, Array<(e?: any) => void>> = {};
+  const spy = jest
+    .spyOn(Keyboard, "addListener")
+    .mockImplementation((eventName: string, cb: any) => {
+      listeners[eventName] = listeners[eventName] ?? [];
+      listeners[eventName].push(cb);
+      return {
+        remove: () => {
+          listeners[eventName] = (listeners[eventName] ?? []).filter(
+            (fn) => fn !== cb
+          );
+        },
+      } as any;
+    });
+
+  return {
+    emit(eventName: string, event?: any) {
+      act(() => {
+        (listeners[eventName] ?? []).forEach((cb) => cb(event));
+      });
+    },
+    restore() {
+      spy.mockRestore();
+    },
+  };
+}
+
 describe("useCollapsibleEditorHeader", () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -261,20 +289,7 @@ describe("useCollapsibleEditorHeader", () => {
   });
 
   it("locks header expanded while title is focused or keyboard is open, never dismisses keyboard on scroll, and dismisses keyboard cleanly on outside header tap", () => {
-    const listeners: Record<string, Array<(e?: any) => void>> = {};
-    const addListenerSpy = jest
-      .spyOn(Keyboard, "addListener")
-      .mockImplementation((eventName: string, cb: any) => {
-        listeners[eventName] = listeners[eventName] ?? [];
-        listeners[eventName].push(cb);
-        return {
-          remove: () => {
-            listeners[eventName] = (listeners[eventName] ?? []).filter(
-              (fn) => fn !== cb
-            );
-          },
-        } as any;
-      });
+    const keyboard = mockKeyboardListeners();
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
     const onCollapse = jest.fn();
 
@@ -285,9 +300,7 @@ describe("useCollapsibleEditorHeader", () => {
 
       // Focus title input and open keyboard
       fireEvent(titleInput, "focus");
-      act(() => {
-        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardDidShow");
       expect(getByTestId("editing-state").props.children).toBe("true");
 
       // Scrolling down and up while keyboard is open neither collapses header nor dismisses keyboard
@@ -305,9 +318,7 @@ describe("useCollapsibleEditorHeader", () => {
 
       // Simulate blur + keyboard hide -> header remains expanded even if scroll clamps to 0
       fireEvent(titleInput, "blur");
-      act(() => {
-        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardDidHide");
       expect(getByTestId("editing-state").props.children).toBe("false");
       fireEvent.scroll(list, makeScrollEvent(0, 900, 400));
       expect(getByTestId("collapsed-state").props.children).toBe("false");
@@ -318,7 +329,7 @@ describe("useCollapsibleEditorHeader", () => {
       expect(onCollapse).toHaveBeenCalledTimes(1);
       expect(dismissSpy).toHaveBeenCalledTimes(1);
     } finally {
-      addListenerSpy.mockRestore();
+      keyboard.restore();
       dismissSpy.mockRestore();
     }
   });
@@ -599,20 +610,7 @@ describe("useCollapsibleEditorHeader", () => {
   });
 
   it("blurs title input, clears editing state, and unlocks scroll-to-collapse and expand when keyboardDidHide fires without a preceding blur event", () => {
-    const listeners: Record<string, Array<(e?: any) => void>> = {};
-    const addListenerSpy = jest
-      .spyOn(Keyboard, "addListener")
-      .mockImplementation((eventName: string, cb: any) => {
-        listeners[eventName] = listeners[eventName] ?? [];
-        listeners[eventName].push(cb);
-        return {
-          remove: () => {
-            listeners[eventName] = (listeners[eventName] ?? []).filter(
-              (fn) => fn !== cb
-            );
-          },
-        } as any;
-      });
+    const keyboard = mockKeyboardListeners();
     const blurSpy = jest
       .spyOn(TextInput.prototype, "blur")
       .mockClear()
@@ -626,15 +624,11 @@ describe("useCollapsibleEditorHeader", () => {
 
       // Focus title input and show soft keyboard
       fireEvent(titleInput, "focus");
-      act(() => {
-        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardDidShow");
       expect(getByTestId("editing-state").props.children).toBe("true");
 
       // Dismiss keyboard via OS back button / hide key (keyboardDidHide without blur)
-      act(() => {
-        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardDidHide");
 
       expect(blurSpy).toHaveBeenCalledTimes(1);
       expect(getByTestId("editing-state").props.children).toBe("false");
@@ -649,26 +643,13 @@ describe("useCollapsibleEditorHeader", () => {
       fireEvent.scroll(list, makeScrollEvent(20, 900, 400));
       expect(getByTestId("collapsed-state").props.children).toBe("false");
     } finally {
-      addListenerSpy.mockRestore();
+      keyboard.restore();
       blurSpy.mockRestore();
     }
   });
 
   it("blurs title input, clears editing state, and unlocks scroll-to-collapse immediately on keyboardWillHide without waiting for keyboardDidHide", () => {
-    const listeners: Record<string, Array<(e?: any) => void>> = {};
-    const addListenerSpy = jest
-      .spyOn(Keyboard, "addListener")
-      .mockImplementation((eventName: string, cb: any) => {
-        listeners[eventName] = listeners[eventName] ?? [];
-        listeners[eventName].push(cb);
-        return {
-          remove: () => {
-            listeners[eventName] = (listeners[eventName] ?? []).filter(
-              (fn) => fn !== cb
-            );
-          },
-        } as any;
-      });
+    const keyboard = mockKeyboardListeners();
     const blurSpy = jest
       .spyOn(TextInput.prototype, "blur")
       .mockClear()
@@ -682,15 +663,11 @@ describe("useCollapsibleEditorHeader", () => {
 
       // Focus title input and show soft keyboard (iOS willShow)
       fireEvent(titleInput, "focus");
-      act(() => {
-        (listeners.keyboardWillShow ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardWillShow");
       expect(getByTestId("editing-state").props.children).toBe("true");
 
       // Keyboard begins hiding (keyboardWillHide fires before keyboardDidHide)
-      act(() => {
-        (listeners.keyboardWillHide ?? []).forEach((cb) => cb());
-      });
+      keyboard.emit("keyboardWillHide");
 
       expect(blurSpy).toHaveBeenCalledTimes(1);
       expect(getByTestId("editing-state").props.children).toBe("false");
@@ -700,7 +677,7 @@ describe("useCollapsibleEditorHeader", () => {
       expect(getByTestId("collapsed-state").props.children).toBe("true");
       expect(onCollapse).toHaveBeenCalledTimes(1);
     } finally {
-      addListenerSpy.mockRestore();
+      keyboard.restore();
       blurSpy.mockRestore();
     }
   });
