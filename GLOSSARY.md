@@ -4,9 +4,13 @@ An offline-first HIIT (High-Intensity Interval Training) and weight lifting fitn
 
 ## Language
 
+**Workout**:
+The umbrella domain term encompassing both a HIIT Timer and a Weight Lifting Workout, used across unified surfaces that manage or navigate both types (such as the Workouts tab, Routines, batch actions, and completion return navigation).
+_Avoid_: Timer (when referring to both HIIT Timers and Weight Lifting Workouts together), Preset, Session Template
+
 **Timer**:
-A configured workout template consisting of a sequence of intervals and a number of rounds.
-_Avoid_: Workout, Preset
+A configured HIIT (interval-based) workout template consisting of a sequence of intervals and a number of rounds. Use **Timer** (or **HIIT Timer**) specifically for interval-based flows, badges, and picker sections rather than unified workout surfaces.
+_Avoid_: Preset (and avoid using "Timer" as an umbrella term for Weight Lifting Workouts)
 
 **Interval**:
 A designated time segment of a Timer, which has a specific duration, background color, Interval Sound, and optional exercise reference.

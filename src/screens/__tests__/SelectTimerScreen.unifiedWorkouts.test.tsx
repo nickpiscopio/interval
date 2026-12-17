@@ -238,7 +238,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(workoutEmptyIcon.props.size).toBe(64);
     expect(workoutEmptyIcon.props.color).toBe(Colors.textScale.muted);
     const workoutEmptyTitleStyle = StyleSheet.flatten(
-      getByText("No Timers Yet").props.style
+      getByText("No Workouts Yet").props.style
     );
     expect(workoutEmptyTitleStyle.fontSize).toBe(FontSize.lg);
     expect(workoutEmptyTitleStyle.fontFamily).toBe(FontSize.fontFamily.bold);

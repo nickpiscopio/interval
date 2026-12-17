@@ -345,4 +345,62 @@ describe("i18n Localization Test Suite", () => {
       }
     }
   });
+
+  it("uses unified Workout(s) copy across Workouts tab and Completion while keeping HIIT-specific labels as Timer across EN, ES, and FR", () => {
+    expect(en.selectTimer.subGreeting).toBe("Choose or generate a workout to start");
+    expect(en.selectTimer.noTimersTitle).toBe("No Workouts Yet");
+    expect(en.selectTimer.noTimersText).toBe(
+      "Create your own custom workout or let the AI coach design one for you."
+    );
+    expect(en.selectTimer.emptyTitle).toBe("No Workouts Yet");
+    expect(en.selectTimer.emptySubtitle).toBe(
+      "Create your first workout or browse the exercise library to start."
+    );
+    expect(en.selectTimer.reorderTitle).toBe("Rearrange Workouts");
+    expect(en.selectTimer.deleteConfirmTitle).toBe("Delete Workouts");
+    expect(en.selectTimer.deleteConfirmMessage).toBe(
+      "Are you sure you want to delete the selected workout(s)?"
+    );
+    expect(en.completion.doneButton).toBe("Back to Workouts");
+
+    expect(es.selectTimer.subGreeting).toBe("Elige o genera un entrenamiento para comenzar");
+    expect(es.selectTimer.noTimersTitle).toBe("Aún no hay entrenamientos");
+    expect(es.selectTimer.noTimersText).toBe(
+      "Crea tu entrenamiento personalizado o deja que el entrenador de IA diseñe uno para ti."
+    );
+    expect(es.selectTimer.emptyTitle).toBe("Aún no hay entrenamientos");
+    expect(es.selectTimer.emptySubtitle).toBe(
+      "Crea tu primer entrenamiento o explora la biblioteca de ejercicios."
+    );
+    expect(es.selectTimer.reorderTitle).toBe("Reordenar Entrenamientos");
+    expect(es.selectTimer.deleteConfirmTitle).toBe("Eliminar Entrenamientos");
+    expect(es.selectTimer.deleteConfirmMessage).toBe(
+      "¿Estás seguro de que deseas eliminar el o los entrenamientos seleccionados?"
+    );
+    expect(es.completion.doneButton).toBe("Volver a Entrenamientos");
+
+    expect(fr.selectTimer.subGreeting).toBe(
+      "Choisissez ou générez un entraînement pour commencer"
+    );
+    expect(fr.selectTimer.noTimersTitle).toBe("Aucun entraînement");
+    expect(fr.selectTimer.noTimersText).toBe(
+      "Créez votre entraînement personnalisé ou laissez le coach IA en concevoir un pour vous."
+    );
+    expect(fr.selectTimer.emptyTitle).toBe("Pas encore d'entraînements");
+    expect(fr.selectTimer.emptySubtitle).toBe(
+      "Créez votre premier entraînement ou explorez la bibliothèque."
+    );
+    expect(fr.selectTimer.reorderTitle).toBe("Réorganiser les Entraînements");
+    expect(fr.selectTimer.deleteConfirmTitle).toBe("Supprimer les Entraînements");
+    expect(fr.selectTimer.deleteConfirmMessage).toBe(
+      "Es-tu sûr de vouloir supprimer le(s) entraînement(s) sélectionné(s) ?"
+    );
+    expect(fr.completion.doneButton).toBe("Retour aux Entraînements");
+
+    // HIIT-specific labels remain Timer
+    expect(en.selectTimer.timerTypeBadge).toBe("HIIT Timer");
+    expect(en.selectTimer.aiGeneratedBadge).toBe("Generated Timer");
+    expect(en.createTimer.titleCreate).toBe("Create Timer");
+    expect(en.routines.timersSection).toBe("HIIT Timers");
+  });
 });

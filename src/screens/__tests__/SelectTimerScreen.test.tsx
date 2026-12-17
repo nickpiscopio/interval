@@ -134,6 +134,7 @@ describe("SelectTimerScreen", () => {
 
     await waitFor(() => {
       expect(getByText2("Let's Workout! ⚡️")).toBeTruthy();
+      expect(getByText2("Choose or generate a workout to start")).toBeTruthy();
       expect(getByTestId2("btn-add-workout")).toBeTruthy();
     }, { timeout: 3500 });
   });
@@ -464,7 +465,7 @@ describe("SelectTimerScreen", () => {
     const reorderBtn = getByTestId("btn-header-reorder");
     fireEvent.press(reorderBtn);
 
-    expect(getByText("Rearrange Timers")).toBeTruthy();
+    expect(getByText("Rearrange Workouts")).toBeTruthy();
     expect(getByTestId("btn-header-done-reorder")).toBeTruthy();
 
     fireEvent.press(getByTestId("btn-header-done-reorder"));
@@ -667,7 +668,10 @@ describe("SelectTimerScreen", () => {
 
     // CustomAlertModal confirm delete button
     await waitFor(() => {
-      expect(getByText("Delete Timers")).toBeTruthy();
+      expect(getByText("Delete Workouts")).toBeTruthy();
+      expect(
+        getByText("Are you sure you want to delete the selected workout(s)?")
+      ).toBeTruthy();
       expect(getByText("Delete")).toBeTruthy();
     });
 
@@ -778,9 +782,9 @@ describe("SelectTimerScreen", () => {
     );
 
     await waitFor(() => {
-      expect(getByText("No Timers Yet")).toBeTruthy();
+      expect(getByText("No Workouts Yet")).toBeTruthy();
       expect(
-        getByText("Create your first timer or browse the exercise library to start.")
+        getByText("Create your first workout or browse the exercise library to start.")
       ).toBeTruthy();
     }, { timeout: 3500 });
 
