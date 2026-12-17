@@ -968,11 +968,25 @@ describe("CompletionScreen", () => {
       expect(getByText("Exercises")).toBeTruthy();
       expect(getByText("🔥 4d")).toBeTruthy();
 
-      const timeSummaryText = String(
-        getByTestId("lifting-completion-time-summary").props.children
-      );
-      expect(timeSummaryText).toContain("→");
-      expect(timeSummaryText).toContain("42m");
+      const timeSummaryRow = getByTestId("lifting-completion-time-summary");
+      expect(timeSummaryRow.props.accessible).toBe(true);
+      expect(String(timeSummaryRow.props.accessibilityLabel)).toContain("→");
+      expect(String(timeSummaryRow.props.accessibilityLabel)).toContain("42m");
+
+      const startText = String(getByTestId("lifting-completion-time-start").props.children);
+      const endText = String(getByTestId("lifting-completion-time-end").props.children);
+      const durationText = String(getByTestId("lifting-completion-time-duration").props.children);
+      expect(startText.length).toBeGreaterThan(0);
+      expect(endText.length).toBeGreaterThan(0);
+      expect(durationText).toContain("42m");
+      expect(startText).not.toContain("→");
+      expect(endText).not.toContain("→");
+      expect(durationText).not.toContain("→");
+
+      const arrowIcon = getByTestId("lifting-completion-time-arrow");
+      expect(arrowIcon.props.children).toBe("arrow-forward");
+      expect(arrowIcon.props.size).toBe(14);
+      expect(arrowIcon.props.color).toBe(Colors.neutralAction.text);
 
       // Unlocked badge list + modal auto-opened
       expect(getByTestId("completion-modal-content")).toBeTruthy();
@@ -1750,11 +1764,36 @@ describe("CompletionScreen", () => {
         expect(getByTestId("lifting-completion-time-summary")).toBeTruthy();
       });
 
-      const style = StyleSheet.flatten(
-        getByTestId("lifting-completion-time-summary").props.style
-      );
-      expect(style.includeFontPadding).toBe(false);
-      expect(style.textAlignVertical).toBe("center");
+      const summaryRow = getByTestId("lifting-completion-time-summary");
+      const rowStyle = StyleSheet.flatten(summaryRow.props.style);
+      expect(rowStyle.flexDirection).toBe("row");
+      expect(rowStyle.alignItems).toBe("center");
+      expect(rowStyle.flexWrap).toBe("wrap");
+      expect(rowStyle.flexShrink).toBe(1);
+      expect(summaryRow.props.accessible).toBe(true);
+      expect(String(summaryRow.props.accessibilityLabel)).toContain("→");
+      expect(String(summaryRow.props.accessibilityLabel)).toContain("40m");
+
+      const arrowIcon = getByTestId("lifting-completion-time-arrow");
+      expect(arrowIcon.props.children).toBe("arrow-forward");
+      expect(arrowIcon.props.size).toBe(14);
+      expect(arrowIcon.props.color).toBe(Colors.neutralAction.text);
+      expect(arrowIcon.props.accessible).toBe(false);
+      expect(arrowIcon.props.importantForAccessibility).toBe("no");
+
+      for (const testId of [
+        "lifting-completion-time-start",
+        "lifting-completion-time-end",
+        "lifting-completion-time-duration",
+      ]) {
+        const textNode = getByTestId(testId);
+        const textStyle = StyleSheet.flatten(textNode.props.style);
+        expect(textStyle.includeFontPadding).toBe(false);
+        expect(textStyle.textAlignVertical).toBe("center");
+        expect(String(textNode.props.children)).not.toContain("→");
+        expect(textNode.props.accessible).toBe(false);
+        expect(textNode.props.importantForAccessibility).toBe("no");
+      }
     });
 
     it("applies VERTICAL_CENTER_TEXT_STYLE to HIIT intervals completed summary text", async () => {

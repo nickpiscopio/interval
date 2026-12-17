@@ -434,16 +434,45 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             expect(workoutTitleStyle.textAlign).toBe("center");
             expect(workoutTitleStyle.height).toBeUndefined();
 
-            const infoTextNode =
-              mode === "lifting"
-                ? getByTestId("lifting-completion-time-summary")
-                : getByTestId("hiit-completion-intervals-summary");
-            const infoTextStyle = StyleSheet.flatten(infoTextNode.props.style);
-            expect(infoTextStyle.textAlign).toBe("center");
-            expect(infoTextStyle.flexShrink).toBe(1);
-            expect(infoTextStyle.height).toBeUndefined();
-            expect(infoTextStyle.includeFontPadding).toBe(false);
-            expect(infoTextStyle.textAlignVertical).toBe("center");
+            if (mode === "lifting") {
+              const summaryRow = getByTestId("lifting-completion-time-summary");
+              const summaryRowStyle = StyleSheet.flatten(summaryRow.props.style);
+              expect(summaryRowStyle.flexDirection).toBe("row");
+              expect(summaryRowStyle.alignItems).toBe("center");
+              expect(summaryRowStyle.flexWrap).toBe("wrap");
+              expect(summaryRowStyle.flexShrink).toBe(1);
+              expect(summaryRowStyle.height).toBeUndefined();
+              expect(summaryRow.props.accessible).toBe(true);
+              expect(String(summaryRow.props.accessibilityLabel)).toContain("→");
+
+              const arrowIcon = getByTestId("lifting-completion-time-arrow");
+              expect(arrowIcon.props.children).toBe("arrow-forward");
+              expect(arrowIcon.props.size).toBe(14);
+              expect(arrowIcon.props.color).toBe(Colors.neutralAction.text);
+
+              for (const testId of [
+                "lifting-completion-time-start",
+                "lifting-completion-time-end",
+                "lifting-completion-time-duration",
+              ]) {
+                const partNode = getByTestId(testId);
+                const partStyle = StyleSheet.flatten(partNode.props.style);
+                expect(partStyle.textAlign).toBe("center");
+                expect(partStyle.flexShrink).toBe(1);
+                expect(partStyle.height).toBeUndefined();
+                expect(partStyle.includeFontPadding).toBe(false);
+                expect(partStyle.textAlignVertical).toBe("center");
+                expect(String(partNode.props.children)).not.toContain("→");
+              }
+            } else {
+              const infoTextNode = getByTestId("hiit-completion-intervals-summary");
+              const infoTextStyle = StyleSheet.flatten(infoTextNode.props.style);
+              expect(infoTextStyle.textAlign).toBe("center");
+              expect(infoTextStyle.flexShrink).toBe(1);
+              expect(infoTextStyle.height).toBeUndefined();
+              expect(infoTextStyle.includeFontPadding).toBe(false);
+              expect(infoTextStyle.textAlignVertical).toBe("center");
+            }
 
             // 4. Action buttons use minHeight rather than rigid fixed height, and main content scrolls with dynamic bottom cushion
             const shareActionStyle = StyleSheet.flatten(
