@@ -5,7 +5,8 @@ import * as Haptics from "expo-haptics";
 import { CustomAlertModal } from "../CustomAlertModal";
 import { AlertProvider, useAlert } from "../../context/AlertContext";
 import Colors from "../../constants/Colors";
-import Spacing from "../../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 
 const ReactNative = require("react-native");
@@ -411,6 +412,83 @@ describe("CustomAlertModal Component", () => {
       const style = StyleSheet.flatten(button.props.style);
       expect(style.borderRadius).toBe(16);
     }
+  });
+
+  it("renders 50/50 side-by-side alert buttons with soft-tinted positive/destructive surfaces, transparent cancel ghost style, bold vertically-centered text, and standard radius/touch targets", () => {
+    const { getByTestId, getByText, rerender } = render(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Save Changes?",
+          buttons: [
+            { text: "Cancel", style: "cancel" },
+            { text: "Confirm", style: "default" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const buttonsContainer = getByTestId("custom-alert-buttons");
+    expect(StyleSheet.flatten(buttonsContainer.props.style).flexDirection).toBe("row");
+
+    const [cancelButton, confirmButton] = buttonsContainer.children as any[];
+    const cancelStyle = StyleSheet.flatten(cancelButton.props.style);
+    const confirmStyle = StyleSheet.flatten(confirmButton.props.style);
+
+    expect(cancelStyle.flex).toBe(1);
+    expect(cancelStyle.borderRadius).toBe(RADIUS.md);
+    expect(cancelStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(cancelStyle.backgroundColor).toBe(Colors.transparent);
+
+    expect(confirmStyle.flex).toBe(1);
+    expect(confirmStyle.borderRadius).toBe(RADIUS.md);
+    expect(confirmStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(confirmStyle.backgroundColor).toBe(Colors.surface.tintActive);
+
+    const cancelTextStyle = StyleSheet.flatten(getByText("Cancel").props.style);
+    const confirmTextStyle = StyleSheet.flatten(getByText("Confirm").props.style);
+
+    expect(cancelTextStyle.color).toBe(Colors.neutralAction.text);
+    expect(cancelTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(cancelTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
+    expect(cancelTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
+
+    expect(confirmTextStyle.color).toBe(Colors.primary);
+    expect(confirmTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(confirmTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
+    expect(confirmTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
+
+    rerender(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Delete Workout?",
+          buttons: [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const destructiveButtonsContainer = getByTestId("custom-alert-buttons");
+    expect(StyleSheet.flatten(destructiveButtonsContainer.props.style).flexDirection).toBe("row");
+
+    const [, deleteButton] = destructiveButtonsContainer.children as any[];
+    const deleteStyle = StyleSheet.flatten(deleteButton.props.style);
+    const deleteTextStyle = StyleSheet.flatten(getByText("Delete").props.style);
+
+    expect(deleteStyle.flex).toBe(1);
+    expect(deleteStyle.borderRadius).toBe(RADIUS.md);
+    expect(deleteStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(deleteStyle.backgroundColor).toBe(Colors.destructiveSurface);
+
+    expect(deleteTextStyle.color).toBe(Colors.destructive);
+    expect(deleteTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(deleteTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
+    expect(deleteTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
   });
 
   it("keeps a follow-up alert visible when triggered synchronously from a previous alert button press", () => {
