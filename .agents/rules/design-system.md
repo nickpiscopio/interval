@@ -103,11 +103,12 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 ---
 
 ## 7. Single Icon Library Standard (`Ionicons`)
-- **Standard Icon Library**: Always use `Ionicons` from `@expo/vector-icons` for all app icons so outline stroke weights remain consistent across the app. Match icon sizes when pairing action icons (e.g., `pencil-outline` and `trash-outline` in Analytics both use `Ionicons` at `size={20}`).
-- **Allowlisted Exceptions Only** (enforced by `src/__tests__/IconStandardizationCompliance.test.ts`):
+- **Standard Icon Library**: Always use `Ionicons` from `@expo/vector-icons` for all app icons so outline stroke weights remain consistent across the app. Match icon sizes when pairing action icons (e.g., the allowlisted `MaterialCommunityIcons` `pencil-outline` edit icon and `Ionicons` `trash-outline` delete icon in Analytics both use `size={20}`).
+- **Allowlisted Exceptions Only** (enforced by `src/__tests__/IconStandardizationCompliance.test.ts`, see ADR 0016 Section 8):
   - `ResistanceBandIcon` (`src/components/ResistanceBandIcon.tsx`) for Fitness Band Tracking across creating, editing, and performing Weight Lifting Workouts.
   - `WorkoutsTabIcon` (`src/components/WorkoutsTabIcon.tsx`) for the Workouts tab in the Floating Navigation Bar.
   - `MaterialIcons` `drag-indicator` strictly for 6-dot drag-and-drop reorder grips (`CreateRoutineScreen`, `CreateTimerScreen`, `CreateLiftingWorkoutScreen`, `SelectTimerScreen`).
+  - `MaterialCommunityIcons` `pencil-outline` (user-authorized exception for crisper, more recognizable edit actions) strictly in `AnalyticsTabView` (size 20), `GenerateLiftingWorkoutScreen` (size 18), and `RoutineDetailScreen` (size 24).
 
 ---
 
