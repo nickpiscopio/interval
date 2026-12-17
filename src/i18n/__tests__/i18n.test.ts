@@ -52,6 +52,15 @@ describe("i18n Localization Test Suite", () => {
     }
   });
 
+  it("removes obsolete short-rounds keys across EN, ES, and FR while preserving full round labels", () => {
+    for (const dict of [en, es, fr]) {
+      expect(dict.createTimer.roundsShort).toBeUndefined();
+      expect(dict.createTimer.roundsShortSingular).toBeUndefined();
+      expect(dict.common.roundSingular).toContain("%{count}");
+      expect(dict.common.roundPlural).toContain("%{count}");
+    }
+  });
+
   it("ensures 100% key parity across EN, ES, and FR dictionaries", () => {
     const enKeys = new Set(flattenKeys(en));
     const esKeys = new Set(flattenKeys(es));

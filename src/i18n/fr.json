@@ -107,8 +107,6 @@
     "copySuffix": "(Copie)",
     "delete": "Supprimer",
     "rounds": "Tours",
-    "roundsShort": "%{count} trs",
-    "roundsShortSingular": "1 tr",
     "intervals": "Intervalles",
     "addInterval": "Ajouter un Intervalle",
     "reorderTitle": "Réorganiser les Intervalles",
