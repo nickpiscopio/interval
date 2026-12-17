@@ -49,7 +49,7 @@ import { usePreferences } from "../context/PreferencesContext";
 import { formatWeight } from "../utils/weightUnits";
 import { t, getLocale } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
-import FontSize from "../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -59,6 +59,7 @@ import {
 } from "../hooks/useAnimatedAlertModal";
 
 const MAX_MODAL_WIDTH = 340;
+const DEFAULT_ACTIONS_BAR_HEIGHT = TOUCH_TARGET.cta + Spacing.xl + Spacing.md;
 
 interface PresentedBadgeItem {
   badge: Badge;
@@ -567,7 +568,10 @@ export default function CompletionScreen({
       <LinearGradient
         testID="completion-celebration-banner"
         colors={Colors.celebration.gradient}
-        style={styles.celebrationBg}
+        style={[
+          styles.celebrationBg,
+          { paddingTop: Math.max(insets.top + Spacing.sm, Spacing["4xl"]) },
+        ]}
       >
         <View style={styles.trophyContainer}>
           <View style={styles.trophyBubble}>
@@ -575,20 +579,28 @@ export default function CompletionScreen({
           </View>
         </View>
 
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text
+          testID="completion-hero-title"
+          accessibilityRole="header"
+          style={styles.title}
+        >
           {t("completion.title")}
         </Text>
-        <Text style={styles.subtitle}>{motivationalMessage}</Text>
+        <Text testID="completion-hero-subtitle" style={styles.subtitle}>
+          {motivationalMessage}
+        </Text>
       </LinearGradient>
 
       {/* Pinned Workout Stats Details */}
-      <View style={styles.statsCard}>
-        <Text style={styles.workoutTitle}>{workoutDisplayName}</Text>
+      <View testID="completion-stats-card" style={styles.statsCard}>
+        <Text testID="completion-workout-title" style={styles.workoutTitle}>
+          {workoutDisplayName}
+        </Text>
 
         {isLiftingMode && liftingSession ? (
           <>
-            <View style={styles.statsRow}>
-              <View style={styles.statBox}>
+            <View testID="completion-stats-grid" style={styles.statsRow}>
+              <View testID="completion-stat-tile-volume" style={styles.statBox}>
                 <Text style={styles.statLabel}>
                   {t("lifting.totalVolumeLabel")}
                 </Text>
@@ -596,15 +608,16 @@ export default function CompletionScreen({
                   {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
                 </Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statBox}>
+              <View testID="completion-stat-tile-sets" style={styles.statBox}>
                 <Text style={styles.statLabel}>
                   {t("lifting.completedSetsLabel")}
                 </Text>
                 <Text style={styles.statValue}>{completedSetsCount}</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statBox}>
+              <View
+                testID="completion-stat-tile-exercises"
+                style={styles.statBox}
+              >
                 <Text style={styles.statLabel}>
                   {t("lifting.exercisesLoggedLabel")}
                 </Text>
@@ -613,22 +626,22 @@ export default function CompletionScreen({
                 </Text>
               </View>
               {userStats && userStats.currentStreak > 0 && (
-                <>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statBox}>
-                    <Text style={styles.statLabel}>
-                      {t("awards.currentStreak")}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.statValue,
-                        { color: Colors.celebration.accentDark },
-                      ]}
-                    >
-                      🔥 {userStats.currentStreak}d
-                    </Text>
-                  </View>
-                </>
+                <View
+                  testID="completion-stat-tile-streak"
+                  style={styles.statBox}
+                >
+                  <Text style={styles.statLabel}>
+                    {t("awards.currentStreak")}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.statValue,
+                      { color: Colors.celebration.accentDark },
+                    ]}
+                  >
+                    🔥 {userStats.currentStreak}d
+                  </Text>
+                </View>
               )}
             </View>
 
@@ -648,34 +661,41 @@ export default function CompletionScreen({
           </>
         ) : (
           <>
-            <View style={styles.statsRow}>
-              <View style={styles.statBox}>
+            <View testID="completion-stats-grid" style={styles.statsRow}>
+              <View testID="completion-stat-tile-time" style={styles.statBox}>
                 <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
                 <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statBox}>
+              <View testID="completion-stat-tile-rounds" style={styles.statBox}>
                 <Text style={styles.statLabel}>{t("common.rounds")}</Text>
                 <Text style={styles.statValue}>
                   {timer?.rounds ?? 0} {t("common.rounds")}
                 </Text>
               </View>
               {userStats && userStats.currentStreak > 0 && (
-                <>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statBox}>
-                    <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-                    <Text style={[styles.statValue, { color: Colors.celebration.accentDark }]}>
-                      🔥 {userStats.currentStreak}d
-                    </Text>
-                  </View>
-                </>
+                <View
+                  testID="completion-stat-tile-streak"
+                  style={styles.statBox}
+                >
+                  <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
+                  <Text
+                    style={[
+                      styles.statValue,
+                      { color: Colors.celebration.accentDark },
+                    ]}
+                  >
+                    🔥 {userStats.currentStreak}d
+                  </Text>
+                </View>
               )}
             </View>
 
             <View style={styles.infoRow}>
               <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
-              <Text style={styles.infoText}>
+              <Text
+                testID="hiit-completion-intervals-summary"
+                style={styles.infoText}
+              >
                 {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
               </Text>
             </View>
@@ -698,7 +718,7 @@ export default function CompletionScreen({
             style={styles.unlockedBadgesScroll}
             contentContainerStyle={[
               styles.badgeCardsRow,
-              { paddingBottom: (actionsHeight || 100) + Spacing.md },
+              { paddingBottom: (actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT) + Spacing.md },
             ]}
             showsVerticalScrollIndicator={false}
           >
@@ -718,7 +738,7 @@ export default function CompletionScreen({
                 }}
               >
                 <BadgeMedal badge={badge} size={44} locked={false} />
-                <View style={{ flex: 1 }}>
+                <View style={styles.unlockedBadgeTextWrap}>
                   <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
                   <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
                   {achievedAt !== undefined && isPriorCalendarDate(achievedAt) && (
@@ -923,12 +943,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 10,
   },
-  scrollContent: {
-    paddingBottom: Spacing["2xl"],
-  },
   celebrationBg: {
     alignItems: "center",
-    paddingTop: 54,
+    paddingTop: Spacing["4xl"],
+    paddingHorizontal: Spacing.screen,
     paddingBottom: Spacing["2xl"],
     borderBottomLeftRadius: RADIUS.md,
     borderBottomRightRadius: RADIUS.md,
@@ -939,8 +957,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   trophyBubble: {
-    width: 68,
-    height: 68,
+    width: Spacing["5xl"],
+    height: Spacing["5xl"],
     borderRadius: RADIUS.full,
     backgroundColor: Colors.surface.card,
     justifyContent: "center",
@@ -950,7 +968,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: FontSize["2xl"],
     lineHeight: FontSize.lineHeight["2xl"],
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
     textAlign: "center",
     marginTop: Spacing.xs,
@@ -958,11 +976,11 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Medium",
+    fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
     textAlign: "center",
     marginTop: Spacing.xs,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.md,
   },
   statsCard: {
     backgroundColor: Colors.surface.card,
@@ -975,37 +993,46 @@ const styles = StyleSheet.create({
   workoutTitle: {
     fontSize: FontSize.lg,
     lineHeight: FontSize.lineHeight.lg,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
     textAlign: "center",
     marginBottom: Spacing.md,
   },
   statsRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "flex-start",
+    rowGap: Spacing.md,
+    columnGap: Spacing.sm,
     marginBottom: Spacing.md,
   },
   statBox: {
     alignItems: "center",
+    justifyContent: "center",
+    minWidth: 0,
+    flexShrink: 1,
+    flexGrow: 1,
+    maxWidth: "100%",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
   statLabel: {
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
-    fontFamily: "Poppins-Medium",
+    fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.secondary,
+    textAlign: "center",
     marginBottom: Spacing.xs,
+    flexShrink: 1,
   },
   statValue: {
     fontSize: FontSize.xl,
     lineHeight: FontSize.lineHeight.xl,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: Colors.borderDefault,
+    textAlign: "center",
+    flexShrink: 1,
   },
   infoRow: {
     flexDirection: "row",
@@ -1019,8 +1046,9 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Medium",
+    fontFamily: FontSize.fontFamily.medium,
     color: Colors.neutralAction.text,
+    textAlign: "center",
     flexShrink: 1,
   },
   trophyIconWrap: {
@@ -1057,13 +1085,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.xs,
     flex: 1,
+    minWidth: 0,
     marginRight: Spacing.sm,
   },
   unlockedSectionTitle: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    flexShrink: 1,
   },
   badgeCardsRow: {
     gap: Spacing.sm,
@@ -1072,7 +1102,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.surface.card,
-    borderRadius: Spacing.radius.md,
+    borderRadius: RADIUS.md,
     marginHorizontal: Spacing.md,
     padding: Spacing.sm,
     borderWidth: 1,
@@ -1080,16 +1110,20 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     ...SHADOWS.card,
   },
+  unlockedBadgeTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
   unlockedBadgeName: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
   },
   unlockedBadgeTagline: {
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
-    fontFamily: "Poppins-Regular",
+    fontFamily: FontSize.fontFamily.regular,
     color: Colors.textScale.secondary,
   },
   unlockedBadgeDate: {
@@ -1097,7 +1131,7 @@ const styles = StyleSheet.create({
     lineHeight: FontSize.lineHeight.xs,
     fontFamily: FontSize.fontFamily.medium,
     color: Colors.textScale.muted,
-    marginTop: Spacing.xs / 2,
+    marginTop: Spacing.xxs,
   },
   actionsContainer: {
     position: "absolute",
@@ -1121,7 +1155,7 @@ const styles = StyleSheet.create({
   },
   actionIconButton: {
     flex: 1,
-    height: TOUCH_TARGET.icon,
+    minHeight: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1155,18 +1189,24 @@ const styles = StyleSheet.create({
   modalBadgeHeaderPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "center",
+    gap: Spacing.xs,
+    maxWidth: "100%",
     backgroundColor: Colors.celebration.surface,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
-    borderRadius: Spacing.radius.sm,
+    borderRadius: RADIUS.sm,
     marginBottom: Spacing.md,
   },
   modalBadgeHeaderText: {
     fontSize: FontSize.xs,
-    fontFamily: "Poppins-Bold",
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.celebration.accentDark,
     letterSpacing: 1,
+    textAlign: "center",
+    flexShrink: 1,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   modalMedalWrap: {
     marginBottom: Spacing.md,
@@ -1176,14 +1216,14 @@ const styles = StyleSheet.create({
   modalBadgeName: {
     fontSize: FontSize.xl,
     lineHeight: FontSize.lineHeight.xl,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
     textAlign: "center",
   },
   modalBadgeTagline: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.primary,
     textAlign: "center",
     marginBottom: Spacing.sm,
@@ -1199,7 +1239,7 @@ const styles = StyleSheet.create({
   modalBadgeDesc: {
     fontSize: FontSize.sm,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Regular",
+    fontFamily: FontSize.fontFamily.regular,
     color: Colors.neutralAction.text,
     textAlign: "center",
     marginBottom: Spacing.lg,
@@ -1211,6 +1251,8 @@ const styles = StyleSheet.create({
   modalContinueBtn: {
     width: "100%",
     minHeight: TOUCH_TARGET.min,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: RADIUS.md,
@@ -1218,7 +1260,10 @@ const styles = StyleSheet.create({
   },
   modalContinueText: {
     fontSize: FontSize.sm,
-    fontFamily: "Poppins-Bold",
+    lineHeight: FontSize.lineHeight.sm,
+    fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,
+    textAlign: "center",
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

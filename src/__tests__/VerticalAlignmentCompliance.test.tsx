@@ -15,6 +15,7 @@ import {
   KeyboardViewportTextInput,
 } from "../components/KeyboardViewport";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { MetadataPill } from "../components/MetadataPill";
 import { SelectableChip } from "../components/SelectableChip";
 import {
   EDITOR_NAME_INPUT_MAX_HEIGHT,
@@ -288,6 +289,23 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
           onPress={jest.fn()}
         />
         <SelectableChip label="Strength" selected={false} onPress={jest.fn()} />
+        <SelectableChip
+          label="Shoulders"
+          variant="accent"
+          size="sm"
+          selected
+          onPress={jest.fn()}
+        />
+        <SelectableChip
+          label="Dumbbells"
+          variant="neutral"
+          size="sm"
+          selected
+          onPress={jest.fn()}
+        />
+        <MetadataPill label="Category Tag" variant="primary" />
+        <MetadataPill label="Focus Tag" variant="accent" />
+        <MetadataPill label="Equipment Tag" variant="neutral" />
         <Input title="Workout Title" />
         <IntervalInput defaultText="Warmup" />
         <KeyboardViewport testID="compliance-kv">
@@ -333,6 +351,11 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
     expectVerticallyCentered(getByText("Save Changes").props.style);
     expectVerticallyCentered(getByText("Compact Action").props.style);
     expectVerticallyCentered(getByText("Strength").props.style);
+    expectVerticallyCentered(getByText("Shoulders").props.style);
+    expectVerticallyCentered(getByText("Dumbbells").props.style);
+    expectVerticallyCentered(getByText("Category Tag").props.style);
+    expectVerticallyCentered(getByText("Focus Tag").props.style);
+    expectVerticallyCentered(getByText("Equipment Tag").props.style);
     expectVerticallyCentered(getByLabelText("Workout Title").props.style);
     expectVerticallyCentered(getByText("Red").props.style);
     expectVerticallyCentered(getByText("Confirm Action").props.style);
