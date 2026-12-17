@@ -1,5 +1,7 @@
 import React from "react";
 import { StyleSheet } from "react-native";
+
+const ReactNative = require("react-native");
 import * as Reanimated from "react-native-reanimated";
 import { render, fireEvent, within } from "@testing-library/react-native";
 import * as WorkoutColorModule from "../WorkoutColorDropdown";
@@ -290,83 +292,199 @@ describe("WorkoutColorPalette", () => {
     expect(onSelect).toHaveBeenCalledWith(undefined);
   });
 
-  it("renders a borderless 1x8 compactRow of 20px swatches that fit cleanly on a 320px header row without overlapping while preserving >= 44px touch targets", () => {
-    const onSelect = jest.fn();
-    const { getByTestId } = render(
-      <WorkoutColorPalette
-        color={INTERVAL_COLORS.green}
-        onSelect={onSelect}
-        layout="compactRow"
-      />
-    );
+  it("renders a borderless 1x8 compactRow of 24px swatches with 14px checkmark, 20px None slash, and >= 44px touch targets on standard viewports (>= 360px)", () => {
+    const dimSpy = jest.spyOn(ReactNative, "useWindowDimensions");
+    try {
+      for (const viewportWidth of [360, 390]) {
+        dimSpy.mockReturnValue({
+          width: viewportWidth,
+          height: 844,
+          scale: 2,
+          fontScale: 1,
+        });
+        const onSelect = jest.fn();
+        const { getByTestId, unmount } = render(
+          <WorkoutColorPalette
+            color={INTERVAL_COLORS.green}
+            onSelect={onSelect}
+            layout="compactRow"
+          />
+        );
 
-    const palette = getByTestId("workout-color-palette");
-    const paletteStyle = StyleSheet.flatten(palette.props.style);
-    expect(paletteStyle.flexDirection).toBe("row");
-    expect(paletteStyle.justifyContent).toBe("space-between");
-    expect(paletteStyle.borderWidth).toBeUndefined();
-    expect(paletteStyle.borderColor).toBeUndefined();
-    expect(paletteStyle.backgroundColor).toBeUndefined();
+        const palette = getByTestId("workout-color-palette");
+        const paletteStyle = StyleSheet.flatten(palette.props.style);
+        expect(paletteStyle.flexDirection).toBe("row");
+        expect(paletteStyle.justifyContent).toBe("space-between");
+        expect(paletteStyle.borderWidth).toBeUndefined();
+        expect(paletteStyle.borderColor).toBeUndefined();
+        expect(paletteStyle.backgroundColor).toBeUndefined();
 
-    const childTestIds = React.Children.toArray(palette.props.children).map(
-      (child: any) => child?.props?.testID
-    );
-    expect(childTestIds).toEqual([
-      "workout-color-option-none",
-      ...INTERVAL_COLOR_PALETTE.map((hex) => `workout-color-option-${hex}`),
-    ]);
+        const childTestIds = React.Children.toArray(palette.props.children).map(
+          (child: any) => child?.props?.testID
+        );
+        expect(childTestIds).toEqual([
+          "workout-color-option-none",
+          ...INTERVAL_COLOR_PALETTE.map((hex) => `workout-color-option-${hex}`),
+        ]);
 
-    const noneOption = getByTestId("workout-color-option-none");
-    const noneStyle = StyleSheet.flatten(noneOption.props.style);
-    expect(noneStyle.width).toBe(20);
-    expect(noneStyle.height).toBe(20);
-    expect(noneStyle.borderRadius).toBe(RADIUS.full);
-    expect(noneOption.props.accessibilityState).toEqual({ selected: false });
-    expect(
-      noneStyle.width +
-        noneOption.props.hitSlop.left +
-        noneOption.props.hitSlop.right
-    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
-    expect(
-      noneStyle.height +
-        noneOption.props.hitSlop.top +
-        noneOption.props.hitSlop.bottom
-    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+        const noneOption = getByTestId("workout-color-option-none");
+        const noneStyle = StyleSheet.flatten(noneOption.props.style);
+        expect(noneStyle.width).toBe(24);
+        expect(noneStyle.height).toBe(24);
+        expect(noneStyle.borderRadius).toBe(RADIUS.full);
+        expect(noneOption.props.accessibilityState).toEqual({
+          selected: false,
+        });
+        const noneSlash = noneOption.children[0] as any;
+        expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(20);
+        expect(noneOption.props.hitSlop).toEqual({
+          top: 10,
+          bottom: 10,
+          left: 10,
+          right: 10,
+        });
+        expect(
+          noneStyle.width +
+            noneOption.props.hitSlop.left +
+            noneOption.props.hitSlop.right
+        ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+        expect(
+          noneStyle.height +
+            noneOption.props.hitSlop.top +
+            noneOption.props.hitSlop.bottom
+        ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
-    // 8 compact swatches must fit comfortably within the 185px available width on a 320px viewport
-    // (320 - 58 indent - 16 right padding - 44 play slot - 1 divider - 16 gaps = 185px)
-    const totalSwatchWidth = (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width;
-    expect(totalSwatchWidth).toBeLessThan(185);
+        // 8 compact 24px swatches (192px) fit cleanly within a compact header row
+        // (360 - 58 indent - 16 right padding - 44 play slot - 1 divider - 16 gaps = 225px)
+        const totalSwatchWidth =
+          (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width;
+        expect(totalSwatchWidth).toBe(192);
+        expect(totalSwatchWidth).toBeLessThan(225);
 
-    for (const hex of INTERVAL_COLOR_PALETTE) {
-      const swatch = getByTestId(`workout-color-option-${hex}`);
-      const swatchStyle = StyleSheet.flatten(swatch.props.style);
-      expect(swatchStyle.width).toBe(20);
-      expect(swatchStyle.height).toBe(20);
-      expect(swatchStyle.borderRadius).toBe(RADIUS.full);
-      expect(swatchStyle.backgroundColor).toBe(hex);
-      expect(
-        swatchStyle.width +
-          swatch.props.hitSlop.left +
-          swatch.props.hitSlop.right
-      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
-      expect(
-        swatchStyle.height +
-          swatch.props.hitSlop.top +
-          swatch.props.hitSlop.bottom
-      ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+        for (const hex of INTERVAL_COLOR_PALETTE) {
+          const swatch = getByTestId(`workout-color-option-${hex}`);
+          const swatchStyle = StyleSheet.flatten(swatch.props.style);
+          expect(swatchStyle.width).toBe(24);
+          expect(swatchStyle.height).toBe(24);
+          expect(swatchStyle.borderRadius).toBe(RADIUS.full);
+          expect(swatchStyle.backgroundColor).toBe(hex);
+          expect(
+            swatchStyle.width +
+              swatch.props.hitSlop.left +
+              swatch.props.hitSlop.right
+          ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+          expect(
+            swatchStyle.height +
+              swatch.props.hitSlop.top +
+              swatch.props.hitSlop.bottom
+          ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
-      if (hex === INTERVAL_COLORS.green) {
-        expect(swatch.props.accessibilityState).toEqual({ selected: true });
-        expect(within(swatch).getByTestId("icon-checkmark")).toBeTruthy();
-      } else {
-        expect(swatch.props.accessibilityState).toEqual({ selected: false });
-        expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+          if (hex === INTERVAL_COLORS.green) {
+            expect(swatch.props.accessibilityState).toEqual({ selected: true });
+            const checkmark = within(swatch).getByTestId("icon-checkmark");
+            expect(checkmark).toBeTruthy();
+            expect(checkmark.props.size).toBe(14);
+          } else {
+            expect(swatch.props.accessibilityState).toEqual({
+              selected: false,
+            });
+            expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+          }
+        }
+
+        fireEvent.press(noneOption);
+        expect(onSelect).toHaveBeenCalledWith(undefined);
+        unmount();
       }
+    } finally {
+      dimSpy.mockRestore();
     }
+  });
 
-    fireEvent.press(noneOption);
-    expect(onSelect).toHaveBeenCalledWith(undefined);
+  it("adapts compactRow on narrow viewports (320px) to 22px swatches with 13px checkmark, 19px None slash, 11px hitSlop (44px target), and <= 185px total width", () => {
+    const dimSpy = jest
+      .spyOn(ReactNative, "useWindowDimensions")
+      .mockReturnValue({
+        width: 320,
+        height: 568,
+        scale: 2,
+        fontScale: 1,
+      });
+    try {
+      const onSelect = jest.fn();
+      const { getByTestId } = render(
+        <WorkoutColorPalette
+          color={INTERVAL_COLORS.green}
+          onSelect={onSelect}
+          layout="compactRow"
+        />
+      );
+
+      const palette = getByTestId("workout-color-palette");
+      const paletteStyle = StyleSheet.flatten(palette.props.style);
+      expect(paletteStyle.flexDirection).toBe("row");
+      expect(paletteStyle.justifyContent).toBe("space-between");
+
+      const noneOption = getByTestId("workout-color-option-none");
+      const noneStyle = StyleSheet.flatten(noneOption.props.style);
+      expect(noneStyle.width).toBe(22);
+      expect(noneStyle.height).toBe(22);
+      const noneSlash = noneOption.children[0] as any;
+      expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(19);
+      expect(noneOption.props.hitSlop).toEqual({
+        top: 11,
+        bottom: 11,
+        left: 11,
+        right: 11,
+      });
+      expect(
+        noneStyle.width +
+          noneOption.props.hitSlop.left +
+          noneOption.props.hitSlop.right
+      ).toBe(TOUCH_TARGET.icon);
+      expect(
+        noneStyle.height +
+          noneOption.props.hitSlop.top +
+          noneOption.props.hitSlop.bottom
+      ).toBe(TOUCH_TARGET.icon);
+
+      // 8 narrow-compact 22px swatches (176px) fit within 185px available on 320px phones
+      const totalSwatchWidth =
+        (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width;
+      expect(totalSwatchWidth).toBe(176);
+      expect(totalSwatchWidth).toBeLessThanOrEqual(185);
+
+      for (const hex of INTERVAL_COLOR_PALETTE) {
+        const swatch = getByTestId(`workout-color-option-${hex}`);
+        const swatchStyle = StyleSheet.flatten(swatch.props.style);
+        expect(swatchStyle.width).toBe(22);
+        expect(swatchStyle.height).toBe(22);
+        expect(swatch.props.hitSlop).toEqual({
+          top: 11,
+          bottom: 11,
+          left: 11,
+          right: 11,
+        });
+        expect(
+          swatchStyle.width +
+            swatch.props.hitSlop.left +
+            swatch.props.hitSlop.right
+        ).toBe(TOUCH_TARGET.icon);
+
+        if (hex === INTERVAL_COLORS.green) {
+          const checkmark = within(swatch).getByTestId("icon-checkmark");
+          expect(checkmark).toBeTruthy();
+          expect(checkmark.props.size).toBe(13);
+        } else {
+          expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();
+        }
+      }
+
+      fireEvent.press(noneOption);
+      expect(onSelect).toHaveBeenCalledWith(undefined);
+    } finally {
+      dimSpy.mockRestore();
+    }
   });
 
   it("normalizes off-palette colors to None and keeps CollapsedWorkoutColorDot intact", () => {

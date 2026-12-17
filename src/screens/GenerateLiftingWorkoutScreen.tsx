@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -377,7 +377,7 @@ export default function GenerateLiftingWorkoutScreen({
             activeOpacity={0.85}
             onPress={handleCustomizeWorkout}
           >
-            <Ionicons
+            <MaterialCommunityIcons
               name="pencil-outline"
               size={18}
               color={Colors.neutralAction.text}

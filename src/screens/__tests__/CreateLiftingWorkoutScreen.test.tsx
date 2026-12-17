@@ -1,5 +1,7 @@
 import React from "react";
 import { AppState, BackHandler, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+
+const ReactNative = require("react-native");
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
@@ -704,6 +706,26 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(collapsedName.props.numberOfLines).toBe(2);
       expect(collapsedName.props.ellipsizeMode).toBe("tail");
       const nameField = getByTestId("lifting-header-name-field");
+      const titleContainer = within(nameField).getByTestId(
+        "lifting-header-title-container"
+      );
+      const collapsedNameLayer = within(nameField).getByTestId(
+        "lifting-header-collapsed-name-layer"
+      );
+      const inputLayer = within(nameField).getByTestId(
+        "lifting-header-input-layer",
+        { includeHiddenElements: true }
+      );
+      expect(inputLayer.props.onLayout).toEqual(expect.any(Function));
+      expect(collapsedNameLayer.props.onLayout).toEqual(expect.any(Function));
+      // Simulate 1-line input (40px) wrapping to 2-line bold collapsed title (56px)
+      fireEvent(inputLayer, "layout", {
+        nativeEvent: { layout: { height: 40 } },
+      });
+      fireEvent(collapsedNameLayer, "layout", {
+        nativeEvent: { layout: { height: 56 } },
+      });
+      // Re-collapse/expand check: container reserves full 56px for 2-line collapsed title above color dot
       const collapsedMeta = within(nameField).getByTestId(
         "lifting-header-collapsed-meta"
       );
@@ -729,6 +751,7 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Tap collapsed header expands without auto-focusing workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
+      expect(StyleSheet.flatten(titleContainer.props.style).height).toBe(40);
       expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
         true
       );
@@ -745,7 +768,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).not.toHaveBeenCalled();
 
-      // Clear color to None inline, collapse again -> subhead & color dot are omitted
+      // Clear color to None inline, collapse again -> subhead & color dot are omitted,
+      // and title container sizes cleanly to the measured 56px 2-line collapsed height
       fireEvent.press(getByTestId("workout-color-option-none"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, {
@@ -758,6 +782,11 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
       expect(queryByTestId("lifting-header-collapsed-meta")).toBeNull();
       expect(queryByTestId("lifting-header-collapsed-color-dot")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("lifting-header-title-container").props.style
+        ).height
+      ).toBe(56);
 
       // Expand via upward scroll
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
@@ -2320,7 +2349,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(expandedPlaySlotStyle.width).toBe(TOUCH_TARGET.icon);
       expect(expandedPlaySlotStyle.height).toBe(TOUCH_TARGET.icon);
 
-      // Compact single-row color palette: 8 swatches (20px each) fit cleanly on 320px viewport without overlap
+      // Compact single-row color palette: 8 swatches (24px each) fit cleanly on compact phones without overlap
       const palette = within(bottomRowContent).getByTestId(
         "lifting-workout-color-palette"
       );
@@ -2329,16 +2358,16 @@ describe("CreateLiftingWorkoutScreen", () => {
         "workout-color-option-none"
       );
       const noneSwatchStyle = StyleSheet.flatten(noneSwatch.props.style);
-      expect(noneSwatchStyle.width).toBe(20);
-      expect(noneSwatchStyle.height).toBe(20);
+      expect(noneSwatchStyle.width).toBe(24);
+      expect(noneSwatchStyle.height).toBe(24);
       expect(
         noneSwatchStyle.width +
           noneSwatch.props.hitSlop.left +
           noneSwatch.props.hitSlop.right
       ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
-      const availablePaletteWidthOn320 =
-        320 -
+      const availablePaletteWidthOn360 =
+        360 -
         (Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm) -
         Spacing.screen -
         TOUCH_TARGET.icon -
@@ -2346,7 +2375,7 @@ describe("CreateLiftingWorkoutScreen", () => {
         Spacing.sm * 2;
       expect(
         (1 + INTERVAL_COLOR_PALETTE.length) * noneSwatchStyle.width
-      ).toBeLessThan(availablePaletteWidthOn320);
+      ).toBeLessThan(availablePaletteWidthOn360);
 
       // Floating primary 44x44 Play button with standardized Ionicons play glyph
       const playButton = within(header).getByTestId(
@@ -2361,6 +2390,103 @@ describe("CreateLiftingWorkoutScreen", () => {
         backgroundColor: Colors.primary,
       });
       expect(within(playButton).getByTestId("icon-play")).toBeTruthy();
+    });
+
+    it("renders 24px swatches at standard widths (360px/390px) and adapts to 22px swatches on 320px narrow viewports without overflow", () => {
+      const dimSpy = jest.spyOn(ReactNative, "useWindowDimensions");
+      const existing: LiftingWorkout = {
+        id: "lift_narrow_viewport",
+        name: "Pull Day",
+        color: INTERVAL_COLOR_PALETTE[0],
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [],
+      };
+
+      try {
+        for (const viewportWidth of [360, 390]) {
+          dimSpy.mockReturnValue({
+            width: viewportWidth,
+            height: 844,
+            scale: 2,
+            fontScale: 1,
+          });
+          const { getByTestId, unmount } = renderScreen(existing);
+          const palette = getByTestId("lifting-workout-color-palette");
+          expect(StyleSheet.flatten(palette.props.style).flexDirection).toBe(
+            "row"
+          );
+          const noneSwatch = within(palette).getByTestId(
+            "workout-color-option-none"
+          );
+          const noneStyle = StyleSheet.flatten(noneSwatch.props.style);
+          expect(noneStyle.width).toBe(24);
+          expect(noneStyle.height).toBe(24);
+          const noneSlash = noneSwatch.children[0] as any;
+          expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(20);
+          expect(
+            noneStyle.width +
+              noneSwatch.props.hitSlop.left +
+              noneSwatch.props.hitSlop.right
+          ).toBe(TOUCH_TARGET.icon);
+
+          const selectedSwatch = within(palette).getByTestId(
+            `workout-color-option-${INTERVAL_COLOR_PALETTE[0]}`
+          );
+          expect(
+            within(selectedSwatch).getByTestId("icon-checkmark").props.size
+          ).toBe(14);
+          unmount();
+        }
+
+        // Narrow 320px viewport: 8 x 22px = 176px <= 185px available width, 44px touch targets
+        dimSpy.mockReturnValue({
+          width: 320,
+          height: 568,
+          scale: 2,
+          fontScale: 1,
+        });
+        const { getByTestId, unmount } = renderScreen(existing);
+        const palette = getByTestId("lifting-workout-color-palette");
+        expect(StyleSheet.flatten(palette.props.style).flexDirection).toBe(
+          "row"
+        );
+        const noneSwatch = within(palette).getByTestId(
+          "workout-color-option-none"
+        );
+        const noneStyle = StyleSheet.flatten(noneSwatch.props.style);
+        expect(noneStyle.width).toBe(22);
+        expect(noneStyle.height).toBe(22);
+        const noneSlash = noneSwatch.children[0] as any;
+        expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(19);
+        expect(
+          noneStyle.width +
+            noneSwatch.props.hitSlop.left +
+            noneSwatch.props.hitSlop.right
+        ).toBe(TOUCH_TARGET.icon);
+
+        const selectedSwatch = within(palette).getByTestId(
+          `workout-color-option-${INTERVAL_COLOR_PALETTE[0]}`
+        );
+        expect(
+          within(selectedSwatch).getByTestId("icon-checkmark").props.size
+        ).toBe(13);
+
+        const availablePaletteWidthOn320 =
+          320 -
+          (Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm) -
+          Spacing.screen -
+          TOUCH_TARGET.icon -
+          1 -
+          Spacing.sm * 2;
+        expect(availablePaletteWidthOn320).toBe(185);
+        expect(
+          (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width
+        ).toBeLessThanOrEqual(availablePaletteWidthOn320);
+        unmount();
+      } finally {
+        dimSpy.mockRestore();
+      }
     });
 
     it("animates the Play button into a 36x36 Row 1 slot left of kebab in edit mode and flush right in create and import modes, with expanded hitSlop when collapsed", () => {

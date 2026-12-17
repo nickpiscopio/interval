@@ -35,6 +35,9 @@ export const DEFAULT_COLLAPSED_META_HEIGHT = 36;
  */
 export const UNCLAMPED_HEADER_MAX_HEIGHT = 9999;
 export const EDITOR_NAME_MAX_LINES = 2;
+export const DEFAULT_TITLE_INPUT_HEIGHT =
+  FontSize.lineHeight.md + Spacing.sm * 2;
+export const DEFAULT_COLLAPSED_TITLE_HEIGHT = FontSize.lineHeight.lg;
 export const EDITOR_NAME_INPUT_MAX_HEIGHT =
   FontSize.lineHeight.md * EDITOR_NAME_MAX_LINES + Spacing.sm * 2;
 export const EDITOR_HEADER_BACK_BUTTON_MARGIN_LEFT = -10;
@@ -80,6 +83,14 @@ export function getEditorHeaderMetrics(insets: {
  */
 export function sanitizeEditorNameInput(text: string): string {
   return text.replace(/[\r\n]+/g, " ");
+}
+
+function createHeightLayoutHandler(target: { value: number }) {
+  return (event: LayoutChangeEvent) => {
+    const height = event.nativeEvent?.layout?.height;
+    if (!Number.isFinite(height) || height <= 0) return;
+    target.value = height;
+  };
 }
 
 export interface UseCollapsibleEditorHeaderOptions {
@@ -158,6 +169,8 @@ export function useCollapsibleEditorHeader(
   const collapseProgress = useSharedValue(0);
   const bottomRowHeight = useSharedValue(0);
   const collapsedMetaHeight = useSharedValue(0);
+  const inputTitleHeight = useSharedValue(0);
+  const collapsedTitleHeight = useSharedValue(0);
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const transitionLockUntilRef = useRef(0);
   const lockoutReconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -308,6 +321,16 @@ export function useCollapsibleEditorHeader(
       }
     },
     [collapsedMetaHeight, collapseProgress]
+  );
+
+  const handleTitleInputLayout = useMemo(
+    () => createHeightLayoutHandler(inputTitleHeight),
+    [inputTitleHeight]
+  );
+
+  const handleCollapsedTitleLayout = useMemo(
+    () => createHeightLayoutHandler(collapsedTitleHeight),
+    [collapsedTitleHeight]
   );
 
   const handleListScroll = useCallback(
@@ -465,12 +488,26 @@ export function useCollapsibleEditorHeader(
     };
   }, [bottomRowHeight, defaultBottomRowHeight]);
 
+  const titleContainerAnimatedStyle = useAnimatedStyle(() => {
+    const p = Math.max(0, Math.min(1, collapseProgress.value));
+    const expandedHeight =
+      inputTitleHeight.value > 0
+        ? inputTitleHeight.value
+        : DEFAULT_TITLE_INPUT_HEIGHT;
+    const collapsedHeight =
+      collapsedTitleHeight.value > 0
+        ? collapsedTitleHeight.value
+        : DEFAULT_COLLAPSED_TITLE_HEIGHT;
+    return {
+      height: expandedHeight + (collapsedHeight - expandedHeight) * p,
+    };
+  }, [collapsedTitleHeight, inputTitleHeight]);
+
   const titleInputAnimatedStyle = useAnimatedStyle(() => {
     const p = Math.max(0, Math.min(1, collapseProgress.value));
     const expandedRatio = 1 - p;
     return {
       opacity: expandedRatio,
-      marginVertical: p === 0 ? 0 : -Spacing.xs * p,
       transform: [
         { translateY: p === 0 ? 0 : -Spacing.xs * p },
         { scale: 1 - 0.02 * p },
@@ -514,6 +551,8 @@ export function useCollapsibleEditorHeader(
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
+    handleTitleInputLayout,
+    handleCollapsedTitleLayout,
     handleListScroll,
     handleHeaderPress,
     handleTitleFocus,
@@ -521,6 +560,7 @@ export function useCollapsibleEditorHeader(
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,
+    titleContainerAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
@@ -555,6 +595,12 @@ export const editorHeaderStyles = StyleSheet.create({
   },
   titleTransitionContainer: {
     position: "relative",
+    justifyContent: "center",
+  },
+  titleInputOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
     justifyContent: "center",
   },
   collapsedTitleOverlay: {
