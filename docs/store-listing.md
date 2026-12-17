@@ -57,7 +57,7 @@ tabata,strength,weight,resistance,bands,circuit,cardio,deload,mobility,pt,home,o
 ```
 
 ### App Store Full Description (Ready to Paste)
-- **Limit**: 4,000 characters | **Actual**: `3,626 / 4,000`
+- **Limit**: 4,000 characters | **Actual**: `3,623 / 4,000`
 
 ```text
 One hybrid training app for every session. Interval combines a bold, customizable HIIT Timer with a practical Weight Lifting log, Fitness Band Tracking, Circular Routines, and a 100+ Exercise Library—all in one fast, clean app.
@@ -71,7 +71,7 @@ BOLD HIIT TIMER & HANDS-FREE VOICE CONTROL
 • Interval Timeline: See every Interval across every Round in a docked scrollable timeline—tap any row to jump straight to it or restart it on the fly.
 • Crisp Interval Sounds: Choose Beep, Double Beep, Triple Beep, or silent per Interval, backed by distinct pause and workout-completion cues.
 • Screen Wake Lock: Your screen stays awake automatically while your Timer is running.
-• Hands-Free Voice Control: Toggle on-device voice commands to start, resume, or pause your Timer mid-set—just say "Play timer", "Resume workout", or "Pause timer" without touching your phone.
+• Hands-Free Voice Control: Toggle native voice commands to start, resume, or pause your Timer mid-set—just say "Play timer", "Resume workout", or "Pause timer" without touching your phone.
 
 WEIGHT LIFTING, RESISTANCE BANDS & SMART DELOAD
 • Effortless Set & Rep Logging: Build reusable Weight Lifting Workouts with pre-filled weights, reps, exercise notes, and instant lbs/kg unit switching.
@@ -129,7 +129,7 @@ Select these 5 tags in Google Play Console's curated tag picker:
 5. `Home workouts`
 
 ### Google Play Full Description (Ready to Paste)
-- **Limit**: 4,000 characters | **Actual**: `3,773 / 4,000`
+- **Limit**: 4,000 characters | **Actual**: `3,763 / 4,000`
 
 ```text
 Meet Interval: the all-in-one HIIT timer, Tabata interval trainer, weight lifting gym log, and circular routine planner built for hybrid athletes, home workouts, and strength lifters.
@@ -143,7 +143,7 @@ CUSTOM HIIT TIMER & TABATA TRAINER
 • Interactive Interval Timeline: View every Interval and Round at a glance; tap any row to jump ahead or repeat a segment immediately.
 • 4 Crisp Interval Sounds: Assign Beep, Double Beep, Triple Beep, or silent per Interval, with dedicated pause and completion audio cues.
 • Screen Wake Lock: Keeps your display awake automatically throughout every HIIT or Tabata session.
-• Hands-Free Voice Control: Control your active HIIT timer without touching the screen—use natural on-device voice commands like "Play timer", "Resume workout", or "Pause timer" while your hands stay on the bar or mat.
+• Hands-Free Voice Control: Control your active HIIT timer without touching the screen—use natural voice commands like "Play timer", "Resume workout", or "Pause timer" while your hands stay on the bar or mat.
 
 WEIGHT LIFTING LOG, RESISTANCE BANDS & SMART DELOAD
 • Reusable Weight Lifting Workouts: Log sets, reps, notes, and weights in lbs or kg with automatic pre-fill from your last session so you can focus on progressive overload.
@@ -180,7 +180,7 @@ Use this priority order across store descriptions, release notes, and visual ass
 
 | Priority | Feature Pillar | Verified Codebase Capabilities |
 | :--- | :--- | :--- |
-| **1** | **HIIT Timer & Voice Control** | Full-bleed color-coded Intervals (7 approved colors), docked scrollable `Interval Timeline` with tap-to-jump, 4 crisp `Interval Sounds` (`Beep`, `Double Beep`, `Triple Beep`, `None`) + pause/finish cues, `Screen Wake Lock`, and opt-in on-device hands-free `Voice Control` (`"Play timer"`, `"Play workout"`, `"Resume timer"`, `"Resume workout"`, `"Pause timer"`, `"Pause workout"`). |
+| **1** | **HIIT Timer & Voice Control** | Full-bleed color-coded Intervals (7 approved colors), docked scrollable `Interval Timeline` with tap-to-jump, 4 crisp `Interval Sounds` (`Beep`, `Double Beep`, `Triple Beep`, `None`) + pause/finish cues, `Screen Wake Lock`, and opt-in hands-free `Voice Control` via native speech recognition preferring on-device processing (`"Play timer"`, `"Play workout"`, `"Resume timer"`, `"Resume workout"`, `"Pause timer"`, `"Pause workout"`). |
 | **2** | **Weight Lifting Workouts, Bands & Smart Deload** | Reusable `Weight Lifting Workouts` with sets, reps, notes, and `lbs`/`kg` switching; 7-color `Fitness Band Tracking` / Resistance Bands (Yellow, Orange, Red, Green, Blue, Purple, Black) with stacked multi-band sets; automatic 7-day inactivity & manual `Deload & Comeback Progression` (5%, 10% default, 15% rounded to 5 lb / 2.5 kg plates; +5% comeback step-ups back to 100% baseline). |
 | **3** | **Circular Routines** | Ordered `Routine` plans combining any mix of HIIT Timers and Weight Lifting Workouts; completing any slot automatically advances `headIndex` so the next workout rotates to the top. |
 | **4** | **Instant Offline Workout Generator** | 100% client-side deterministic rules engine (works completely offline): HIIT generator (Goal, Target Area, Experience) and Lifting generator (10 Available Equipment filters, Target Focus, Experience, Short/Standard/Extended Length). |
@@ -228,15 +228,15 @@ Designed to fit both **Google Play's 8-screenshot limit** and **Apple App Store'
 - **Palette & Layout Guidance**: `#F9FAFB` canvas with `#EFF6FF` tint behind the device; place the voice-command speech bubbles overlapping the upper-right device bezel so the hands-free value reads instantly.
 
 ### Slide 3 — Weight Lifting Workouts & Stacked Resistance Bands
-- **Target App Screen & State**: Active `Weight Lifting Workout` screen showing both standard weighted sets (`lbs`/`kg`) and a per-set `Fitness Band Tracking` exercise with stacked multi-band colors (`ResistanceBandIcon`).
+- **Target App Screen & State**: Active `LiftingWorkoutScreen` showing closed exercise summary cards (`Dumbbell Bench Press` in `lbs`) with the `Exercise Details Bottom Sheet` open on `Banded Face Pulls` to reveal per-set `lbs`/`kg` inputs and stacked multi-band `Fitness Band Tracking` chips (`ResistanceBandIcon`).
 - **Realistic Seeded Demo Data**:
-  - Workout: `Upper Body Strength` (`lbs` unit active)
-  - Exercise 1: `Dumbbell Bench Press` — Set 1: `50 lbs × 10`, Set 2: `55 lbs × 8`, Set 3: `55 lbs × 8` (checked)
-  - Exercise 2: `Banded Face Pulls` — Set 1: Stacked Bands `[Blue #3B82F6 + Red #EF4444] × 15`, Set 2: `[Purple #9333EA] × 12`
+  - Workout: `Upper Body Strength` (`lbs` unit active; sets with `reps > 0` log implicitly on Finish—no per-set checkboxes)
+  - Summary Card 1 (background): `Dumbbell Bench Press` — `3 sets • 50–55 lbs × 8–10 reps`
+  - Open `Exercise Details Bottom Sheet`: `Banded Face Pulls` — Set 1: Stacked Bands `[Blue #3B82F6 + Red #EF4444] × 15`, Set 2: `[Purple #9333EA] × 12`, Set 3: `[Green #22C55E + Yellow #EAB308] × 15`
 - **Headline (3–5 words)**: `Log Weights & Resistance Bands`
 - **Supporting Subhead**: `Track lbs, kg, and 7-color stacked bands in one workout.`
 - **Visual Callout Badge**: Floating card callout showcasing the 7-color band swatches (`#EAB308`, `#F97316`, `#EF4444`, `#22C55E`, `#3B82F6`, `#9333EA`, `#1F2937`) labeled `Stack multiple bands per set`.
-- **Palette & Layout Guidance**: Crisp light `#F9FAFB` backdrop with `#1A6CCC` headline accent; zoom slightly on the borderless `#FFFFFF` exercise cards so the colored band chips and `lbs`/`kg` inputs are crystal clear.
+- **Palette & Layout Guidance**: Crisp light `#F9FAFB` backdrop with `#1A6CCC` headline accent; keep the elevated `#FFFFFF` `Exercise Details Bottom Sheet` prominent in the lower half so the stacked band chips and `lbs`/`kg` toggle are crystal clear while the summary card above confirms weight logging.
 
 ### Slide 4 — Smart Deload & Comeback Progression
 - **Target App Screen & State**: `Weight Lifting Workout` displaying the `Deload & Comeback Progression` modal / active deload banner after 7+ days away, showing plate-rounded reduction options (`5%`, `10% Recommended`, `15%`) and `+5%` comeback step-up progress.
@@ -252,20 +252,20 @@ Designed to fit both **Google Play's 8-screenshot limit** and **Apple App Store'
 - **Target App Screen & State**: `Routine` detail screen displaying an ordered hybrid plan mixing HIIT Timers and Weight Lifting Workouts, highlighting the top "Up Next" slot after circular rotation.
 - **Realistic Seeded Demo Data**:
   - Routine: `Hybrid 4-Day Split`
-  - Slot 1 (Top / Up Next): `Lower Body Strength` (`Weight Lifting` badge, `#1A6CCC` accent) — **UP NEXT**
+  - Slot 1 (Top / Up Next): `Lower Body Strength` (`Weight Lifting` badge, `#3B82F6` accent) — **UP NEXT**
   - Slot 2: `15-Min Core & Cardio HIIT` (`HIIT Timer` badge, `#1ACC6C` accent)
   - Slot 3: `Upper Body Push & Pull` (`Weight Lifting` badge, `#8338EC` accent)
   - Slot 4: `Mobility & Tabata Finisher` (`HIIT Timer` badge, `#F95738` accent)
 - **Headline (3–5 words)**: `Circular Routines Auto-Rotate`
 - **Supporting Subhead**: `Mix HIIT and lifting—your next workout rotates to the top.`
 - **Visual Callout Badge**: Circular-arrow badge in `#1A6CCC` → `#1ACC6C` gradient (`#FFFFFF` text): `Finish one → Next rotates to top`.
-- **Palette & Layout Guidance**: Clean `#F9FAFB` canvas with subtle circular arc motif behind the phone frame; keep the left-edge workout color bars (`#1A6CCC`, `#1ACC6C`, `#8338EC`, `#F95738`) prominent on the white `#FFFFFF` cards.
+- **Palette & Layout Guidance**: Clean `#F9FAFB` canvas with subtle circular arc motif behind the phone frame; keep the left-edge workout color bars from the Approved Interval Color Palette (`#3B82F6`, `#1ACC6C`, `#8338EC`, `#F95738`) prominent on the white `#FFFFFF` cards.
 
 ### Slide 6 — Instant Offline Workout Generator
-- **Target App Screen & State**: `GenerateLiftingWorkoutScreen` (or side-by-side foreground/background card pairing `GenerateLiftingWorkoutScreen` and `GenerateTimerScreen`) showing the equipment, focus, experience, and workout length selectors plus the signature emerald-blue `Generate` CTA button.
+- **Target App Screen & State**: Foreground `GenerateLiftingWorkoutScreen` paired with a slightly peeking background `GenerateTimerScreen` card so viewers see both offline generators—highlighting goal, equipment, focus, and experience selectors plus the signature emerald-blue `Generate` CTA button.
 - **Realistic Seeded Demo Data**:
-  - Selected Equipment chips (`#1A6CCC` active): `Dumbbells`, `Resistance Bands`, `Pull-Up Bar`
-  - Target Focus: `Upper Body` | Experience: `Intermediate` | Length: `Standard (6 exercises)`
+  - Background `GenerateTimerScreen` (HIIT): Fitness Goal: `Conditioning` | Target Area: `Full Body` | Experience: `Intermediate`
+  - Foreground `GenerateLiftingWorkoutScreen` (Strength): Selected Equipment chips (`#1A6CCC` active): `Dumbbells`, `Resistance Bands`, `Pull-Up Bar` | Target Focus: `Upper Body` | Experience: `Intermediate` | Length: `Standard (6 exercises)`
   - Bottom CTA: `Generate Workout` button in `["#1A6CCC", "#1ACC6C"]` gradient
 - **Headline (3–5 words)**: `Instant Offline Workout Builder`
 - **Supporting Subhead**: `Tailored by goal, equipment, focus & experience—no internet.`
@@ -333,10 +333,10 @@ Designed to fit both **Google Play's 8-screenshot limit** and **Apple App Store'
 | Subtitle | Apple App Store | 30 | 28 | Pass |
 | Promotional Text | Apple App Store | 170 | 169 | Pass |
 | Keywords Field | Apple App Store | 100 | 100 | Pass |
-| Full Description | Apple App Store | 4,000 | 3,626 | Pass |
+| Full Description | Apple App Store | 4,000 | 3,623 | Pass |
 | App Title | Google Play | 30 | 30 | Pass |
 | Short Description | Google Play | 80 | 73 | Pass |
-| Full Description | Google Play | 4,000 | 3,773 | Pass |
+| Full Description | Google Play | 4,000 | 3,763 | Pass |
 | Console Tags | Google Play | 5 tags | 5 tags | Pass |
 
 ### Maintainer Compliance & Codebase Accuracy Notes
