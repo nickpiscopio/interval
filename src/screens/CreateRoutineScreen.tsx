@@ -175,11 +175,14 @@ export default function CreateRoutineScreen({
 
   const {
     isHeaderCollapsed,
+    isEditingHeaderTitle,
     nameInputRef,
     metrics,
     handleHeaderLayout,
     handleListScroll,
-    handleExpandAndFocus,
+    handleHeaderPress,
+    handleTitleFocus,
+    handleTitleBlur,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     titleInputAnimatedStyle,
@@ -688,8 +691,8 @@ export default function CreateRoutineScreen({
       >
         <Pressable
           testID="routine-header-expand-trigger"
-          disabled={!isHeaderCollapsed}
-          onPress={handleExpandAndFocus}
+          disabled={!isHeaderCollapsed && !isEditingHeaderTitle}
+          onPress={handleHeaderPress}
         >
           <Animated.View
             testID="routine-header-content"
@@ -723,6 +726,8 @@ export default function CreateRoutineScreen({
               <CollapsibleEditorTitle
                 value={name}
                 onChangeText={handleNameChange}
+                onFocus={handleTitleFocus}
+                onBlur={handleTitleBlur}
                 placeholder={t("routines.namePlaceholder")}
                 accessibilityLabel={t("routines.nameLabel")}
                 inputRef={nameInputRef}
