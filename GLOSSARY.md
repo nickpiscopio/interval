@@ -182,3 +182,7 @@ _Avoid_: Session Resume Prompt, Crash Recovery Modal, Partial Workout Credit
 **Unpresented Achievement**:
 An achievement badge unlocked outside a live Completion screen presentation (such as during Killed-Session Recovery) that is queued and surfaced once on the user's next Completion screen before being cleared, displaying a localized "Achieved on <date>" subtitle on both the Completion badge card and celebratory alert modal strictly when its unlock timestamp falls on a local calendar date prior to today (and omitting the date subtitle for same-day unlocks).
 _Avoid_: Pending Notification, Stale Badge, Unread Trophy
+
+**Semantic Pill System**:
+The unified full-pill (`RADIUS.full`) visual language shared across interactive filter/selection chips (`SelectableChip`, rendered with a `1.5px` border, unified white unselected surface, `size="md"` or compact `size="sm"`, and `>= 44px` hit-slop touch targets) and read-only metadata tags (`MetadataPill`, rendered borderless with `borderWidth: 0`), pairing identical `Poppins-Bold` typography, vertical text centering (`VERTICAL_CENTER_TEXT_STYLE`), and semantic color tokens—blue (`primary`: Categories and default selections), green (`accent`: Body Part Focus), and neutral grey (`neutral`: Equipment, Difficulty, and Target Muscles)—so filters, Exercise Cards, and Exercise Details communicate consistent meaning at a glance (see ADR 0067).
+_Avoid_: Rectangular Chips, Ad-Hoc Category Badges, Bordered Read-Only Tags, Blue Target Muscle Chips

@@ -12,10 +12,15 @@ import Colors from "../constants/Colors";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
 
+export type SelectableChipVariant = "primary" | "accent" | "neutral";
+export type SelectableChipSize = "sm" | "md";
+
 export interface SelectableChipProps {
   label: string;
   selected: boolean;
   onPress: () => void;
+  variant?: SelectableChipVariant;
+  size?: SelectableChipSize;
   disabled?: boolean;
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -29,6 +34,8 @@ export function SelectableChip({
   label,
   selected,
   onPress,
+  variant = "primary",
+  size = "md",
   disabled = false,
   icon,
   style,
@@ -37,12 +44,30 @@ export function SelectableChip({
   accessibilityLabel,
   accessibilityHint,
 }: SelectableChipProps) {
+  const isSmall = size === "sm";
+
+  const selectedChipStyle =
+    variant === "accent"
+      ? styles.chipSelectedAccent
+      : variant === "neutral"
+        ? styles.chipSelectedNeutral
+        : styles.chipSelectedPrimary;
+
+  const selectedLabelStyle =
+    variant === "accent"
+      ? styles.labelSelectedAccent
+      : variant === "neutral"
+        ? styles.labelSelectedNeutral
+        : styles.labelSelectedPrimary;
+
   return (
     <TouchableOpacity
       testID={testID}
       disabled={disabled}
       activeOpacity={0.75}
-      hitSlop={COMPACT_CONTROL.chip.hitSlop}
+      hitSlop={
+        isSmall ? COMPACT_CONTROL.chipSm.hitSlop : COMPACT_CONTROL.chip.hitSlop
+      }
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -54,7 +79,8 @@ export function SelectableChip({
       onPress={onPress}
       style={[
         styles.chip,
-        selected && styles.chipSelected,
+        isSmall && styles.chipSm,
+        selected && selectedChipStyle,
         disabled && styles.chipDisabled,
         style,
       ]}
@@ -62,7 +88,11 @@ export function SelectableChip({
       {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
       <Text
         textBreakStrategy="simple"
-        style={[styles.label, selected && styles.labelSelected]}
+        style={[
+          styles.label,
+          isSmall && styles.labelSm,
+          selected && selectedLabelStyle,
+        ]}
       >
         {label}
       </Text>
@@ -85,9 +115,22 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     flexShrink: 0,
   },
-  chipSelected: {
+  chipSm: {
+    minHeight: COMPACT_CONTROL.chipSm.minHeight,
+    paddingVertical: COMPACT_CONTROL.chipSm.paddingVertical,
+    paddingHorizontal: COMPACT_CONTROL.chipSm.paddingHorizontal,
+  },
+  chipSelectedPrimary: {
     borderColor: Colors.primary,
     backgroundColor: Colors.surface.tintActive,
+  },
+  chipSelectedAccent: {
+    borderColor: Colors.accentDark,
+    backgroundColor: Colors.accentTint,
+  },
+  chipSelectedNeutral: {
+    borderColor: Colors.neutralAction.text,
+    backgroundColor: Colors.neutralAction.surface,
   },
   chipDisabled: {
     opacity: 0.5,
@@ -106,7 +149,17 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
-  labelSelected: {
+  labelSm: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+  },
+  labelSelectedPrimary: {
     color: Colors.primary,
+  },
+  labelSelectedAccent: {
+    color: Colors.accentDark,
+  },
+  labelSelectedNeutral: {
+    color: Colors.neutralAction.text,
   },
 });

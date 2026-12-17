@@ -32,6 +32,12 @@ export const COMPACT_CONTROL = {
     paddingHorizontal: 14,
     hitSlop: { top: 4, bottom: 4, left: 4, right: 4 },
   },
+  chipSm: {
+    minHeight: 30,
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    hitSlop: { top: 7, bottom: 7, left: 4, right: 4 },
+  },
   button: {
     minHeight: 40,
     paddingVertical: 8,
