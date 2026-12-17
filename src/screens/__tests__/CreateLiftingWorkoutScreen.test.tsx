@@ -1,5 +1,7 @@
 import React from "react";
 import { AppState, BackHandler, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+
+const ReactNative = require("react-native");
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
@@ -2388,6 +2390,103 @@ describe("CreateLiftingWorkoutScreen", () => {
         backgroundColor: Colors.primary,
       });
       expect(within(playButton).getByTestId("icon-play")).toBeTruthy();
+    });
+
+    it("renders 24px swatches at standard widths (360px/390px) and adapts to 22px swatches on 320px narrow viewports without overflow", () => {
+      const dimSpy = jest.spyOn(ReactNative, "useWindowDimensions");
+      const existing: LiftingWorkout = {
+        id: "lift_narrow_viewport",
+        name: "Pull Day",
+        color: INTERVAL_COLOR_PALETTE[0],
+        createdAt: 1000,
+        updatedAt: 1000,
+        exercises: [],
+      };
+
+      try {
+        for (const viewportWidth of [360, 390]) {
+          dimSpy.mockReturnValue({
+            width: viewportWidth,
+            height: 844,
+            scale: 2,
+            fontScale: 1,
+          });
+          const { getByTestId, unmount } = renderScreen(existing);
+          const palette = getByTestId("lifting-workout-color-palette");
+          expect(StyleSheet.flatten(palette.props.style).flexDirection).toBe(
+            "row"
+          );
+          const noneSwatch = within(palette).getByTestId(
+            "workout-color-option-none"
+          );
+          const noneStyle = StyleSheet.flatten(noneSwatch.props.style);
+          expect(noneStyle.width).toBe(24);
+          expect(noneStyle.height).toBe(24);
+          const noneSlash = noneSwatch.children[0] as any;
+          expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(20);
+          expect(
+            noneStyle.width +
+              noneSwatch.props.hitSlop.left +
+              noneSwatch.props.hitSlop.right
+          ).toBe(TOUCH_TARGET.icon);
+
+          const selectedSwatch = within(palette).getByTestId(
+            `workout-color-option-${INTERVAL_COLOR_PALETTE[0]}`
+          );
+          expect(
+            within(selectedSwatch).getByTestId("icon-checkmark").props.size
+          ).toBe(14);
+          unmount();
+        }
+
+        // Narrow 320px viewport: 8 x 22px = 176px <= 185px available width, 44px touch targets
+        dimSpy.mockReturnValue({
+          width: 320,
+          height: 568,
+          scale: 2,
+          fontScale: 1,
+        });
+        const { getByTestId, unmount } = renderScreen(existing);
+        const palette = getByTestId("lifting-workout-color-palette");
+        expect(StyleSheet.flatten(palette.props.style).flexDirection).toBe(
+          "row"
+        );
+        const noneSwatch = within(palette).getByTestId(
+          "workout-color-option-none"
+        );
+        const noneStyle = StyleSheet.flatten(noneSwatch.props.style);
+        expect(noneStyle.width).toBe(22);
+        expect(noneStyle.height).toBe(22);
+        const noneSlash = noneSwatch.children[0] as any;
+        expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(19);
+        expect(
+          noneStyle.width +
+            noneSwatch.props.hitSlop.left +
+            noneSwatch.props.hitSlop.right
+        ).toBe(TOUCH_TARGET.icon);
+
+        const selectedSwatch = within(palette).getByTestId(
+          `workout-color-option-${INTERVAL_COLOR_PALETTE[0]}`
+        );
+        expect(
+          within(selectedSwatch).getByTestId("icon-checkmark").props.size
+        ).toBe(13);
+
+        const availablePaletteWidthOn320 =
+          320 -
+          (Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm) -
+          Spacing.screen -
+          TOUCH_TARGET.icon -
+          1 -
+          Spacing.sm * 2;
+        expect(availablePaletteWidthOn320).toBe(185);
+        expect(
+          (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width
+        ).toBeLessThanOrEqual(availablePaletteWidthOn320);
+        unmount();
+      } finally {
+        dimSpy.mockRestore();
+      }
     });
 
     it("animates the Play button into a 36x36 Row 1 slot left of kebab in edit mode and flush right in create and import modes, with expanded hitSlop when collapsed", () => {

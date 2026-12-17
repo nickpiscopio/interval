@@ -3,6 +3,7 @@ import {
   StyleProp,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
   ViewStyle,
 } from "react-native";
@@ -29,30 +30,34 @@ const SWATCH_HIT_SLOP = {
   left: Spacing.sm,
   right: Spacing.sm,
 };
+function createSwatchHitSlop(swatchSize: number) {
+  const inset = (TOUCH_TARGET.icon - swatchSize) / 2;
+  return {
+    top: inset,
+    bottom: inset,
+    left: inset,
+    right: inset,
+  };
+}
+
 const ROW_SWATCH_SIZE = 28;
 const ROW_NONE_SLASH_WIDTH = 24;
 const ROW_CHECKMARK_SIZE = 16;
+const COMPACT_ROW_NARROW_BREAKPOINT = 360;
 const COMPACT_ROW_SWATCH_SIZE = 24;
 const COMPACT_ROW_NONE_SLASH_WIDTH = 20;
 const COMPACT_ROW_CHECKMARK_SIZE = 14;
-const COMPACT_ROW_SWATCH_HIT_SLOP_INSET =
-  (TOUCH_TARGET.icon - COMPACT_ROW_SWATCH_SIZE) / 2;
-const COMPACT_ROW_SWATCH_HIT_SLOP = {
-  top: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
-  bottom: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
-  left: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
-  right: COMPACT_ROW_SWATCH_HIT_SLOP_INSET,
-};
+const COMPACT_ROW_SWATCH_HIT_SLOP = createSwatchHitSlop(COMPACT_ROW_SWATCH_SIZE);
+const COMPACT_ROW_NARROW_SWATCH_SIZE = 22;
+const COMPACT_ROW_NARROW_NONE_SLASH_WIDTH = 19;
+const COMPACT_ROW_NARROW_CHECKMARK_SIZE = 13;
+const COMPACT_ROW_NARROW_SWATCH_HIT_SLOP = createSwatchHitSlop(
+  COMPACT_ROW_NARROW_SWATCH_SIZE
+);
 const GRID_SWATCH_SIZE = 22;
 const GRID_NONE_SLASH_WIDTH = 20;
 const GRID_CHECKMARK_SIZE = 14;
-const GRID_SWATCH_HIT_SLOP_INSET = (TOUCH_TARGET.icon - GRID_SWATCH_SIZE) / 2;
-const GRID_SWATCH_HIT_SLOP = {
-  top: GRID_SWATCH_HIT_SLOP_INSET,
-  bottom: GRID_SWATCH_HIT_SLOP_INSET,
-  left: GRID_SWATCH_HIT_SLOP_INSET,
-  right: GRID_SWATCH_HIT_SLOP_INSET,
-};
+const GRID_SWATCH_HIT_SLOP = createSwatchHitSlop(GRID_SWATCH_SIZE);
 
 const AnimatedTouchableOpacity =
   Animated.createAnimatedComponent(TouchableOpacity);
@@ -159,10 +164,15 @@ export function WorkoutColorPalette({
   testID = "workout-color-palette",
   style,
 }: WorkoutColorPaletteProps) {
+  const { width: windowWidth } = useWindowDimensions();
   const normalizedColor = normalizeWorkoutColor(color);
   const isNoneSelected = normalizedColor === undefined;
+  const isNarrowCompactRow =
+    layout === "compactRow" && windowWidth < COMPACT_ROW_NARROW_BREAKPOINT;
   const { hitSlop, swatchSizeStyle, noneSlashSizeStyle, checkmarkSize } =
-    PALETTE_LAYOUT_CONFIG[layout];
+    isNarrowCompactRow
+      ? COMPACT_ROW_NARROW_LAYOUT_CONFIG
+      : PALETTE_LAYOUT_CONFIG[layout];
 
   const renderNoneOption = () => (
     <AnimatedSwatchOption
@@ -284,6 +294,10 @@ const styles = StyleSheet.create({
     width: COMPACT_ROW_SWATCH_SIZE,
     height: COMPACT_ROW_SWATCH_SIZE,
   },
+  compactRowNarrowSwatchSize: {
+    width: COMPACT_ROW_NARROW_SWATCH_SIZE,
+    height: COMPACT_ROW_NARROW_SWATCH_SIZE,
+  },
   gridSwatchSize: {
     width: GRID_SWATCH_SIZE,
     height: GRID_SWATCH_SIZE,
@@ -308,6 +322,9 @@ const styles = StyleSheet.create({
   compactRowNoneSlash: {
     width: COMPACT_ROW_NONE_SLASH_WIDTH,
   },
+  compactRowNarrowNoneSlash: {
+    width: COMPACT_ROW_NARROW_NONE_SLASH_WIDTH,
+  },
   gridNoneSlash: {
     width: GRID_NONE_SLASH_WIDTH,
   },
@@ -324,6 +341,13 @@ interface PaletteLayoutConfig {
   noneSlashSizeStyle: ViewStyle;
   checkmarkSize: number;
 }
+
+const COMPACT_ROW_NARROW_LAYOUT_CONFIG: PaletteLayoutConfig = {
+  hitSlop: COMPACT_ROW_NARROW_SWATCH_HIT_SLOP,
+  swatchSizeStyle: styles.compactRowNarrowSwatchSize,
+  noneSlashSizeStyle: styles.compactRowNarrowNoneSlash,
+  checkmarkSize: COMPACT_ROW_NARROW_CHECKMARK_SIZE,
+};
 
 const PALETTE_LAYOUT_CONFIG: Record<
   WorkoutColorPaletteLayout,

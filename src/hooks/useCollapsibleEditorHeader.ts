@@ -85,6 +85,14 @@ export function sanitizeEditorNameInput(text: string): string {
   return text.replace(/[\r\n]+/g, " ");
 }
 
+function createHeightLayoutHandler(target: { value: number }) {
+  return (event: LayoutChangeEvent) => {
+    const height = event.nativeEvent?.layout?.height;
+    if (!Number.isFinite(height) || height <= 0) return;
+    target.value = height;
+  };
+}
+
 export interface UseCollapsibleEditorHeaderOptions {
   onCollapse?: () => void;
   paused?: boolean;
@@ -315,21 +323,13 @@ export function useCollapsibleEditorHeader(
     [collapsedMetaHeight, collapseProgress]
   );
 
-  const handleTitleInputLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const height = event.nativeEvent?.layout?.height;
-      if (!Number.isFinite(height) || height <= 0) return;
-      inputTitleHeight.value = height;
-    },
+  const handleTitleInputLayout = useMemo(
+    () => createHeightLayoutHandler(inputTitleHeight),
     [inputTitleHeight]
   );
 
-  const handleCollapsedTitleLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const height = event.nativeEvent?.layout?.height;
-      if (!Number.isFinite(height) || height <= 0) return;
-      collapsedTitleHeight.value = height;
-    },
+  const handleCollapsedTitleLayout = useMemo(
+    () => createHeightLayoutHandler(collapsedTitleHeight),
     [collapsedTitleHeight]
   );
 
