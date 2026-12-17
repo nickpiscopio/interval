@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -142,7 +142,7 @@ export default function RoutineDetailScreen({
                 });
               }}
             >
-              <Ionicons
+              <MaterialCommunityIcons
                 name="pencil-outline"
                 size={24}
                 color={Colors.textScale.primary}

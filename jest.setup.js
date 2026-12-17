@@ -217,14 +217,20 @@ jest.mock("react-native-gradient-icon", () => {
 jest.mock("@expo/vector-icons", () => {
   const React = require("react");
   const { Text } = require("react-native");
-  const MockIcon = ({ name, ...props }) =>
-    React.createElement(Text, { testID: `icon-${name}`, ...props }, name);
+  const createMockIcon =
+    (iconLibrary) =>
+    ({ name, ...props }) =>
+      React.createElement(
+        Text,
+        { testID: `icon-${name}`, iconLibrary, ...props },
+        name
+      );
   return {
-    Ionicons: MockIcon,
-    MaterialIcons: MockIcon,
-    MaterialCommunityIcons: MockIcon,
-    FontAwesome: MockIcon,
-    Feather: MockIcon,
+    Ionicons: createMockIcon("Ionicons"),
+    MaterialIcons: createMockIcon("MaterialIcons"),
+    MaterialCommunityIcons: createMockIcon("MaterialCommunityIcons"),
+    FontAwesome: createMockIcon("FontAwesome"),
+    Feather: createMockIcon("Feather"),
   };
 });
 

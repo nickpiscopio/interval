@@ -155,16 +155,18 @@ describe("AnalyticsTabView", () => {
     expect(savedLogs[0].weightLbs).toBe(182.5);
     expect(savedLogs[0].date).toBe(targetDateKey);
 
-    // Recent entry displays formatted date and uses standardized pencil-outline icon at 20px
+    // Recent entry displays formatted date and uses allowlisted MaterialCommunityIcons pencil-outline icon at 20px paired with Ionicons trash-outline at 20px
     const entryId = savedLogs[0].id;
     const entryRow = getByTestId(`body-weight-entry-${entryId}`);
     expect(within(entryRow).getByText(targetDisplayDate)).toBeTruthy();
     const editIcon = getByTestId(`icon-edit-body-weight-${entryId}`);
+    expect(editIcon.props.iconLibrary).toBe("MaterialCommunityIcons");
     expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(20);
     expect(editIcon.props.color).toBe(Colors.textScale.secondary);
     const deleteBtn = getByTestId(`btn-delete-body-weight-${entryId}`);
     const deleteIcon = within(deleteBtn).getByTestId("icon-trash-outline");
+    expect(deleteIcon.props.iconLibrary).toBe("Ionicons");
     expect(deleteIcon.props.children).toBe("trash-outline");
     expect(deleteIcon.props.size).toBe(editIcon.props.size);
     expect(deleteIcon.props.color).toBe(Colors.destructive);
