@@ -1542,4 +1542,245 @@ describe("CompletionScreen", () => {
       timingSpy.mockRestore();
     }
   });
+
+  describe("stat tile ordering", () => {
+    const getRenderedStatTileIds = (statsGrid: any): string[] =>
+      statsGrid
+        .findAll(
+          (node: any) =>
+            typeof node.type === "string" &&
+            typeof node.props?.testID === "string" &&
+            node.props.testID.startsWith("completion-stat-tile-")
+        )
+        .map((node: any) => node.props.testID);
+
+    const sampleLiftingWorkout = {
+      id: "lift_order_1",
+      name: "Push Day",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 185, resistanceType: "weight" as const }],
+        },
+      ],
+    };
+
+    const sampleLiftingSession = {
+      id: "lsess_order_1",
+      workoutId: "lift_order_1",
+      workoutName: "Push Day",
+      startedAt: new Date(2026, 11, 3, 9, 0, 0).getTime(),
+      completedAt: new Date(2026, 11, 3, 9, 30, 0).getTime(),
+      durationSeconds: 30 * 60,
+      totalVolumeLbs: 1480,
+      exercises: [
+        {
+          id: "ex_1",
+          name: "Bench Press",
+          sets: [
+            {
+              id: "s1",
+              reps: 8,
+              weightLbs: 185,
+              resistanceType: "weight" as const,
+              completed: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    it("orders Weight Lifting stats as Current Streak, Completed Sets, Exercises Logged, Total Volume when streak > 0", async () => {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              mode: "lifting",
+              liftingSession: sampleLiftingSession,
+              liftingWorkout: sampleLiftingWorkout,
+              userStats: {
+                ...DEFAULT_USER_STATS,
+                currentStreak: 5,
+                longestStreak: 5,
+              },
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+      });
+
+      expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
+        "completion-stat-tile-streak",
+        "completion-stat-tile-sets",
+        "completion-stat-tile-exercises",
+        "completion-stat-tile-volume",
+      ]);
+    });
+
+    it("omits Current Streak and orders Weight Lifting stats as Completed Sets, Exercises Logged, Total Volume when streak === 0", async () => {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              mode: "lifting",
+              liftingSession: sampleLiftingSession,
+              liftingWorkout: sampleLiftingWorkout,
+              userStats: {
+                ...DEFAULT_USER_STATS,
+                currentStreak: 0,
+              },
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-stats-grid")).toBeTruthy();
+      });
+
+      expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
+        "completion-stat-tile-sets",
+        "completion-stat-tile-exercises",
+        "completion-stat-tile-volume",
+      ]);
+    });
+
+    it("orders HIIT Timer stats as Current Streak, Total Time, Rounds when streak > 0", async () => {
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        currentStreak: 3,
+        longestStreak: 3,
+      });
+
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              timer: mockTimer,
+              performedSeconds: 90,
+              completedIntervals: 4,
+              qualifiesForCredit: false,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+      });
+
+      expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
+        "completion-stat-tile-streak",
+        "completion-stat-tile-time",
+        "completion-stat-tile-rounds",
+      ]);
+    });
+
+    it("omits Current Streak and orders HIIT Timer stats as Total Time, Rounds when streak === 0", async () => {
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        currentStreak: 0,
+      });
+
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              timer: mockTimer,
+              performedSeconds: 90,
+              completedIntervals: 4,
+              qualifiesForCredit: false,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("completion-stats-grid")).toBeTruthy();
+      });
+
+      expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
+        "completion-stat-tile-time",
+        "completion-stat-tile-rounds",
+      ]);
+    });
+  });
+
+  describe("info row vertical text centering", () => {
+    it("applies VERTICAL_CENTER_TEXT_STYLE to Weight Lifting start/end time summary text", async () => {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              mode: "lifting",
+              liftingSession: {
+                id: "lsess_vc_1",
+                workoutId: "lift_vc_1",
+                workoutName: "Pull Day",
+                startedAt: new Date(2026, 11, 3, 9, 0, 0).getTime(),
+                completedAt: new Date(2026, 11, 3, 9, 40, 0).getTime(),
+                durationSeconds: 40 * 60,
+                totalVolumeLbs: 3200,
+                exercises: [],
+              },
+              liftingWorkout: {
+                id: "lift_vc_1",
+                name: "Pull Day",
+                createdAt: 1700000000000,
+                updatedAt: 1700000000000,
+                exercises: [],
+              },
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("lifting-completion-time-summary")).toBeTruthy();
+      });
+
+      const style = StyleSheet.flatten(
+        getByTestId("lifting-completion-time-summary").props.style
+      );
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    });
+
+    it("applies VERTICAL_CENTER_TEXT_STYLE to HIIT intervals completed summary text", async () => {
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{
+            params: {
+              timer: mockTimer,
+              performedSeconds: 90,
+              completedIntervals: 4,
+              qualifiesForCredit: false,
+            },
+          } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("hiit-completion-intervals-summary")).toBeTruthy();
+      });
+
+      const style = StyleSheet.flatten(
+        getByTestId("hiit-completion-intervals-summary").props.style
+      );
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    });
+  });
 });
