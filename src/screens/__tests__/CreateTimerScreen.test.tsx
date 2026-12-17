@@ -322,7 +322,7 @@ describe("CreateTimerScreen", () => {
         ],
       };
 
-      const { getByTestId, queryByTestId, getByText } = renderCreateTimerScreen({
+      const { getByTestId, queryByTestId, queryByText } = renderCreateTimerScreen({
         timer: existingTimer,
       });
 
@@ -420,7 +420,13 @@ describe("CreateTimerScreen", () => {
       expect(colorDotStyle.height).toBe(10);
       expect(colorDotStyle.borderRadius).toBe(RADIUS.full);
       expect(colorDotStyle.backgroundColor).toBe("#3B82F6");
-      expect(within(collapsedMeta).getByText("3 rds")).toBeTruthy();
+      const compactRoundsBadge = within(collapsedMeta).getByTestId(
+        "timer-rounds-compact"
+      );
+      expect(compactRoundsBadge.props.accessible).toBe(true);
+      expect(compactRoundsBadge.props.accessibilityLabel).toBe("3 rounds");
+      expect(within(compactRoundsBadge).getByText("3")).toBeTruthy();
+      expect(within(collapsedMeta).queryByText("3 rds")).toBeNull();
       expect(
         within(collapsedMeta).getByTestId("timer-total-time-badge")
       ).toBeTruthy();
@@ -490,14 +496,22 @@ describe("CreateTimerScreen", () => {
       expect(reexpandedBottomRowStyle.opacity).toBe(1);
       expect(reexpandedBottomRowStyle.maxHeight).toBeUndefined();
 
-      // Clear color to None inline and decrement rounds to 1 ("1 rd"), then collapse:
-      // subhead omits the color dot while keeping Rounds and Total Time
+      // Clear color to None inline and decrement rounds to 1, then collapse:
+      // subhead omits the color dot while keeping minimal numeric Rounds chip ("1", a11y "1 round") and Total Time
       fireEvent.press(getByTestId("workout-color-option-none"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, makeScrollEvent(80));
-      expect(getByText("1 rd")).toBeTruthy();
+      const singularRoundsBadge = within(
+        within(getByTestId("timer-header-name-field")).getByTestId(
+          "timer-header-collapsed-meta"
+        )
+      ).getByTestId("timer-rounds-compact");
+      expect(singularRoundsBadge.props.accessible).toBe(true);
+      expect(singularRoundsBadge.props.accessibilityLabel).toBe("1 round");
+      expect(within(singularRoundsBadge).getByText("1")).toBeTruthy();
+      expect(queryByText("1 rd")).toBeNull();
       expect(queryByTestId("timer-header-collapsed-color-dot")).toBeNull();
 
       // Scrolling back to top expands header after transition settles

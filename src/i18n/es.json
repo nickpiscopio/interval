@@ -107,8 +107,6 @@
     "copySuffix": "(Copia)",
     "delete": "Eliminar",
     "rounds": "Rondas",
-    "roundsShort": "%{count} rdas",
-    "roundsShortSingular": "1 rda",
     "intervals": "Intervalos",
     "addInterval": "Añadir Intervalo",
     "reorderTitle": "Reordenar Intervalos",

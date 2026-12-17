@@ -338,10 +338,10 @@ export default function CreateTimerScreen({
     rounds *
     intervals.reduce((sum, interval) => sum + Math.max(0, interval.duration), 0);
   const formattedTotalTime = formatSeconds(totalTimeSeconds);
-  const shortRoundsText =
+  const roundsAccessibilityLabel =
     rounds === 1
-      ? t("createTimer.roundsShortSingular")
-      : t("createTimer.roundsShort", { count: rounds });
+      ? t("common.roundSingular", { count: rounds })
+      : t("common.roundPlural", { count: rounds });
 
   const handleNameChange = useCallback(
     (nextText: string) => {
@@ -1151,6 +1151,8 @@ export default function CreateTimerScreen({
 
                     <View
                       testID="timer-rounds-compact"
+                      accessible={true}
+                      accessibilityLabel={roundsAccessibilityLabel}
                       style={styles.compactRoundsBadge}
                     >
                       <Ionicons
@@ -1159,7 +1161,7 @@ export default function CreateTimerScreen({
                         color={Colors.textScale.secondary}
                       />
                       <Text style={styles.compactRoundsText}>
-                        {shortRoundsText}
+                        {String(rounds)}
                       </Text>
                     </View>
 
