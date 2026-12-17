@@ -101,13 +101,14 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-up-next-badge")).toBeTruthy();
     });
 
-    // Unified ScreenHeader with arrow-back, left-aligned title, and standardized pencil-outline button
+    // Unified ScreenHeader with arrow-back, left-aligned title, and allowlisted MaterialCommunityIcons pencil-outline button
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Hybrid Weekly");
     expect(getByTestId("btn-back-routine-detail")).toBeTruthy();
     expect(getByTestId("icon-arrow-back")).toBeTruthy();
     const editButton = getByTestId("btn-edit-routine");
     const editIcon = within(editButton).getByTestId("icon-pencil-outline");
+    expect(editIcon.props.iconLibrary).toBe("MaterialCommunityIcons");
     expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(24);
     expect(editIcon.props.color).toBe(Colors.textScale.primary);

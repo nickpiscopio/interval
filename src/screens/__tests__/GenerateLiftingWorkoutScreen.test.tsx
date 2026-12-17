@@ -300,6 +300,7 @@ describe("GenerateLiftingWorkoutScreen", () => {
 
     const customizeButton = getByTestId("customize-generated-lifting-button");
     const editIcon = within(customizeButton).getByTestId("icon-pencil-outline");
+    expect(editIcon.props.iconLibrary).toBe("MaterialCommunityIcons");
     expect(editIcon.props.children).toBe("pencil-outline");
     expect(editIcon.props.size).toBe(18);
     expect(editIcon.props.color).toBe(Colors.neutralAction.text);
