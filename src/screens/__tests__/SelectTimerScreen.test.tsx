@@ -1281,6 +1281,128 @@ describe("SelectTimerScreen", () => {
       mockUseIsFocused.mockReturnValue(true);
     }
   });
+
+  it("uses 16px root header bottom padding, anchors the top scroll shadow to measured headerHeight, and keeps headerHeight + 8px list top padding on Routines and Workouts", async () => {
+    await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
+    await AsyncStorage.setItem("@hiit_initialized", "true");
+    await AsyncStorage.setItem(
+      "@hiit_timers",
+      JSON.stringify([
+        {
+          id: "t-scroll",
+          name: "Scroll Padding HIIT",
+          rounds: 3,
+          intervals: [{ id: "i1", name: "Work", duration: 30, color: "#1ACC6C" }],
+        },
+      ])
+    );
+    await AsyncStorage.setItem(
+      "@interval_routines",
+      JSON.stringify([
+        {
+          id: "r-scroll",
+          name: "Scroll Padding Routine",
+          createdAt: 1000,
+          headIndex: 0,
+          slots: [],
+        },
+      ])
+    );
+
+    const { getByTestId, queryByTestId } = renderWithAlert(
+      <SelectTimerScreen navigation={{ navigate: jest.fn() } as any} route={{} as any} />
+    );
+
+    // Defaults to Routines tab when routines exist
+    await waitFor(
+      () => {
+        expect(getByTestId("routines-list")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    const header = getByTestId("select-timer-header");
+    expect(StyleSheet.flatten(header.props.style)).toEqual(
+      expect.objectContaining({
+        paddingBottom: 16,
+      })
+    );
+
+    // Simulate measured header height including 16px bottom padding
+    fireEvent(header, "layout", {
+      nativeEvent: { layout: { height: 144 } },
+    });
+
+    const routinesListStyle = StyleSheet.flatten(
+      getByTestId("routines-list").props.contentContainerStyle
+    );
+    expect(routinesListStyle.paddingTop).toBe(152);
+    expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
+
+    // Scroll Routines list -> shadow appears anchored at measured headerHeight (144)
+    fireEvent.scroll(getByTestId("routines-list"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 24 },
+        contentSize: { width: 390, height: 1200 },
+        layoutMeasurement: { width: 390, height: 600 },
+      },
+    });
+    expect(
+      StyleSheet.flatten(getByTestId("root-header-scroll-shadow").props.style)
+    ).toEqual(
+      expect.objectContaining({
+        top: 144,
+      })
+    );
+
+    // Scroll back to top -> shadow hides
+    fireEvent.scroll(getByTestId("routines-list"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 390, height: 1200 },
+        layoutMeasurement: { width: 390, height: 600 },
+      },
+    });
+    expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
+
+    // Switch to Workouts tab -> shared header padding, list top padding, and scroll shadow anchor remain consistent
+    fireEvent.press(getByTestId("tab-workouts"));
+    await waitFor(
+      () => {
+        expect(getByTestId("timer-reorderable-list")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    expect(
+      StyleSheet.flatten(getByTestId("select-timer-header").props.style)
+    ).toEqual(
+      expect.objectContaining({
+        paddingBottom: 16,
+      })
+    );
+
+    const workoutsListStyle = StyleSheet.flatten(
+      getByTestId("timer-reorderable-list").props.contentContainerStyle
+    );
+    expect(workoutsListStyle.paddingTop).toBe(152);
+    expect(queryByTestId("root-header-scroll-shadow")).toBeNull();
+
+    fireEvent.scroll(getByTestId("timer-reorderable-list"), {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 30 },
+        contentSize: { width: 390, height: 1200 },
+        layoutMeasurement: { width: 390, height: 600 },
+      },
+    });
+    expect(
+      StyleSheet.flatten(getByTestId("root-header-scroll-shadow").props.style)
+    ).toEqual(
+      expect.objectContaining({
+        top: 144,
+      })
+    );
+  });
 });
 
 

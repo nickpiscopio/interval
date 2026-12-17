@@ -1665,7 +1665,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
     paddingHorizontal: Spacing.screen,
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.md,
     backgroundColor: Colors.surface.screen,
   },
   headerUnscrolled: {
