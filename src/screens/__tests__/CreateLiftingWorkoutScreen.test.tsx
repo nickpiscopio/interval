@@ -19,7 +19,10 @@ import { setWeightUnitPreference } from "../../services/preferencesService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 import * as SetResistanceRowModule from "../../components/SetResistanceRow";
-import { HEADER_TRANSITION_LOCKOUT_MS } from "../../hooks/useCollapsibleEditorHeader";
+import {
+  HEADER_TRANSITION_LOCKOUT_MS,
+  UNCLAMPED_HEADER_MAX_HEIGHT,
+} from "../../hooks/useCollapsibleEditorHeader";
 
 function renderScreen(
   workout?: LiftingWorkout,
@@ -600,7 +603,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     );
   });
 
-  it("collapses the top header card on downward scroll (> 8px), dismisses keyboard, auto-closes the color tray, renders 2-line collapsed name with optional 10x10 color dot subhead and kebab menu, and expands on upward scroll or tap-to-focus", async () => {
+  it("collapses the top header card on downward scroll (> 8px) without dismissing keyboard, auto-closes the color tray, renders 2-line collapsed name with optional 10x10 color dot subhead and kebab menu, and expands on upward scroll or tap without auto-focus", async () => {
     let now = 1_000_000;
     const dateNowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
@@ -633,7 +636,9 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(StyleSheet.flatten(bottomRow.props.style).marginTop).toBe(
         Spacing.md
       );
-      expect(StyleSheet.flatten(bottomRow.props.style).maxHeight).toBeUndefined();
+      expect(StyleSheet.flatten(bottomRow.props.style).maxHeight).toBe(
+        UNCLAMPED_HEADER_MAX_HEIGHT
+      );
       expect(
         within(headerCard).getByTestId("lifting-workout-color-palette")
       ).toBeTruthy();
@@ -676,7 +681,7 @@ describe("CreateLiftingWorkoutScreen", () => {
           layoutMeasurement: { width: 375, height: 500 },
         },
       });
-      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(dismissSpy).not.toHaveBeenCalled();
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
       expect(
         getByTestId("lifting-workout-name-input", {
@@ -711,7 +716,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       const collapsedMetaStyle = StyleSheet.flatten(collapsedMeta.props.style);
       expect(collapsedMetaStyle.opacity).toBe(1);
       expect(collapsedMetaStyle.marginTop).toBe(Spacing.xs);
-      expect(collapsedMetaStyle.maxHeight).toBeUndefined();
+      expect(collapsedMetaStyle.maxHeight).toBe(UNCLAMPED_HEADER_MAX_HEIGHT);
       const colorDot = within(collapsedMeta).getByTestId(
         "lifting-header-collapsed-color-dot"
       );
@@ -722,7 +727,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(colorDotStyle.backgroundColor).toBe("#F95738");
       expect(getByTestId("btn-lifting-menu")).toBeTruthy();
 
-      // Tap collapsed header expands and focuses workout name input
+      // Tap collapsed header expands without auto-focusing workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
       expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
         true
@@ -731,12 +736,14 @@ describe("CreateLiftingWorkoutScreen", () => {
         getByTestId("lifting-header-bottom-row").props.style
       );
       expect(reexpandedBottomRowStyle.opacity).toBe(1);
-      expect(reexpandedBottomRowStyle.maxHeight).toBeUndefined();
+      expect(reexpandedBottomRowStyle.maxHeight).toBe(
+        UNCLAMPED_HEADER_MAX_HEIGHT
+      );
       expect(
         getByTestId("lifting-header-bottom-row").props.pointerEvents
       ).toBe("auto");
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
-      expect(focusSpy).toHaveBeenCalledTimes(1);
+      expect(focusSpy).not.toHaveBeenCalled();
 
       // Clear color to None inline, collapse again -> subhead & color dot are omitted
       fireEvent.press(getByTestId("workout-color-option-none"));
@@ -834,6 +841,119 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
     } finally {
       dateNowSpy.mockRestore();
+    }
+  });
+
+  it("locks header expanded while renaming with keyboard open, dismisses keyboard on outside tap without collapsing, reconciles lockout scroll-top, and expands collapsed header without auto-focus", () => {
+    jest.useFakeTimers();
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+    const focusSpy = jest
+      .spyOn(TextInput.prototype, "focus")
+      .mockImplementation(jest.fn());
+
+    try {
+      const { getByTestId, queryByTestId } = renderScreen();
+      const list = getByTestId("lifting-exercises-reorderable-list");
+      const nameInput = getByTestId("lifting-workout-name-input");
+      expect(list.props.keyboardDismissMode).toBe("none");
+
+      // Focus title input and open keyboard -> scrolling up/down locks header expanded and never dismisses keyboard
+      fireEvent(nameInput, "focus");
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 120 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 40 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(true);
+      expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
+      expect(dismissSpy).not.toHaveBeenCalled();
+
+      // Tapping outside title input on header dismisses keyboard cleanly and keeps header expanded
+      fireEvent.press(getByTestId("lifting-header-expand-trigger"));
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(true);
+      fireEvent(nameInput, "blur");
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(true);
+
+      // Legitimate downward scroll collapses header; y <= 0 during lockout reconciles after lockout expires
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 60 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-header-collapsed-name")).toBeTruthy();
+      jest.advanceTimersByTime(50);
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 560 },
+        },
+      });
+      expect(getByTestId("lifting-header-collapsed-name")).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS);
+      });
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(true);
+
+      // Collapse again, then tap collapsed header -> expands without auto-focusing title input
+      act(() => {
+        jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      });
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 80 },
+          contentSize: { width: 375, height: 1200 },
+          layoutMeasurement: { width: 375, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-header-collapsed-name")).toBeTruthy();
+      fireEvent.press(getByTestId("lifting-header-expand-trigger"));
+      expect(getByTestId("lifting-workout-name-input").props.editable).toBe(true);
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      addListenerSpy.mockRestore();
+      dismissSpy.mockRestore();
+      focusSpy.mockRestore();
+      jest.useRealTimers();
     }
   });
 

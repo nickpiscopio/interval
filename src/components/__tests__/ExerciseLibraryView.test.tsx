@@ -5,7 +5,7 @@ import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
-import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 describe("ExerciseLibraryView Component", () => {
   it("omits Category and Body Part labels and uses Spacing.sm vertical rhythm between search bar and filter carousels", () => {
@@ -133,7 +133,7 @@ describe("ExerciseLibraryView Component", () => {
     expect(searchStyle.marginHorizontal).toBe(Spacing.md);
   });
 
-  it("renders a flat solid-border search input with 16px corners, 48px minHeight, and zero drop shadow while keeping card body part tags compact at 11px", () => {
+  it("renders a flat solid-border search input with 16px corners, 48px minHeight, and zero drop shadow while rendering card body part tags with borderless green MetadataPill", () => {
     const { getByTestId, getAllByText } = render(
       <ExerciseLibraryView
         onStartQuickRoutine={jest.fn()}
@@ -155,15 +155,21 @@ describe("ExerciseLibraryView Component", () => {
     expect(searchStyle.shadowRadius).toBeUndefined();
     expect(searchStyle.elevation).toBeUndefined();
 
-    // Exercise card body part tags remain compact at 11px with secondary text color
+    // Exercise card body part tags use borderless green MetadataPill
+    const bodyPartPill = getByTestId("exercise-card-body-part-pill-tibialis_raises-ankle_feet");
+    const bodyPartPillStyle = StyleSheet.flatten(bodyPartPill.props.style);
+    expect(bodyPartPillStyle.borderRadius).toBe(RADIUS.full);
+    expect(bodyPartPillStyle.borderWidth).toBe(0);
+    expect(bodyPartPillStyle.backgroundColor).toBe(Colors.accentTint);
+
     const card = getByTestId("exercise-card-tibialis_raises");
     const cardBodyPartTexts = card.findAll(
       (node) => node.props?.children === "Ankle & Feet"
     );
     expect(cardBodyPartTexts.length).toBeGreaterThan(0);
     const chipTextStyle = StyleSheet.flatten(cardBodyPartTexts[0].props.style);
-    expect(chipTextStyle.fontSize).toBe(11);
-    expect(chipTextStyle.color).toBe(Colors.textScale.secondary);
+    expect(chipTextStyle.fontSize).toBe(FontSize.xs);
+    expect(chipTextStyle.color).toBe(Colors.accentDark);
     expect(getAllByText("Ankle & Feet").length).toBeGreaterThan(0);
   });
 
@@ -184,7 +190,7 @@ describe("ExerciseLibraryView Component", () => {
     expect(bpStyle.paddingHorizontal).toBe(Spacing.md);
   });
 
-  it("renders text-only category filter pills with no icons and neutral styling on unselected Physical Therapy pill", () => {
+  it("renders compact bordered SelectableChip filter rows with semantic blue Category, green Body Part Focus, and grey Equipment selected styles and unified white unselected style", () => {
     const { getByTestId, getAllByText, queryByTestId } = render(
       <ExerciseLibraryView
         onStartQuickRoutine={jest.fn()}
@@ -201,24 +207,80 @@ describe("ExerciseLibraryView Component", () => {
     expect(iconsInCategories).toHaveLength(0);
     expect(queryByTestId("icon-medical")).toBeNull();
 
-    const ptPillText = getAllByText("Physical Therapy")[0];
-    const ptPillTextStyle = StyleSheet.flatten(ptPillText.props.style);
-    expect(ptPillTextStyle.color).toBe(Colors.textScale.secondary);
-    expect(ptPillTextStyle.fontWeight).toBe("600");
+    // Category filter: selected = primary blue, unselected = shared white
+    const allCatPill = getByTestId("category-filter-pill-all");
+    const allCatStyle = StyleSheet.flatten(allCatPill.props.style);
+    expect(allCatStyle.borderRadius).toBe(RADIUS.full);
+    expect(allCatStyle.borderWidth).toBe(1.5);
+    expect(allCatStyle.minHeight).toBe(COMPACT_CONTROL.chipSm.minHeight);
+    expect(allCatPill.props.hitSlop).toEqual(COMPACT_CONTROL.chipSm.hitSlop);
+    expect(allCatStyle.backgroundColor).toBe(Colors.surface.tintActive);
+    expect(allCatStyle.borderColor).toBe(Colors.primary);
+    const allCatTextStyle = StyleSheet.flatten(
+      getAllByText("All Categories")[0].props.style
+    );
+    expect(allCatTextStyle.color).toBe(Colors.primary);
+    expect(allCatTextStyle.fontSize).toBe(FontSize.xs);
+    expect(allCatTextStyle.fontFamily).toBe(FontSize.fontFamily.bold);
 
     const ptPill = getByTestId("category-filter-pill-corrective");
     const ptPillStyle = StyleSheet.flatten(ptPill.props.style);
     expect(ptPillStyle.backgroundColor).toBe(Colors.surface.card);
-    expect(ptPillStyle.borderColor).toBe(Colors.borderDefault);
+    expect(ptPillStyle.borderColor).toBe(Colors.borderInput);
+    expect(ptPillStyle.borderWidth).toBe(1.5);
+    expect(ptPillStyle.borderRadius).toBe(RADIUS.full);
+    const ptPillTextStyle = StyleSheet.flatten(
+      getAllByText("Physical Therapy")[0].props.style
+    );
+    expect(ptPillTextStyle.color).toBe(Colors.textScale.primary);
+    expect(ptPillTextStyle.fontWeight).toBe("700");
 
-    // Matches another unselected category filter pill (Cardio)
-    const cardioPill = getByTestId("category-filter-pill-cardio");
-    const cardioPillStyle = StyleSheet.flatten(cardioPill.props.style);
-    expect(ptPillStyle.backgroundColor).toBe(cardioPillStyle.backgroundColor);
-    expect(ptPillStyle.borderColor).toBe(cardioPillStyle.borderColor);
+    // Body Part Focus filter: selected = accent green, unselected = shared white
+    const allBpPill = getByTestId("body-part-filter-pill-all");
+    const allBpStyle = StyleSheet.flatten(allBpPill.props.style);
+    expect(allBpStyle.borderRadius).toBe(RADIUS.full);
+    expect(allBpStyle.borderWidth).toBe(1.5);
+    expect(allBpStyle.minHeight).toBe(COMPACT_CONTROL.chipSm.minHeight);
+    expect(allBpStyle.backgroundColor).toBe(Colors.accentTint);
+    expect(allBpStyle.borderColor).toBe(Colors.accentDark);
+    const allBpTextStyle = StyleSheet.flatten(
+      getAllByText("All Body Parts")[0].props.style
+    );
+    expect(allBpTextStyle.color).toBe(Colors.accentDark);
+
+    const ankleBpPill = getByTestId("body-part-filter-pill-ankle_feet");
+    const ankleBpStyle = StyleSheet.flatten(ankleBpPill.props.style);
+    expect(ankleBpStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(ankleBpStyle.borderColor).toBe(Colors.borderInput);
+    expect(ankleBpStyle.borderRadius).toBe(RADIUS.full);
+
+    // Equipment filter: selected = neutral grey, unselected = shared white
+    const allEqPill = getByTestId("equipment-filter-pill-all");
+    const allEqStyle = StyleSheet.flatten(allEqPill.props.style);
+    expect(allEqStyle.borderRadius).toBe(RADIUS.full);
+    expect(allEqStyle.borderWidth).toBe(1.5);
+    expect(allEqStyle.minHeight).toBe(COMPACT_CONTROL.chipSm.minHeight);
+    expect(allEqStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(allEqStyle.borderColor).toBe(Colors.neutralAction.text);
+    const allEqTextStyle = StyleSheet.flatten(
+      getAllByText("All Equipment")[0].props.style
+    );
+    expect(allEqTextStyle.color).toBe(Colors.neutralAction.text);
+
+    const barbellEqPill = getByTestId("equipment-filter-pill-barbell");
+    const barbellEqStyle = StyleSheet.flatten(barbellEqPill.props.style);
+    expect(barbellEqStyle.backgroundColor).toBe(Colors.surface.card);
+    expect(barbellEqStyle.borderColor).toBe(Colors.borderInput);
+    expect(barbellEqStyle.borderRadius).toBe(RADIUS.full);
+
+    // Unselected style is identical across all three filter rows
+    expect(ptPillStyle.backgroundColor).toBe(ankleBpStyle.backgroundColor);
+    expect(ankleBpStyle.backgroundColor).toBe(barbellEqStyle.backgroundColor);
+    expect(ptPillStyle.borderColor).toBe(ankleBpStyle.borderColor);
+    expect(ankleBpStyle.borderColor).toBe(barbellEqStyle.borderColor);
   });
 
-  it("styles exercise card category badges uniformly with neutral design-system tokens and no icons across categories", () => {
+  it("styles exercise card Category (blue), Body Part Focus (green), and Difficulty (grey) with borderless MetadataPills while omitting Equipment from cards", () => {
     const { getByTestId } = render(
       <ExerciseLibraryView
         onStartQuickRoutine={jest.fn()}
@@ -226,11 +288,12 @@ describe("ExerciseLibraryView Component", () => {
       />
     );
 
-    // Physical Therapy exercise card category badge
+    // Physical Therapy exercise card Category pill -> borderless blue (primary)
     const ptBadge = getByTestId("exercise-card-category-badge-tibialis_raises");
     const ptBadgeStyle = StyleSheet.flatten(ptBadge.props.style);
-    expect(ptBadgeStyle.backgroundColor).toBe(Colors.surface.card);
-    expect(ptBadgeStyle.borderColor).toBe(Colors.borderDefault);
+    expect(ptBadgeStyle.borderRadius).toBe(RADIUS.full);
+    expect(ptBadgeStyle.borderWidth).toBe(0);
+    expect(ptBadgeStyle.backgroundColor).toBe(Colors.surface.tintActive);
 
     const ptBadgeIcons = ptBadge.findAll(
       (node) =>
@@ -241,9 +304,21 @@ describe("ExerciseLibraryView Component", () => {
 
     const ptBadgeText = getByTestId("exercise-card-category-badge-text-tibialis_raises");
     const ptBadgeTextStyle = StyleSheet.flatten(ptBadgeText.props.style);
-    expect(ptBadgeTextStyle.color).toBe(Colors.textScale.secondary);
+    expect(ptBadgeTextStyle.color).toBe(Colors.primary);
+    expect(ptBadgeTextStyle.fontSize).toBe(FontSize.xs);
+    expect(ptBadgeTextStyle.fontFamily).toBe(FontSize.fontFamily.bold);
 
-    // Filter to Cardio and verify a Cardio card uses the exact same neutral tokens
+    // Difficulty pill -> borderless neutral grey
+    const ptDifficulty = getByTestId("exercise-card-difficulty-badge-tibialis_raises");
+    const ptDifficultyStyle = StyleSheet.flatten(ptDifficulty.props.style);
+    expect(ptDifficultyStyle.borderRadius).toBe(RADIUS.full);
+    expect(ptDifficultyStyle.borderWidth).toBe(0);
+    expect(ptDifficultyStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    const ptDifficultyText = getByTestId("exercise-card-difficulty-badge-text-tibialis_raises");
+    const ptDifficultyTextStyle = StyleSheet.flatten(ptDifficultyText.props.style);
+    expect(ptDifficultyTextStyle.color).toBe(Colors.neutralAction.text);
+
+    // Filter to Cardio and verify a Cardio card uses the exact same blue Category MetadataPill
     fireEvent.press(getByTestId("category-filter-pill-cardio"));
     const list = getByTestId("exercise-list");
     const firstCardioExercise = list.props.data[0];
@@ -251,14 +326,24 @@ describe("ExerciseLibraryView Component", () => {
 
     const cardioBadge = getByTestId(`exercise-card-category-badge-${firstCardioExercise.id}`);
     const cardioBadgeStyle = StyleSheet.flatten(cardioBadge.props.style);
-    expect(cardioBadgeStyle.backgroundColor).toBe(Colors.surface.card);
-    expect(cardioBadgeStyle.borderColor).toBe(Colors.borderDefault);
+    expect(cardioBadgeStyle.borderRadius).toBe(RADIUS.full);
+    expect(cardioBadgeStyle.borderWidth).toBe(0);
+    expect(cardioBadgeStyle.backgroundColor).toBe(Colors.surface.tintActive);
 
     const cardioBadgeText = getByTestId(
       `exercise-card-category-badge-text-${firstCardioExercise.id}`
     );
     const cardioBadgeTextStyle = StyleSheet.flatten(cardioBadgeText.props.style);
-    expect(cardioBadgeTextStyle.color).toBe(Colors.textScale.secondary);
+    expect(cardioBadgeTextStyle.color).toBe(Colors.primary);
+
+    // Reset category and filter by Barbell equipment -> verify Equipment pills remain omitted from Exercise Cards
+    fireEvent.press(getByTestId("category-filter-pill-all"));
+    fireEvent.press(getByTestId("equipment-filter-pill-barbell"));
+    const benchCard = getByTestId("exercise-card-barbell_bench_press");
+    const equipmentPillsInCard = benchCard.findAll(
+      (node) => node.props?.children === "Barbell"
+    );
+    expect(equipmentPillsInCard).toHaveLength(0);
   });
 
   it("renders text-only Body Part Focus filter pills with no icons", () => {
@@ -286,9 +371,16 @@ describe("ExerciseLibraryView Component", () => {
       <ExerciseLibraryView onSelect={onSelect} />
     );
 
-    // Card should have inline + Add button
+    // Card should have inline + Add button with >= 44px effective touch target
     const quickAddBtn = getByTestId("btn-quick-add-tibialis_raises");
     expect(quickAddBtn).toBeTruthy();
+    const quickAddStyle = StyleSheet.flatten(quickAddBtn.props.style);
+    expect(quickAddStyle.minHeight).toBeGreaterThanOrEqual(COMPACT_CONTROL.chipSm.minHeight);
+    expect(
+      (quickAddStyle.minHeight ?? 0) +
+        (quickAddBtn.props.hitSlop?.top ?? 0) +
+        (quickAddBtn.props.hitSlop?.bottom ?? 0)
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     // Press quick add button triggers onSelect immediately
     fireEvent.press(quickAddBtn);
@@ -709,11 +801,15 @@ describe("ExerciseLibraryView Component", () => {
 
     const allCategoryPill = getByTestId("category-filter-pill-all");
     expect(allCategoryPill.props.accessibilityRole).toBe("button");
-    expect(allCategoryPill.props.accessibilityState).toEqual({ selected: true });
+    expect(allCategoryPill.props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true })
+    );
 
     const allEquipmentPill = getByTestId("equipment-filter-pill-all");
     expect(allEquipmentPill.props.accessibilityRole).toBe("button");
-    expect(allEquipmentPill.props.accessibilityState).toEqual({ selected: true });
+    expect(allEquipmentPill.props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true })
+    );
 
     fireEvent.changeText(
       getByPlaceholderText("Search exercises..."),

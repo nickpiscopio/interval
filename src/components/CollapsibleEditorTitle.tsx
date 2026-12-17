@@ -11,6 +11,8 @@ import {
 export interface CollapsibleEditorTitleProps {
   value: string;
   onChangeText: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   placeholder: string;
   accessibilityLabel: string;
   inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
@@ -33,6 +35,8 @@ export interface CollapsibleEditorTitleProps {
 export function CollapsibleEditorTitle({
   value,
   onChangeText,
+  onFocus,
+  onBlur,
   placeholder,
   accessibilityLabel,
   inputRef,
@@ -64,6 +68,8 @@ export function CollapsibleEditorTitle({
           style={editorHeaderStyles.headerTextInput}
           value={value}
           onChangeText={onChangeText}
+          onFocus={onFocus}
+          onBlur={onBlur}
           placeholder={placeholder}
           placeholderTextColor={Colors.textScale.muted}
           editable={!isCollapsed}

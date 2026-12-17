@@ -45,6 +45,15 @@ describe("Style Constants", () => {
         COMPACT_CONTROL.chip.hitSlop.bottom
     ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
+    expect(COMPACT_CONTROL.chipSm.minHeight).toBe(30);
+    expect(COMPACT_CONTROL.chipSm.paddingVertical).toBe(4);
+    expect(COMPACT_CONTROL.chipSm.paddingHorizontal).toBe(12);
+    expect(
+      COMPACT_CONTROL.chipSm.minHeight +
+        COMPACT_CONTROL.chipSm.hitSlop.top +
+        COMPACT_CONTROL.chipSm.hitSlop.bottom
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
+
     expect(COMPACT_CONTROL.button.minHeight).toBe(40);
     expect(COMPACT_CONTROL.button.paddingVertical).toBe(8);
     expect(COMPACT_CONTROL.button.paddingHorizontal).toBe(16);

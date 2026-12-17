@@ -12,7 +12,7 @@ There should **NEVER** be an instance where colors, sizes, or spacing are hardco
 
 ## 0. Mandatory Reuse-First Consistency Check
 Before introducing or modifying **any** UI element, layout, button, chip, header, segmented control, empty state, card, or bottom sheet:
-1. **Inspect Existing Primitives & Patterns First**: Search `src/components/` and `src/constants/` (as well as neighboring screens) to identify existing shared primitives (`PrimaryButton`, `SelectableChip`, `EmptyState`, `ScreenHeader`, `BottomSheetFrame`, etc.) and established design-system patterns.
+1. **Inspect Existing Primitives & Patterns First**: Search `src/components/` and `src/constants/` (as well as neighboring screens) to identify existing shared primitives (`PrimaryButton`, `SelectableChip`, `MetadataPill`, `EmptyState`, `ScreenHeader`, `BottomSheetFrame`, etc.) and established design-system patterns.
 2. **Reuse Instead of Duplicating**: Always reuse and compose existing shared primitives and token patterns rather than creating one-off custom styles or parallel components. If an existing primitive needs a small, generally useful variant, extend the shared primitive cleanly instead of duplicating it.
 3. **Strict Consistency Unless Explicitly Overridden**: Stay 100% consistent with existing typography, corner radii, surfaces, spacing, shadows, icon alignment, and interaction patterns across the entire app unless the user explicitly specifies otherwise. Any user-authorized exception MUST be documented in an ADR explaining the reasoning and exact scope.
 
@@ -29,10 +29,10 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 ---
 
 ## 2. 4-Tier Semantic Corner Radii Scale
-- **`RADIUS.sm` (8px)**: Interactive controls (text inputs, control panel icon buttons, chips/tags).
+- **`RADIUS.sm` (8px)**: Interactive controls (text inputs, control panel icon buttons).
 - **`RADIUS.md` (16px)**: Surface cards, CTA buttons, alert dialogs, modal cards.
 - **`RADIUS.lg` (24px)**: Bottom sheets and drawer modals (top corners: `borderTopLeftRadius: RADIUS.lg`, `borderTopRightRadius: RADIUS.lg`).
-- **`RADIUS.full` (9999px / Circular)**: Floating navigation bar, primary FABs, status pills, circular back/close buttons, badges.
+- **`RADIUS.full` (9999px / Circular)**: Floating navigation bar, primary FABs, interactive chips (`SelectableChip`), read-only metadata pills (`MetadataPill`), status pills, circular back/close buttons, badges.
 
 ---
 
@@ -69,6 +69,16 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 - Text color: `Colors.textScale.primary`.
 - Vertical centering: Always spread `...VERTICAL_CENTER_TEXT_STYLE` (`includeFontPadding: false`, `textAlignVertical: "center"`) from `src/constants/FontSize.ts` on all single-line and compact text inputs (only tall multiline notes fields may explicitly opt out with `textAlignVertical: "top"`).
 
+### G. Unified Semantic Pill System (`SelectableChip` & `MetadataPill`)
+- **Shared Geometry & Typography**: All interactive filter/selection chips and read-only metadata pills use full-pill corners (`RADIUS.full`), `Poppins-Bold` typography, and `...VERTICAL_CENTER_TEXT_STYLE`. Never introduce rectangular (`RADIUS.sm`/`RADIUS.xs`) or ad-hoc custom pills.
+- **Bordered Interactive vs. Borderless Read-Only**:
+  - **Interactive Pills (`SelectableChip`)**: Always render a crisp `1.5px` border so tappable controls are immediately distinguishable from metadata. Unselected pills share a unified white card fill (`Colors.surface.card`), neutral input border (`Colors.borderInput`), and primary dark text (`Colors.textScale.primary`) across all variants. Selected pills use the variant's tinted surface, colored border, and colored bold text. Supports `size="md"` (default, `COMPACT_CONTROL.chip`, `FontSize.sm`) for Interval Sound and Generate Workout pills and `size="sm"` (`COMPACT_CONTROL.chipSm`, `FontSize.xs`) for stacked filter rows—both preserving a `>= 44px` effective touch target via `hitSlop`.
+  - **Read-Only Metadata Pills (`MetadataPill`)**: Always render borderless (`borderWidth: 0`) with compact token padding (`Spacing.xs` vertical, `Spacing.sm` horizontal) and `FontSize.xs` bold text so informational tags are visually distinct from interactive controls.
+- **Semantic Color Mapping** (shared across `SelectableChip` selected states and `MetadataPill`, see ADR 0067):
+  - **`primary` (Blue — Categories & default interactive selections)**: `Colors.surface.tintActive` surface with `Colors.primary` text (and selected border).
+  - **`accent` (Green — Body Part Focus)**: `Colors.accentTint` surface with `Colors.accentDark` text (and selected border).
+  - **`neutral` (Grey — Equipment, Difficulty, Target Muscles)**: `Colors.neutralAction.surface` surface with `Colors.neutralAction.text` text (and selected border).
+
 ---
 
 ## 4. Dynamic Header Elevation & Scroll Shadows
@@ -102,7 +112,7 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 ---
 
 ## 8. Mandatory Vertical Text Centering Standard
-- **Buttons, Chips, Pills, Menus & Inputs**: Every interactive button, chip, pill, segmented control, menu item, and single-line/compact text input MUST vertically center its text on both iOS and Android by spreading `...VERTICAL_CENTER_TEXT_STYLE` (`{ includeFontPadding: false, textAlignVertical: "center" }`) from `src/constants/FontSize.ts` or reusing shared primitives (`PrimaryButton`, `SelectableChip`, `Input`, `KeyboardViewportTextInput`, `EditorKebabMenu`).
+- **Buttons, Chips, Pills, Menus & Inputs**: Every interactive button, chip, pill, segmented control, menu item, and single-line/compact text input MUST vertically center its text on both iOS and Android by spreading `...VERTICAL_CENTER_TEXT_STYLE` (`{ includeFontPadding: false, textAlignVertical: "center" }`) from `src/constants/FontSize.ts` or reusing shared primitives (`PrimaryButton`, `SelectableChip`, `MetadataPill`, `Input`, `KeyboardViewportTextInput`, `EditorKebabMenu`).
 - **Multiline 1–2 Line Header Inputs**: Never set `minHeight` directly on a `multiline` `TextInput` intended to stay vertically centered (such as `editorHeaderStyles.headerTextInput`); let it size naturally inside a vertically-centered `minHeight` container (`justifyContent: "center"`) so iOS `UITextView` does not pin text to the top, while applying `VERTICAL_CENTER_TEXT_STYLE` for Android.
 - **Allowlisted Notes Opt-Out Only**: Tall multiline notes inputs (e.g., `ExerciseDetailsBottomSheet` `notesInput`) may explicitly set `textAlignVertical: "top"` while keeping `includeFontPadding: false`.
 - **Automated Enforcement**: Enforced by `src/__tests__/VerticalAlignmentCompliance.test.tsx` (see ADR 0016).

@@ -8,9 +8,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "../constants/Colors";
-import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
+import Spacing, { RADIUS, TOUCH_TARGET } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import { Text } from "./Themed";
+import { MetadataPill } from "./MetadataPill";
 import { PrimaryButton } from "./PrimaryButton";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
@@ -93,23 +94,18 @@ export function ExerciseDetailView({
             {exercise.name}
           </Text>
           <View testID="exercise-detail-tags-row" style={styles.tagsRow}>
-            <View
+            <MetadataPill
               testID="exercise-detail-category-badge"
-              style={styles.categoryBadge}
-            >
-              <Text
-                testID="exercise-detail-category-badge-text"
-                style={styles.categoryBadgeText}
-              >
-                {getLocalizedCategoryName(exercise.category)}
-              </Text>
-            </View>
-
-            <View style={styles.difficultyBadge}>
-              <Text style={styles.difficultyBadgeText}>
-                {exercise.difficulty.toUpperCase()}
-              </Text>
-            </View>
+              textTestID="exercise-detail-category-badge-text"
+              label={getLocalizedCategoryName(exercise.category)}
+              variant="primary"
+            />
+            <MetadataPill
+              testID="exercise-detail-difficulty-badge"
+              textTestID="exercise-detail-difficulty-badge-text"
+              label={exercise.difficulty.toUpperCase()}
+              variant="neutral"
+            />
           </View>
         </View>
       </View>
@@ -120,37 +116,39 @@ export function ExerciseDetailView({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Friendly Body Part Focus Chips */}
+        {/* Friendly Body Part Focus Pills */}
         {exercise.bodyParts && exercise.bodyParts.length > 0 && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionHeading}>
               {t("exercises.bodyPartFocus")}
             </Text>
-            <View style={styles.bodyPartsWrap}>
+            <View style={styles.pillsWrap}>
               {exercise.bodyParts.map((bp: BodyPart) => (
-                <View key={bp} style={styles.bodyPartChip}>
-                  <Text style={styles.bodyPartChipText}>
-                    {getLocalizedBodyPartName(bp)}
-                  </Text>
-                </View>
+                <MetadataPill
+                  key={bp}
+                  testID={`exercise-detail-body-part-pill-${bp}`}
+                  label={getLocalizedBodyPartName(bp)}
+                  variant="accent"
+                />
               ))}
             </View>
           </View>
         )}
 
-        {/* Equipment Chips */}
+        {/* Equipment Pills */}
         {exercise.equipment && exercise.equipment.length > 0 && (
           <View testID="exercise-detail-equipment-section" style={styles.sectionContainer}>
             <Text style={styles.sectionHeading}>
               {t("exercises.equipmentHeading")}
             </Text>
-            <View style={styles.bodyPartsWrap}>
+            <View style={styles.pillsWrap}>
               {exercise.equipment.map((eq: EquipmentType) => (
-                <View key={eq} style={styles.bodyPartChip}>
-                  <Text style={styles.bodyPartChipText}>
-                    {getLocalizedEquipmentName(eq)}
-                  </Text>
-                </View>
+                <MetadataPill
+                  key={eq}
+                  testID={`exercise-detail-equipment-pill-${eq}`}
+                  label={getLocalizedEquipmentName(eq)}
+                  variant="neutral"
+                />
               ))}
             </View>
           </View>
@@ -162,11 +160,14 @@ export function ExerciseDetailView({
             <Text style={styles.sectionHeading}>
               {t("exercises.targetMuscles")}
             </Text>
-            <View style={styles.bodyPartsWrap}>
-              {exercise.targetMuscles.map((muscle) => (
-                <View key={muscle} style={styles.muscleChip}>
-                  <Text style={styles.muscleChipText}>{muscle}</Text>
-                </View>
+            <View style={styles.pillsWrap}>
+              {exercise.targetMuscles.map((muscle, idx) => (
+                <MetadataPill
+                  key={muscle}
+                  testID={`exercise-detail-muscle-pill-${idx}`}
+                  label={muscle}
+                  variant="neutral"
+                />
               ))}
             </View>
           </View>
@@ -280,33 +281,8 @@ const styles = StyleSheet.create({
   tagsRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: Spacing.xs,
-  },
-  categoryBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    backgroundColor: Colors.surface.card,
-    borderColor: Colors.borderDefault,
-  },
-  categoryBadgeText: {
-    fontSize: FontSize.xs,
-    fontWeight: "700",
-    color: Colors.textScale.secondary,
-  },
-  difficultyBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.neutralAction.surface,
-  },
-  difficultyBadgeText: {
-    fontSize: FontSize.xs,
-    fontWeight: "600",
-    color: Colors.textScale.secondary,
   },
   sectionContainer: {
     marginBottom: Spacing.lg,
@@ -317,38 +293,10 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },
-  bodyPartsWrap: {
+  pillsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: Spacing.xs,
-  },
-  bodyPartChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.neutralAction.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.sm,
-  },
-  bodyPartChipText: {
-    fontSize: FontSize.xs,
-    fontWeight: "600",
-    color: Colors.textScale.secondary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
-  },
-  muscleChip: {
-    backgroundColor: Colors.surface.tintActive,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: Colors.borderInput,
-  },
-  muscleChipText: {
-    fontSize: FontSize.xs,
-    fontWeight: "600",
-    color: Colors.primary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   descriptionCard: {
     backgroundColor: Colors.surface.screen,
@@ -360,7 +308,7 @@ const styles = StyleSheet.create({
   descriptionText: {
     fontSize: FontSize.sm,
     color: Colors.textScale.heading,
-    lineHeight: 20,
+    lineHeight: FontSize.lineHeight.sm,
   },
   instructionStepRow: {
     flexDirection: "row",
@@ -371,7 +319,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: FontSize.sm,
     color: Colors.textScale.primary,
-    lineHeight: 20,
+    lineHeight: FontSize.lineHeight.sm,
   },
   footerActions: {
     paddingTop: Spacing.sm,

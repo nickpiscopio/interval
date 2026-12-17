@@ -14,7 +14,7 @@ import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "./ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import Colors from "../constants/Colors";
-import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
@@ -30,6 +30,8 @@ import {
 import { ExerciseDetailModal } from "./ExerciseDetailModal";
 import { ExerciseDetailView } from "./ExerciseDetailView";
 import { EmptyState } from "./EmptyState";
+import { MetadataPill } from "./MetadataPill";
+import { SelectableChip } from "./SelectableChip";
 import { recordExerciseSearch, recordExerciseInspection } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
@@ -247,7 +249,7 @@ export function ExerciseLibraryView({
               onPress={onClose}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="close" size={24} color="#6B7280" />
+              <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
             </TouchableOpacity>
           )}
         </View>
@@ -258,7 +260,7 @@ export function ExerciseLibraryView({
         testID="exercise-search-bar"
         style={[styles.searchContainer, isSheetMode && styles.searchContainerSheet]}
       >
-        <Ionicons name="search" size={18} color="#9CA3AF" style={styles.searchIcon} />
+        <Ionicons name="search" size={18} color={Colors.textScale.muted} style={styles.searchIcon} />
         <TextInput
           accessibilityLabel={
             onSelect
@@ -271,7 +273,7 @@ export function ExerciseLibraryView({
               ? t("exercisePicker.searchPlaceholder", { defaultValue: "Search exercises..." })
               : t("exercises.searchPlaceholder")
           }
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={Colors.textScale.muted}
           value={searchQuery}
           onChangeText={handleSearchChange}
           clearButtonMode="while-editing"
@@ -286,7 +288,7 @@ export function ExerciseLibraryView({
             onPress={() => setSearchQuery("")}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+            <Ionicons name="close-circle" size={18} color={Colors.textScale.muted} />
           </TouchableOpacity>
         )}
       </View>
@@ -306,17 +308,13 @@ export function ExerciseLibraryView({
                 ? t("exercises.allCategories")
                 : getLocalizedCategoryName(cat);
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={cat}
                 testID={`category-filter-pill-${cat}`}
-                accessibilityRole="button"
-                accessibilityLabel={catLabel}
-                accessibilityState={{ selected: isSelected }}
-                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                style={[
-                  styles.filterPill,
-                  isSelected && styles.filterPillSelected,
-                ]}
+                label={catLabel}
+                selected={isSelected}
+                variant="primary"
+                size="sm"
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setSelectedCategory(cat);
@@ -325,16 +323,7 @@ export function ExerciseLibraryView({
                     value: cat,
                   });
                 }}
-              >
-                <Text
-                  style={[
-                    styles.filterPillText,
-                    isSelected && styles.filterPillTextSelected,
-                  ]}
-                >
-                  {catLabel}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </ScrollView>
@@ -346,17 +335,14 @@ export function ExerciseLibraryView({
           testID="body-parts-carousel"
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.bodyPartPillsRow}
+          contentContainerStyle={styles.filterPillsRow}
         >
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={t("exercises.allBodyParts")}
-            accessibilityState={{ selected: selectedBodyPart === "all" }}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-            style={[
-              styles.bodyPartPill,
-              selectedBodyPart === "all" && styles.bodyPartPillSelected,
-            ]}
+          <SelectableChip
+            testID="body-part-filter-pill-all"
+            label={t("exercises.allBodyParts")}
+            selected={selectedBodyPart === "all"}
+            variant="accent"
+            size="sm"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setSelectedBodyPart("all");
@@ -365,42 +351,21 @@ export function ExerciseLibraryView({
                 value: "all",
               });
             }}
-          >
-            <Text
-              style={[
-                styles.bodyPartPillText,
-                selectedBodyPart === "all" && styles.bodyPartPillTextSelected,
-              ]}
-            >
-              {t("exercises.allBodyParts")}
-            </Text>
-          </TouchableOpacity>
+          />
 
           {BODY_PART_CATALOG.map((bp) => {
             const isSelected = selectedBodyPart === bp.id;
             const bpLabel = getLocalizedBodyPartName(bp.id);
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={bp.id}
-                accessibilityRole="button"
-                accessibilityLabel={bpLabel}
-                accessibilityState={{ selected: isSelected }}
-                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                style={[
-                  styles.bodyPartPill,
-                  isSelected && styles.bodyPartPillSelected,
-                ]}
+                testID={`body-part-filter-pill-${bp.id}`}
+                label={bpLabel}
+                selected={isSelected}
+                variant="accent"
+                size="sm"
                 onPress={() => handleBodyPartSelect(bp.id)}
-              >
-                <Text
-                  style={[
-                    styles.bodyPartPillText,
-                    isSelected && styles.bodyPartPillTextSelected,
-                  ]}
-                >
-                  {bpLabel}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </ScrollView>
@@ -412,56 +377,30 @@ export function ExerciseLibraryView({
           testID="equipment-carousel"
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.bodyPartPillsRow}
+          contentContainerStyle={styles.filterPillsRow}
         >
-          <TouchableOpacity
+          <SelectableChip
             testID="equipment-filter-pill-all"
-            accessibilityRole="button"
-            accessibilityLabel={t("exercises.allEquipment")}
-            accessibilityState={{ selected: selectedEquipment === "all" }}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-            style={[
-              styles.bodyPartPill,
-              selectedEquipment === "all" && styles.bodyPartPillSelected,
-            ]}
+            label={t("exercises.allEquipment")}
+            selected={selectedEquipment === "all"}
+            variant="neutral"
+            size="sm"
             onPress={() => handleEquipmentSelect("all")}
-          >
-            <Text
-              style={[
-                styles.bodyPartPillText,
-                selectedEquipment === "all" && styles.bodyPartPillTextSelected,
-              ]}
-            >
-              {t("exercises.allEquipment")}
-            </Text>
-          </TouchableOpacity>
+          />
 
           {EQUIPMENT_CATALOG.map((eq) => {
             const isSelected = selectedEquipment === eq.id;
             const eqLabel = getLocalizedEquipmentName(eq.id);
             return (
-              <TouchableOpacity
+              <SelectableChip
                 key={eq.id}
                 testID={`equipment-filter-pill-${eq.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={eqLabel}
-                accessibilityState={{ selected: isSelected }}
-                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                style={[
-                  styles.bodyPartPill,
-                  isSelected && styles.bodyPartPillSelected,
-                ]}
+                label={eqLabel}
+                selected={isSelected}
+                variant="neutral"
+                size="sm"
                 onPress={() => handleEquipmentSelect(eq.id)}
-              >
-                <Text
-                  style={[
-                    styles.bodyPartPillText,
-                    isSelected && styles.bodyPartPillTextSelected,
-                  ]}
-                >
-                  {eqLabel}
-                </Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </ScrollView>
@@ -503,22 +442,18 @@ export function ExerciseLibraryView({
                 <View style={styles.cardHeaderInfo}>
                   <Text style={styles.cardTitle}>{item.name}</Text>
                   <View style={styles.cardTagsRow}>
-                    <View
+                    <MetadataPill
                       testID={`exercise-card-category-badge-${item.id}`}
-                      style={styles.cardCategoryBadge}
-                    >
-                      <Text
-                        testID={`exercise-card-category-badge-text-${item.id}`}
-                        style={styles.cardCategoryBadgeText}
-                      >
-                        {getLocalizedCategoryName(item.category)}
-                      </Text>
-                    </View>
-                    <View style={styles.cardDifficultyBadge}>
-                      <Text style={styles.cardDifficultyText}>
-                        {item.difficulty.toUpperCase()}
-                      </Text>
-                    </View>
+                      textTestID={`exercise-card-category-badge-text-${item.id}`}
+                      label={getLocalizedCategoryName(item.category)}
+                      variant="primary"
+                    />
+                    <MetadataPill
+                      testID={`exercise-card-difficulty-badge-${item.id}`}
+                      textTestID={`exercise-card-difficulty-badge-text-${item.id}`}
+                      label={item.difficulty.toUpperCase()}
+                      variant="neutral"
+                    />
                   </View>
                 </View>
 
@@ -537,13 +472,13 @@ export function ExerciseLibraryView({
                       }}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Ionicons name="add" size={16} color="#FFFFFF" />
+                      <Ionicons name="add" size={16} color={Colors.white} />
                       <Text style={styles.quickAddButtonText}>
                         {t("exercisePicker.addBtn", { defaultValue: "Add" })}
                       </Text>
                     </TouchableOpacity>
                   )}
-                  <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+                  <Ionicons name="chevron-forward" size={18} color={Colors.textScale.muted} />
                 </View>
               </View>
 
@@ -558,11 +493,12 @@ export function ExerciseLibraryView({
               {item.bodyParts && item.bodyParts.length > 0 && (
                 <View style={styles.cardBodyPartsRow}>
                   {item.bodyParts.slice(0, 3).map((bp) => (
-                    <View key={bp} style={styles.cardBodyPartChip}>
-                      <Text style={styles.cardBodyPartChipText}>
-                        {getLocalizedBodyPartName(bp)}
-                      </Text>
-                    </View>
+                    <MetadataPill
+                      key={bp}
+                      testID={`exercise-card-body-part-pill-${item.id}-${bp}`}
+                      label={getLocalizedBodyPartName(bp)}
+                      variant="accent"
+                    />
                   ))}
                   {item.bodyParts.length > 3 && (
                     <Text style={styles.cardMoreBodyPartsText}>
@@ -687,64 +623,13 @@ const styles = StyleSheet.create({
   },
   filterPillsRow: {
     paddingHorizontal: Spacing.md,
-    gap: 6,
-  },
-  filterPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.surface.card,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-  },
-  filterPillSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  filterPillText: {
-    fontSize: FontSize.xs,
-    fontWeight: "600",
-    color: Colors.textScale.secondary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
-  },
-  filterPillTextSelected: {
-    color: Colors.white,
-    fontWeight: "700",
+    gap: Spacing.sm,
   },
   bodyPartPillsWrapper: {
     marginBottom: Spacing.sm,
   },
   equipmentPillsWrapper: {
     marginBottom: 0,
-  },
-  bodyPartPillsRow: {
-    paddingHorizontal: Spacing.md,
-    gap: 6,
-  },
-  bodyPartPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: Colors.neutralAction.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderDefault,
-  },
-  bodyPartPillSelected: {
-    backgroundColor: Colors.textScale.heading,
-    borderColor: Colors.textScale.primary,
-  },
-  bodyPartPillText: {
-    fontSize: FontSize.xs,
-    fontWeight: "600",
-    color: Colors.textScale.secondary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
-  },
-  bodyPartPillTextSelected: {
-    color: Colors.white,
   },
   resultsHeader: {
     paddingHorizontal: Spacing.md,
@@ -792,81 +677,50 @@ const styles = StyleSheet.create({
   cardTagsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-  },
-  cardCategoryBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    backgroundColor: Colors.surface.card,
-    borderColor: Colors.borderDefault,
-  },
-  cardCategoryBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: Colors.textScale.secondary,
-  },
-  cardDifficultyBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.neutralAction.surface,
-  },
-  cardDifficultyText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: Colors.textScale.secondary,
+    flexWrap: "wrap",
+    gap: Spacing.xs,
   },
   cardActionsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: Spacing.sm,
   },
   quickAddButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
+    justifyContent: "center",
+    gap: Spacing.xs,
     backgroundColor: Colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: COMPACT_CONTROL.chipSm.minHeight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
     borderRadius: RADIUS.full,
   },
   quickAddButtonText: {
     color: Colors.white,
-    fontSize: 11,
+    fontSize: FontSize.xs,
+    fontFamily: FontSize.fontFamily.bold,
     fontWeight: "700",
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
   cardDescription: {
     fontSize: FontSize.xs,
     color: Colors.textScale.secondary,
-    lineHeight: 18,
-    marginTop: 8,
+    lineHeight: FontSize.lineHeight.xs,
+    marginTop: Spacing.sm,
   },
   cardBodyPartsRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 5,
-    marginTop: 10,
-    paddingTop: 8,
+    gap: Spacing.xs,
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
     borderTopWidth: 1,
     borderTopColor: Colors.borderDefault,
   },
-  cardBodyPartChip: {
-    backgroundColor: Colors.neutralAction.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.xs,
-  },
-  cardBodyPartChipText: {
-    fontSize: 11,
-    color: Colors.textScale.secondary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
-  },
   cardMoreBodyPartsText: {
-    fontSize: 11,
+    fontSize: FontSize.xs,
     fontWeight: "600",
     color: Colors.textScale.muted,
   },
