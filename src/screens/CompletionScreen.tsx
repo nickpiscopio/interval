@@ -545,6 +545,8 @@ export default function CompletionScreen({
     );
   }
 
+  const actionsBarHeight = actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT;
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -564,207 +566,210 @@ export default function CompletionScreen({
         <Ionicons name="close" size={24} color={Colors.textScale.primary} />
       </TouchableOpacity>
 
-      {/* Pinned Top Celebration Banner */}
-      <LinearGradient
-        testID="completion-celebration-banner"
-        colors={Colors.celebration.gradient}
-        style={[
-          styles.celebrationBg,
-          { paddingTop: Math.max(insets.top + Spacing.sm, Spacing["4xl"]) },
+      <ScrollView
+        testID="unlocked-badges-scroll"
+        style={styles.contentScroll}
+        contentContainerStyle={[
+          styles.contentScrollContainer,
+          { paddingBottom: actionsBarHeight + Spacing.md },
         ]}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.trophyContainer}>
-          <View style={styles.trophyBubble}>
-            <Ionicons name="trophy" size={44} color={Colors.celebration.accent} />
-          </View>
-        </View>
-
-        <Text
-          testID="completion-hero-title"
-          accessibilityRole="header"
-          style={styles.title}
+        {/* Top Celebration Banner */}
+        <LinearGradient
+          testID="completion-celebration-banner"
+          colors={Colors.celebration.gradient}
+          style={[
+            styles.celebrationBg,
+            { paddingTop: Math.max(insets.top + Spacing.sm, Spacing["4xl"]) },
+          ]}
         >
-          {t("completion.title")}
-        </Text>
-        <Text testID="completion-hero-subtitle" style={styles.subtitle}>
-          {motivationalMessage}
-        </Text>
-      </LinearGradient>
+          <View style={styles.trophyContainer}>
+            <View style={styles.trophyBubble}>
+              <Ionicons name="trophy" size={44} color={Colors.celebration.accent} />
+            </View>
+          </View>
 
-      {/* Pinned Workout Stats Details */}
-      <View testID="completion-stats-card" style={styles.statsCard}>
-        <Text testID="completion-workout-title" style={styles.workoutTitle}>
-          {workoutDisplayName}
-        </Text>
+          <Text
+            testID="completion-hero-title"
+            accessibilityRole="header"
+            style={styles.title}
+          >
+            {t("completion.title")}
+          </Text>
+          <Text testID="completion-hero-subtitle" style={styles.subtitle}>
+            {motivationalMessage}
+          </Text>
+        </LinearGradient>
 
-        {isLiftingMode && liftingSession ? (
-          <>
-            <View testID="completion-stats-grid" style={styles.statsRow}>
-              <View testID="completion-stat-tile-volume" style={styles.statBox}>
-                <Text style={styles.statLabel}>
-                  {t("lifting.totalVolumeLabel")}
-                </Text>
-                <Text style={styles.statValue}>
-                  {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
-                </Text>
-              </View>
-              <View testID="completion-stat-tile-sets" style={styles.statBox}>
-                <Text style={styles.statLabel}>
-                  {t("lifting.completedSetsLabel")}
-                </Text>
-                <Text style={styles.statValue}>{completedSetsCount}</Text>
-              </View>
-              <View
-                testID="completion-stat-tile-exercises"
-                style={styles.statBox}
-              >
-                <Text style={styles.statLabel}>
-                  {t("lifting.exercisesLoggedLabel")}
-                </Text>
-                <Text style={styles.statValue}>
-                  {liftingSession.exercises.length}
-                </Text>
-              </View>
-              {userStats && userStats.currentStreak > 0 && (
+        {/* Workout Stats Details */}
+        <View testID="completion-stats-card" style={styles.statsCard}>
+          <Text testID="completion-workout-title" style={styles.workoutTitle}>
+            {workoutDisplayName}
+          </Text>
+
+          {isLiftingMode && liftingSession ? (
+            <>
+              <View testID="completion-stats-grid" style={styles.statsRow}>
+                <View testID="completion-stat-tile-volume" style={styles.statBox}>
+                  <Text style={styles.statLabel}>
+                    {t("lifting.totalVolumeLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>
+                    {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
+                  </Text>
+                </View>
+                <View testID="completion-stat-tile-sets" style={styles.statBox}>
+                  <Text style={styles.statLabel}>
+                    {t("lifting.completedSetsLabel")}
+                  </Text>
+                  <Text style={styles.statValue}>{completedSetsCount}</Text>
+                </View>
                 <View
-                  testID="completion-stat-tile-streak"
+                  testID="completion-stat-tile-exercises"
                   style={styles.statBox}
                 >
                   <Text style={styles.statLabel}>
-                    {t("awards.currentStreak")}
+                    {t("lifting.exercisesLoggedLabel")}
                   </Text>
-                  <Text
-                    style={[
-                      styles.statValue,
-                      { color: Colors.celebration.accentDark },
-                    ]}
-                  >
-                    🔥 {userStats.currentStreak}d
+                  <Text style={styles.statValue}>
+                    {liftingSession.exercises.length}
                   </Text>
                 </View>
-              )}
-            </View>
-
-            <View style={styles.infoRow}>
-              <Ionicons
-                name="time-outline"
-                size={18}
-                color={Colors.neutralAction.text}
-              />
-              <Text
-                testID="lifting-completion-time-summary"
-                style={styles.infoText}
-              >
-                {liftingTimeRangeSummary}
-              </Text>
-            </View>
-          </>
-        ) : (
-          <>
-            <View testID="completion-stats-grid" style={styles.statsRow}>
-              <View testID="completion-stat-tile-time" style={styles.statBox}>
-                <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
-                <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
+                {userStats && userStats.currentStreak > 0 && (
+                  <View
+                    testID="completion-stat-tile-streak"
+                    style={styles.statBox}
+                  >
+                    <Text style={styles.statLabel}>
+                      {t("awards.currentStreak")}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        { color: Colors.celebration.accentDark },
+                      ]}
+                    >
+                      🔥 {userStats.currentStreak}d
+                    </Text>
+                  </View>
+                )}
               </View>
-              <View testID="completion-stat-tile-rounds" style={styles.statBox}>
-                <Text style={styles.statLabel}>{t("common.rounds")}</Text>
-                <Text style={styles.statValue}>
-                  {timer?.rounds ?? 0} {t("common.rounds")}
+
+              <View style={styles.infoRow}>
+                <Ionicons
+                  name="time-outline"
+                  size={18}
+                  color={Colors.neutralAction.text}
+                />
+                <Text
+                  testID="lifting-completion-time-summary"
+                  style={styles.infoText}
+                >
+                  {liftingTimeRangeSummary}
                 </Text>
               </View>
-              {userStats && userStats.currentStreak > 0 && (
-                <View
-                  testID="completion-stat-tile-streak"
-                  style={styles.statBox}
-                >
-                  <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-                  <Text
-                    style={[
-                      styles.statValue,
-                      { color: Colors.celebration.accentDark },
-                    ]}
-                  >
-                    🔥 {userStats.currentStreak}d
+            </>
+          ) : (
+            <>
+              <View testID="completion-stats-grid" style={styles.statsRow}>
+                <View testID="completion-stat-tile-time" style={styles.statBox}>
+                  <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
+                  <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
+                </View>
+                <View testID="completion-stat-tile-rounds" style={styles.statBox}>
+                  <Text style={styles.statLabel}>{t("common.rounds")}</Text>
+                  <Text style={styles.statValue}>
+                    {timer?.rounds ?? 0} {t("common.rounds")}
                   </Text>
                 </View>
-              )}
-            </View>
+                {userStats && userStats.currentStreak > 0 && (
+                  <View
+                    testID="completion-stat-tile-streak"
+                    style={styles.statBox}
+                  >
+                    <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        { color: Colors.celebration.accentDark },
+                      ]}
+                    >
+                      🔥 {userStats.currentStreak}d
+                    </Text>
+                  </View>
+                )}
+              </View>
 
-            <View style={styles.infoRow}>
-              <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
-              <Text
-                testID="hiit-completion-intervals-summary"
-                style={styles.infoText}
-              >
-                {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
-              </Text>
-            </View>
-          </>
-        )}
-      </View>
+              <View style={styles.infoRow}>
+                <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
+                <Text
+                  testID="hiit-completion-intervals-summary"
+                  style={styles.infoText}
+                >
+                  {t("completion.intervalsCompleted")}: {displayCompletedIntervals}
+                </Text>
+              </View>
+            </>
+          )}
+        </View>
 
-      {/* Newly Unlocked Badges Section or Centered Trophy Button */}
-      {presentedBadges.length > 0 ? (
-        <View style={styles.unlockedSection}>
-          <View testID="unlocked-section-header" style={styles.unlockedSectionHeader}>
-            <View style={styles.unlockedSectionTitleRow}>
-              <Ionicons name="sparkles" size={18} color={Colors.celebration.accent} />
-              <Text style={styles.unlockedSectionTitle}>{unlockedTitle}</Text>
+        {/* Newly Unlocked Badges Section or Centered Trophy Button */}
+        {presentedBadges.length > 0 ? (
+          <View style={styles.unlockedSection}>
+            <View testID="unlocked-section-header" style={styles.unlockedSectionHeader}>
+              <View style={styles.unlockedSectionTitleRow}>
+                <Ionicons name="sparkles" size={18} color={Colors.celebration.accent} />
+                <Text style={styles.unlockedSectionTitle}>{unlockedTitle}</Text>
+              </View>
+              {renderTrophyButton()}
             </View>
+            <View style={styles.badgeCardsRow}>
+              {presentedBadges.map(({ badge, achievedAt }) => (
+                <TouchableOpacity
+                  key={badge.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={badge.name}
+                  style={styles.unlockedBadgeCard}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    void logEvent("completion_badge_inspected", {
+                      badge_id: badge.id,
+                      category: badge.category,
+                    });
+                    setActiveModalItem({ badge, achievedAt });
+                  }}
+                >
+                  <BadgeMedal badge={badge} size={44} locked={false} />
+                  <View style={styles.unlockedBadgeTextWrap}>
+                    <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
+                    <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
+                    {achievedAt !== undefined && isPriorCalendarDate(achievedAt) && (
+                      <Text
+                        testID={`unpresented-badge-date-${badge.id}`}
+                        style={styles.unlockedBadgeDate}
+                      >
+                        {t("completion.achievedOn", {
+                          date: formatAchievedDate(achievedAt),
+                        })}
+                      </Text>
+                    )}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={Colors.textScale.muted} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View testID="centered-trophy-row" style={styles.centeredTrophyRow}>
             {renderTrophyButton()}
           </View>
-          <ScrollView
-            testID="unlocked-badges-scroll"
-            style={styles.unlockedBadgesScroll}
-            contentContainerStyle={[
-              styles.badgeCardsRow,
-              { paddingBottom: (actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT) + Spacing.md },
-            ]}
-            showsVerticalScrollIndicator={false}
-          >
-            {presentedBadges.map(({ badge, achievedAt }) => (
-              <TouchableOpacity
-                key={badge.id}
-                accessibilityRole="button"
-                accessibilityLabel={badge.name}
-                style={styles.unlockedBadgeCard}
-                activeOpacity={0.85}
-                onPress={() => {
-                  void logEvent("completion_badge_inspected", {
-                    badge_id: badge.id,
-                    category: badge.category,
-                  });
-                  setActiveModalItem({ badge, achievedAt });
-                }}
-              >
-                <BadgeMedal badge={badge} size={44} locked={false} />
-                <View style={styles.unlockedBadgeTextWrap}>
-                  <Text style={styles.unlockedBadgeName}>{badge.name}</Text>
-                  <Text style={styles.unlockedBadgeTagline}>{badge.tagline}</Text>
-                  {achievedAt !== undefined && isPriorCalendarDate(achievedAt) && (
-                    <Text
-                      testID={`unpresented-badge-date-${badge.id}`}
-                      style={styles.unlockedBadgeDate}
-                    >
-                      {t("completion.achievedOn", {
-                        date: formatAchievedDate(achievedAt),
-                      })}
-                    </Text>
-                  )}
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textScale.muted} />
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      ) : (
-        <View testID="centered-trophy-row" style={styles.centeredTrophyRow}>
-          {renderTrophyButton()}
-        </View>
-      )}
+        )}
+      </ScrollView>
 
       {/* Condensed Rounded Blue Bottom Action Pill */}
       <View
+        testID="completion-actions-container"
         style={[
           styles.actionsContainer,
           { paddingBottom: Math.max(insets.bottom, Spacing.md) },
@@ -932,6 +937,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
+  contentScroll: {
+    flex: 1,
+  },
+  contentScrollContainer: {
+    flexGrow: 1,
+  },
   closeHeaderButton: {
     position: "absolute",
     right: Spacing.md,
@@ -1067,7 +1078,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   unlockedSection: {
-    flex: 1,
     marginTop: Spacing.lg,
   },
   unlockedSectionHeader: {
@@ -1076,9 +1086,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
-  },
-  unlockedBadgesScroll: {
-    flex: 1,
   },
   unlockedSectionTitleRow: {
     flexDirection: "row",
@@ -1195,7 +1202,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.celebration.surface,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.full,
     marginBottom: Spacing.md,
   },
   modalBadgeHeaderText: {

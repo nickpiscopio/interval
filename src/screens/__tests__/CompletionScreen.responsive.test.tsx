@@ -1,5 +1,5 @@
 import React from "react";
-import { render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import * as ReactNative from "react-native";
 import { StyleSheet, Text } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -395,12 +395,42 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             expect(infoTextStyle.flexShrink).toBe(1);
             expect(infoTextStyle.height).toBeUndefined();
 
-            // 4. Action buttons use minHeight rather than rigid fixed height
+            // 4. Action buttons use minHeight rather than rigid fixed height, and main content scrolls with dynamic bottom cushion
             const shareActionStyle = StyleSheet.flatten(
               getByTestId("btn-share-workout").props.style
             );
             expect(shareActionStyle.height).toBeUndefined();
             expect(shareActionStyle.minHeight).toBe(TOUCH_TARGET.icon);
+
+            const contentScroll = getByTestId("unlocked-badges-scroll");
+            const contentScrollStyle = StyleSheet.flatten(contentScroll.props.style);
+            expect(contentScrollStyle.flex).toBe(1);
+            const contentContainerStyle = StyleSheet.flatten(
+              contentScroll.props.contentContainerStyle
+            );
+            expect(contentContainerStyle.flexGrow).toBe(1);
+            // Celebration banner and stats card live inside the single scrollable container
+            expect(
+              contentScroll.findAll(
+                (n: any) => n.props?.testID === "completion-celebration-banner"
+              ).length
+            ).toBeGreaterThan(0);
+            expect(
+              contentScroll.findAll(
+                (n: any) => n.props?.testID === "completion-stats-card"
+              ).length
+            ).toBeGreaterThan(0);
+            // Dynamic bottom cushion updates when the docked action bar reports its height
+            const simulatedActionsBarHeight = 124;
+            fireEvent(getByTestId("completion-actions-container"), "layout", {
+              nativeEvent: { layout: { height: simulatedActionsBarHeight } },
+            });
+            const updatedContentContainerStyle = StyleSheet.flatten(
+              getByTestId("unlocked-badges-scroll").props.contentContainerStyle
+            );
+            expect(updatedContentContainerStyle.paddingBottom).toBeGreaterThanOrEqual(
+              simulatedActionsBarHeight + Spacing.md
+            );
 
             // 5. Global zero-truncation and zero-fixed-height check across every <Text> node
             const allTextNodes = UNSAFE_getAllByType(Text);

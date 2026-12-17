@@ -14,7 +14,7 @@ import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "./ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import Colors from "../constants/Colors";
-import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
+import Spacing, { COMPACT_CONTROL, RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import { Exercise, BodyPart, EquipmentType } from "../model/Exercise";
 import {
@@ -688,8 +688,10 @@ const styles = StyleSheet.create({
   quickAddButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.xs,
     backgroundColor: Colors.primary,
+    minHeight: COMPACT_CONTROL.chipSm.minHeight,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: RADIUS.full,

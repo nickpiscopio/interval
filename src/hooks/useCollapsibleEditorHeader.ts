@@ -136,11 +136,24 @@ export function useCollapsibleEditorHeader(
     direction: null,
   });
 
-  const syncEditingState = useCallback(() => {
-    const nextEditing =
-      isTitleFocusedRef.current || isKeyboardVisibleRef.current;
-    setIsEditingHeaderTitle((prev) => (prev === nextEditing ? prev : nextEditing));
+  const isHeaderEditing = useCallback(
+    () => isTitleFocusedRef.current || isKeyboardVisibleRef.current,
+    []
+  );
+
+  const resetScrollAnchor = useCallback((y?: number) => {
+    const state = scrollCollapseRef.current;
+    if (y !== undefined) {
+      state.lastY = y;
+    }
+    state.anchorY = state.lastY;
+    state.direction = null;
   }, []);
+
+  const syncEditingState = useCallback(() => {
+    const nextEditing = isHeaderEditing();
+    setIsEditingHeaderTitle((prev) => (prev === nextEditing ? prev : nextEditing));
+  }, [isHeaderEditing]);
 
   const collapseProgress = useSharedValue(0);
   const bottomRowHeight = useSharedValue(0);
@@ -171,10 +184,7 @@ export function useCollapsibleEditorHeader(
 
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
-      if (
-        collapsed &&
-        (isTitleFocusedRef.current || isKeyboardVisibleRef.current)
-      ) {
+      if (collapsed && isHeaderEditing()) {
         return;
       }
       if (scrollCollapseRef.current.isCollapsed === collapsed) return;
@@ -190,20 +200,18 @@ export function useCollapsibleEditorHeader(
         onCollapseRef.current?.();
       }
     },
-    [clearLockoutReconcileTimer, collapseProgress]
+    [clearLockoutReconcileTimer, collapseProgress, isHeaderEditing]
   );
 
   useEffect(() => {
     const handleKeyboardShow = () => {
       isKeyboardVisibleRef.current = true;
-      scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
-      scrollCollapseRef.current.direction = null;
+      resetScrollAnchor();
       syncEditingState();
     };
     const handleKeyboardHide = () => {
       isKeyboardVisibleRef.current = false;
-      scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
-      scrollCollapseRef.current.direction = null;
+      resetScrollAnchor();
       syncEditingState();
     };
 
@@ -225,24 +233,22 @@ export function useCollapsibleEditorHeader(
       didShowSub.remove();
       didHideSub.remove();
     };
-  }, [syncEditingState]);
+  }, [resetScrollAnchor, syncEditingState]);
 
   const handleTitleFocus = useCallback(() => {
     isTitleFocusedRef.current = true;
-    scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
-    scrollCollapseRef.current.direction = null;
+    resetScrollAnchor();
     syncEditingState();
     if (scrollCollapseRef.current.isCollapsed) {
       setHeaderCollapsed(false);
     }
-  }, [setHeaderCollapsed, syncEditingState]);
+  }, [resetScrollAnchor, setHeaderCollapsed, syncEditingState]);
 
   const handleTitleBlur = useCallback(() => {
     isTitleFocusedRef.current = false;
-    scrollCollapseRef.current.anchorY = scrollCollapseRef.current.lastY;
-    scrollCollapseRef.current.direction = null;
+    resetScrollAnchor();
     syncEditingState();
-  }, [syncEditingState]);
+  }, [resetScrollAnchor, syncEditingState]);
 
   const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
     const height = event.nativeEvent?.layout?.height;
@@ -299,21 +305,13 @@ export function useCollapsibleEditorHeader(
 
       const state = scrollCollapseRef.current;
       const clampedY = Math.max(0, rawOffsetY);
-      if (
-        pausedRef.current ||
-        isTitleFocusedRef.current ||
-        isKeyboardVisibleRef.current
-      ) {
-        state.lastY = clampedY;
-        state.anchorY = clampedY;
-        state.direction = null;
+      if (pausedRef.current || isHeaderEditing()) {
+        resetScrollAnchor(clampedY);
         return;
       }
 
       if (Date.now() < transitionLockUntilRef.current) {
-        state.lastY = clampedY;
-        state.anchorY = clampedY;
-        state.direction = null;
+        resetScrollAnchor(clampedY);
         if (state.isCollapsed && clampedY <= 0) {
           clearLockoutReconcileTimer();
           const remainingMs = Math.max(
@@ -337,9 +335,7 @@ export function useCollapsibleEditorHeader(
       }
 
       if (clampedY <= 0) {
-        state.lastY = 0;
-        state.anchorY = 0;
-        state.direction = null;
+        resetScrollAnchor(0);
         setHeaderCollapsed(false);
         return;
       }
@@ -370,21 +366,26 @@ export function useCollapsibleEditorHeader(
 
       state.lastY = clampedY;
     },
-    [clearLockoutReconcileTimer, getHeaderHeightDelta, setHeaderCollapsed]
+    [
+      clearLockoutReconcileTimer,
+      getHeaderHeightDelta,
+      isHeaderEditing,
+      resetScrollAnchor,
+      setHeaderCollapsed,
+    ]
   );
 
   const handleHeaderPress = useCallback(() => {
     const state = scrollCollapseRef.current;
     if (state.isCollapsed) {
-      state.anchorY = state.lastY;
-      state.direction = null;
+      resetScrollAnchor();
       setHeaderCollapsed(false);
       return;
     }
-    if (isTitleFocusedRef.current || isKeyboardVisibleRef.current) {
+    if (isHeaderEditing()) {
       Keyboard.dismiss();
     }
-  }, [setHeaderCollapsed]);
+  }, [isHeaderEditing, resetScrollAnchor, setHeaderCollapsed]);
 
   const {
     expandedTopPadding,

@@ -11,8 +11,9 @@ import {
 import Colors from "../constants/Colors";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Spacing, { COMPACT_CONTROL, RADIUS } from "../constants/Spacing";
+import { SEMANTIC_PILL_TOKENS, SemanticPillVariant } from "./MetadataPill";
 
-export type SelectableChipVariant = "primary" | "accent" | "neutral";
+export type SelectableChipVariant = SemanticPillVariant;
 export type SelectableChipSize = "sm" | "md";
 
 export interface SelectableChipProps {
@@ -45,20 +46,16 @@ export function SelectableChip({
   accessibilityHint,
 }: SelectableChipProps) {
   const isSmall = size === "sm";
+  const tokens = SEMANTIC_PILL_TOKENS[variant];
 
-  const selectedChipStyle =
-    variant === "accent"
-      ? styles.chipSelectedAccent
-      : variant === "neutral"
-        ? styles.chipSelectedNeutral
-        : styles.chipSelectedPrimary;
+  const selectedChipStyle = {
+    borderColor: tokens.borderColor,
+    backgroundColor: tokens.backgroundColor,
+  };
 
-  const selectedLabelStyle =
-    variant === "accent"
-      ? styles.labelSelectedAccent
-      : variant === "neutral"
-        ? styles.labelSelectedNeutral
-        : styles.labelSelectedPrimary;
+  const selectedLabelStyle = {
+    color: tokens.textColor,
+  };
 
   return (
     <TouchableOpacity
@@ -120,18 +117,6 @@ const styles = StyleSheet.create({
     paddingVertical: COMPACT_CONTROL.chipSm.paddingVertical,
     paddingHorizontal: COMPACT_CONTROL.chipSm.paddingHorizontal,
   },
-  chipSelectedPrimary: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.surface.tintActive,
-  },
-  chipSelectedAccent: {
-    borderColor: Colors.accentDark,
-    backgroundColor: Colors.accentTint,
-  },
-  chipSelectedNeutral: {
-    borderColor: Colors.neutralAction.text,
-    backgroundColor: Colors.neutralAction.surface,
-  },
   chipDisabled: {
     opacity: 0.5,
   },
@@ -152,14 +137,5 @@ const styles = StyleSheet.create({
   labelSm: {
     fontSize: FontSize.xs,
     lineHeight: FontSize.lineHeight.xs,
-  },
-  labelSelectedPrimary: {
-    color: Colors.primary,
-  },
-  labelSelectedAccent: {
-    color: Colors.accentDark,
-  },
-  labelSelectedNeutral: {
-    color: Colors.neutralAction.text,
   },
 });

@@ -371,9 +371,16 @@ describe("ExerciseLibraryView Component", () => {
       <ExerciseLibraryView onSelect={onSelect} />
     );
 
-    // Card should have inline + Add button
+    // Card should have inline + Add button with >= 44px effective touch target
     const quickAddBtn = getByTestId("btn-quick-add-tibialis_raises");
     expect(quickAddBtn).toBeTruthy();
+    const quickAddStyle = StyleSheet.flatten(quickAddBtn.props.style);
+    expect(quickAddStyle.minHeight).toBeGreaterThanOrEqual(COMPACT_CONTROL.chipSm.minHeight);
+    expect(
+      (quickAddStyle.minHeight ?? 0) +
+        (quickAddBtn.props.hitSlop?.top ?? 0) +
+        (quickAddBtn.props.hitSlop?.bottom ?? 0)
+    ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
     // Press quick add button triggers onSelect immediately
     fireEvent.press(quickAddBtn);
