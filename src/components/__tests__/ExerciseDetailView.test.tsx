@@ -145,7 +145,7 @@ describe("ExerciseDetailView Component", () => {
     expect(queryByTestId("icon-body-outline")).toBeNull();
   });
 
-  it("renders text-only neutral category badge with no icons in both library and picker modes across categories", () => {
+  it("renders borderless blue Category MetadataPill and borderless neutral Difficulty MetadataPill with no icons in both library and picker modes across categories", () => {
     const cardioExercise: Exercise = {
       ...mockExercise,
       id: "jumping_jacks",
@@ -161,7 +161,7 @@ describe("ExerciseDetailView Component", () => {
       />
     );
 
-    const assertNeutralIconFreeBadge = () => {
+    const assertSemanticHeaderPills = () => {
       const tagsRow = getByTestId("exercise-detail-tags-row");
       const iconsInTagsRow = tagsRow.findAll(
         (node) =>
@@ -174,16 +174,30 @@ describe("ExerciseDetailView Component", () => {
 
       const badge = getByTestId("exercise-detail-category-badge");
       const badgeStyle = StyleSheet.flatten(badge.props.style);
-      expect(badgeStyle.backgroundColor).toBe(Colors.surface.card);
-      expect(badgeStyle.borderColor).toBe(Colors.borderDefault);
+      expect(badgeStyle.borderRadius).toBe(RADIUS.full);
+      expect(badgeStyle.borderWidth).toBe(0);
+      expect(badgeStyle.backgroundColor).toBe(Colors.surface.tintActive);
 
       const badgeText = getByTestId("exercise-detail-category-badge-text");
       const badgeTextStyle = StyleSheet.flatten(badgeText.props.style);
-      expect(badgeTextStyle.color).toBe(Colors.textScale.secondary);
+      expect(badgeTextStyle.color).toBe(Colors.primary);
+      expect(badgeTextStyle.fontSize).toBe(FontSize.xs);
+      expect(badgeTextStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+
+      const difficultyBadge = getByTestId("exercise-detail-difficulty-badge");
+      const difficultyStyle = StyleSheet.flatten(difficultyBadge.props.style);
+      expect(difficultyStyle.borderRadius).toBe(RADIUS.full);
+      expect(difficultyStyle.borderWidth).toBe(0);
+      expect(difficultyStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+
+      const difficultyText = getByTestId("exercise-detail-difficulty-badge-text");
+      const difficultyTextStyle = StyleSheet.flatten(difficultyText.props.style);
+      expect(difficultyTextStyle.color).toBe(Colors.neutralAction.text);
+      expect(difficultyTextStyle.fontSize).toBe(FontSize.xs);
     };
 
     // 1. Library mode - corrective category
-    assertNeutralIconFreeBadge();
+    assertSemanticHeaderPills();
 
     // 2. Picker mode (in-sheet) - corrective category
     rerender(
@@ -194,7 +208,7 @@ describe("ExerciseDetailView Component", () => {
         onBack={jest.fn()}
       />
     );
-    assertNeutralIconFreeBadge();
+    assertSemanticHeaderPills();
 
     // 3. Picker mode - non-corrective category (cardio)
     rerender(
@@ -205,7 +219,7 @@ describe("ExerciseDetailView Component", () => {
         onBack={jest.fn()}
       />
     );
-    assertNeutralIconFreeBadge();
+    assertSemanticHeaderPills();
   });
 
   it("standardizes action button heights to 48px, corner radius to 16px, and library actions gap to 8px", () => {
@@ -328,23 +342,57 @@ describe("ExerciseDetailView Component", () => {
     expect(selectTextStyle.fontWeight).toBe("700");
   });
 
-  it("styles Body Part Focus tags with Colors.textScale.secondary and FontSize.xs (12px) matching Target Muscle Groups font size", () => {
-    const { getByText } = render(
+  it("styles Body Part Focus with borderless green MetadataPill and Equipment & Target Muscles with borderless neutral grey MetadataPill (not blue)", () => {
+    const exerciseWithEquipment: Exercise = {
+      ...mockExercise,
+      equipment: ["barbell", "bench"],
+    };
+
+    const { getByTestId, getByText } = render(
       <ExerciseDetailView
-        exercise={mockExercise}
+        exercise={exerciseWithEquipment}
         mode="library"
         onBack={jest.fn()}
       />
     );
 
+    // Body Part Focus -> borderless green (accent)
+    const bodyPartPill = getByTestId("exercise-detail-body-part-pill-ankle_feet");
+    const bodyPartPillStyle = StyleSheet.flatten(bodyPartPill.props.style);
+    expect(bodyPartPillStyle.borderRadius).toBe(RADIUS.full);
+    expect(bodyPartPillStyle.borderWidth).toBe(0);
+    expect(bodyPartPillStyle.backgroundColor).toBe(Colors.accentTint);
+
     const bodyPartTagText = getByText("Ankle & Feet");
     const bodyPartTagStyle = StyleSheet.flatten(bodyPartTagText.props.style);
-    expect(bodyPartTagStyle.color).toBe(Colors.textScale.secondary);
+    expect(bodyPartTagStyle.color).toBe(Colors.accentDark);
     expect(bodyPartTagStyle.fontSize).toBe(FontSize.xs);
-    expect(bodyPartTagStyle.fontSize).toBe(12);
+    expect(bodyPartTagStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+
+    // Equipment -> borderless neutral grey
+    const equipmentPill = getByTestId("exercise-detail-equipment-pill-barbell");
+    const equipmentPillStyle = StyleSheet.flatten(equipmentPill.props.style);
+    expect(equipmentPillStyle.borderRadius).toBe(RADIUS.full);
+    expect(equipmentPillStyle.borderWidth).toBe(0);
+    expect(equipmentPillStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+
+    const equipmentTagText = getByText("Barbell");
+    const equipmentTagStyle = StyleSheet.flatten(equipmentTagText.props.style);
+    expect(equipmentTagStyle.color).toBe(Colors.neutralAction.text);
+    expect(equipmentTagStyle.fontSize).toBe(FontSize.xs);
+
+    // Target Muscles -> borderless neutral grey (no longer blue)
+    const musclePill = getByTestId("exercise-detail-muscle-pill-0");
+    const musclePillStyle = StyleSheet.flatten(musclePill.props.style);
+    expect(musclePillStyle.borderRadius).toBe(RADIUS.full);
+    expect(musclePillStyle.borderWidth).toBe(0);
+    expect(musclePillStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(musclePillStyle.backgroundColor).not.toBe(Colors.surface.tintActive);
 
     const muscleTagText = getByText("Tibialis Anterior");
     const muscleTagStyle = StyleSheet.flatten(muscleTagText.props.style);
+    expect(muscleTagStyle.color).toBe(Colors.neutralAction.text);
+    expect(muscleTagStyle.color).not.toBe(Colors.primary);
     expect(bodyPartTagStyle.fontSize).toBe(muscleTagStyle.fontSize);
   });
 });
