@@ -597,4 +597,143 @@ describe("useCollapsibleEditorHeader", () => {
       focusSpy.mockRestore();
     }
   });
+
+  it("blurs title input, clears editing state, and unlocks scroll-to-collapse and expand when keyboardDidHide fires without a preceding blur event", () => {
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const blurSpy = jest
+      .spyOn(TextInput.prototype, "blur")
+      .mockClear()
+      .mockImplementation(jest.fn());
+    const onCollapse = jest.fn();
+
+    try {
+      const { getByTestId } = render(<HeaderHarness onCollapse={onCollapse} />);
+      const list = getByTestId("list");
+      const titleInput = getByTestId("title-input");
+
+      // Focus title input and show soft keyboard
+      fireEvent(titleInput, "focus");
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) => cb());
+      });
+      expect(getByTestId("editing-state").props.children).toBe("true");
+
+      // Dismiss keyboard via OS back button / hide key (keyboardDidHide without blur)
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) => cb());
+      });
+
+      expect(blurSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("editing-state").props.children).toBe("false");
+
+      // Downward scroll immediately collapses the header
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+      expect(onCollapse).toHaveBeenCalledTimes(1);
+
+      // Upward scroll after lockout expands the header again
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(20, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+    } finally {
+      addListenerSpy.mockRestore();
+      blurSpy.mockRestore();
+    }
+  });
+
+  it("blurs title input, clears editing state, and unlocks scroll-to-collapse immediately on keyboardWillHide without waiting for keyboardDidHide", () => {
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: any) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: () => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          },
+        } as any;
+      });
+    const blurSpy = jest
+      .spyOn(TextInput.prototype, "blur")
+      .mockClear()
+      .mockImplementation(jest.fn());
+    const onCollapse = jest.fn();
+
+    try {
+      const { getByTestId } = render(<HeaderHarness onCollapse={onCollapse} />);
+      const list = getByTestId("list");
+      const titleInput = getByTestId("title-input");
+
+      // Focus title input and show soft keyboard (iOS willShow)
+      fireEvent(titleInput, "focus");
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) => cb());
+      });
+      expect(getByTestId("editing-state").props.children).toBe("true");
+
+      // Keyboard begins hiding (keyboardWillHide fires before keyboardDidHide)
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) => cb());
+      });
+
+      expect(blurSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("editing-state").props.children).toBe("false");
+
+      // Downward scroll immediately collapses without waiting for keyboardDidHide
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+      expect(onCollapse).toHaveBeenCalledTimes(1);
+    } finally {
+      addListenerSpy.mockRestore();
+      blurSpy.mockRestore();
+    }
+  });
+
+  it("allows downward scroll to collapse and blurs title input when title is focused without a visible soft keyboard", () => {
+    const blurSpy = jest
+      .spyOn(TextInput.prototype, "blur")
+      .mockClear()
+      .mockImplementation(jest.fn());
+    const onCollapse = jest.fn();
+
+    try {
+      const { getByTestId } = render(<HeaderHarness onCollapse={onCollapse} />);
+      const list = getByTestId("list");
+      const titleInput = getByTestId("title-input");
+
+      // Focus title input with no soft keyboard shown (e.g., hardware keyboard or missed native blur)
+      fireEvent(titleInput, "focus");
+      expect(getByTestId("editing-state").props.children).toBe("true");
+
+      // Downward scroll collapses header, blurs title input, and clears editing state
+      fireEvent.scroll(list, makeScrollEvent(60, 900, 400));
+      expect(getByTestId("collapsed-state").props.children).toBe("true");
+      expect(getByTestId("editing-state").props.children).toBe("false");
+      expect(blurSpy).toHaveBeenCalledTimes(1);
+      expect(onCollapse).toHaveBeenCalledTimes(1);
+
+      // Focusing title input while collapsed still expands the header automatically
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent(titleInput, "focus");
+      expect(getByTestId("collapsed-state").props.children).toBe("false");
+    } finally {
+      blurSpy.mockRestore();
+    }
+  });
 });

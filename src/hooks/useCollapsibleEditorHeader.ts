@@ -184,7 +184,7 @@ export function useCollapsibleEditorHeader(
 
   const setHeaderCollapsed = useCallback(
     (collapsed: boolean) => {
-      if (collapsed && isHeaderEditing()) {
+      if (collapsed && isKeyboardVisibleRef.current) {
         return;
       }
       if (scrollCollapseRef.current.isCollapsed === collapsed) return;
@@ -197,10 +197,15 @@ export function useCollapsibleEditorHeader(
         duration: HEADER_ANIMATION_DURATION_MS,
       });
       if (collapsed) {
+        if (isTitleFocusedRef.current) {
+          isTitleFocusedRef.current = false;
+          nameInputRef.current?.blur();
+          syncEditingState();
+        }
         onCollapseRef.current?.();
       }
     },
-    [clearLockoutReconcileTimer, collapseProgress, isHeaderEditing]
+    [clearLockoutReconcileTimer, collapseProgress, syncEditingState]
   );
 
   useEffect(() => {
@@ -211,6 +216,8 @@ export function useCollapsibleEditorHeader(
     };
     const handleKeyboardHide = () => {
       isKeyboardVisibleRef.current = false;
+      isTitleFocusedRef.current = false;
+      nameInputRef.current?.blur();
       resetScrollAnchor();
       syncEditingState();
     };
@@ -223,6 +230,10 @@ export function useCollapsibleEditorHeader(
       "keyboardDidShow",
       handleKeyboardShow
     );
+    const willHideSub = Keyboard.addListener(
+      "keyboardWillHide",
+      handleKeyboardHide
+    );
     const didHideSub = Keyboard.addListener(
       "keyboardDidHide",
       handleKeyboardHide
@@ -231,6 +242,7 @@ export function useCollapsibleEditorHeader(
     return () => {
       willShowSub.remove();
       didShowSub.remove();
+      willHideSub.remove();
       didHideSub.remove();
     };
   }, [resetScrollAnchor, syncEditingState]);
@@ -305,7 +317,7 @@ export function useCollapsibleEditorHeader(
 
       const state = scrollCollapseRef.current;
       const clampedY = Math.max(0, rawOffsetY);
-      if (pausedRef.current || isHeaderEditing()) {
+      if (pausedRef.current || isKeyboardVisibleRef.current) {
         resetScrollAnchor(clampedY);
         return;
       }
@@ -369,7 +381,6 @@ export function useCollapsibleEditorHeader(
     [
       clearLockoutReconcileTimer,
       getHeaderHeightDelta,
-      isHeaderEditing,
       resetScrollAnchor,
       setHeaderCollapsed,
     ]
