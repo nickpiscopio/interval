@@ -116,6 +116,7 @@ export default {
     card: SURFACE_CARD,
     tintActive: "#EFF6FF",
     overlay: "rgba(0, 0, 0, 0.4)",
+    toast: "rgba(31, 41, 55, 0.85)",
     floatingNav: "rgba(255, 255, 255, 0.88)",
     closeButtonOverlay: "rgba(255, 255, 255, 0.75)",
     dividerInverse: "rgba(255, 255, 255, 0.25)",

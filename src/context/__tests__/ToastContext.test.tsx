@@ -2,6 +2,8 @@ import React from "react";
 import { Animated, StyleSheet, Text, TouchableOpacity } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
+import Colors from "../../constants/Colors";
+import { SHADOWS } from "../../constants/Spacing";
 import {
   DEFAULT_TOAST_DURATION_MS,
   TOAST_ENTER_DURATION_MS,
@@ -317,5 +319,35 @@ describe("ToastContext", () => {
     ).toBe(true);
 
     timingSpy.mockRestore();
+  });
+
+  it("renders the toast banner with translucent dark surface token, inverse white text, and non-bleeding shadow styling", () => {
+    const { getByTestId } = render(
+      <ToastProvider>
+        <ToastTrigger message="Workout saved." />
+      </ToastProvider>
+    );
+
+    fireEvent.press(getByTestId("trigger-show-toast"));
+
+    const bannerStyle = StyleSheet.flatten(
+      getByTestId("toast-banner").props.style
+    );
+    const messageStyle = StyleSheet.flatten(
+      getByTestId("toast-message").props.style
+    );
+
+    expect(Colors.surface.toast).toBe("rgba(31, 41, 55, 0.85)");
+    expect(bannerStyle.backgroundColor).toBe("rgba(31, 41, 55, 0.85)");
+    expect(bannerStyle.backgroundColor).toBe(Colors.surface.toast);
+
+    expect(messageStyle.color).toBe("#FFFFFF");
+    expect(messageStyle.color).toBe(Colors.textScale.inverse);
+
+    expect(bannerStyle.elevation).toBe(0);
+    expect(bannerStyle.shadowColor).toBe(SHADOWS.floating.shadowColor);
+    expect(bannerStyle.shadowOffset).toEqual(SHADOWS.floating.shadowOffset);
+    expect(bannerStyle.shadowOpacity).toBe(SHADOWS.floating.shadowOpacity);
+    expect(bannerStyle.shadowRadius).toBe(SHADOWS.floating.shadowRadius);
   });
 });
