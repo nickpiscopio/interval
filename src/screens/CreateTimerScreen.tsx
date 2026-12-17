@@ -192,6 +192,8 @@ export default function CreateTimerScreen({
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
+    handleTitleInputLayout,
+    handleCollapsedTitleLayout,
     handleListScroll,
     handleHeaderPress,
     handleTitleFocus,
@@ -199,6 +201,7 @@ export default function CreateTimerScreen({
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,
+    titleContainerAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
@@ -1076,8 +1079,12 @@ export default function CreateTimerScreen({
                   accessibilityLabel={t("createTimer.timerNameLabel")}
                   inputRef={nameInputRef}
                   isCollapsed={isHeaderCollapsed}
+                  titleContainerAnimatedStyle={titleContainerAnimatedStyle}
                   titleInputAnimatedStyle={titleInputAnimatedStyle}
                   collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                  onTitleInputLayout={handleTitleInputLayout}
+                  onCollapsedTitleLayout={handleCollapsedTitleLayout}
+                  titleContainerTestID="timer-header-title-container"
                   inputTestID="input-timer-name"
                   inputLayerTestID="timer-header-input-layer"
                   collapsedLayerTestID="timer-header-collapsed-name-layer"

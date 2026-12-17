@@ -290,7 +290,7 @@ describe("WorkoutColorPalette", () => {
     expect(onSelect).toHaveBeenCalledWith(undefined);
   });
 
-  it("renders a borderless 1x8 compactRow of 20px swatches that fit cleanly on a 320px header row without overlapping while preserving >= 44px touch targets", () => {
+  it("renders a borderless 1x8 compactRow of 24px swatches with 14px checkmark, 20px None slash, and >= 44px touch targets", () => {
     const onSelect = jest.fn();
     const { getByTestId } = render(
       <WorkoutColorPalette
@@ -318,10 +318,18 @@ describe("WorkoutColorPalette", () => {
 
     const noneOption = getByTestId("workout-color-option-none");
     const noneStyle = StyleSheet.flatten(noneOption.props.style);
-    expect(noneStyle.width).toBe(20);
-    expect(noneStyle.height).toBe(20);
+    expect(noneStyle.width).toBe(24);
+    expect(noneStyle.height).toBe(24);
     expect(noneStyle.borderRadius).toBe(RADIUS.full);
     expect(noneOption.props.accessibilityState).toEqual({ selected: false });
+    const noneSlash = noneOption.children[0] as any;
+    expect(StyleSheet.flatten(noneSlash.props.style).width).toBe(20);
+    expect(noneOption.props.hitSlop).toEqual({
+      top: 10,
+      bottom: 10,
+      left: 10,
+      right: 10,
+    });
     expect(
       noneStyle.width +
         noneOption.props.hitSlop.left +
@@ -333,16 +341,17 @@ describe("WorkoutColorPalette", () => {
         noneOption.props.hitSlop.bottom
     ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
-    // 8 compact swatches must fit comfortably within the 185px available width on a 320px viewport
-    // (320 - 58 indent - 16 right padding - 44 play slot - 1 divider - 16 gaps = 185px)
+    // 8 compact 24px swatches (192px) fit cleanly within a compact header row
+    // (360 - 58 indent - 16 right padding - 44 play slot - 1 divider - 16 gaps = 225px)
     const totalSwatchWidth = (1 + INTERVAL_COLOR_PALETTE.length) * noneStyle.width;
-    expect(totalSwatchWidth).toBeLessThan(185);
+    expect(totalSwatchWidth).toBe(192);
+    expect(totalSwatchWidth).toBeLessThan(225);
 
     for (const hex of INTERVAL_COLOR_PALETTE) {
       const swatch = getByTestId(`workout-color-option-${hex}`);
       const swatchStyle = StyleSheet.flatten(swatch.props.style);
-      expect(swatchStyle.width).toBe(20);
-      expect(swatchStyle.height).toBe(20);
+      expect(swatchStyle.width).toBe(24);
+      expect(swatchStyle.height).toBe(24);
       expect(swatchStyle.borderRadius).toBe(RADIUS.full);
       expect(swatchStyle.backgroundColor).toBe(hex);
       expect(
@@ -358,7 +367,9 @@ describe("WorkoutColorPalette", () => {
 
       if (hex === INTERVAL_COLORS.green) {
         expect(swatch.props.accessibilityState).toEqual({ selected: true });
-        expect(within(swatch).getByTestId("icon-checkmark")).toBeTruthy();
+        const checkmark = within(swatch).getByTestId("icon-checkmark");
+        expect(checkmark).toBeTruthy();
+        expect(checkmark.props.size).toBe(14);
       } else {
         expect(swatch.props.accessibilityState).toEqual({ selected: false });
         expect(within(swatch).queryByTestId("icon-checkmark")).toBeNull();

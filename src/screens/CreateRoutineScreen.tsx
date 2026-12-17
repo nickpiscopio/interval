@@ -179,12 +179,15 @@ export default function CreateRoutineScreen({
     nameInputRef,
     metrics,
     handleHeaderLayout,
+    handleTitleInputLayout,
+    handleCollapsedTitleLayout,
     handleListScroll,
     handleHeaderPress,
     handleTitleFocus,
     handleTitleBlur,
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
+    titleContainerAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
   } = useCollapsibleEditorHeader();
@@ -732,8 +735,12 @@ export default function CreateRoutineScreen({
                 accessibilityLabel={t("routines.nameLabel")}
                 inputRef={nameInputRef}
                 isCollapsed={isHeaderCollapsed}
+                titleContainerAnimatedStyle={titleContainerAnimatedStyle}
                 titleInputAnimatedStyle={titleInputAnimatedStyle}
                 collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                onTitleInputLayout={handleTitleInputLayout}
+                onCollapsedTitleLayout={handleCollapsedTitleLayout}
+                titleContainerTestID="routine-header-title-container"
                 inputTestID="input-routine-name"
                 inputLayerTestID="routine-header-input-layer"
                 collapsedLayerTestID="routine-header-collapsed-name-layer"

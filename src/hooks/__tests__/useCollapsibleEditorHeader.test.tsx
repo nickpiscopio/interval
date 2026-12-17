@@ -38,10 +38,13 @@ function HeaderHarness({
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
+    handleTitleInputLayout,
+    handleCollapsedTitleLayout,
     handleHeaderPress,
     handleTitleFocus,
     handleTitleBlur,
     bottomRowAnimatedStyle,
+    titleContainerAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
@@ -63,8 +66,18 @@ function HeaderHarness({
           onFocus={handleTitleFocus}
           onBlur={handleTitleBlur}
         />
-        <View testID="title-input-layer" style={titleInputAnimatedStyle} />
-        <View testID="collapsed-title-layer" style={collapsedTitleAnimatedStyle} />
+        <View testID="title-container" style={titleContainerAnimatedStyle}>
+          <View
+            testID="title-input-layer"
+            onLayout={handleTitleInputLayout}
+            style={titleInputAnimatedStyle}
+          />
+          <View
+            testID="collapsed-title-layer"
+            onLayout={handleCollapsedTitleLayout}
+            style={collapsedTitleAnimatedStyle}
+          />
+        </View>
         <View
           testID="collapsed-meta-layer"
           onLayout={handleCollapsedMetaLayout}
@@ -583,6 +596,82 @@ describe("useCollapsibleEditorHeader", () => {
         StyleSheet.flatten(getByTestId("collapsed-meta-layer").props.style)
           .maxHeight
       ).toBeCloseTo(11, 5);
+    } finally {
+      withTimingSpy.mockRestore();
+    }
+  });
+
+  it("smoothly sizes the title container to the measured 1-line or 2-line collapsed title height and recovers across repeated collapse -> expand -> collapse cycles", () => {
+    const withTimingSpy = jest.spyOn(Reanimated, "withTiming");
+    try {
+      const { getByTestId, rerender } = render(<HeaderHarness />);
+      const list = getByTestId("list");
+      const titleInputLayer = getByTestId("title-input-layer");
+      const collapsedTitleLayer = getByTestId("collapsed-title-layer");
+
+      // Measure natural 1-line expanded input (40px) and 1-line collapsed bold title (28px)
+      fireEvent(titleInputLayer, "layout", {
+        nativeEvent: { layout: { height: 40 } },
+      });
+      fireEvent(collapsedTitleLayer, "layout", {
+        nativeEvent: { layout: { height: 28 } },
+      });
+
+      // Expanded (p = 0): container matches 1-line input height
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(40);
+
+      // Mid-transition (p = 0.5): container interpolates cleanly between 40 and 28 -> 34
+      withTimingSpy.mockImplementationOnce(() => 0.5);
+      fireEvent.scroll(list, makeScrollEvent(40, 900, 400));
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBeCloseTo(34, 5);
+
+      // Expand and collapse cleanly to full collapsed (p = 1)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.press(getByTestId("expand-trigger"));
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(80, 900, 400));
+
+      // Full collapsed (p = 1) with 1-line title: container matches 28px
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(28);
+
+      // Compact Play button narrows the title column during collapse lockout,
+      // wrapping the collapsed bold title to 2 lines (56px): container must grow to 56px immediately
+      fireEvent(collapsedTitleLayer, "layout", {
+        nativeEvent: { layout: { height: 56 } },
+      });
+      rerender(<HeaderHarness />);
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(56);
+
+      // Re-expand to p = 0: container recovers full expanded input height (40px)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.press(getByTestId("expand-trigger"));
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(40);
+
+      // Input grows to 2 lines while expanded (64px)
+      fireEvent(titleInputLayer, "layout", {
+        nativeEvent: { layout: { height: 64 } },
+      });
+      rerender(<HeaderHarness />);
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(64);
+
+      // Collapse again to p = 1: container sizes to 2-line collapsed height (56px)
+      jest.advanceTimersByTime(HEADER_TRANSITION_LOCKOUT_MS + 10);
+      fireEvent.scroll(list, makeScrollEvent(120, 900, 400));
+      expect(
+        StyleSheet.flatten(getByTestId("title-container").props.style).height
+      ).toBe(56);
     } finally {
       withTimingSpy.mockRestore();
     }
