@@ -8,7 +8,7 @@ We decided to establish a comprehensive, single-source-of-truth design system co
    - **Destructive**: `#E63946` border/text with `#FFF5F5` surface (`Colors.destructiveSurface`).
    - **Neutral Action**: `#4B5563` text/icon with `#D1D5DB` border and `#F3F4F6` surface (`Colors.neutralAction.surface`).
    - **Semantic Text Scale**: `primary: "#1F2937"`, `heading: "#374151"`, `secondary: "#6B7280"`, `muted: "#9CA3AF"`, `inactive: "#D1D5DB"`, `inverse: "#FFFFFF"`.
-   - **Surfaces & Overlays**: `surface.screen: "#F9FAFB"`, `surface.card: "#FFFFFF"`, `surface.tintActive: "#EFF6FF"`, `surface.floatingNav: "rgba(255, 255, 255, 0.88)"`, `surface.overlay: "rgba(0, 0, 0, 0.4)"`.
+   - **Surfaces & Overlays**: `surface.screen: "#F9FAFB"`, `surface.card: "#FFFFFF"`, `surface.tintActive: "#EFF6FF"`, `surface.floatingNav: "rgba(255, 255, 255, 0.88)"`, `surface.overlay: "rgba(0, 0, 0, 0.4)"`, `surface.toast: "rgba(31, 41, 55, 0.85)"` (translucent dark toast pill with `Colors.textScale.inverse` text and `elevation: 0` over `SHADOWS.floating` to prevent opaque Android elevation artifacts).
    - **Borders**: `borderDefault: "#E5E7EB"`, `borderInput: "#D1D5DB"`.
 
 2. **Spacing & 4-Tier Corner Radii Hierarchy**:
