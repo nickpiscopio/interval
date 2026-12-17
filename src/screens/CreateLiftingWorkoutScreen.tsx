@@ -268,6 +268,8 @@ export default function CreateLiftingWorkoutScreen({
     handleHeaderLayout,
     handleBottomRowLayout,
     handleCollapsedMetaLayout,
+    handleTitleInputLayout,
+    handleCollapsedTitleLayout,
     handleListScroll,
     handleHeaderPress,
     handleTitleFocus,
@@ -275,6 +277,7 @@ export default function CreateLiftingWorkoutScreen({
     topCardAnimatedStyle,
     nameFieldAnimatedStyle,
     bottomRowAnimatedStyle,
+    titleContainerAnimatedStyle,
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
     collapsedMetaAnimatedStyle,
@@ -739,8 +742,12 @@ export default function CreateLiftingWorkoutScreen({
                 accessibilityLabel={t("lifting.workoutNameLabel")}
                 inputRef={nameInputRef}
                 isCollapsed={isHeaderCollapsed}
+                titleContainerAnimatedStyle={titleContainerAnimatedStyle}
                 titleInputAnimatedStyle={titleInputAnimatedStyle}
                 collapsedTitleAnimatedStyle={collapsedTitleAnimatedStyle}
+                onTitleInputLayout={handleTitleInputLayout}
+                onCollapsedTitleLayout={handleCollapsedTitleLayout}
+                titleContainerTestID="lifting-header-title-container"
                 inputTestID="lifting-workout-name-input"
                 inputLayerTestID="lifting-header-input-layer"
                 collapsedLayerTestID="lifting-header-collapsed-name-layer"

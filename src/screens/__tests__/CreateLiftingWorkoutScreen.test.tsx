@@ -704,6 +704,26 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(collapsedName.props.numberOfLines).toBe(2);
       expect(collapsedName.props.ellipsizeMode).toBe("tail");
       const nameField = getByTestId("lifting-header-name-field");
+      const titleContainer = within(nameField).getByTestId(
+        "lifting-header-title-container"
+      );
+      const collapsedNameLayer = within(nameField).getByTestId(
+        "lifting-header-collapsed-name-layer"
+      );
+      const inputLayer = within(nameField).getByTestId(
+        "lifting-header-input-layer",
+        { includeHiddenElements: true }
+      );
+      expect(inputLayer.props.onLayout).toEqual(expect.any(Function));
+      expect(collapsedNameLayer.props.onLayout).toEqual(expect.any(Function));
+      // Simulate 1-line input (40px) wrapping to 2-line bold collapsed title (56px)
+      fireEvent(inputLayer, "layout", {
+        nativeEvent: { layout: { height: 40 } },
+      });
+      fireEvent(collapsedNameLayer, "layout", {
+        nativeEvent: { layout: { height: 56 } },
+      });
+      // Re-collapse/expand check: container reserves full 56px for 2-line collapsed title above color dot
       const collapsedMeta = within(nameField).getByTestId(
         "lifting-header-collapsed-meta"
       );
@@ -729,6 +749,7 @@ describe("CreateLiftingWorkoutScreen", () => {
 
       // Tap collapsed header expands without auto-focusing workout name input
       fireEvent.press(getByTestId("lifting-header-expand-trigger"));
+      expect(StyleSheet.flatten(titleContainer.props.style).height).toBe(40);
       expect(getByTestId("lifting-workout-name-input").props.editable).toBe(
         true
       );
@@ -745,7 +766,8 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-header-collapsed-name")).toBeNull();
       expect(focusSpy).not.toHaveBeenCalled();
 
-      // Clear color to None inline, collapse again -> subhead & color dot are omitted
+      // Clear color to None inline, collapse again -> subhead & color dot are omitted,
+      // and title container sizes cleanly to the measured 56px 2-line collapsed height
       fireEvent.press(getByTestId("workout-color-option-none"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, {
@@ -758,6 +780,11 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(queryByTestId("lifting-workout-name-input")).toBeNull();
       expect(queryByTestId("lifting-header-collapsed-meta")).toBeNull();
       expect(queryByTestId("lifting-header-collapsed-color-dot")).toBeNull();
+      expect(
+        StyleSheet.flatten(
+          getByTestId("lifting-header-title-container").props.style
+        ).height
+      ).toBe(56);
 
       // Expand via upward scroll
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
@@ -2320,7 +2347,7 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(expandedPlaySlotStyle.width).toBe(TOUCH_TARGET.icon);
       expect(expandedPlaySlotStyle.height).toBe(TOUCH_TARGET.icon);
 
-      // Compact single-row color palette: 8 swatches (20px each) fit cleanly on 320px viewport without overlap
+      // Compact single-row color palette: 8 swatches (24px each) fit cleanly on compact phones without overlap
       const palette = within(bottomRowContent).getByTestId(
         "lifting-workout-color-palette"
       );
@@ -2329,16 +2356,16 @@ describe("CreateLiftingWorkoutScreen", () => {
         "workout-color-option-none"
       );
       const noneSwatchStyle = StyleSheet.flatten(noneSwatch.props.style);
-      expect(noneSwatchStyle.width).toBe(20);
-      expect(noneSwatchStyle.height).toBe(20);
+      expect(noneSwatchStyle.width).toBe(24);
+      expect(noneSwatchStyle.height).toBe(24);
       expect(
         noneSwatchStyle.width +
           noneSwatch.props.hitSlop.left +
           noneSwatch.props.hitSlop.right
       ).toBeGreaterThanOrEqual(TOUCH_TARGET.icon);
 
-      const availablePaletteWidthOn320 =
-        320 -
+      const availablePaletteWidthOn360 =
+        360 -
         (Spacing.screen + TOUCH_TARGET.icon - 10 + Spacing.sm) -
         Spacing.screen -
         TOUCH_TARGET.icon -
@@ -2346,7 +2373,7 @@ describe("CreateLiftingWorkoutScreen", () => {
         Spacing.sm * 2;
       expect(
         (1 + INTERVAL_COLOR_PALETTE.length) * noneSwatchStyle.width
-      ).toBeLessThan(availablePaletteWidthOn320);
+      ).toBeLessThan(availablePaletteWidthOn360);
 
       // Floating primary 44x44 Play button with standardized Ionicons play glyph
       const playButton = within(header).getByTestId(

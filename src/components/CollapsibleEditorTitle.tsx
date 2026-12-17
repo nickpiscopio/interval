@@ -1,5 +1,10 @@
 import React from "react";
-import { Keyboard, Text, TextInput, View } from "react-native";
+import {
+  Keyboard,
+  LayoutChangeEvent,
+  Text,
+  TextInput,
+} from "react-native";
 import Animated from "react-native-reanimated";
 
 import Colors from "../constants/Colors";
@@ -17,10 +22,16 @@ export interface CollapsibleEditorTitleProps {
   accessibilityLabel: string;
   inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   isCollapsed: boolean;
+  titleContainerAnimatedStyle: React.ComponentProps<
+    typeof Animated.View
+  >["style"];
   titleInputAnimatedStyle: React.ComponentProps<typeof Animated.View>["style"];
   collapsedTitleAnimatedStyle: React.ComponentProps<
     typeof Animated.View
   >["style"];
+  onTitleInputLayout?: (event: LayoutChangeEvent) => void;
+  onCollapsedTitleLayout?: (event: LayoutChangeEvent) => void;
+  titleContainerTestID?: string;
   inputTestID: string;
   inputLayerTestID: string;
   collapsedLayerTestID: string;
@@ -41,8 +52,12 @@ export function CollapsibleEditorTitle({
   accessibilityLabel,
   inputRef,
   isCollapsed,
+  titleContainerAnimatedStyle,
   titleInputAnimatedStyle,
   collapsedTitleAnimatedStyle,
+  onTitleInputLayout,
+  onCollapsedTitleLayout,
+  titleContainerTestID,
   inputTestID,
   inputLayerTestID,
   collapsedLayerTestID,
@@ -51,15 +66,22 @@ export function CollapsibleEditorTitle({
   const trimmedDisplayName = value.trim();
 
   return (
-    <View style={editorHeaderStyles.titleTransitionContainer}>
+    <Animated.View
+      testID={titleContainerTestID}
+      style={[
+        editorHeaderStyles.titleTransitionContainer,
+        titleContainerAnimatedStyle,
+      ]}
+    >
       <Animated.View
         testID={inputLayerTestID}
+        onLayout={onTitleInputLayout}
         pointerEvents={isCollapsed ? "none" : "auto"}
         accessibilityElementsHidden={isCollapsed}
         importantForAccessibility={
           isCollapsed ? "no-hide-descendants" : "auto"
         }
-        style={titleInputAnimatedStyle}
+        style={[editorHeaderStyles.titleInputOverlay, titleInputAnimatedStyle]}
       >
         <TextInput
           ref={inputRef}
@@ -82,6 +104,7 @@ export function CollapsibleEditorTitle({
 
       <Animated.View
         testID={collapsedLayerTestID}
+        onLayout={onCollapsedTitleLayout}
         pointerEvents="none"
         accessibilityElementsHidden={!isCollapsed}
         importantForAccessibility={
@@ -104,6 +127,6 @@ export function CollapsibleEditorTitle({
           {trimmedDisplayName || placeholder}
         </Text>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }

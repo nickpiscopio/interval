@@ -403,6 +403,24 @@ describe("CreateTimerScreen", () => {
 
       // Subhead sits directly beneath the name inside name field, animating in with 10x10 color dot + Rounds + Total Time
       const nameField = getByTestId("timer-header-name-field");
+      const titleContainer = within(nameField).getByTestId(
+        "timer-header-title-container"
+      );
+      const timerInputLayer = within(nameField).getByTestId(
+        "timer-header-input-layer",
+        { includeHiddenElements: true }
+      );
+      const timerCollapsedLayer = within(nameField).getByTestId(
+        "timer-header-collapsed-name-layer"
+      );
+      expect(timerInputLayer.props.onLayout).toEqual(expect.any(Function));
+      expect(timerCollapsedLayer.props.onLayout).toEqual(expect.any(Function));
+      fireEvent(timerInputLayer, "layout", {
+        nativeEvent: { layout: { height: 40 } },
+      });
+      fireEvent(timerCollapsedLayer, "layout", {
+        nativeEvent: { layout: { height: 56 } },
+      });
       const collapsedMeta = within(nameField).getByTestId(
         "timer-header-collapsed-meta"
       );
@@ -489,6 +507,7 @@ describe("CreateTimerScreen", () => {
 
       // Tapping contracted header expands back to editable input and restores bottom row + Play button
       fireEvent.press(getByTestId("timer-header-expand-trigger"));
+      expect(StyleSheet.flatten(titleContainer.props.style).height).toBe(40);
       expect(getByTestId("input-timer-name").props.editable).toBe(true);
       expect(getByTestId("timer-header-bottom-row").props.pointerEvents).toBe(
         "auto"
@@ -508,6 +527,11 @@ describe("CreateTimerScreen", () => {
       fireEvent.press(getByTestId("btn-rounds-decrement"));
       now += HEADER_TRANSITION_LOCKOUT_MS + 10;
       fireEvent.scroll(list, makeScrollEvent(80));
+      expect(
+        StyleSheet.flatten(
+          getByTestId("timer-header-title-container").props.style
+        ).height
+      ).toBe(56);
       const singularRoundsBadge = within(
         within(getByTestId("timer-header-name-field")).getByTestId(
           "timer-header-collapsed-meta"
