@@ -33,6 +33,7 @@
     "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
     "discard": "Discard",
     "savedToast": "%{name} saved.",
+    "duplicatedToast": "%{name} created",
     "undoToast": {
       "nameChange": "Name change undone",
       "colorSelection": "Color selection undone",
@@ -261,6 +262,8 @@
     "shareMessage": "I just smashed my workout using Interval! ⚡️\n\nTimer: \"%{name}\" (%{roundsLabel}, %{duration} duration)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the timer:\n%{deepLink}",
     "shareLiftingMessage": "I just crushed my strength workout using Interval! ⚡️\n\nWorkout: \"%{name}\" (%{setLabel}, %{volume} total volume)%{streakText}%{badgeText}\n\n1. Download the app:\nPlay Store: %{playStoreLink}\n\n2. Open this link to load the workout:\n%{deepLink}",
     "shareStreakText": "\nStreak: 🔥 %{streak}-Day Streak",
+    "streakPillSingular": "🔥 1-Day Streak",
+    "streakPillPlural": "🔥 %{count}-Day Streak",
     "shareBadgeStreakSuffix": " (🔥 %{streak}-Day Streak!)",
     "shareBadgeText": "\nUnlocked: 🏆 %{badges}",
     "shareBadgeMessage": "🏆 I just earned the \"%{name}\" badge%{streakText} on Interval!\n\n\"%{description}\"\n\nCrush your fitness goals with custom HIIT interval timers:\nPlay Store: %{playStoreLink}",

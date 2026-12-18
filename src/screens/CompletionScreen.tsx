@@ -62,6 +62,14 @@ import {
 const MAX_MODAL_WIDTH = 340;
 const DEFAULT_ACTIONS_BAR_HEIGHT = TOUCH_TARGET.cta + Spacing.xl + Spacing.md;
 const MIN_THREE_COLUMN_STAT_WIDTH = 64;
+const MIN_TWO_COLUMN_STAT_WIDTH = 72;
+const STAT_DIVIDER_TOTAL_WIDTH = 1 + Spacing.xxs * 2;
+
+interface StatTileItem {
+  testID: string;
+  label: string;
+  value: string;
+}
 
 interface PresentedBadgeItem {
   badge: Badge;
@@ -566,34 +574,95 @@ export default function CompletionScreen({
   const actionsBarHeight = actionsHeight || DEFAULT_ACTIONS_BAR_HEIGHT;
 
   const hasActiveStreak = Boolean(userStats && userStats.currentStreak > 0);
-  const statTileCount =
-    isLiftingMode && liftingSession
-      ? hasActiveStreak
-        ? 4
-        : 3
-      : hasActiveStreak
-        ? 3
-        : 2;
-  const availableStatsCardWidth = Math.max(0, windowWidth - Spacing.md * 4);
-  const threeColumnWidth = (availableStatsCardWidth - Spacing.sm * 2) / 3;
-  const useThreeColumnStats =
-    statTileCount >= 3 &&
-    threeColumnWidth >= MIN_THREE_COLUMN_STAT_WIDTH * fontScale;
-  const statTileStyle = useThreeColumnStats
-    ? [styles.statBox, styles.statBoxThreeCol]
-    : styles.statBox;
+  const streakPillText =
+    hasActiveStreak && userStats
+      ? userStats.currentStreak === 1
+        ? t("completion.streakPillSingular")
+        : t("completion.streakPillPlural", { count: userStats.currentStreak })
+      : null;
 
-  const streakStatTile =
-    hasActiveStreak && userStats ? (
-      <View testID="completion-stat-tile-streak" style={statTileStyle}>
-        <Text style={styles.statLabel}>{t("awards.currentStreak")}</Text>
-        <Text
-          style={[styles.statValue, { color: Colors.celebration.accentDark }]}
+  const statItems: StatTileItem[] =
+    isLiftingMode && liftingSession
+      ? [
+          {
+            testID: "completion-stat-tile-sets",
+            label: t("lifting.completedSetsLabel"),
+            value: String(completedSetsCount),
+          },
+          {
+            testID: "completion-stat-tile-exercises",
+            label: t("lifting.exercisesLoggedLabel"),
+            value: String(liftingSession.exercises.length),
+          },
+          {
+            testID: "completion-stat-tile-volume",
+            label: t("lifting.totalVolumeLabel"),
+            value: formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0),
+          },
+        ]
+      : [
+          {
+            testID: "completion-stat-tile-time",
+            label: t("completion.totalTime"),
+            value: formatTime(displaySeconds),
+          },
+          {
+            testID: "completion-stat-tile-rounds",
+            label: t("common.rounds"),
+            value: String(timer?.rounds ?? 0),
+          },
+        ];
+
+  const availableStatsCardWidth = Math.max(0, windowWidth - Spacing.md * 4);
+  const threeColumnWidth =
+    (availableStatsCardWidth - STAT_DIVIDER_TOTAL_WIDTH * 2) / 3;
+  const twoColumnWidth =
+    (availableStatsCardWidth - STAT_DIVIDER_TOTAL_WIDTH) / 2;
+
+  let columnsPerRow = 1;
+  if (
+    statItems.length >= 3 &&
+    threeColumnWidth >= MIN_THREE_COLUMN_STAT_WIDTH * fontScale
+  ) {
+    columnsPerRow = 3;
+  } else if (
+    statItems.length >= 2 &&
+    twoColumnWidth >= MIN_TWO_COLUMN_STAT_WIDTH * fontScale
+  ) {
+    columnsPerRow = 2;
+  }
+
+  const statRows: StatTileItem[][] = [];
+  for (let i = 0; i < statItems.length; i += columnsPerRow) {
+    statRows.push(statItems.slice(i, i + columnsPerRow));
+  }
+
+  const statsGridContent = (
+    <View testID="completion-stats-grid" style={styles.statsGrid}>
+      {statRows.map((row, rowIndex) => (
+        <View
+          key={`row-${rowIndex}`}
+          testID={`completion-stats-row-${rowIndex}`}
+          style={styles.statsRow}
         >
-          🔥 {userStats.currentStreak}d
-        </Text>
-      </View>
-    ) : null;
+          {row.map((item, tileIndex) => (
+            <React.Fragment key={item.testID}>
+              <View testID={item.testID} style={styles.statBox}>
+                <Text style={styles.statLabel}>{item.label}</Text>
+                <Text style={styles.statValue}>{item.value}</Text>
+              </View>
+              {tileIndex < row.length - 1 ? (
+                <View
+                  testID={`completion-stat-divider-${rowIndex}-${tileIndex}`}
+                  style={styles.statDivider}
+                />
+              ) : null}
+            </React.Fragment>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -648,6 +717,16 @@ export default function CompletionScreen({
           <Text testID="completion-hero-subtitle" style={styles.subtitle}>
             {motivationalMessage}
           </Text>
+          {streakPillText ? (
+            <View testID="completion-streak-pill" style={styles.streakPill}>
+              <Text
+                testID="completion-streak-pill-text"
+                style={styles.streakPillText}
+              >
+                {streakPillText}
+              </Text>
+            </View>
+          ) : null}
         </LinearGradient>
 
         {/* Workout Stats Details */}
@@ -658,34 +737,7 @@ export default function CompletionScreen({
 
           {isLiftingMode && liftingSession ? (
             <>
-              <View testID="completion-stats-grid" style={styles.statsRow}>
-                {streakStatTile}
-                <View testID="completion-stat-tile-sets" style={statTileStyle}>
-                  <Text style={styles.statLabel}>
-                    {t("lifting.completedSetsLabel")}
-                  </Text>
-                  <Text style={styles.statValue}>{completedSetsCount}</Text>
-                </View>
-                <View
-                  testID="completion-stat-tile-exercises"
-                  style={statTileStyle}
-                >
-                  <Text style={styles.statLabel}>
-                    {t("lifting.exercisesLoggedLabel")}
-                  </Text>
-                  <Text style={styles.statValue}>
-                    {liftingSession.exercises.length}
-                  </Text>
-                </View>
-                <View testID="completion-stat-tile-volume" style={statTileStyle}>
-                  <Text style={styles.statLabel}>
-                    {t("lifting.totalVolumeLabel")}
-                  </Text>
-                  <Text style={styles.statValue}>
-                    {formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0)}
-                  </Text>
-                </View>
-              </View>
+              {statsGridContent}
 
               <View style={styles.infoRow}>
                 <Ionicons
@@ -738,19 +790,7 @@ export default function CompletionScreen({
             </>
           ) : (
             <>
-              <View testID="completion-stats-grid" style={styles.statsRow}>
-                {streakStatTile}
-                <View testID="completion-stat-tile-time" style={statTileStyle}>
-                  <Text style={styles.statLabel}>{t("completion.totalTime")}</Text>
-                  <Text style={styles.statValue}>{formatTime(displaySeconds)}</Text>
-                </View>
-                <View testID="completion-stat-tile-rounds" style={statTileStyle}>
-                  <Text style={styles.statLabel}>{t("common.rounds")}</Text>
-                  <Text style={styles.statValue}>
-                    {timer?.rounds ?? 0} {t("common.rounds")}
-                  </Text>
-                </View>
-              </View>
+              {statsGridContent}
 
               <View style={styles.infoRow}>
                 <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
@@ -1044,6 +1084,27 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     paddingHorizontal: Spacing.md,
   },
+  streakPill: {
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: RADIUS.full,
+    backgroundColor: Colors.celebration.surface,
+    borderWidth: 1,
+    borderColor: Colors.celebration.border,
+    alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%",
+  },
+  streakPillText: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.celebration.accentDark,
+    textAlign: "center",
+    flexShrink: 1,
+    ...VERTICAL_CENTER_TEXT_STYLE,
+  },
   statsCard: {
     backgroundColor: Colors.surface.card,
     borderRadius: RADIUS.md,
@@ -1060,27 +1121,32 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: Spacing.md,
   },
-  statsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    alignItems: "flex-start",
+  statsGrid: {
     rowGap: Spacing.md,
-    columnGap: Spacing.sm,
     marginBottom: Spacing.md,
   },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+  },
   statBox: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     minWidth: 0,
     flexShrink: 1,
-    flexGrow: 1,
     maxWidth: "100%",
     paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.xs,
   },
-  statBoxThreeCol: {
-    flexBasis: "30%",
+  statDivider: {
+    width: 1,
+    height: Spacing.xl,
+    alignSelf: "center",
+    backgroundColor: Colors.borderDefault,
+    marginHorizontal: Spacing.xxs,
   },
   statLabel: {
     fontSize: FontSize.xs,

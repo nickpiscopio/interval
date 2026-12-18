@@ -57,6 +57,11 @@ import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
+import { insertDuplicatedWorkoutInUnifiedOrder } from "../services/liftingService";
+import {
+  cloneTimerAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import Spacing, {
   RADIUS,
   REORDER_SPRING_CONFIG,
@@ -688,15 +693,18 @@ export default function CreateTimerScreen({
   // Persist Timer draft silently (background) or with toast (back press)
   async function persistTimerDraft(options: {
     silent: boolean;
+    showValidationAlerts?: boolean;
     onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
+    const shouldShowValidationAlerts =
+      options.showValidationAlerts ?? !options.silent;
     const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = timerName.trim();
     if (!trimmedName) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("common.appName"),
           message: t("createTimer.validationNameRequired"),
@@ -708,7 +716,7 @@ export default function CreateTimerScreen({
     }
 
     if (intervals.length === 0) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("common.appName"),
           message: t("createTimer.validationIntervalRequired"),
@@ -824,6 +832,112 @@ export default function CreateTimerScreen({
     };
 
     navigation.navigate("Timer", { timer: unsavedTimer });
+  }
+
+  // Duplicate current timer and switch editor in-place onto the copy
+  async function duplicateTimer() {
+    if (isSavingRef.current) return;
+
+    const trimmedName = timerName.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.validationNameRequired"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (intervals.length === 0) {
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.validationIntervalRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (hasUnsavedChanges) {
+      const saved = await persistTimerDraft({
+        silent: true,
+        showValidationAlerts: true,
+      });
+      if (!saved) return;
+    }
+
+    isSavingRef.current = true;
+    try {
+      const data = await AsyncStorage.getItem(STORAGE_KEY);
+      const savedTimers: Timer[] = data ? JSON.parse(data) : [];
+
+      const sourceId =
+        persistedTimerIdRef.current ?? editTimer?.id ?? `timer_${Date.now()}`;
+      const sourceCreatedAt =
+        persistedCreatedAtRef.current ?? editTimer?.createdAt ?? Date.now();
+      const normalizedColor = normalizeWorkoutColor(workoutColor);
+      const sourceTimer: Timer = {
+        id: sourceId,
+        name: trimmedName,
+        rounds,
+        intervals,
+        createdAt: sourceCreatedAt,
+        isAiGenerated: isAiGenerated ? true : undefined,
+        ...(normalizedColor ? { color: normalizedColor } : {}),
+      };
+
+      const copyName = resolveSaveAsNewName(
+        trimmedName,
+        trimmedName,
+        savedTimers.map((item) => item.name),
+        t("createTimer.copySuffix")
+      );
+      const duplicated = cloneTimerAsNew(sourceTimer, { name: copyName });
+      const nextTimers = [...savedTimers, duplicated];
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextTimers));
+
+      await insertDuplicatedWorkoutInUnifiedOrder({
+        type: "timer",
+        sourceId: sourceTimer.id,
+        duplicatedId: duplicated.id,
+        timersBeforeDuplicate: savedTimers,
+      });
+
+      void logEvent("timer_duplicated", {
+        interval_count: duplicated.intervals.length,
+      });
+
+      persistedTimerIdRef.current = duplicated.id;
+      persistedCreatedAtRef.current = duplicated.createdAt;
+      hasPersistedInitialImportRef.current = true;
+      setTimerName(duplicated.name);
+      setRounds(duplicated.rounds);
+      setWorkoutColor(duplicated.color);
+      setIntervals(duplicated.intervals);
+      setInitialSnapshot(
+        serializeTimerDraft(
+          duplicated.name,
+          duplicated.rounds,
+          duplicated.intervals,
+          duplicated.color
+        )
+      );
+      resetHistory();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t("common.duplicatedToast", { name: duplicated.name }));
+    } catch (e) {
+      recordNonFatalError(e, "storage.duplicateTimer");
+      console.error(e);
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.saveError"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+    } finally {
+      isSavingRef.current = false;
+    }
   }
 
   // Delete entire timer
@@ -1146,6 +1260,9 @@ export default function CreateTimerScreen({
 
               {isEditMode ? (
                 <EditorKebabMenu
+                  onDuplicate={duplicateTimer}
+                  duplicateLabel={t("common.duplicate")}
+                  duplicateItemTestID="btn-duplicate-timer"
                   onDelete={deleteTimer}
                   deleteLabel={t("createTimer.deleteConfirmTitle")}
                   triggerTestID="btn-timer-menu"

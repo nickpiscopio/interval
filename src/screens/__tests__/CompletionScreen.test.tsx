@@ -1,6 +1,6 @@
 import React from "react";
 import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
-import { Animated, Share, StyleSheet, Platform, Linking, Modal } from "react-native";
+import { Animated, Share, StyleSheet, Platform, Linking, Modal, Text } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -414,7 +414,7 @@ describe("CompletionScreen", () => {
 
       await waitFor(() => {
         expect(getStatsSpy).toHaveBeenCalled();
-        expect(getByText("🔥 3d")).toBeTruthy();
+        expect(getByText("🔥 3-Day Streak")).toBeTruthy();
       });
 
       // Must NOT record workout completion or unlock any badges
@@ -959,14 +959,16 @@ describe("CompletionScreen", () => {
       expect(setAudioModeAsync).not.toHaveBeenCalled();
       expect(createAudioPlayer).not.toHaveBeenCalled();
 
-      // Lifting stats card: Total Volume, Completed Sets, Exercises Logged, Current Streak, Time Range
+      // Lifting stats card: Total Volume, Completed Sets, Exercises Logged, Time Range; Streak pill in banner
       expect(getByText("2240 lbs")).toBeTruthy();
       expect(getByText("Total Volume")).toBeTruthy();
       expect(getByText("2")).toBeTruthy();
       expect(getByText("Completed Sets")).toBeTruthy();
       expect(getByText("1")).toBeTruthy();
       expect(getByText("Exercises")).toBeTruthy();
-      expect(getByText("🔥 4d")).toBeTruthy();
+      expect(getByTestId("completion-streak-pill")).toBeTruthy();
+      expect(getByText("🔥 4-Day Streak")).toBeTruthy();
+      expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
 
       const timeSummaryRow = getByTestId("lifting-completion-time-summary");
       expect(timeSummaryRow.props.accessible).toBe(true);
@@ -1607,8 +1609,8 @@ describe("CompletionScreen", () => {
       ],
     };
 
-    it("orders Weight Lifting stats as Current Streak, Completed Sets, Exercises Logged, Total Volume when streak > 0", async () => {
-      const { getByTestId } = render(
+    it("keeps Weight Lifting stats card session-only (Completed Sets, Exercises, Total Volume) with 2 inner dividers and renders streak pill in the banner when streak > 0", async () => {
+      const { getByTestId, queryByTestId } = render(
         <CompletionScreen
           navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
           route={{
@@ -1627,19 +1629,59 @@ describe("CompletionScreen", () => {
       );
 
       await waitFor(() => {
-        expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+        expect(getByTestId("completion-streak-pill")).toBeTruthy();
       });
 
+      expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
       expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
-        "completion-stat-tile-streak",
         "completion-stat-tile-sets",
         "completion-stat-tile-exercises",
         "completion-stat-tile-volume",
       ]);
+
+      // Banner contains the non-interactive streak pill below the motivational subtitle
+      const banner = getByTestId("completion-celebration-banner");
+      const bannerChildTestIds = banner
+        .findAll((node: any) => typeof node.type === "string" && typeof node.props?.testID === "string")
+        .map((node: any) => node.props.testID);
+      expect(bannerChildTestIds.indexOf("completion-streak-pill")).toBeGreaterThan(
+        bannerChildTestIds.indexOf("completion-hero-subtitle")
+      );
+
+      const streakPill = getByTestId("completion-streak-pill");
+      expect(streakPill.props.onPress).toBeUndefined();
+      expect(streakPill.props.accessibilityRole).toBeUndefined();
+      const pillStyle = StyleSheet.flatten(streakPill.props.style);
+      expect(pillStyle.backgroundColor).toBe(Colors.celebration.surface);
+      expect(pillStyle.borderColor).toBe(Colors.celebration.border);
+      expect(pillStyle.borderRadius).toBe(RADIUS.full);
+
+      const streakPillText = getByTestId("completion-streak-pill-text");
+      expect(streakPillText.props.children).toBe("🔥 5-Day Streak");
+      const pillTextStyle = StyleSheet.flatten(streakPillText.props.style);
+      expect(pillTextStyle.color).toBe(Colors.celebration.accentDark);
+      expect(pillTextStyle.fontFamily).toBe("Poppins-Bold");
+      expect(pillTextStyle.includeFontPadding).toBe(false);
+      expect(pillTextStyle.textAlignVertical).toBe("center");
+
+      // Row 0 has 3 tiles separated by 2 inner 1px vertical dividers (never on outer edges)
+      const row0 = getByTestId("completion-stats-row-0");
+      expect(row0.children.map((child: any) => child.props?.testID)).toEqual([
+        "completion-stat-tile-sets",
+        "completion-stat-divider-0-0",
+        "completion-stat-tile-exercises",
+        "completion-stat-divider-0-1",
+        "completion-stat-tile-volume",
+      ]);
+      const dividerStyle = StyleSheet.flatten(
+        getByTestId("completion-stat-divider-0-0").props.style
+      );
+      expect(dividerStyle.width).toBe(1);
+      expect(dividerStyle.backgroundColor).toBe(Colors.borderDefault);
     });
 
-    it("omits Current Streak and orders Weight Lifting stats as Completed Sets, Exercises Logged, Total Volume when streak === 0", async () => {
-      const { getByTestId } = render(
+    it("omits the banner streak pill and keeps Weight Lifting stats as Completed Sets, Exercises, Total Volume when streak === 0", async () => {
+      const { getByTestId, queryByTestId } = render(
         <CompletionScreen
           navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
           route={{
@@ -1660,6 +1702,8 @@ describe("CompletionScreen", () => {
         expect(getByTestId("completion-stats-grid")).toBeTruthy();
       });
 
+      expect(queryByTestId("completion-streak-pill")).toBeNull();
+      expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
       expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
         "completion-stat-tile-sets",
         "completion-stat-tile-exercises",
@@ -1667,14 +1711,14 @@ describe("CompletionScreen", () => {
       ]);
     });
 
-    it("orders HIIT Timer stats as Current Streak, Total Time, Rounds when streak > 0", async () => {
+    it("keeps HIIT Timer stats card session-only (Total Time | Rounds with numeric-only value) and renders streak pill in banner when streak > 0", async () => {
       await saveUserStats({
         ...DEFAULT_USER_STATS,
         currentStreak: 3,
         longestStreak: 3,
       });
 
-      const { getByTestId } = render(
+      const { getByTestId, queryByTestId, queryByText } = render(
         <CompletionScreen
           navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
           route={{
@@ -1689,23 +1733,37 @@ describe("CompletionScreen", () => {
       );
 
       await waitFor(() => {
-        expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+        expect(getByTestId("completion-streak-pill")).toBeTruthy();
       });
 
+      expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
       expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
-        "completion-stat-tile-streak",
         "completion-stat-tile-time",
+        "completion-stat-tile-rounds",
+      ]);
+
+      // Rounds tile displays numeric count only without repeating "Rounds"
+      const roundsTile = getByTestId("completion-stat-tile-rounds");
+      const roundsTexts = roundsTile.findAllByType(Text).map((n: any) => String(n.props.children));
+      expect(roundsTexts).toEqual(["Rounds", "2"]);
+      expect(queryByText("2 Rounds")).toBeNull();
+
+      // Row 0 has 2 tiles separated by 1 inner divider
+      const row0 = getByTestId("completion-stats-row-0");
+      expect(row0.children.map((child: any) => child.props?.testID)).toEqual([
+        "completion-stat-tile-time",
+        "completion-stat-divider-0-0",
         "completion-stat-tile-rounds",
       ]);
     });
 
-    it("omits Current Streak and orders HIIT Timer stats as Total Time, Rounds when streak === 0", async () => {
+    it("omits banner streak pill and keeps HIIT Timer stats as Total Time, Rounds when streak === 0", async () => {
       await saveUserStats({
         ...DEFAULT_USER_STATS,
         currentStreak: 0,
       });
 
-      const { getByTestId } = render(
+      const { getByTestId, queryByTestId } = render(
         <CompletionScreen
           navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
           route={{
@@ -1723,11 +1781,52 @@ describe("CompletionScreen", () => {
         expect(getByTestId("completion-stats-grid")).toBeTruthy();
       });
 
+      expect(queryByTestId("completion-streak-pill")).toBeNull();
+      expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
       expect(getRenderedStatTileIds(getByTestId("completion-stats-grid"))).toEqual([
         "completion-stat-tile-time",
         "completion-stat-tile-rounds",
       ]);
     });
+
+    it.each([
+      ["en", 1, "🔥 1-Day Streak"],
+      ["en", 5, "🔥 5-Day Streak"],
+      ["es", 1, "🔥 Racha de 1 Día"],
+      ["es", 5, "🔥 Racha de 5 Días"],
+      ["fr", 1, "🔥 Série de 1 Jour"],
+      ["fr", 5, "🔥 Série de 5 Jours"],
+    ] as const)(
+      "renders localized banner streak pill in %s for streak=%d (%s)",
+      async (locale, streak, expectedCopy) => {
+        setLocale(locale);
+        try {
+          const { getByTestId } = render(
+            <CompletionScreen
+              navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+              route={{
+                params: {
+                  mode: "lifting",
+                  liftingSession: sampleLiftingSession,
+                  liftingWorkout: sampleLiftingWorkout,
+                  userStats: {
+                    ...DEFAULT_USER_STATS,
+                    currentStreak: streak,
+                    longestStreak: streak,
+                  },
+                },
+              } as any}
+            />
+          );
+
+          await waitFor(() => {
+            expect(getByTestId("completion-streak-pill-text").props.children).toBe(expectedCopy);
+          });
+        } finally {
+          setLocale("en");
+        }
+      }
+    );
   });
 
   describe("info row vertical text centering", () => {

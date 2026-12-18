@@ -17,6 +17,7 @@ import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
 import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 import { Timer } from "../../model/Timer";
+import { UNIFIED_WORKOUT_ORDER_STORAGE_KEY } from "../../services/liftingService";
 import LinkingConfiguration from "../../navigation/LinkingConfiguration";
 import { buildTimerShareDeepLink } from "../../utils/timerSharing";
 import {
@@ -2494,6 +2495,223 @@ describe("CreateTimerScreen", () => {
 
       const durationText = within(badge).getByText("1h 30m 45s");
       expect(durationText.props.numberOfLines).toBe(1);
+    });
+  });
+
+  describe("Kebab Menu Duplicate", () => {
+    const baseTimer: Timer = {
+      id: "timer_orig_1",
+      name: "Morning Blast",
+      rounds: 3,
+      color: "#1ACC6C",
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "int_1", name: "Sprint", duration: 30, color: "#1ACC6C" },
+        { id: "int_2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+
+    it("shows Duplicate above Delete in edit mode and keeps the kebab menu hidden in create and import preview modes", () => {
+      // Create mode: no kebab menu
+      const createRender = renderCreateTimerScreen();
+      expect(createRender.queryByTestId("btn-timer-menu")).toBeNull();
+      createRender.unmount();
+
+      // Import preview mode: no kebab menu
+      const importedTimer: Timer = {
+        ...baseTimer,
+        id: "ai_shared_import_1",
+        createdAt: 0,
+      };
+      const importRender = renderCreateTimerScreen({ timer: importedTimer });
+      expect(importRender.queryByTestId("btn-timer-menu")).toBeNull();
+      importRender.unmount();
+
+      // Edit mode: kebab menu shows Duplicate above Delete
+      const { getByTestId } = renderCreateTimerScreen({ timer: baseTimer });
+      fireEvent.press(getByTestId("btn-timer-menu"));
+
+      const menuCard = getByTestId("timer-kebab-menu");
+      const menuButtons = within(menuCard).getAllByRole("button");
+      expect(menuButtons).toHaveLength(2);
+      expect(menuButtons[0].props.testID).toBe("btn-duplicate-timer");
+      expect(menuButtons[1].props.testID).toBe("btn-delete-timer");
+    });
+
+    it("blocks duplication and shows the validation alert when the timer name is blank", async () => {
+      await AsyncStorage.setItem("@hiit_timers", JSON.stringify([baseTimer]));
+
+      const { getByTestId, getByText } = renderCreateTimerScreen({
+        timer: baseTimer,
+      });
+
+      fireEvent.changeText(getByTestId("input-timer-name"), "   ");
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-timer"));
+
+      await waitFor(() => {
+        expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+      });
+
+      const storedTimers: Timer[] = JSON.parse(
+        (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+      );
+      expect(storedTimers).toHaveLength(1);
+      expect(storedTimers[0].id).toBe(baseTimer.id);
+    });
+
+    it("silently auto-saves pending edits to the original, clones with incremented copy naming, inserts right after original in unified order, switches in-place, resets undo, and shows duplicate toast", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+
+      try {
+        const existingCopy: Timer = {
+          ...baseTimer,
+          id: "timer_existing_copy",
+          name: "Morning Blast (Copy)",
+        };
+        const otherTimer: Timer = {
+          ...baseTimer,
+          id: "timer_other",
+          name: "Evening Burn",
+        };
+        await AsyncStorage.setItem(
+          "@hiit_timers",
+          JSON.stringify([baseTimer, existingCopy, otherTimer])
+        );
+        await AsyncStorage.setItem(
+          UNIFIED_WORKOUT_ORDER_STORAGE_KEY,
+          JSON.stringify([
+            { type: "timer", id: baseTimer.id },
+            { type: "timer", id: otherTimer.id },
+            { type: "timer", id: existingCopy.id },
+          ])
+        );
+
+        const { getByTestId, getByText, queryByTestId, queryByText } =
+          renderCreateTimerScreen({ timer: baseTimer });
+
+        // Make a valid unsaved edit (increment rounds from 3 -> 4) so undo stack is active
+        fireEvent.press(getByTestId("btn-rounds-increment"));
+        expect(getByTestId("btn-undo-timer")).toBeTruthy();
+
+        // Tap Duplicate in kebab menu
+        fireEvent.press(getByTestId("btn-timer-menu"));
+        fireEvent.press(getByTestId("btn-duplicate-timer"));
+
+        await waitFor(() => {
+          expect(getByText("Morning Blast (Copy 2) created")).toBeTruthy();
+        });
+
+        // Silent auto-save must NOT fire the saved toast
+        expect(queryByText("Morning Blast saved.")).toBeNull();
+
+        // Undo stack is freshly reset
+        expect(queryByTestId("btn-undo-timer")).toBeNull();
+
+        // Editor switched in-place onto the new copy
+        expect(getByTestId("input-timer-name").props.value).toBe(
+          "Morning Blast (Copy 2)"
+        );
+
+        // Success haptics & analytics logged
+        expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+          Haptics.NotificationFeedbackType.Success
+        );
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "timer_duplicated",
+            { interval_count: 2 }
+          );
+        });
+
+        // Original was saved with rounds=4, and duplicate was persisted with fresh IDs and rounds=4
+        const storedTimers: Timer[] = JSON.parse(
+          (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+        );
+        expect(storedTimers).toHaveLength(4);
+        const savedOriginal = storedTimers.find((t) => t.id === baseTimer.id);
+        const savedDuplicate = storedTimers.find(
+          (t) => t.name === "Morning Blast (Copy 2)"
+        );
+        expect(savedOriginal?.rounds).toBe(4);
+        expect(savedDuplicate).toBeDefined();
+        expect(savedDuplicate?.id).not.toBe(baseTimer.id);
+        expect(savedDuplicate?.rounds).toBe(4);
+        expect(savedDuplicate?.intervals[0].id).not.toBe(
+          baseTimer.intervals[0].id
+        );
+
+        // Duplicate inserted immediately after original in unified workout order
+        const unifiedOrder = JSON.parse(
+          (await AsyncStorage.getItem(UNIFIED_WORKOUT_ORDER_STORAGE_KEY)) || "[]"
+        );
+        expect(unifiedOrder).toEqual([
+          { type: "timer", id: baseTimer.id },
+          { type: "timer", id: savedDuplicate!.id },
+          { type: "timer", id: otherTimer.id },
+          { type: "timer", id: existingCopy.id },
+        ]);
+      } finally {
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("targets the newly created duplicate for subsequent edits, Play, and Delete while keeping the original intact", async () => {
+      await AsyncStorage.setItem("@hiit_timers", JSON.stringify([baseTimer]));
+
+      const { getByTestId, getByText, mockNavigation } =
+        renderCreateTimerScreen({ timer: baseTimer });
+
+      // Duplicate the timer
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-timer"));
+
+      await waitFor(() => {
+        expect(getByText("Morning Blast (Copy) created")).toBeTruthy();
+      });
+
+      const storedAfterDuplicate: Timer[] = JSON.parse(
+        (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+      );
+      const duplicateTimer = storedAfterDuplicate.find(
+        (t) => t.id !== baseTimer.id
+      )!;
+      expect(duplicateTimer).toBeDefined();
+
+      // Rename the copy and press Play -> launches copy with its new ID and name
+      fireEvent.changeText(getByTestId("input-timer-name"), "Custom Copy");
+      fireEvent.press(getByTestId("btn-start-timer"));
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        "Timer",
+        expect.objectContaining({
+          timer: expect.objectContaining({
+            id: duplicateTimer.id,
+            name: "Custom Copy",
+          }),
+        })
+      );
+
+      // Delete from kebab menu -> deletes the duplicate, preserving the original
+      fireEvent.press(getByTestId("btn-timer-menu"));
+      fireEvent.press(getByTestId("btn-delete-timer"));
+
+      await waitFor(() => {
+        expect(getByText("Delete")).toBeTruthy();
+      });
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+
+      const storedAfterDelete: Timer[] = JSON.parse(
+        (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+      );
+      expect(storedAfterDelete).toHaveLength(1);
+      expect(storedAfterDelete[0].id).toBe(baseTimer.id);
+      expect(storedAfterDelete[0].name).toBe("Morning Blast");
     });
   });
 });

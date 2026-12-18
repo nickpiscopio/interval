@@ -412,4 +412,21 @@ describe("i18n Localization Test Suite", () => {
     expect(en.createTimer.titleCreate).toBe("Create Timer");
     expect(en.routines.timersSection).toBe("HIIT Timers");
   });
+
+  it("provides localized duplicate confirmation toast copy across EN, ES, and FR", () => {
+    expect(en.common.duplicatedToast).toBe("%{name} created");
+    expect(es.common.duplicatedToast).toBe("%{name} creado");
+    expect(fr.common.duplicatedToast).toBe("%{name} créé");
+  });
+
+  it("provides localized singular and plural completion streak pill copy across EN, ES, and FR", () => {
+    expect(en.completion.streakPillSingular).toBe("🔥 1-Day Streak");
+    expect(en.completion.streakPillPlural).toBe("🔥 %{count}-Day Streak");
+
+    expect(es.completion.streakPillSingular).toBe("🔥 Racha de 1 Día");
+    expect(es.completion.streakPillPlural).toBe("🔥 Racha de %{count} Días");
+
+    expect(fr.completion.streakPillSingular).toBe("🔥 Série de 1 Jour");
+    expect(fr.completion.streakPillPlural).toBe("🔥 Série de %{count} Jours");
+  });
 });

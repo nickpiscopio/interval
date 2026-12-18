@@ -247,6 +247,65 @@ describe("EditorKebabMenu", () => {
     expect(deleteLabelStyle.textAlignVertical).toBe("center");
     expect(deleteLabelStyle.includeFontPadding).toBe(false);
   });
+
+  it("omits the Duplicate action when onDuplicate is not provided", () => {
+    const { getByTestId, queryByTestId, queryByText } = render(
+      <EditorKebabMenu
+        onDelete={jest.fn()}
+        deleteLabel="Delete Timer"
+        triggerTestID="btn-timer-menu"
+        menuTestID="timer-kebab-menu"
+        deleteItemTestID="btn-delete-timer"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-timer-menu"));
+
+    expect(queryByTestId("btn-menu-duplicate")).toBeNull();
+    expect(queryByText("Duplicate")).toBeNull();
+    expect(getByTestId("btn-delete-timer")).toBeTruthy();
+  });
+
+  it("renders Duplicate above Delete with copy-outline icon and vertically centered primary bold text, closes on tap, and invokes onDuplicate", () => {
+    const onDuplicate = jest.fn();
+    const onDelete = jest.fn();
+    const { getByTestId, queryByTestId, getByText } = render(
+      <EditorKebabMenu
+        onDuplicate={onDuplicate}
+        onDelete={onDelete}
+        deleteLabel="Delete Timer"
+        triggerTestID="btn-timer-menu"
+        menuTestID="timer-kebab-menu"
+        duplicateItemTestID="btn-duplicate-timer"
+        deleteItemTestID="btn-delete-timer"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-timer-menu"));
+
+    const menuCard = getByTestId("timer-kebab-menu");
+    const menuItems = within(menuCard).getAllByRole("button");
+    expect(menuItems).toHaveLength(2);
+    expect(menuItems[0].props.testID).toBe("btn-duplicate-timer");
+    expect(menuItems[1].props.testID).toBe("btn-delete-timer");
+
+    const duplicateItem = getByTestId("btn-duplicate-timer");
+    expect(duplicateItem.props.accessibilityLabel).toBe("Duplicate");
+    expect(within(duplicateItem).getByTestId("icon-copy-outline")).toBeTruthy();
+
+    const duplicateLabelStyle = StyleSheet.flatten(
+      getByText("Duplicate").props.style
+    );
+    expect(duplicateLabelStyle.color).toBe(Colors.textScale.primary);
+    expect(duplicateLabelStyle.textAlignVertical).toBe("center");
+    expect(duplicateLabelStyle.includeFontPadding).toBe(false);
+
+    fireEvent.press(duplicateItem);
+
+    expect(queryByTestId("timer-kebab-menu")).toBeNull();
+    expect(onDuplicate).toHaveBeenCalledTimes(1);
+    expect(onDelete).not.toHaveBeenCalled();
+  });
 });
 
 describe("EditorFabRow", () => {
