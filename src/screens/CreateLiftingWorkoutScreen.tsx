@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import Animated from "react-native-reanimated";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -15,17 +16,28 @@ import * as Haptics from "expo-haptics";
 
 import { RootStackScreenProps } from "../types";
 import {
+  DeloadState,
   LiftingExercise,
   LiftingWorkout,
   generateLiftingId,
 } from "../model/LiftingWorkout";
+import { Timer } from "../model/Timer";
 import { normalizeWorkoutColor } from "../model/Interval";
 import {
   deleteLiftingWorkouts,
   getLiftingWorkouts,
+  getUnifiedWorkoutOrder,
+  mergeUnifiedWorkouts,
+  saveUnifiedWorkoutOrder,
+  UnifiedWorkoutRef,
   upsertLiftingWorkout,
 } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import { recordNonFatalError } from "../services/crashlyticsService";
+import {
+  cloneLiftingWorkoutAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
 import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -203,6 +215,7 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
 });
 
 const DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT = 68;
+const TIMERS_STORAGE_KEY = "@hiit_timers";
 
 export default function CreateLiftingWorkoutScreen({
   route,
@@ -255,6 +268,13 @@ export default function CreateLiftingWorkoutScreen({
   const persistedCreatedAtRef = useRef<number | null>(
     isEditMode && editWorkout ? editWorkout.createdAt : null
   );
+  const persistedLastPerformedAtRef = useRef<number | undefined>(
+    isEditMode && editWorkout ? editWorkout.lastPerformedAt : undefined
+  );
+  const persistedDeloadStateRef = useRef<DeloadState | undefined>(
+    isEditMode && editWorkout ? editWorkout.deloadState : undefined
+  );
+  const hasDuplicatedRef = useRef<boolean>(false);
   const hasPersistedInitialImportRef = useRef<boolean>(false);
   const listRef = useRef<ReorderableListRef>(null);
 
@@ -356,7 +376,11 @@ export default function CreateLiftingWorkoutScreen({
   // Sync displayed draft weights if weightUnit loads asynchronously in edit mode
   const hydratedUnitRef = React.useRef<WeightUnit>(weightUnit);
   useEffect(() => {
-    if (editWorkout && hydratedUnitRef.current !== weightUnit) {
+    if (
+      editWorkout &&
+      !hasDuplicatedRef.current &&
+      hydratedUnitRef.current !== weightUnit
+    ) {
       hydratedUnitRef.current = weightUnit;
       const hydrated = workoutToDraftExercises(editWorkout, weightUnit);
       setExercises(hydrated);
@@ -524,9 +548,11 @@ export default function CreateLiftingWorkoutScreen({
         name: trimmedName,
         createdAt,
         updatedAt: now,
-        lastPerformedAt: isEditMode ? editWorkout?.lastPerformedAt : undefined,
+        lastPerformedAt: isEditMode
+          ? persistedLastPerformedAtRef.current
+          : undefined,
         isAiGenerated: editWorkout?.isAiGenerated ?? false,
-        deloadState: isEditMode ? editWorkout?.deloadState : undefined,
+        deloadState: isEditMode ? persistedDeloadStateRef.current : undefined,
         ...(normalizedColor ? { color: normalizedColor } : {}),
         exercises: validExercises,
       };
@@ -534,8 +560,8 @@ export default function CreateLiftingWorkoutScreen({
       const existingWorkouts = await getLiftingWorkouts();
       const isExistingSaved = Boolean(
         !isImportMode &&
-          editWorkout &&
-          existingWorkouts.some((w) => w.id === editWorkout.id)
+          workoutId &&
+          existingWorkouts.some((w) => w.id === workoutId)
       );
 
       await upsertLiftingWorkout(workoutToSave);
@@ -589,12 +615,154 @@ export default function CreateLiftingWorkoutScreen({
     onAutoSave: async () => Boolean(await persistWorkout({ silent: true })),
   });
 
+  async function handleDuplicate() {
+    if (isSavingRef.current) return;
+    Keyboard.dismiss();
+
+    const trimmedName = workoutName.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("lifting.validationTitle"),
+        message: t("lifting.validationNameRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    const validExercises: LiftingExercise[] = exercises
+      .filter((ex) => ex.name.trim().length > 0)
+      .map((ex) => serializeDraftExercise(ex, weightUnit));
+    if (validExercises.length === 0) {
+      showAlert({
+        title: t("lifting.validationTitle"),
+        message: t("lifting.validationExercisesRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (hasUnsavedChanges) {
+      const savedOriginal = await persistWorkout({
+        silent: true,
+        showValidationAlerts: true,
+      });
+      if (!savedOriginal) return;
+    }
+
+    isSavingRef.current = true;
+    try {
+      const existingWorkouts = await getLiftingWorkouts();
+      const sourceId =
+        persistedWorkoutIdRef.current ??
+        editWorkout?.id ??
+        generateLiftingId("lift");
+      const sourceCreatedAt =
+        persistedCreatedAtRef.current ?? editWorkout?.createdAt ?? Date.now();
+      const normalizedColor = normalizeWorkoutColor(workoutColor);
+      const sourceWorkout: LiftingWorkout = {
+        id: sourceId,
+        name: trimmedName,
+        createdAt: sourceCreatedAt,
+        updatedAt: Date.now(),
+        lastPerformedAt: persistedLastPerformedAtRef.current,
+        isAiGenerated: editWorkout?.isAiGenerated ?? false,
+        deloadState: persistedDeloadStateRef.current,
+        ...(normalizedColor ? { color: normalizedColor } : {}),
+        exercises: validExercises,
+      };
+
+      const copyName = resolveSaveAsNewName(
+        trimmedName,
+        trimmedName,
+        existingWorkouts.map((item) => item.name),
+        t("createTimer.copySuffix")
+      );
+      const duplicated = cloneLiftingWorkoutAsNew(sourceWorkout, {
+        name: copyName,
+      });
+      await upsertLiftingWorkout(duplicated);
+
+      const [rawTimers, savedOrder] = await Promise.all([
+        AsyncStorage.getItem(TIMERS_STORAGE_KEY),
+        getUnifiedWorkoutOrder(),
+      ]);
+      const parsedTimers = rawTimers ? JSON.parse(rawTimers) : [];
+      const savedTimers: Timer[] = Array.isArray(parsedTimers)
+        ? parsedTimers
+        : [];
+      const mergedBeforeDuplicate = mergeUnifiedWorkouts(
+        savedTimers,
+        existingWorkouts,
+        savedOrder
+      );
+      const sourceIndex = mergedBeforeDuplicate.findIndex(
+        (item) => item.kind === "lifting" && item.id === sourceWorkout.id
+      );
+      const insertAt =
+        sourceIndex >= 0 ? sourceIndex + 1 : mergedBeforeDuplicate.length;
+      const updatedOrder: UnifiedWorkoutRef[] = mergedBeforeDuplicate.map(
+        (item) => ({
+          type: item.kind,
+          id: item.id,
+        })
+      );
+      updatedOrder.splice(insertAt, 0, {
+        type: "lifting",
+        id: duplicated.id,
+      });
+      await saveUnifiedWorkoutOrder(updatedOrder);
+
+      void logEvent("lifting_workout_duplicated", {
+        exercise_count: duplicated.exercises.length,
+      });
+
+      const clonedDraftExercises = workoutToDraftExercises(
+        duplicated,
+        weightUnit
+      );
+      hasDuplicatedRef.current = true;
+      persistedWorkoutIdRef.current = duplicated.id;
+      persistedCreatedAtRef.current = duplicated.createdAt;
+      persistedLastPerformedAtRef.current = undefined;
+      persistedDeloadStateRef.current = undefined;
+      hasPersistedInitialImportRef.current = true;
+      setWorkoutName(duplicated.name);
+      setWorkoutColor(duplicated.color);
+      setExercises(clonedDraftExercises);
+      setInitialSnapshot(
+        serializeLiftingDraft(
+          duplicated.name,
+          clonedDraftExercises,
+          duplicated.color
+        )
+      );
+      resetHistory();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t("common.duplicatedToast", { name: duplicated.name }));
+    } catch (e) {
+      recordNonFatalError(e, "storage.duplicateLiftingWorkout");
+      console.error(e);
+      showAlert({
+        title: t("generateLifting.saveErrorTitle"),
+        message: t("generateLifting.saveErrorMessage"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+    } finally {
+      isSavingRef.current = false;
+    }
+  }
+
   function handleDelete() {
-    if (!editWorkout || !isEditMode) return;
+    const targetId = persistedWorkoutIdRef.current ?? editWorkout?.id;
+    if (!targetId || !isEditMode) return;
+    const targetName = workoutName.trim() || editWorkout?.name || "";
     showAlert({
       title: t("lifting.deleteConfirmTitle"),
       message: t("lifting.deleteConfirmMessage", {
-        name: editWorkout.name,
+        name: targetName,
       }),
       icon: "trash",
       buttons: [
@@ -603,7 +771,7 @@ export default function CreateLiftingWorkoutScreen({
           text: t("common.delete"),
           style: "destructive",
           onPress: async () => {
-            await deleteLiftingWorkouts([editWorkout.id]);
+            await deleteLiftingWorkouts([targetId]);
             void logEvent("lifting_workout_deleted", { count: 1 });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             allowNextExit();
@@ -789,6 +957,9 @@ export default function CreateLiftingWorkoutScreen({
 
             {isEditMode ? (
               <EditorKebabMenu
+                onDuplicate={handleDuplicate}
+                duplicateLabel={t("common.duplicate")}
+                duplicateItemTestID="btn-duplicate-lifting-workout"
                 onDelete={handleDelete}
                 deleteLabel={t("lifting.deleteWorkout")}
                 triggerTestID="btn-lifting-menu"
