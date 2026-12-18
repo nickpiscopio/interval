@@ -412,4 +412,10 @@ describe("i18n Localization Test Suite", () => {
     expect(en.createTimer.titleCreate).toBe("Create Timer");
     expect(en.routines.timersSection).toBe("HIIT Timers");
   });
+
+  it("provides localized duplicate confirmation toast copy across EN, ES, and FR", () => {
+    expect(en.common.duplicatedToast).toBe("%{name} created");
+    expect(es.common.duplicatedToast).toBe("%{name} creado");
+    expect(fr.common.duplicatedToast).toBe("%{name} créé");
+  });
 });

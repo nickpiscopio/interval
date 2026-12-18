@@ -33,6 +33,7 @@
     "unsavedChangesMessage": "You have unsaved changes. Would you like to save before leaving?",
     "discard": "Discard",
     "savedToast": "%{name} saved.",
+    "duplicatedToast": "%{name} created",
     "undoToast": {
       "nameChange": "Name change undone",
       "colorSelection": "Color selection undone",

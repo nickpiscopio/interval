@@ -20,8 +20,11 @@ export const MEASURE_FALLBACK_TIMEOUT_MS = 100;
 export interface EditorKebabMenuProps {
   onDelete: () => void;
   deleteLabel: string;
+  onDuplicate?: () => void;
+  duplicateLabel?: string;
   triggerTestID?: string;
   menuTestID?: string;
+  duplicateItemTestID?: string;
   deleteItemTestID?: string;
   accessibilityLabel?: string;
 }
@@ -29,8 +32,11 @@ export interface EditorKebabMenuProps {
 export function EditorKebabMenu({
   onDelete,
   deleteLabel,
+  onDuplicate,
+  duplicateLabel,
   triggerTestID = "btn-editor-menu",
   menuTestID = "editor-kebab-menu",
+  duplicateItemTestID = "btn-menu-duplicate",
   deleteItemTestID = "btn-menu-delete",
   accessibilityLabel,
 }: EditorKebabMenuProps) {
@@ -96,12 +102,21 @@ export function EditorKebabMenu({
     setIsOpen(false);
   }, [clearMeasureFallbackTimer]);
 
+  const handleDuplicatePress = useCallback(() => {
+    requestIdRef.current += 1;
+    clearMeasureFallbackTimer();
+    setIsOpen(false);
+    onDuplicate?.();
+  }, [clearMeasureFallbackTimer, onDuplicate]);
+
   const handleDeletePress = useCallback(() => {
     requestIdRef.current += 1;
     clearMeasureFallbackTimer();
     setIsOpen(false);
     onDelete();
   }, [clearMeasureFallbackTimer, onDelete]);
+
+  const resolvedDuplicateLabel = duplicateLabel ?? t("common.duplicate");
 
   const fallbackMenuTop =
     Math.max(insets.top, Spacing.md) + Spacing.sm + TOUCH_TARGET.min;
@@ -144,6 +159,25 @@ export function EditorKebabMenu({
             testID={menuTestID}
             style={[styles.menuCard, { top: menuTop, right: Spacing.screen }]}
           >
+            {onDuplicate ? (
+              <TouchableOpacity
+                testID={duplicateItemTestID}
+                accessibilityRole="button"
+                accessibilityLabel={resolvedDuplicateLabel}
+                style={styles.menuItem}
+                activeOpacity={0.7}
+                onPress={handleDuplicatePress}
+              >
+                <Ionicons
+                  name="copy-outline"
+                  size={18}
+                  color={Colors.textScale.primary}
+                />
+                <Text style={styles.duplicateText}>
+                  {resolvedDuplicateLabel}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               testID={deleteItemTestID}
               accessibilityRole="button"
@@ -193,6 +227,12 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     minHeight: TOUCH_TARGET.icon,
+  },
+  duplicateText: {
+    fontSize: FontSize.sm,
+    fontFamily: FontSize.fontFamily.bold,
+    color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   deleteText: {
     fontSize: FontSize.sm,

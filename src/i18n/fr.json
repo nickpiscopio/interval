@@ -33,6 +33,7 @@
     "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous enregistrer avant de quitter ?",
     "discard": "Ignorer",
     "savedToast": "%{name} enregistré.",
+    "duplicatedToast": "%{name} créé",
     "undoToast": {
       "nameChange": "Changement de nom annulé",
       "colorSelection": "Sélection de couleur annulée",

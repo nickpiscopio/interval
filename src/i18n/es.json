@@ -33,6 +33,7 @@
     "unsavedChangesMessage": "Tienes cambios sin guardar. ¿Quieres guardarlos antes de salir?",
     "discard": "Descartar",
     "savedToast": "%{name} guardado.",
+    "duplicatedToast": "%{name} creado",
     "undoToast": {
       "nameChange": "Cambio de nombre deshecho",
       "colorSelection": "Selección de color deshecha",
