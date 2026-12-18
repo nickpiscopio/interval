@@ -261,6 +261,8 @@
     "shareMessage": "Je viens de terminer mon entraînement sur Interval ! ⚡️\n\nMinuteur : \"%{name}\" (%{roundsLabel}, %{duration} de durée)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
     "shareLiftingMessage": "Je viens de terminer ma séance de musculation sur Interval ! ⚡️\n\nEntraînement : \"%{name}\" (%{setLabel}, %{volume} de volume total)%{streakText}%{badgeText}\n\n1. Télécharge l'application :\nPlay Store : %{playStoreLink}\n\n2. Ouvre ce lien pour charger la séance :\n%{deepLink}",
     "shareStreakText": "\nSérie : 🔥 Série de %{streak} Jours",
+    "streakPillSingular": "🔥 Série de 1 Jour",
+    "streakPillPlural": "🔥 Série de %{count} Jours",
     "shareBadgeStreakSuffix": " (🔥 Série de %{streak} Jours !)",
     "shareBadgeText": "\nDébloqué : 🏆 %{badges}",
     "shareBadgeMessage": "🏆 Je viens de remporter le badge \"%{name}\"%{streakText} sur Interval !\n\n\"%{description}\"\n\nAtteins tes objectifs sportifs avec des minuteurs HIIT personnalisés :\nPlay Store : %{playStoreLink}",

@@ -139,9 +139,8 @@ function extractTextContent(node: any): string {
 }
 
 /**
- * Estimates wrapped flex-row tile geometry inside `availableWidth` from the
- * actual rendered styles and text content at the given `fontScale`.
- * If `flexWrap !== "wrap"`, all tiles remain on row 0 (exposing overflow).
+ * Estimates row-based stat grid geometry inside `availableWidth` from the
+ * actual rendered row views, stat tiles, and 1px vertical dividers at `fontScale`.
  */
 function simulateStatsGridLayout(
   gridNode: any,
@@ -149,13 +148,6 @@ function simulateStatsGridLayout(
   fontScale: number
 ): { boxes: TileBox[]; rowCount: number } {
   const gridStyle = StyleSheet.flatten(gridNode.props.style) || {};
-  const wraps = gridStyle.flexWrap === "wrap";
-  const columnGap =
-    typeof gridStyle.columnGap === "number"
-      ? gridStyle.columnGap
-      : typeof gridStyle.gap === "number"
-        ? gridStyle.gap
-        : 0;
   const rowGap =
     typeof gridStyle.rowGap === "number"
       ? gridStyle.rowGap
@@ -163,145 +155,107 @@ function simulateStatsGridLayout(
         ? gridStyle.gap
         : 0;
 
-  const tileNodes = gridNode.findAll(
+  const rowNodes = gridNode.findAll(
     (node: any) =>
       typeof node.type === "string" &&
       typeof node.props?.testID === "string" &&
-      node.props.testID.startsWith("completion-stat-tile-")
+      node.props.testID.startsWith("completion-stats-row-")
   );
 
-  // Measure each tile's natural width and wrapped height
-  const measured = tileNodes.map((tile: any) => {
-    const tileStyle = StyleSheet.flatten(tile.props.style) || {};
-    const padH =
-      (typeof tileStyle.paddingHorizontal === "number"
-        ? tileStyle.paddingHorizontal
-        : typeof tileStyle.padding === "number"
-          ? tileStyle.padding
-          : 0) * 2;
-    const padV =
-      (typeof tileStyle.paddingVertical === "number"
-        ? tileStyle.paddingVertical
-        : typeof tileStyle.padding === "number"
-          ? tileStyle.padding
-          : 0) * 2;
-
-    const textNodes = tile.findAllByType(Text);
-    const maxTileWidth = tileStyle.maxWidth === "100%" ? availableWidth : Infinity;
-
-    let naturalWidth = 0;
-    let totalHeight = padV;
-
-    for (const textNode of textNodes) {
-      const textStyle = StyleSheet.flatten(textNode.props.style) || {};
-      const fontSize = (textStyle.fontSize ?? FontSize.sm) * fontScale;
-      const lineHeight =
-        (textStyle.lineHeight ?? Math.ceil(fontSize * 1.25)) * fontScale;
-      const marginBottom =
-        typeof textStyle.marginBottom === "number" ? textStyle.marginBottom : 0;
-      const content = extractTextContent(textNode).trim();
-      // Approximate average glyph width (~0.58em for Poppins)
-      const estimatedTextWidth = Math.ceil(content.length * fontSize * 0.58);
-      naturalWidth = Math.max(naturalWidth, estimatedTextWidth + padH);
-
-      const contentBoxWidth = Math.max(1, Math.min(availableWidth, maxTileWidth) - padH);
-      const lines = Math.max(1, Math.ceil(estimatedTextWidth / contentBoxWidth));
-      totalHeight += lines * lineHeight + marginBottom;
-    }
-
-    const naturalTileWidth = Math.min(naturalWidth, maxTileWidth);
-    let baseWidth = naturalTileWidth;
-    if (typeof tileStyle.flexBasis === "number") {
-      baseWidth = Math.min(tileStyle.flexBasis, maxTileWidth);
-    } else if (
-      typeof tileStyle.flexBasis === "string" &&
-      tileStyle.flexBasis.endsWith("%")
-    ) {
-      const pct = parseFloat(tileStyle.flexBasis);
-      if (!Number.isNaN(pct)) {
-        baseWidth = Math.min((pct / 100) * availableWidth, maxTileWidth);
-      }
-    }
-    const flexGrow =
-      typeof tileStyle.flexGrow === "number" ? tileStyle.flexGrow : 0;
-
-    return {
-      testID: String(tile.props.testID),
-      baseWidth,
-      flexGrow,
-      maxTileWidth,
-      height: totalHeight,
-    };
-  });
-
-  // Pack tiles into rows
-  const rows: Array<
-    Array<{
-      testID: string;
-      baseWidth: number;
-      flexGrow: number;
-      maxTileWidth: number;
-      height: number;
-    }>
-  > = [[]];
-  let currentRowWidth = 0;
-
-  for (const item of measured) {
-    const row = rows[rows.length - 1];
-    const needed = row.length === 0 ? item.baseWidth : columnGap + item.baseWidth;
-    if (wraps && row.length > 0 && currentRowWidth + needed > availableWidth + 0.01) {
-      rows.push([item]);
-      currentRowWidth = item.baseWidth;
-    } else {
-      row.push(item);
-      currentRowWidth += needed;
-    }
-  }
-
-  // Distribute remaining row space by flexGrow and assign centered (x, y) coordinates per row
   const boxes: TileBox[] = [];
   let cursorY = 0;
 
-  rows.forEach((row, rowIndex) => {
-    const rowBaseTotal =
-      row.reduce((sum, item) => sum + item.baseWidth, 0) +
-      Math.max(0, row.length - 1) * columnGap;
-    const freeSpace = Math.max(0, availableWidth - rowBaseTotal);
-    const totalGrow = row.reduce((sum, item) => sum + item.flexGrow, 0);
+  rowNodes.forEach((rowNode: any, rowIndex: number) => {
+    const children = (rowNode.children || []).filter(
+      (child: any) => child && typeof child === "object" && typeof child.props?.testID === "string"
+    );
 
-    const resolvedItems = row.map((item) => {
-      const grownWidth =
-        totalGrow > 0
-          ? item.baseWidth + (freeSpace * item.flexGrow) / totalGrow
-          : item.baseWidth;
+    const tileNodes = children.filter((child: any) =>
+      child.props.testID.startsWith("completion-stat-tile-")
+    );
+    const dividerNodes = children.filter((child: any) =>
+      child.props.testID.startsWith("completion-stat-divider-")
+    );
+
+    const totalDividerWidth = dividerNodes.reduce((sum: number, div: any) => {
+      const divStyle = StyleSheet.flatten(div.props.style) || {};
+      const w = typeof divStyle.width === "number" ? divStyle.width : 0;
+      const mh =
+        typeof divStyle.marginHorizontal === "number" ? divStyle.marginHorizontal * 2 : 0;
+      return sum + w + mh;
+    }, 0);
+
+    const remainingWidth = Math.max(0, availableWidth - totalDividerWidth);
+    const tileWidth = tileNodes.length > 0 ? remainingWidth / tileNodes.length : 0;
+
+    let rowHeight = 0;
+    const measuredTiles = tileNodes.map((tile: any) => {
+      const tileStyle = StyleSheet.flatten(tile.props.style) || {};
+      const padH =
+        (typeof tileStyle.paddingHorizontal === "number"
+          ? tileStyle.paddingHorizontal
+          : typeof tileStyle.padding === "number"
+            ? tileStyle.padding
+            : 0) * 2;
+      const padV =
+        (typeof tileStyle.paddingVertical === "number"
+          ? tileStyle.paddingVertical
+          : typeof tileStyle.padding === "number"
+            ? tileStyle.padding
+            : 0) * 2;
+
+      const textNodes = tile.findAllByType(Text);
+      let totalHeight = padV;
+
+      for (const textNode of textNodes) {
+        const textStyle = StyleSheet.flatten(textNode.props.style) || {};
+        const fontSize = (textStyle.fontSize ?? FontSize.sm) * fontScale;
+        const lineHeight =
+          (textStyle.lineHeight ?? Math.ceil(fontSize * 1.25)) * fontScale;
+        const marginBottom =
+          typeof textStyle.marginBottom === "number" ? textStyle.marginBottom : 0;
+        const content = extractTextContent(textNode).trim();
+        const estimatedTextWidth = Math.ceil(content.length * fontSize * 0.58);
+        const contentBoxWidth = Math.max(1, tileWidth - padH);
+        const lines = Math.max(1, Math.ceil(estimatedTextWidth / contentBoxWidth));
+        totalHeight += lines * lineHeight + marginBottom;
+      }
+
+      rowHeight = Math.max(rowHeight, totalHeight);
       return {
-        ...item,
-        width: Math.min(grownWidth, item.maxTileWidth),
+        testID: String(tile.props.testID),
+        width: tileWidth,
+        height: totalHeight,
       };
     });
 
-    const rowTotalWidth =
-      resolvedItems.reduce((sum, item) => sum + item.width, 0) +
-      Math.max(0, resolvedItems.length - 1) * columnGap;
-    const rowHeight = resolvedItems.reduce((max, item) => Math.max(max, item.height), 0);
-    let cursorX = (availableWidth - rowTotalWidth) / 2;
-
-    for (const item of resolvedItems) {
-      boxes.push({
-        testID: item.testID,
-        x: cursorX,
-        y: cursorY,
-        width: item.width,
-        height: item.height,
-        row: rowIndex,
-      });
-      cursorX += item.width + columnGap;
+    let cursorX = 0;
+    let tileCursor = 0;
+    for (const child of children) {
+      if (child.props.testID.startsWith("completion-stat-tile-")) {
+        const item = measuredTiles[tileCursor++];
+        boxes.push({
+          testID: item.testID,
+          x: cursorX,
+          y: cursorY,
+          width: item.width,
+          height: item.height,
+          row: rowIndex,
+        });
+        cursorX += item.width;
+      } else if (child.props.testID.startsWith("completion-stat-divider-")) {
+        const divStyle = StyleSheet.flatten(child.props.style) || {};
+        const w = typeof divStyle.width === "number" ? divStyle.width : 0;
+        const mh =
+          typeof divStyle.marginHorizontal === "number" ? divStyle.marginHorizontal * 2 : 0;
+        cursorX += w + mh;
+      }
     }
 
     cursorY += rowHeight + rowGap;
   });
 
-  return { boxes, rowCount: rows.length };
+  return { boxes, rowCount: rowNodes.length };
 }
 
 function boxesOverlap(a: TileBox, b: TileBox): boolean {
@@ -326,7 +280,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
   describe.each(["hiit", "lifting"] as const)("%s mode", (mode) => {
     describe.each(SCREEN_WIDTHS)("$label", ({ width, height }) => {
       it.each(FONT_SCALES)(
-        "wraps cleanly with centered text, zero dividers, no fixed-height clipping, and zero overflow/overlap at fontScale %s",
+        "renders banner streak pill, session-only stats with row-aware dividers, no fixed-height clipping, and zero overflow/overlap at fontScale %s",
         async (fontScale) => {
           const dimSpy = jest
             .spyOn(ReactNative, "useWindowDimensions")
@@ -353,7 +307,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
                     qualifiesForCredit: false,
                   };
 
-            const { getByTestId, UNSAFE_getAllByType } = render(
+            const { getByTestId, queryByTestId, UNSAFE_getAllByType } = render(
               <CompletionScreen
                 navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
                 route={{ params: routeParams } as any}
@@ -363,8 +317,25 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             await waitFor(() => {
               expect(getByTestId("completion-stats-card")).toBeTruthy();
               expect(getByTestId("completion-stats-grid")).toBeTruthy();
-              expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+              expect(getByTestId("completion-streak-pill")).toBeTruthy();
             });
+
+            // Streak pill lives in the celebration banner, never inside the stats card
+            expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
+            const streakPillStyle = StyleSheet.flatten(
+              getByTestId("completion-streak-pill").props.style
+            );
+            expect(streakPillStyle.height).toBeUndefined();
+            expect(streakPillStyle.borderRadius).toBe(RADIUS.full);
+            expect(streakPillStyle.backgroundColor).toBe(Colors.celebration.surface);
+            expect(streakPillStyle.borderColor).toBe(Colors.celebration.border);
+
+            const streakPillTextStyle = StyleSheet.flatten(
+              getByTestId("completion-streak-pill-text").props.style
+            );
+            expect(streakPillTextStyle.height).toBeUndefined();
+            expect(streakPillTextStyle.includeFontPadding).toBe(false);
+            expect(streakPillTextStyle.textAlignVertical).toBe("center");
 
             // 1. White summary card style invariants
             const statsCard = getByTestId("completion-stats-card");
@@ -375,19 +346,13 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             expect(statsCardStyle.marginHorizontal).toBe(Spacing.md);
             expect(statsCardStyle.padding).toBe(Spacing.md);
 
-            // 2. Wrapping stat grid invariants (centered, flexWrap, token gaps, no vertical dividers)
+            // 2. Row-based stat grid invariants (session-only tiles + row-aware 1px inner dividers)
             const statsGrid = getByTestId("completion-stats-grid");
             const statsGridStyle = StyleSheet.flatten(statsGrid.props.style);
-            expect(statsGridStyle.flexDirection).toBe("row");
-            expect(statsGridStyle.flexWrap).toBe("wrap");
-            expect(statsGridStyle.justifyContent).toBe("center");
             expect(statsGridStyle.height).toBeUndefined();
             expect(statsGridStyle.rowGap).toBeGreaterThanOrEqual(Spacing.sm);
-            expect(statsGridStyle.columnGap).toBeGreaterThanOrEqual(Spacing.sm);
 
-            // Ensure no rigid vertical divider bars exist inside the stats grid
-            const directChildren = React.Children.toArray(statsGrid.props.children).filter(Boolean);
-            const expectedTileCount = mode === "lifting" ? 4 : 3;
+            const expectedTileCount = mode === "lifting" ? 3 : 2;
             const tileNodes = statsGrid.findAll(
               (node: any) =>
                 typeof node.type === "string" &&
@@ -395,7 +360,52 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
                 node.props.testID.startsWith("completion-stat-tile-")
             );
             expect(tileNodes.length).toBe(expectedTileCount);
-            expect(directChildren.length).toBe(expectedTileCount);
+
+            const rowNodes = statsGrid.findAll(
+              (node: any) =>
+                typeof node.type === "string" &&
+                typeof node.props?.testID === "string" &&
+                node.props.testID.startsWith("completion-stats-row-")
+            );
+            expect(rowNodes.length).toBeGreaterThanOrEqual(1);
+
+            for (const rowNode of rowNodes) {
+              const rowStyle = StyleSheet.flatten(rowNode.props.style);
+              expect(rowStyle.flexDirection).toBe("row");
+              expect(rowStyle.alignItems).toBe("center");
+              expect(rowStyle.justifyContent).toBe("center");
+              expect(rowStyle.height).toBeUndefined();
+
+              const rowChildren = (rowNode.children || []).filter(
+                (c: any) => c && typeof c === "object" && typeof c.props?.testID === "string"
+              );
+              const rowTiles = rowChildren.filter((c: any) =>
+                c.props.testID.startsWith("completion-stat-tile-")
+              );
+              const rowDividers = rowChildren.filter((c: any) =>
+                c.props.testID.startsWith("completion-stat-divider-")
+              );
+
+              // Strictly N-1 inner dividers per row (0 on solo wrapped rows, never on outer edges)
+              expect(rowDividers.length).toBe(Math.max(0, rowTiles.length - 1));
+              expect(rowChildren[0].props.testID.startsWith("completion-stat-tile-")).toBe(true);
+              expect(
+                rowChildren[rowChildren.length - 1].props.testID.startsWith(
+                  "completion-stat-tile-"
+                )
+              ).toBe(true);
+              rowChildren.forEach((child: any, idx: number) => {
+                if (idx % 2 === 0) {
+                  expect(child.props.testID.startsWith("completion-stat-tile-")).toBe(true);
+                } else {
+                  expect(child.props.testID.startsWith("completion-stat-divider-")).toBe(true);
+                  const divStyle = StyleSheet.flatten(child.props.style);
+                  expect(divStyle.width).toBe(1);
+                  expect(divStyle.backgroundColor).toBe(Colors.borderDefault);
+                  expect(divStyle.alignSelf).toBe("center");
+                }
+              });
+            }
 
             for (const tile of tileNodes) {
               const tileStyle = StyleSheet.flatten(tile.props.style);
@@ -624,16 +634,16 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
     }
   });
 
-  describe("equal three-column Row 1 sizing and Row 2 centered column alignment", () => {
+  describe("equal column sizing and row-aware vertical dividers", () => {
     it.each(SCREEN_WIDTHS)(
-      "places Weight Lifting active-streak stats in 3 equal Row 1 columns with Total Volume centered beneath Completed Sets on $label",
+      "places Weight Lifting session stats in a balanced 3-column Row 0 with 2 inner dividers on $label",
       async ({ width, height }) => {
         const dimSpy = jest
           .spyOn(ReactNative, "useWindowDimensions")
           .mockReturnValue({ width, height, scale: 2, fontScale: 1.0 });
 
         try {
-          const { getByTestId } = render(
+          const { getByTestId, queryByTestId } = render(
             <CompletionScreen
               navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
               route={{
@@ -648,78 +658,9 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
           );
 
           await waitFor(() => {
-            expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+            expect(getByTestId("completion-streak-pill")).toBeTruthy();
           });
-
-          const statsCardStyle = StyleSheet.flatten(
-            getByTestId("completion-stats-card").props.style
-          );
-          const availableCardWidth =
-            width -
-            (statsCardStyle.marginHorizontal as number) * 2 -
-            (statsCardStyle.padding as number) * 2;
-
-          const { boxes, rowCount } = simulateStatsGridLayout(
-            getByTestId("completion-stats-grid"),
-            availableCardWidth,
-            1.0
-          );
-
-          expect(rowCount).toBe(2);
-          expect(boxes.map((b) => b.testID)).toEqual([
-            "completion-stat-tile-streak",
-            "completion-stat-tile-sets",
-            "completion-stat-tile-exercises",
-            "completion-stat-tile-volume",
-          ]);
-
-          const [streakBox, setsBox, exercisesBox, volumeBox] = boxes;
-          expect(streakBox.row).toBe(0);
-          expect(setsBox.row).toBe(0);
-          expect(exercisesBox.row).toBe(0);
-          expect(volumeBox.row).toBe(1);
-
-          // Equal three-column widths on Row 1
-          expect(streakBox.width).toBeCloseTo(setsBox.width, 1);
-          expect(exercisesBox.width).toBeCloseTo(setsBox.width, 1);
-
-          // Completed Sets sits dead-center on the card's horizontal axis
-          const cardCenterX = availableCardWidth / 2;
-          const setsCenterX = setsBox.x + setsBox.width / 2;
-          const volumeCenterX = volumeBox.x + volumeBox.width / 2;
-          expect(setsCenterX).toBeCloseTo(cardCenterX, 1);
-          expect(volumeCenterX).toBeCloseTo(setsCenterX, 1);
-        } finally {
-          dimSpy.mockRestore();
-        }
-      }
-    );
-
-    it.each(SCREEN_WIDTHS)(
-      "places Weight Lifting no-streak stats in a single balanced 3-column Row 1 on $label",
-      async ({ width, height }) => {
-        const dimSpy = jest
-          .spyOn(ReactNative, "useWindowDimensions")
-          .mockReturnValue({ width, height, scale: 2, fontScale: 1.0 });
-
-        try {
-          const { getByTestId } = render(
-            <CompletionScreen
-              navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
-              route={{
-                params: {
-                  mode: "lifting",
-                  liftingSession: MOCK_LIFTING_SESSION,
-                  liftingWorkout: MOCK_LIFTING_WORKOUT,
-                  userStats: { ...DEFAULT_USER_STATS, currentStreak: 0 },
-                },
-              } as any}
-            />
-          );
-
-          await waitFor(() => {
-            expect(getByTestId("completion-stats-grid")).toBeTruthy();
-          });
+          expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
 
           const statsCardStyle = StyleSheet.flatten(
             getByTestId("completion-stats-card").props.style
@@ -749,6 +690,8 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
             availableCardWidth / 2,
             1
           );
+          expect(getByTestId("completion-stat-divider-0-0")).toBeTruthy();
+          expect(getByTestId("completion-stat-divider-0-1")).toBeTruthy();
         } finally {
           dimSpy.mockRestore();
         }
@@ -756,7 +699,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
     );
 
     it.each(SCREEN_WIDTHS)(
-      "places HIIT active-streak stats in 3 equal Row 1 columns with Total Time dead-center on $label",
+      "places HIIT session stats in a balanced 2-column Row 0 with 1 inner divider on $label",
       async ({ width, height }) => {
         const dimSpy = jest
           .spyOn(ReactNative, "useWindowDimensions")
@@ -765,7 +708,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
         try {
           await saveUserStats(MOCK_STATS_WITH_STREAK);
 
-          const { getByTestId } = render(
+          const { getByTestId, queryByTestId } = render(
             <CompletionScreen
               navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
               route={{
@@ -780,8 +723,9 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
           );
 
           await waitFor(() => {
-            expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+            expect(getByTestId("completion-streak-pill")).toBeTruthy();
           });
+          expect(queryByTestId("completion-stat-tile-streak")).toBeNull();
 
           const statsCardStyle = StyleSheet.flatten(
             getByTestId("completion-stats-card").props.style
@@ -799,25 +743,21 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
 
           expect(rowCount).toBe(1);
           expect(boxes.map((b) => b.testID)).toEqual([
-            "completion-stat-tile-streak",
             "completion-stat-tile-time",
             "completion-stat-tile-rounds",
           ]);
 
-          const [streakBox, timeBox, roundsBox] = boxes;
-          expect(streakBox.width).toBeCloseTo(timeBox.width, 1);
-          expect(roundsBox.width).toBeCloseTo(timeBox.width, 1);
-          expect(timeBox.x + timeBox.width / 2).toBeCloseTo(
-            availableCardWidth / 2,
-            1
-          );
+          const [timeBox, roundsBox] = boxes;
+          expect(timeBox.width).toBeCloseTo(roundsBox.width, 1);
+          expect(getByTestId("completion-stat-divider-0-0")).toBeTruthy();
+          expect(queryByTestId("completion-stat-divider-0-1")).toBeNull();
         } finally {
           dimSpy.mockRestore();
         }
       }
     );
 
-    it("preserves equal 3-column alignment at mild accessibility fontScale 1.25 on 320px narrow viewport", async () => {
+    it("preserves equal 3-column alignment with 2 dividers at mild accessibility fontScale 1.25 on 320px narrow viewport", async () => {
       const dimSpy = jest
         .spyOn(ReactNative, "useWindowDimensions")
         .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.25 });
@@ -838,7 +778,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
         );
 
         await waitFor(() => {
-          expect(getByTestId("completion-stat-tile-streak")).toBeTruthy();
+          expect(getByTestId("completion-streak-pill")).toBeTruthy();
         });
 
         const statsCardStyle = StyleSheet.flatten(
@@ -855,18 +795,89 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
           1.25
         );
 
-        expect(rowCount).toBe(2);
-        const [streakBox, setsBox, exercisesBox, volumeBox] = boxes;
-        expect(streakBox.row).toBe(0);
-        expect(setsBox.row).toBe(0);
-        expect(exercisesBox.row).toBe(0);
-        expect(volumeBox.row).toBe(1);
-        expect(streakBox.width).toBeCloseTo(setsBox.width, 1);
-        expect(exercisesBox.width).toBeCloseTo(setsBox.width, 1);
-        expect(volumeBox.x + volumeBox.width / 2).toBeCloseTo(
-          setsBox.x + setsBox.width / 2,
-          1
+        expect(rowCount).toBe(1);
+        const [setsBox, exercisesBox, volumeBox] = boxes;
+        expect(setsBox.width).toBeCloseTo(exercisesBox.width, 1);
+        expect(volumeBox.width).toBeCloseTo(exercisesBox.width, 1);
+        expect(getByTestId("completion-stat-divider-0-0")).toBeTruthy();
+        expect(getByTestId("completion-stat-divider-0-1")).toBeTruthy();
+      } finally {
+        dimSpy.mockRestore();
+      }
+    });
+
+    it("wraps Weight Lifting stats into 2+1 rows with 1 divider on Row 0 and 0 dividers on solo Row 1 at fontScale 1.5 on 320px", async () => {
+      const dimSpy = jest
+        .spyOn(ReactNative, "useWindowDimensions")
+        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.5 });
+
+      try {
+        const { getByTestId, queryByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession: MOCK_LIFTING_SESSION,
+                liftingWorkout: MOCK_LIFTING_WORKOUT,
+                userStats: MOCK_STATS_WITH_STREAK,
+              },
+            } as any}
+          />
         );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-stats-row-1")).toBeTruthy();
+        });
+
+        const row0 = getByTestId("completion-stats-row-0");
+        const row1 = getByTestId("completion-stats-row-1");
+        expect(row0.children.map((c: any) => c.props?.testID)).toEqual([
+          "completion-stat-tile-sets",
+          "completion-stat-divider-0-0",
+          "completion-stat-tile-exercises",
+        ]);
+        expect(row1.children.map((c: any) => c.props?.testID)).toEqual([
+          "completion-stat-tile-volume",
+        ]);
+        expect(queryByTestId("completion-stat-divider-1-0")).toBeNull();
+      } finally {
+        dimSpy.mockRestore();
+      }
+    });
+
+    it("stacks stats into solo rows with zero dividers at fontScale 2.0 on 320px", async () => {
+      const dimSpy = jest
+        .spyOn(ReactNative, "useWindowDimensions")
+        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 2.0 });
+
+      try {
+        const { getByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession: MOCK_LIFTING_SESSION,
+                liftingWorkout: MOCK_LIFTING_WORKOUT,
+                userStats: MOCK_STATS_WITH_STREAK,
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-stats-row-2")).toBeTruthy();
+        });
+
+        const statsGrid = getByTestId("completion-stats-grid");
+        const dividers = statsGrid.findAll(
+          (node: any) =>
+            typeof node.type === "string" &&
+            typeof node.props?.testID === "string" &&
+            node.props.testID.startsWith("completion-stat-divider-")
+        );
+        expect(dividers.length).toBe(0);
       } finally {
         dimSpy.mockRestore();
       }
