@@ -2357,4 +2357,386 @@ describe("CreateRoutineScreen", () => {
       Colors.primary
     );
   });
+
+  describe("Kebab Menu Duplicate", () => {
+    const baseRoutine: Routine = {
+      id: "routine_orig_1",
+      name: "Weekly Split",
+      createdAt: 1700000000000,
+      lastPerformedAt: 1700005000000,
+      headIndex: 1,
+      slots: [
+        { slotId: "slot_orig_1", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_orig_2", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+
+    it("shows Duplicate above Delete in edit mode and keeps the kebab menu hidden in create and import preview modes", async () => {
+      // Create mode: no kebab menu
+      const createNav = createGuardNav();
+      const createRender = renderScreen({
+        navigation: createNav.navigation,
+        route: { params: undefined },
+      });
+      expect(createRender.queryByTestId("btn-routine-menu")).toBeNull();
+      createRender.unmount();
+
+      // Import preview mode: no kebab menu
+      const importedRoutine: DecodedSharedRoutine = {
+        name: "Imported Split",
+        slots: [
+          { slotId: "imp_slot_1", workoutType: "timer", refIndex: 0 },
+        ],
+        bundledTimers: [sampleTimer],
+        bundledLiftingWorkouts: [],
+      };
+      const importNav = createGuardNav();
+      const importRender = renderScreen({
+        navigation: importNav.navigation,
+        route: { params: { importedRoutine } },
+      });
+      expect(importRender.queryByTestId("btn-routine-menu")).toBeNull();
+      importRender.unmount();
+
+      // Edit mode: kebab menu shows Duplicate above Delete
+      await upsertRoutine(baseRoutine);
+      const editNav = createGuardNav();
+      const { getByTestId } = renderScreen({
+        navigation: editNav.navigation,
+        route: { params: { routine: baseRoutine } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("btn-routine-menu")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-menu"));
+
+      const menuCard = getByTestId("routine-kebab-menu");
+      const menuButtons = within(menuCard).getAllByRole("button");
+      expect(menuButtons).toHaveLength(2);
+      expect(menuButtons[0].props.testID).toBe("btn-duplicate-routine");
+      expect(menuButtons[1].props.testID).toBe("btn-delete-routine");
+    });
+
+    it("blocks duplication and shows the validation alert when name is blank or there are zero slots", async () => {
+      await upsertRoutine(baseRoutine);
+
+      const { navigation } = createGuardNav();
+      const { getByTestId, getByText } = renderScreen({
+        navigation,
+        route: { params: { routine: baseRoutine } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        expect(getByTestId("routine-slot-row-slot_orig_2")).toBeTruthy();
+      });
+
+      // Blank name -> shows missing-name validation alert, no copy created
+      fireEvent.changeText(getByTestId("input-routine-name"), "   ");
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+      });
+      fireEvent.press(getByText("OK"));
+      expect(await getRoutines()).toHaveLength(1);
+
+      // Restore valid name, remove all slots -> shows missing-slots validation alert, no copy created
+      fireEvent.changeText(getByTestId("input-routine-name"), "Weekly Split");
+      fireEvent.press(getByTestId("btn-remove-slot-slot_orig_1"));
+      fireEvent.press(getByTestId("btn-remove-slot-slot_orig_2"));
+
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(
+          getByText("Please add at least one workout to your routine.")
+        ).toBeTruthy();
+      });
+      fireEvent.press(getByText("OK"));
+
+      const stored = await getRoutines();
+      expect(stored).toHaveLength(1);
+      expect(stored[0].id).toBe(baseRoutine.id);
+    });
+
+    it("silently auto-saves pending edits to the original, clones with incremented copy naming and fresh slotIds, switches in-place, resets undo, and shows duplicate toast", async () => {
+      const logEventSpy = jest.spyOn(analyticsService, "logEvent");
+      const existingCopy: Routine = {
+        ...baseRoutine,
+        id: "routine_existing_copy",
+        name: "Weekly Split (Copy)",
+      };
+      await upsertRoutine(baseRoutine);
+      await upsertRoutine(existingCopy);
+
+      const { navigation } = createGuardNav();
+      const { getByTestId, getByText, queryByTestId, queryByText } =
+        renderScreen({
+          navigation,
+          route: { params: { routine: baseRoutine } },
+        });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        expect(getByTestId("routine-slot-row-slot_orig_2")).toBeTruthy();
+      });
+
+      // Make a valid unsaved edit (add a 3rd slot) so draft is dirty and undo stack is active
+      fireEvent.press(getByTestId("btn-add-routine-slot"));
+      await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
+      fireEvent.press(getByTestId("pick-timer-timer_1"));
+      expect(getByTestId("btn-undo-routine")).toBeTruthy();
+
+      // Tap Duplicate in kebab menu
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Weekly Split (Copy 2) created")).toBeTruthy();
+      });
+
+      // Silent auto-save must NOT fire the saved toast
+      expect(queryByText("Weekly Split saved.")).toBeNull();
+
+      // Undo stack is freshly reset
+      expect(queryByTestId("btn-undo-routine")).toBeNull();
+
+      // Editor switched in-place onto the new copy
+      expect(getByTestId("input-routine-name").props.value).toBe(
+        "Weekly Split (Copy 2)"
+      );
+
+      // Success haptics & analytics logged
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+        Haptics.NotificationFeedbackType.Success
+      );
+      expect(logEventSpy).toHaveBeenCalledWith("routine_duplicated", {
+        slot_count: 3,
+      });
+
+      // Original was saved with 3 slots; duplicate was persisted with fresh IDs, cleared lastPerformedAt, headIndex 0
+      const stored = await getRoutines();
+      expect(stored).toHaveLength(3);
+      const savedOriginal = stored.find((r) => r.id === baseRoutine.id);
+      const savedDuplicate = stored.find(
+        (r) => r.name === "Weekly Split (Copy 2)"
+      );
+      expect(savedOriginal?.slots).toHaveLength(3);
+      expect(savedOriginal?.lastPerformedAt).toBe(baseRoutine.lastPerformedAt);
+
+      expect(savedDuplicate).toBeDefined();
+      expect(savedDuplicate!.id).not.toBe(baseRoutine.id);
+      expect(savedDuplicate!.lastPerformedAt).toBeUndefined();
+      expect(savedDuplicate!.headIndex).toBe(0);
+      expect(savedDuplicate!.slots).toHaveLength(3);
+      expect(savedDuplicate!.slots.map((s) => s.workoutId)).toEqual(
+        savedOriginal!.slots.map((s) => s.workoutId)
+      );
+      expect(savedDuplicate!.slots.map((s) => s.workoutType)).toEqual(
+        savedOriginal!.slots.map((s) => s.workoutType)
+      );
+      const originalSlotIds = new Set(savedOriginal!.slots.map((s) => s.slotId));
+      savedDuplicate!.slots.forEach((slot) => {
+        expect(originalSlotIds.has(slot.slotId)).toBe(false);
+      });
+    });
+
+    it("targets the newly created duplicate for subsequent edits and Delete while keeping the original intact", async () => {
+      await upsertRoutine(baseRoutine);
+
+      const { navigation } = createGuardNav();
+      const { getByTestId, getByText } = renderScreen({
+        navigation,
+        route: { params: { routine: baseRoutine } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+      });
+
+      // Duplicate the routine
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Weekly Split (Copy) created")).toBeTruthy();
+      });
+
+      const storedAfterDuplicate = await getRoutines();
+      const duplicateRoutine = storedAfterDuplicate.find(
+        (r) => r.id !== baseRoutine.id
+      )!;
+      expect(duplicateRoutine).toBeDefined();
+
+      // Rename the copy and trigger background auto-save -> updates only the copy, keeps lastPerformedAt undefined
+      fireEvent.changeText(getByTestId("input-routine-name"), "Custom Copy");
+      act(() => {
+        (AppState as any)._emit?.("change", "background");
+      });
+
+      // Also verify Delete from kebab menu confirms using the copy's name and deletes only the copy
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-delete-routine"));
+
+      await waitFor(() => {
+        expect(
+          getByText(/Custom Copy/)
+        ).toBeTruthy();
+        expect(getByText("Delete")).toBeTruthy();
+      });
+      fireEvent.press(getByText("Delete"));
+
+      await waitFor(() => {
+        expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+
+      const storedAfterDelete = await getRoutines();
+      expect(storedAfterDelete).toHaveLength(1);
+      expect(storedAfterDelete[0].id).toBe(baseRoutine.id);
+      expect(storedAfterDelete[0].name).toBe("Weekly Split");
+      expect(storedAfterDelete[0].lastPerformedAt).toBe(
+        baseRoutine.lastPerformedAt
+      );
+    });
+
+    it("updates the underlying RoutineDetail route params to the duplicate routineId when opened with returnTo='RoutineDetail' and returns cleanly on Back", async () => {
+      await upsertRoutine(baseRoutine);
+
+      const { navigation, executedActions } = createGuardNav();
+      navigation.getState = jest.fn(() => ({
+        index: 2,
+        routes: [
+          { key: "Root-1", name: "Root" },
+          {
+            key: "RoutineDetail-key-1",
+            name: "RoutineDetail",
+            params: { routineId: baseRoutine.id },
+          },
+          {
+            key: "CreateRoutine-key-1",
+            name: "CreateRoutine",
+            params: { routine: baseRoutine, returnTo: "RoutineDetail" },
+          },
+        ],
+      }));
+
+      const { getByTestId, getByText } = renderScreen({
+        navigation,
+        route: {
+          params: { routine: baseRoutine, returnTo: "RoutineDetail" },
+        },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+      });
+
+      // Duplicate the routine
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Weekly Split (Copy) created")).toBeTruthy();
+      });
+
+      const storedAfterDup = await getRoutines();
+      const duplicateRoutine = storedAfterDup.find(
+        (r) => r.id !== baseRoutine.id
+      )!;
+      expect(duplicateRoutine).toBeDefined();
+
+      // Underlying RoutineDetail route params updated in-place to the duplicate's routineId
+      expect(navigation.dispatch).toHaveBeenCalledWith({
+        type: "SET_PARAMS",
+        payload: { params: { routineId: duplicateRoutine.id } },
+        source: "RoutineDetail-key-1",
+      });
+
+      // Rename the duplicate and press Back -> auto-saves copy and pops back to RoutineDetail
+      fireEvent.changeText(getByTestId("input-routine-name"), "Renamed Copy");
+      pressBackToAutoSave(getByTestId);
+
+      await waitFor(() => {
+        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+      });
+
+      const storedAfterBack = await getRoutines();
+      const savedCopy = storedAfterBack.find(
+        (r) => r.id === duplicateRoutine.id
+      );
+      const savedOriginal = storedAfterBack.find(
+        (r) => r.id === baseRoutine.id
+      );
+      expect(savedCopy?.name).toBe("Renamed Copy");
+      expect(savedCopy?.lastPerformedAt).toBeUndefined();
+      expect(savedOriginal?.name).toBe("Weekly Split");
+    });
+
+    it("falls back to navigating to RoutineDetail with the duplicate routineId when returnTo='RoutineDetail' and no previous RoutineDetail route is in navigation state", async () => {
+      await upsertRoutine(baseRoutine);
+
+      const { navigation } = createGuardNav();
+      const { getByTestId, getByText } = renderScreen({
+        navigation,
+        route: {
+          params: { routine: baseRoutine, returnTo: "RoutineDetail" },
+        },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Weekly Split (Copy) created")).toBeTruthy();
+      });
+
+      const stored = await getRoutines();
+      const duplicateRoutine = stored.find((r) => r.id !== baseRoutine.id)!;
+
+      pressBackToAutoSave(getByTestId);
+
+      await waitFor(() => {
+        expect(navigation.navigate).toHaveBeenCalledWith("RoutineDetail", {
+          routineId: duplicateRoutine.id,
+        });
+      });
+    });
+
+    it("keeps standard back navigation to the Routines tab when opened without returnTo='RoutineDetail'", async () => {
+      await upsertRoutine(baseRoutine);
+
+      const { navigation, executedActions } = createGuardNav();
+      const { getByTestId, getByText } = renderScreen({
+        navigation,
+        route: { params: { routine: baseRoutine } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-menu"));
+      fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+      await waitFor(() => {
+        expect(getByText("Weekly Split (Copy) created")).toBeTruthy();
+      });
+
+      pressBackToAutoSave(getByTestId);
+
+      await waitFor(() => {
+        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+      });
+      expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+  });
 });

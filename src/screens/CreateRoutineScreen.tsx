@@ -44,6 +44,7 @@ import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import {
   deleteRoutine,
+  getRoutines,
   getRotatedSlots,
   upsertRoutine,
 } from "../services/routineService";
@@ -53,7 +54,9 @@ import {
 } from "../services/liftingService";
 import {
   cloneLiftingWorkoutAsNew,
+  cloneRoutineAsNew,
   cloneTimerAsNew,
+  resolveSaveAsNewName,
 } from "../utils/workoutCopyHelpers";
 import type { DecodedSharedRoutine } from "../utils/timerSharing";
 import { recordRoutineCreated } from "../services/badgeService";
@@ -169,8 +172,13 @@ export default function CreateRoutineScreen({
   const persistedCreatedAtRef = useRef<number | null>(
     isEditing && existingRoutine ? existingRoutine.createdAt : null
   );
+  const persistedLastPerformedAtRef = useRef<number | undefined>(
+    isEditing && existingRoutine ? existingRoutine.lastPerformedAt : undefined
+  );
   const hasPersistedInitialImportRef = useRef<boolean>(false);
   const hasRecordedCreatedBadgeRef = useRef<boolean>(isEditing);
+  const duplicatedRoutineIdRef = useRef<string | null>(null);
+  const hasUpdatedPrevDetailRouteRef = useRef<boolean>(false);
   const pickerScrollShadow = useScrollShadow();
 
   const {
@@ -361,15 +369,18 @@ export default function CreateRoutineScreen({
 
   async function persistRoutine(options: {
     silent: boolean;
+    showValidationAlerts?: boolean;
     onDiscard?: () => void;
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
+    const shouldShowValidationAlerts =
+      options.showValidationAlerts ?? !options.silent;
     const validationButtons = buildValidationAlertButtons(options.onDiscard);
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("routines.validationTitle"),
           message: t("routines.validationNameRequired"),
@@ -381,7 +392,7 @@ export default function CreateRoutineScreen({
     }
 
     if (slots.length === 0) {
-      if (!options.silent) {
+      if (shouldShowValidationAlerts) {
         showAlert({
           title: t("routines.validationTitle"),
           message: t("routines.validationSlotsRequired"),
@@ -492,10 +503,7 @@ export default function CreateRoutineScreen({
         id: routineId,
         name: trimmedName,
         createdAt,
-        lastPerformedAt:
-          isEditing && existingRoutine
-            ? existingRoutine.lastPerformedAt
-            : undefined,
+        lastPerformedAt: persistedLastPerformedAtRef.current,
         headIndex: 0,
         slots: persistedSlots,
       };
@@ -543,12 +551,129 @@ export default function CreateRoutineScreen({
     onAutoSave: () => persistRoutine({ silent: true }),
   });
 
+  async function handleDuplicate() {
+    if (isSavingRef.current) return;
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("routines.validationTitle"),
+        message: t("routines.validationNameRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (slots.length === 0) {
+      showAlert({
+        title: t("routines.validationTitle"),
+        message: t("routines.validationSlotsRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (hasUnsavedChanges) {
+      const saved = await persistRoutine({
+        silent: true,
+        showValidationAlerts: true,
+      });
+      if (!saved) return;
+    }
+
+    isSavingRef.current = true;
+    try {
+      const existingRoutines = await getRoutines();
+      const sourceId =
+        persistedRoutineIdRef.current ??
+        existingRoutine?.id ??
+        generateRoutineId();
+      const sourceCreatedAt =
+        persistedCreatedAtRef.current ??
+        existingRoutine?.createdAt ??
+        Date.now();
+      const sourceRoutine: Routine = {
+        id: sourceId,
+        name: trimmedName,
+        createdAt: sourceCreatedAt,
+        lastPerformedAt: persistedLastPerformedAtRef.current,
+        headIndex: 0,
+        slots: slots.map((s) => ({
+          slotId: s.slotId,
+          workoutType: s.workoutType,
+          workoutId: s.workoutId,
+        })),
+      };
+
+      const copyName = resolveSaveAsNewName(
+        trimmedName,
+        trimmedName,
+        existingRoutines.map((r) => r.name),
+        t("createTimer.copySuffix")
+      );
+      const duplicated = cloneRoutineAsNew(sourceRoutine, { name: copyName });
+      await upsertRoutine(duplicated);
+
+      void logEvent("routine_duplicated", {
+        slot_count: duplicated.slots.length,
+      });
+
+      const clonedDraftSlots: DraftRoutineSlot[] = duplicated.slots.map(
+        (clonedSlot, index) => ({
+          ...clonedSlot,
+          workoutName: slots[index]?.workoutName ?? "",
+          workoutColor: slots[index]?.workoutColor,
+        })
+      );
+
+      persistedRoutineIdRef.current = duplicated.id;
+      persistedCreatedAtRef.current = duplicated.createdAt;
+      persistedLastPerformedAtRef.current = undefined;
+      hasPersistedInitialImportRef.current = true;
+      duplicatedRoutineIdRef.current = duplicated.id;
+
+      if (route.params?.returnTo === "RoutineDetail") {
+        let updatedPrevRoute = false;
+        if (typeof navigation.getState === "function") {
+          const state = navigation.getState();
+          const routes = state?.routes;
+          if (Array.isArray(routes) && routes.length >= 2) {
+            const prevRoute = routes[routes.length - 2];
+            if (prevRoute?.name === "RoutineDetail" && prevRoute.key) {
+              navigation.dispatch({
+                ...CommonActions.setParams({ routineId: duplicated.id }),
+                source: prevRoute.key,
+              });
+              updatedPrevRoute = true;
+            }
+          }
+        }
+        hasUpdatedPrevDetailRouteRef.current = updatedPrevRoute;
+      }
+
+      setName(duplicated.name);
+      setSlots(clonedDraftSlots);
+      setInitialSnapshot(
+        serializeRoutineDraft(duplicated.name, clonedDraftSlots)
+      );
+      resetHistory();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t("common.duplicatedToast", { name: duplicated.name }));
+    } finally {
+      isSavingRef.current = false;
+    }
+  }
+
   function handleDelete() {
-    if (!existingRoutine) return;
+    const targetId = persistedRoutineIdRef.current ?? existingRoutine?.id;
+    if (!targetId) return;
+    const targetName = name.trim() || existingRoutine?.name || "";
     showAlert({
       title: t("routines.deleteConfirmTitle"),
       message: t("routines.deleteConfirmMessage", {
-        name: existingRoutine.name,
+        name: targetName,
       }),
       icon: "trash",
       buttons: [
@@ -557,9 +682,9 @@ export default function CreateRoutineScreen({
           text: t("common.delete"),
           style: "destructive",
           onPress: async () => {
-            await deleteRoutine(existingRoutine.id);
+            await deleteRoutine(targetId);
             void logEvent("routine_deleted", {
-              slot_count: existingRoutine.slots.length,
+              slot_count: slots.length,
             });
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             allowNextExit();
@@ -670,7 +795,32 @@ export default function CreateRoutineScreen({
   );
 
 
-  function handleBackPress() {
+  async function handleBackPress() {
+    if (
+      route.params?.returnTo === "RoutineDetail" &&
+      duplicatedRoutineIdRef.current &&
+      !hasUpdatedPrevDetailRouteRef.current
+    ) {
+      const targetRoutineId = duplicatedRoutineIdRef.current;
+      if (hasUnsavedChanges) {
+        const saved = await persistRoutine({
+          silent: false,
+          onDiscard: () => {
+            allowNextExit();
+            navigation.navigate("RoutineDetail", {
+              routineId: targetRoutineId,
+            });
+          },
+        });
+        if (!saved) return;
+      }
+      allowNextExit();
+      navigation.navigate("RoutineDetail", {
+        routineId: targetRoutineId,
+      });
+      return;
+    }
+
     if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
       navigation.dispatch(
         CommonActions.reset({
@@ -750,6 +900,9 @@ export default function CreateRoutineScreen({
 
             {isEditing ? (
               <EditorKebabMenu
+                onDuplicate={handleDuplicate}
+                duplicateLabel={t("common.duplicate")}
+                duplicateItemTestID="btn-duplicate-routine"
                 onDelete={handleDelete}
                 deleteLabel={t("routines.deleteRoutine")}
                 triggerTestID="btn-routine-menu"
