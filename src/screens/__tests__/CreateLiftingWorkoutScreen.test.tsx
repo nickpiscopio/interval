@@ -6,6 +6,7 @@ import { render, fireEvent, waitFor, act, within } from "@testing-library/react-
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import * as Haptics from "expo-haptics";
 import * as Reanimated from "react-native-reanimated";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
@@ -2914,121 +2915,132 @@ describe("CreateLiftingWorkoutScreen", () => {
     });
 
     it("silently auto-saves valid edits to the original, clones with cleared history metadata, inserts right after original in unified order, resets Undo, and switches in-place", async () => {
-      const logEventSpy = jest.spyOn(analyticsService, "logEvent");
-      const otherWorkout: LiftingWorkout = {
-        ...baseWorkout,
-        id: "lift_dup_other",
-        name: "Leg Day",
-      };
-      const existingCopy: LiftingWorkout = {
-        ...baseWorkout,
-        id: "lift_dup_existing_copy",
-        name: "Upper Push (Copy)",
-      };
-      const existingTimer = {
-        id: "timer_unified_1",
-        name: "HIIT Sprint",
-        rounds: 3,
-        createdAt: 1700000000000,
-        intervals: [
-          {
-            id: "int_1",
-            name: "Work",
-            duration: 30,
-            color: "#F95738",
-            sound: "bell",
-          },
-        ],
-      };
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      (firebaseLogEvent as jest.Mock).mockClear();
 
-      await saveLiftingWorkouts([baseWorkout, otherWorkout, existingCopy]);
-      await AsyncStorage.setItem(
-        "@hiit_timers",
-        JSON.stringify([existingTimer])
-      );
-      await AsyncStorage.setItem(
-        UNIFIED_WORKOUT_ORDER_STORAGE_KEY,
-        JSON.stringify([
+      try {
+        const otherWorkout: LiftingWorkout = {
+          ...baseWorkout,
+          id: "lift_dup_other",
+          name: "Leg Day",
+        };
+        const existingCopy: LiftingWorkout = {
+          ...baseWorkout,
+          id: "lift_dup_existing_copy",
+          name: "Upper Push (Copy)",
+        };
+        const existingTimer = {
+          id: "timer_unified_1",
+          name: "HIIT Sprint",
+          rounds: 3,
+          createdAt: 1700000000000,
+          intervals: [
+            {
+              id: "int_1",
+              name: "Work",
+              duration: 30,
+              color: "#F95738",
+              sound: "bell",
+            },
+          ],
+        };
+
+        await saveLiftingWorkouts([baseWorkout, otherWorkout, existingCopy]);
+        await AsyncStorage.setItem(
+          "@hiit_timers",
+          JSON.stringify([existingTimer])
+        );
+        await AsyncStorage.setItem(
+          UNIFIED_WORKOUT_ORDER_STORAGE_KEY,
+          JSON.stringify([
+            { type: "lifting", id: baseWorkout.id },
+            { type: "timer", id: existingTimer.id },
+            { type: "lifting", id: otherWorkout.id },
+            { type: "lifting", id: existingCopy.id },
+          ])
+        );
+
+        const { getByTestId, getByText, queryByTestId, queryByText } =
+          renderScreen(baseWorkout);
+
+        // Make a valid unsaved edit (update set weight from 185 -> 205) so Undo stack is active
+        fireEvent.press(getByTestId("exercise-card-0"));
+        fireEvent.changeText(
+          getByTestId("exercise-details-set-weight-input-0"),
+          "205"
+        );
+        fireEvent.press(getByTestId("exercise-details-done-btn"));
+        expect(getByTestId("btn-undo-lifting")).toBeTruthy();
+
+        // Tap Duplicate in kebab menu
+        fireEvent.press(getByTestId("btn-lifting-menu"));
+        fireEvent.press(getByTestId("btn-duplicate-lifting-workout"));
+
+        await waitFor(() => {
+          expect(getByText("Upper Push (Copy 2) created")).toBeTruthy();
+        });
+
+        // Silent auto-save must NOT fire the saved toast
+        expect(queryByText("Upper Push saved.")).toBeNull();
+
+        // Undo stack is freshly reset
+        expect(queryByTestId("btn-undo-lifting")).toBeNull();
+
+        // Editor switched in-place onto the new copy
+        expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+          "Upper Push (Copy 2)"
+        );
+
+        // Success haptics & analytics logged
+        expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+          Haptics.NotificationFeedbackType.Success
+        );
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "lifting_workout_duplicated",
+            { exercise_count: 1 }
+          );
+        });
+
+        // Original was saved with weightLbs=205 and retained metadata; duplicate has fresh IDs & cleared metadata
+        const storedWorkouts = await getLiftingWorkouts();
+        expect(storedWorkouts).toHaveLength(4);
+        const savedOriginal = storedWorkouts.find((w) => w.id === baseWorkout.id);
+        const savedDuplicate = storedWorkouts.find(
+          (w) => w.name === "Upper Push (Copy 2)"
+        );
+        expect(savedOriginal?.exercises[0].sets[0].weightLbs).toBe(205);
+        expect(savedOriginal?.lastPerformedAt).toBe(baseWorkout.lastPerformedAt);
+        expect(savedOriginal?.deloadState).toEqual(baseWorkout.deloadState);
+
+        expect(savedDuplicate).toBeDefined();
+        expect(savedDuplicate?.id).not.toBe(baseWorkout.id);
+        expect(savedDuplicate?.exercises[0].id).not.toBe(
+          baseWorkout.exercises[0].id
+        );
+        expect(savedDuplicate?.exercises[0].sets[0].id).not.toBe(
+          baseWorkout.exercises[0].sets[0].id
+        );
+        expect(savedDuplicate?.exercises[0].sets[0].weightLbs).toBe(205);
+        expect(savedDuplicate?.lastPerformedAt).toBeUndefined();
+        expect(savedDuplicate?.deloadState).toBeUndefined();
+
+        // Duplicate inserted immediately after original in unified workout order
+        const unifiedOrder = JSON.parse(
+          (await AsyncStorage.getItem(UNIFIED_WORKOUT_ORDER_STORAGE_KEY)) || "[]"
+        );
+        expect(unifiedOrder).toEqual([
           { type: "lifting", id: baseWorkout.id },
+          { type: "lifting", id: savedDuplicate!.id },
           { type: "timer", id: existingTimer.id },
           { type: "lifting", id: otherWorkout.id },
           { type: "lifting", id: existingCopy.id },
-        ])
-      );
-
-      const { getByTestId, getByText, queryByTestId, queryByText } =
-        renderScreen(baseWorkout);
-
-      // Make a valid unsaved edit (update set weight from 185 -> 205) so Undo stack is active
-      fireEvent.press(getByTestId("exercise-card-0"));
-      fireEvent.changeText(
-        getByTestId("exercise-details-set-weight-input-0"),
-        "205"
-      );
-      fireEvent.press(getByTestId("exercise-details-done-btn"));
-      expect(getByTestId("btn-undo-lifting")).toBeTruthy();
-
-      // Tap Duplicate in kebab menu
-      fireEvent.press(getByTestId("btn-lifting-menu"));
-      fireEvent.press(getByTestId("btn-duplicate-lifting-workout"));
-
-      await waitFor(() => {
-        expect(getByText("Upper Push (Copy 2) created")).toBeTruthy();
-      });
-
-      // Silent auto-save must NOT fire the saved toast
-      expect(queryByText("Upper Push saved.")).toBeNull();
-
-      // Undo stack is freshly reset
-      expect(queryByTestId("btn-undo-lifting")).toBeNull();
-
-      // Editor switched in-place onto the new copy
-      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
-        "Upper Push (Copy 2)"
-      );
-
-      // Success haptics & analytics logged
-      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
-        Haptics.NotificationFeedbackType.Success
-      );
-      expect(logEventSpy).toHaveBeenCalledWith("lifting_workout_duplicated", {
-        exercise_count: 1,
-      });
-
-      // Original was saved with weightLbs=205 and retained metadata; duplicate has fresh IDs & cleared metadata
-      const storedWorkouts = await getLiftingWorkouts();
-      expect(storedWorkouts).toHaveLength(4);
-      const savedOriginal = storedWorkouts.find((w) => w.id === baseWorkout.id);
-      const savedDuplicate = storedWorkouts.find(
-        (w) => w.name === "Upper Push (Copy 2)"
-      );
-      expect(savedOriginal?.exercises[0].sets[0].weightLbs).toBe(205);
-      expect(savedOriginal?.lastPerformedAt).toBe(baseWorkout.lastPerformedAt);
-      expect(savedOriginal?.deloadState).toEqual(baseWorkout.deloadState);
-
-      expect(savedDuplicate).toBeDefined();
-      expect(savedDuplicate?.id).not.toBe(baseWorkout.id);
-      expect(savedDuplicate?.exercises[0].id).not.toBe(
-        baseWorkout.exercises[0].id
-      );
-      expect(savedDuplicate?.exercises[0].sets[0].id).not.toBe(
-        baseWorkout.exercises[0].sets[0].id
-      );
-      expect(savedDuplicate?.exercises[0].sets[0].weightLbs).toBe(205);
-      expect(savedDuplicate?.lastPerformedAt).toBeUndefined();
-      expect(savedDuplicate?.deloadState).toBeUndefined();
-
-      // Duplicate inserted immediately after original in unified workout order
-      const unifiedOrder = JSON.parse(
-        (await AsyncStorage.getItem(UNIFIED_WORKOUT_ORDER_STORAGE_KEY)) || "[]"
-      );
-      expect(unifiedOrder).toEqual([
-        { type: "lifting", id: baseWorkout.id },
-        { type: "lifting", id: savedDuplicate!.id },
-        { type: "timer", id: existingTimer.id },
-        { type: "lifting", id: otherWorkout.id },
-        { type: "lifting", id: existingCopy.id },
-      ]);
+        ]);
+      } finally {
+        (global as any).__DEV__ = originalDev;
+      }
     });
 
     it("targets the newly created duplicate for subsequent edits, Play, and Delete while keeping the original intact", async () => {

@@ -57,13 +57,7 @@ import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { logEvent } from "../services/analyticsService";
 import { recordNonFatalError } from "../services/crashlyticsService";
-import {
-  getLiftingWorkouts,
-  getUnifiedWorkoutOrder,
-  mergeUnifiedWorkouts,
-  saveUnifiedWorkoutOrder,
-  UnifiedWorkoutRef,
-} from "../services/liftingService";
+import { insertDuplicatedWorkoutInUnifiedOrder } from "../services/liftingService";
 import {
   cloneTimerAsNew,
   resolveSaveAsNewName,
@@ -903,28 +897,12 @@ export default function CreateTimerScreen({
       const nextTimers = [...savedTimers, duplicated];
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextTimers));
 
-      const [liftingWorkouts, savedOrder] = await Promise.all([
-        getLiftingWorkouts(),
-        getUnifiedWorkoutOrder(),
-      ]);
-      const mergedBeforeDuplicate = mergeUnifiedWorkouts(
-        savedTimers,
-        liftingWorkouts,
-        savedOrder
-      );
-      const sourceIndex = mergedBeforeDuplicate.findIndex(
-        (item) => item.kind === "timer" && item.id === sourceTimer.id
-      );
-      const insertAt =
-        sourceIndex >= 0 ? sourceIndex + 1 : mergedBeforeDuplicate.length;
-      const updatedOrder: UnifiedWorkoutRef[] = mergedBeforeDuplicate.map(
-        (item) => ({
-          type: item.kind,
-          id: item.id,
-        })
-      );
-      updatedOrder.splice(insertAt, 0, { type: "timer", id: duplicated.id });
-      await saveUnifiedWorkoutOrder(updatedOrder);
+      await insertDuplicatedWorkoutInUnifiedOrder({
+        type: "timer",
+        sourceId: sourceTimer.id,
+        duplicatedId: duplicated.id,
+        timersBeforeDuplicate: savedTimers,
+      });
 
       void logEvent("timer_duplicated", {
         interval_count: duplicated.intervals.length,

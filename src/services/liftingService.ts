@@ -24,6 +24,7 @@ export const LIFTING_WORKOUTS_STORAGE_KEY = "@interval_lifting_workouts";
 export const LIFTING_SESSIONS_STORAGE_KEY = "@interval_lifting_sessions";
 export const UNIFIED_WORKOUT_ORDER_STORAGE_KEY =
   "@interval_unified_workout_order";
+const TIMERS_STORAGE_KEY = "@hiit_timers";
 
 export interface UnifiedWorkoutRef {
   type: "timer" | "lifting";
@@ -480,4 +481,59 @@ export function mergeUnifiedWorkouts(
   }
 
   return result;
+}
+
+async function getStoredTimersForUnifiedOrder(): Promise<Timer[]> {
+  try {
+    const raw = await AsyncStorage.getItem(TIMERS_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    recordNonFatalError(e, "storage.getTimersForUnifiedOrder");
+    return [];
+  }
+}
+
+export async function insertDuplicatedWorkoutInUnifiedOrder(params: {
+  type: UnifiedWorkoutRef["type"];
+  sourceId: string;
+  duplicatedId: string;
+  timersBeforeDuplicate?: Timer[];
+  liftingWorkoutsBeforeDuplicate?: LiftingWorkout[];
+}): Promise<UnifiedWorkoutRef[]> {
+  const [timers, liftingWorkouts, savedOrder] = await Promise.all([
+    params.timersBeforeDuplicate
+      ? Promise.resolve(params.timersBeforeDuplicate)
+      : getStoredTimersForUnifiedOrder(),
+    params.liftingWorkoutsBeforeDuplicate
+      ? Promise.resolve(params.liftingWorkoutsBeforeDuplicate)
+      : getLiftingWorkouts(),
+    getUnifiedWorkoutOrder(),
+  ]);
+
+  const mergedBeforeDuplicate = mergeUnifiedWorkouts(
+    timers,
+    liftingWorkouts,
+    savedOrder
+  );
+  const sourceIndex = mergedBeforeDuplicate.findIndex(
+    (item) => item.kind === params.type && item.id === params.sourceId
+  );
+  const insertAt =
+    sourceIndex >= 0 ? sourceIndex + 1 : mergedBeforeDuplicate.length;
+  const updatedOrder: UnifiedWorkoutRef[] = mergedBeforeDuplicate.map(
+    (item) => ({
+      type: item.kind,
+      id: item.id,
+    })
+  );
+  updatedOrder.splice(insertAt, 0, {
+    type: params.type,
+    id: params.duplicatedId,
+  });
+  await saveUnifiedWorkoutOrder(updatedOrder);
+  return updatedOrder;
 }

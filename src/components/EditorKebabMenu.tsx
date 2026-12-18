@@ -103,18 +103,14 @@ export function EditorKebabMenu({
   }, [clearMeasureFallbackTimer]);
 
   const handleDuplicatePress = useCallback(() => {
-    requestIdRef.current += 1;
-    clearMeasureFallbackTimer();
-    setIsOpen(false);
+    handleClose();
     onDuplicate?.();
-  }, [clearMeasureFallbackTimer, onDuplicate]);
+  }, [handleClose, onDuplicate]);
 
   const handleDeletePress = useCallback(() => {
-    requestIdRef.current += 1;
-    clearMeasureFallbackTimer();
-    setIsOpen(false);
+    handleClose();
     onDelete();
-  }, [clearMeasureFallbackTimer, onDelete]);
+  }, [handleClose, onDelete]);
 
   const resolvedDuplicateLabel = duplicateLabel ?? t("common.duplicate");
 

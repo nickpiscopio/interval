@@ -4,6 +4,7 @@ import { act, render, fireEvent, waitFor, within } from "@testing-library/react-
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import * as Haptics from "expo-haptics";
 import * as Reanimated from "react-native-reanimated";
 
@@ -2465,85 +2466,96 @@ describe("CreateRoutineScreen", () => {
     });
 
     it("silently auto-saves pending edits to the original, clones with incremented copy naming and fresh slotIds, switches in-place, resets undo, and shows duplicate toast", async () => {
-      const logEventSpy = jest.spyOn(analyticsService, "logEvent");
-      const existingCopy: Routine = {
-        ...baseRoutine,
-        id: "routine_existing_copy",
-        name: "Weekly Split (Copy)",
-      };
-      await upsertRoutine(baseRoutine);
-      await upsertRoutine(existingCopy);
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      (firebaseLogEvent as jest.Mock).mockClear();
 
-      const { navigation } = createGuardNav();
-      const { getByTestId, getByText, queryByTestId, queryByText } =
-        renderScreen({
-          navigation,
-          route: { params: { routine: baseRoutine } },
+      try {
+        const existingCopy: Routine = {
+          ...baseRoutine,
+          id: "routine_existing_copy",
+          name: "Weekly Split (Copy)",
+        };
+        await upsertRoutine(baseRoutine);
+        await upsertRoutine(existingCopy);
+
+        const { navigation } = createGuardNav();
+        const { getByTestId, getByText, queryByTestId, queryByText } =
+          renderScreen({
+            navigation,
+            route: { params: { routine: baseRoutine } },
+          });
+
+        await waitFor(() => {
+          expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+          expect(getByTestId("routine-slot-row-slot_orig_2")).toBeTruthy();
         });
 
-      await waitFor(() => {
-        expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
-        expect(getByTestId("routine-slot-row-slot_orig_2")).toBeTruthy();
-      });
+        // Make a valid unsaved edit (add a 3rd slot) so draft is dirty and undo stack is active
+        fireEvent.press(getByTestId("btn-add-routine-slot"));
+        await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
+        fireEvent.press(getByTestId("pick-timer-timer_1"));
+        expect(getByTestId("btn-undo-routine")).toBeTruthy();
 
-      // Make a valid unsaved edit (add a 3rd slot) so draft is dirty and undo stack is active
-      fireEvent.press(getByTestId("btn-add-routine-slot"));
-      await waitFor(() => expect(getByTestId("pick-timer-timer_1")).toBeTruthy());
-      fireEvent.press(getByTestId("pick-timer-timer_1"));
-      expect(getByTestId("btn-undo-routine")).toBeTruthy();
+        // Tap Duplicate in kebab menu
+        fireEvent.press(getByTestId("btn-routine-menu"));
+        fireEvent.press(getByTestId("btn-duplicate-routine"));
 
-      // Tap Duplicate in kebab menu
-      fireEvent.press(getByTestId("btn-routine-menu"));
-      fireEvent.press(getByTestId("btn-duplicate-routine"));
+        await waitFor(() => {
+          expect(getByText("Weekly Split (Copy 2) created")).toBeTruthy();
+        });
 
-      await waitFor(() => {
-        expect(getByText("Weekly Split (Copy 2) created")).toBeTruthy();
-      });
+        // Silent auto-save must NOT fire the saved toast
+        expect(queryByText("Weekly Split saved.")).toBeNull();
 
-      // Silent auto-save must NOT fire the saved toast
-      expect(queryByText("Weekly Split saved.")).toBeNull();
+        // Undo stack is freshly reset
+        expect(queryByTestId("btn-undo-routine")).toBeNull();
 
-      // Undo stack is freshly reset
-      expect(queryByTestId("btn-undo-routine")).toBeNull();
+        // Editor switched in-place onto the new copy
+        expect(getByTestId("input-routine-name").props.value).toBe(
+          "Weekly Split (Copy 2)"
+        );
 
-      // Editor switched in-place onto the new copy
-      expect(getByTestId("input-routine-name").props.value).toBe(
-        "Weekly Split (Copy 2)"
-      );
+        // Success haptics & analytics logged
+        expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+          Haptics.NotificationFeedbackType.Success
+        );
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "routine_duplicated",
+            { slot_count: 3 }
+          );
+        });
 
-      // Success haptics & analytics logged
-      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
-        Haptics.NotificationFeedbackType.Success
-      );
-      expect(logEventSpy).toHaveBeenCalledWith("routine_duplicated", {
-        slot_count: 3,
-      });
+        // Original was saved with 3 slots; duplicate was persisted with fresh IDs, cleared lastPerformedAt, headIndex 0
+        const stored = await getRoutines();
+        expect(stored).toHaveLength(3);
+        const savedOriginal = stored.find((r) => r.id === baseRoutine.id);
+        const savedDuplicate = stored.find(
+          (r) => r.name === "Weekly Split (Copy 2)"
+        );
+        expect(savedOriginal?.slots).toHaveLength(3);
+        expect(savedOriginal?.lastPerformedAt).toBe(baseRoutine.lastPerformedAt);
 
-      // Original was saved with 3 slots; duplicate was persisted with fresh IDs, cleared lastPerformedAt, headIndex 0
-      const stored = await getRoutines();
-      expect(stored).toHaveLength(3);
-      const savedOriginal = stored.find((r) => r.id === baseRoutine.id);
-      const savedDuplicate = stored.find(
-        (r) => r.name === "Weekly Split (Copy 2)"
-      );
-      expect(savedOriginal?.slots).toHaveLength(3);
-      expect(savedOriginal?.lastPerformedAt).toBe(baseRoutine.lastPerformedAt);
-
-      expect(savedDuplicate).toBeDefined();
-      expect(savedDuplicate!.id).not.toBe(baseRoutine.id);
-      expect(savedDuplicate!.lastPerformedAt).toBeUndefined();
-      expect(savedDuplicate!.headIndex).toBe(0);
-      expect(savedDuplicate!.slots).toHaveLength(3);
-      expect(savedDuplicate!.slots.map((s) => s.workoutId)).toEqual(
-        savedOriginal!.slots.map((s) => s.workoutId)
-      );
-      expect(savedDuplicate!.slots.map((s) => s.workoutType)).toEqual(
-        savedOriginal!.slots.map((s) => s.workoutType)
-      );
-      const originalSlotIds = new Set(savedOriginal!.slots.map((s) => s.slotId));
-      savedDuplicate!.slots.forEach((slot) => {
-        expect(originalSlotIds.has(slot.slotId)).toBe(false);
-      });
+        expect(savedDuplicate).toBeDefined();
+        expect(savedDuplicate!.id).not.toBe(baseRoutine.id);
+        expect(savedDuplicate!.lastPerformedAt).toBeUndefined();
+        expect(savedDuplicate!.headIndex).toBe(0);
+        expect(savedDuplicate!.slots).toHaveLength(3);
+        expect(savedDuplicate!.slots.map((s) => s.workoutId)).toEqual(
+          savedOriginal!.slots.map((s) => s.workoutId)
+        );
+        expect(savedDuplicate!.slots.map((s) => s.workoutType)).toEqual(
+          savedOriginal!.slots.map((s) => s.workoutType)
+        );
+        const originalSlotIds = new Set(savedOriginal!.slots.map((s) => s.slotId));
+        savedDuplicate!.slots.forEach((slot) => {
+          expect(originalSlotIds.has(slot.slotId)).toBe(false);
+        });
+      } finally {
+        (global as any).__DEV__ = originalDev;
+      }
     });
 
     it("targets the newly created duplicate for subsequent edits and Delete while keeping the original intact", async () => {
@@ -2737,6 +2749,52 @@ describe("CreateRoutineScreen", () => {
         expect(executedActions).toContainEqual({ type: "GO_BACK" });
       });
       expect(navigation.navigate).not.toHaveBeenCalled();
+    });
+
+    it("records a non-fatal error and shows an error alert if duplicating fails", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      (firebaseRecordError as jest.Mock).mockClear();
+      const consoleErrorSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+
+      try {
+        await upsertRoutine(baseRoutine);
+
+        const { navigation } = createGuardNav();
+        const { getByTestId, getByText } = renderScreen({
+          navigation,
+          route: { params: { routine: baseRoutine } },
+        });
+
+        await waitFor(() => {
+          expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        });
+
+        const setItemSpy = jest
+          .spyOn(AsyncStorage, "setItem")
+          .mockRejectedValueOnce(new Error("disk full"));
+
+        fireEvent.press(getByTestId("btn-routine-menu"));
+        fireEvent.press(getByTestId("btn-duplicate-routine"));
+
+        await waitFor(() => {
+          expect(getByText("Save Error")).toBeTruthy();
+          expect(
+            getByText("Failed to save your workout. Please try again.")
+          ).toBeTruthy();
+        });
+        expect(firebaseRecordError).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(Error),
+          "storage.duplicateRoutine"
+        );
+        setItemSpy.mockRestore();
+      } finally {
+        consoleErrorSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
     });
   });
 });

@@ -61,6 +61,7 @@ import {
 import type { DecodedSharedRoutine } from "../utils/timerSharing";
 import { recordRoutineCreated } from "../services/badgeService";
 import { logEvent } from "../services/analyticsService";
+import { recordNonFatalError } from "../services/crashlyticsService";
 import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import ReorderableList, {
@@ -661,6 +662,15 @@ export default function CreateRoutineScreen({
       resetHistory();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast(t("common.duplicatedToast", { name: duplicated.name }));
+    } catch (error) {
+      recordNonFatalError(error, "storage.duplicateRoutine");
+      console.error(error);
+      showAlert({
+        title: t("generateLifting.saveErrorTitle"),
+        message: t("generateLifting.saveErrorMessage"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
     } finally {
       isSavingRef.current = false;
     }

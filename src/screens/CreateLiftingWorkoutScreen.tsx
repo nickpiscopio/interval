@@ -8,7 +8,6 @@ import {
   View,
 } from "react-native";
 import Animated from "react-native-reanimated";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -21,15 +20,11 @@ import {
   LiftingWorkout,
   generateLiftingId,
 } from "../model/LiftingWorkout";
-import { Timer } from "../model/Timer";
 import { normalizeWorkoutColor } from "../model/Interval";
 import {
   deleteLiftingWorkouts,
   getLiftingWorkouts,
-  getUnifiedWorkoutOrder,
-  mergeUnifiedWorkouts,
-  saveUnifiedWorkoutOrder,
-  UnifiedWorkoutRef,
+  insertDuplicatedWorkoutInUnifiedOrder,
   upsertLiftingWorkout,
 } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
@@ -215,7 +210,6 @@ const ExerciseSummaryCard = React.memo(function ExerciseSummaryCard({
 });
 
 const DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT = 68;
-const TIMERS_STORAGE_KEY = "@hiit_timers";
 
 export default function CreateLiftingWorkoutScreen({
   route,
@@ -684,35 +678,12 @@ export default function CreateLiftingWorkoutScreen({
       });
       await upsertLiftingWorkout(duplicated);
 
-      const [rawTimers, savedOrder] = await Promise.all([
-        AsyncStorage.getItem(TIMERS_STORAGE_KEY),
-        getUnifiedWorkoutOrder(),
-      ]);
-      const parsedTimers = rawTimers ? JSON.parse(rawTimers) : [];
-      const savedTimers: Timer[] = Array.isArray(parsedTimers)
-        ? parsedTimers
-        : [];
-      const mergedBeforeDuplicate = mergeUnifiedWorkouts(
-        savedTimers,
-        existingWorkouts,
-        savedOrder
-      );
-      const sourceIndex = mergedBeforeDuplicate.findIndex(
-        (item) => item.kind === "lifting" && item.id === sourceWorkout.id
-      );
-      const insertAt =
-        sourceIndex >= 0 ? sourceIndex + 1 : mergedBeforeDuplicate.length;
-      const updatedOrder: UnifiedWorkoutRef[] = mergedBeforeDuplicate.map(
-        (item) => ({
-          type: item.kind,
-          id: item.id,
-        })
-      );
-      updatedOrder.splice(insertAt, 0, {
+      await insertDuplicatedWorkoutInUnifiedOrder({
         type: "lifting",
-        id: duplicated.id,
+        sourceId: sourceWorkout.id,
+        duplicatedId: duplicated.id,
+        liftingWorkoutsBeforeDuplicate: existingWorkouts,
       });
-      await saveUnifiedWorkoutOrder(updatedOrder);
 
       void logEvent("lifting_workout_duplicated", {
         exercise_count: duplicated.exercises.length,
