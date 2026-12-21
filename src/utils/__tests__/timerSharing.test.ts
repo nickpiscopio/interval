@@ -31,6 +31,17 @@ import {
   serializeTimerForShare,
 } from "../timerSharing";
 
+function expectLocalizedStoreLinks(msg: string, locale: string) {
+  const expectedStoreBlock =
+    locale === "fr"
+      ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+      : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
+  expect(msg).toContain(expectedStoreBlock);
+  expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+    msg.indexOf(PLAY_STORE_LINK)
+  );
+}
+
 describe("timerSharing utility", () => {
   const sampleTimer: Timer = {
     id: "timer_123",
@@ -283,17 +294,10 @@ describe("timerSharing utility", () => {
         const multiRoundMsg = buildPreWorkoutShareMessage(sampleTimer);
         const singleRoundMsg = buildPreWorkoutShareMessage(singleRoundTimer);
         const expectedLink = buildTimerShareDeepLink(sampleTimer);
-        const expectedStoreBlock =
-          locale === "fr"
-            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
 
         for (const msg of [multiRoundMsg, singleRoundMsg]) {
           expect(msg).not.toContain("[missing");
-          expect(msg).toContain(expectedStoreBlock);
-          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-            msg.indexOf(PLAY_STORE_LINK)
-          );
+          expectLocalizedStoreLinks(msg, locale);
           expect(msg).toContain("interval://import?timer=");
         }
 
@@ -328,16 +332,8 @@ describe("timerSharing utility", () => {
           newlyUnlockedBadgeNames: ["First Spark"],
         });
 
-        const expectedStoreBlock =
-          locale === "fr"
-            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
-
         expect(msg).not.toContain("[missing");
-        expect(msg).toContain(expectedStoreBlock);
-        expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-          msg.indexOf(PLAY_STORE_LINK)
-        );
+        expectLocalizedStoreLinks(msg, locale);
         expect(msg).toContain(sampleTimer.name);
         expect(msg).toContain("1h 5m");
         expect(msg).toContain("7");
@@ -373,17 +369,10 @@ describe("timerSharing utility", () => {
           currentStreak: 7,
         });
         const appMsg = buildAppShareMessage();
-        const expectedStoreBlock =
-          locale === "fr"
-            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
 
         for (const msg of [badgeMsg, appMsg]) {
           expect(msg).not.toContain("[missing");
-          expect(msg).toContain(expectedStoreBlock);
-          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-            msg.indexOf(PLAY_STORE_LINK)
-          );
+          expectLocalizedStoreLinks(msg, locale);
         }
 
         expect(badgeMsg).toContain("Iron Streak");
@@ -586,16 +575,9 @@ describe("timerSharing utility", () => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
-          const expectedStoreBlock =
-            locale === "fr"
-              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
           const msg = buildLiftingWorkoutShareMessage(sampleLiftingWorkout);
           expect(msg).not.toContain("[missing");
-          expect(msg).toContain(expectedStoreBlock);
-          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-            msg.indexOf(PLAY_STORE_LINK)
-          );
+          expectLocalizedStoreLinks(msg, locale);
           expect(msg).toContain("interval://import?lifting=");
           expect(msg).toContain(sampleLiftingWorkout.name);
         } finally {
@@ -610,10 +592,6 @@ describe("timerSharing utility", () => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
-          const expectedStoreBlock =
-            locale === "fr"
-              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
           const msg = buildPostLiftingShareMessage({
             workout: sampleLiftingWorkout,
             completedSets: 4,
@@ -622,10 +600,7 @@ describe("timerSharing utility", () => {
             newlyUnlockedBadgeNames: ["Iron Mover"],
           });
           expect(msg).not.toContain("[missing");
-          expect(msg).toContain(expectedStoreBlock);
-          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-            msg.indexOf(PLAY_STORE_LINK)
-          );
+          expectLocalizedStoreLinks(msg, locale);
           expect(msg).toContain("interval://import?lifting=");
           expect(msg).toContain(sampleLiftingWorkout.name);
           expect(msg).toContain("4,500 lbs");
@@ -805,20 +780,13 @@ describe("timerSharing utility", () => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
-          const expectedStoreBlock =
-            locale === "fr"
-              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
-              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
           const msg = buildRoutineShareMessage(
             sampleRoutine,
             [sampleTimer],
             [sampleLifting]
           );
           expect(msg).not.toContain("[missing");
-          expect(msg).toContain(expectedStoreBlock);
-          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
-            msg.indexOf(PLAY_STORE_LINK)
-          );
+          expectLocalizedStoreLinks(msg, locale);
           expect(msg).toContain("interval://import?routine=");
           expect(msg).toContain(sampleRoutine.name);
         } finally {

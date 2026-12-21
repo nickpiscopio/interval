@@ -19,6 +19,7 @@ import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 
 const SafeAreaContext = require("react-native-safe-area-context");
 
@@ -169,9 +170,7 @@ describe("CompletionScreen", () => {
     });
 
     fireEvent.press(getByTestId("btn-rate-app"));
-    expect(openUrlSpy).toHaveBeenCalledWith(
-      "https://apps.apple.com/app/id6478241901"
-    );
+    expect(openUrlSpy).toHaveBeenCalledWith(APP_STORE_LINK);
 
     Platform.OS = originalOS;
     openUrlSpy.mockRestore();
@@ -722,16 +721,10 @@ describe("CompletionScreen", () => {
       expect(message).toContain("Full Body Blast");
       expect(message).toContain("2 rounds");
       expect(message).toContain("1m 30s");
-      expect(message).toContain("https://apps.apple.com/app/id6478241901");
-      expect(message).toContain(
-        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-      );
-      expect(
-        message.indexOf("https://apps.apple.com/app/id6478241901")
-      ).toBeLessThan(
-        message.indexOf(
-          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-        )
+      expect(message).toContain(APP_STORE_LINK);
+      expect(message).toContain(PLAY_STORE_LINK);
+      expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
+        message.indexOf(PLAY_STORE_LINK)
       );
       expect(message).toContain("interval://import?timer=");
       expect(message).not.toContain("[missing");
@@ -778,16 +771,10 @@ describe("CompletionScreen", () => {
         if (locale !== "en") {
           expect(message).not.toContain("-Day Streak!");
         }
-        expect(message).toContain("https://apps.apple.com/app/id6478241901");
-        expect(message).toContain(
-          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-        );
-        expect(
-          message.indexOf("https://apps.apple.com/app/id6478241901")
-        ).toBeLessThan(
-          message.indexOf(
-            "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-          )
+        expect(message).toContain(APP_STORE_LINK);
+        expect(message).toContain(PLAY_STORE_LINK);
+        expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
+          message.indexOf(PLAY_STORE_LINK)
         );
         expect(message).not.toContain("[missing");
       } finally {
@@ -1105,16 +1092,10 @@ describe("CompletionScreen", () => {
       expect(message).toContain("2 sets");
       expect(message).toContain("2240 lbs");
       expect(message).toContain("interval://import?lifting=");
-      expect(message).toContain("https://apps.apple.com/app/id6478241901");
-      expect(message).toContain(
-        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-      );
-      expect(
-        message.indexOf("https://apps.apple.com/app/id6478241901")
-      ).toBeLessThan(
-        message.indexOf(
-          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-        )
+      expect(message).toContain(APP_STORE_LINK);
+      expect(message).toContain(PLAY_STORE_LINK);
+      expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
+        message.indexOf(PLAY_STORE_LINK)
       );
       expect(message).not.toContain("[missing");
 

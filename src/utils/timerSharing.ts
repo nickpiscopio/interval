@@ -42,6 +42,10 @@ export interface SharedTimerPayload {
 }
 
 const SHARED_TIMER_DEEP_LINK_BASE = "interval://import?timer=";
+const STORE_LINK_PARAMS = {
+  appStoreLink: APP_STORE_LINK,
+  playStoreLink: PLAY_STORE_LINK,
+};
 
 export function serializeTimerForShare(timer: Timer): SharedTimerPayload {
   const payload: SharedTimerPayload = {
@@ -238,8 +242,7 @@ export function buildPreWorkoutShareMessage(timer: Timer): string {
     name: timer.name,
     roundsLabel: formatShareRounds(timer.rounds),
     duration: formatShareDuration(totalSeconds),
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
     deepLink,
   });
 }
@@ -277,8 +280,7 @@ export function buildPostWorkoutShareMessage({
     duration: formatShareDuration(effectiveDuration),
     streakText,
     badgeText,
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
     deepLink,
   });
 }
@@ -298,15 +300,13 @@ export function buildBadgeShareMessage({
     name,
     description,
     streakText: formatBadgeShareStreakSuffix(currentStreak),
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
   });
 }
 
 export function buildAppShareMessage(): string {
   return t("awards.shareAppMessage", {
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
   });
 }
 
@@ -569,8 +569,7 @@ export function buildLiftingWorkoutShareMessage(
     name: workout.name,
     exerciseLabel,
     setLabel,
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
     deepLink,
   });
 }
@@ -612,8 +611,7 @@ export function buildPostLiftingShareMessage({
     volume: formattedVolume,
     streakText,
     badgeText,
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
     deepLink,
   });
 }
@@ -863,8 +861,7 @@ export function buildRoutineShareMessage(
   return t("selectTimer.shareRoutineMessage", {
     name: routine.name,
     workoutCountLabel,
-    appStoreLink: APP_STORE_LINK,
-    playStoreLink: PLAY_STORE_LINK,
+    ...STORE_LINK_PARAMS,
     deepLink,
   });
 }

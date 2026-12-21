@@ -10,6 +10,7 @@ import { recordError as firebaseRecordError } from "@react-native-firebase/crash
 import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { DEFAULT_AI_TIMERS } from "../../constants/defaultTimers";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -643,16 +644,10 @@ describe("SelectTimerScreen", () => {
     expect(message).toContain("Morning Mobility");
     expect(message).toContain("1 round");
     expect(message).toContain("1m");
-    expect(message).toContain("https://apps.apple.com/app/id6478241901");
-    expect(message).toContain(
-      "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-    );
-    expect(
-      message.indexOf("https://apps.apple.com/app/id6478241901")
-    ).toBeLessThan(
-      message.indexOf(
-        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
-      )
+    expect(message).toContain(APP_STORE_LINK);
+    expect(message).toContain(PLAY_STORE_LINK);
+    expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
+      message.indexOf(PLAY_STORE_LINK)
     );
     expect(message).toContain("interval://import?timer=");
     expect(message).not.toContain("[missing");
