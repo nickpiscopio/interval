@@ -62,7 +62,7 @@ tabata,strength,weight,resistance,bands,circuit,cardio,deload,mobility,pt,home,o
 ```text
 One hybrid training app for every session. Interval combines a bold, customizable HIIT Timer with a practical Weight Lifting log, Fitness Band Tracking, Circular Routines, and a 100+ Exercise Library—all in one fast, clean app.
 
-Free to start. No subscriptions. No account required. 100% offline.
+Free! No subscriptions. No account required. 100% offline.
 
 Whether you are crushing a 12-minute Tabata circuit at home, logging progressive overload at the gym, or working through daily Physical Therapy and mobility movements, Interval stays out of your way and keeps you moving.
 

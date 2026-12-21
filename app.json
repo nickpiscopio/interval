@@ -86,7 +86,7 @@
             ]
           },
           "ios": {
-            "useFrameworks": "static",
+            "useFrameworks": "dynamic",
             "deploymentTarget": "17.0"
           }
         }
