@@ -170,7 +170,7 @@ describe("CompletionScreen", () => {
 
     fireEvent.press(getByTestId("btn-rate-app"));
     expect(openUrlSpy).toHaveBeenCalledWith(
-      "https://apps.apple.com/app/interval-hiit-timer/id12345678"
+      "https://apps.apple.com/app/id6478241901"
     );
 
     Platform.OS = originalOS;
@@ -722,12 +722,19 @@ describe("CompletionScreen", () => {
       expect(message).toContain("Full Body Blast");
       expect(message).toContain("2 rounds");
       expect(message).toContain("1m 30s");
+      expect(message).toContain("https://apps.apple.com/app/id6478241901");
       expect(message).toContain(
         "https://play.google.com/store/apps/details?id=com.plyonest.interval"
       );
+      expect(
+        message.indexOf("https://apps.apple.com/app/id6478241901")
+      ).toBeLessThan(
+        message.indexOf(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        )
+      );
       expect(message).toContain("interval://import?timer=");
       expect(message).not.toContain("[missing");
-      expect(message).not.toContain("apps.apple.com");
     } finally {
       shareSpy.mockRestore();
     }
@@ -738,7 +745,7 @@ describe("CompletionScreen", () => {
     ["es", " (🔥 ¡Racha de 1 Días!)"],
     ["fr", " (🔥 Série de 1 Jours !)"],
   ])(
-    "shares unlocked badge in %s locale with localized streak suffix and no placeholder iOS URL",
+    "shares unlocked badge in %s locale with localized streak suffix and both store URLs",
     async (locale, expectedStreakSuffix) => {
       const originalLocale = getLocale();
       setLocale(locale);
@@ -771,11 +778,18 @@ describe("CompletionScreen", () => {
         if (locale !== "en") {
           expect(message).not.toContain("-Day Streak!");
         }
+        expect(message).toContain("https://apps.apple.com/app/id6478241901");
         expect(message).toContain(
           "https://play.google.com/store/apps/details?id=com.plyonest.interval"
         );
+        expect(
+          message.indexOf("https://apps.apple.com/app/id6478241901")
+        ).toBeLessThan(
+          message.indexOf(
+            "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+          )
+        );
         expect(message).not.toContain("[missing");
-        expect(message).not.toContain("apps.apple.com");
       } finally {
         setLocale(originalLocale);
         shareSpy.mockRestore();
@@ -1091,11 +1105,18 @@ describe("CompletionScreen", () => {
       expect(message).toContain("2 sets");
       expect(message).toContain("2240 lbs");
       expect(message).toContain("interval://import?lifting=");
+      expect(message).toContain("https://apps.apple.com/app/id6478241901");
       expect(message).toContain(
         "https://play.google.com/store/apps/details?id=com.plyonest.interval"
       );
+      expect(
+        message.indexOf("https://apps.apple.com/app/id6478241901")
+      ).toBeLessThan(
+        message.indexOf(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        )
+      );
       expect(message).not.toContain("[missing");
-      expect(message).not.toContain("apps.apple.com");
 
       const statsAfter = await getUserStats();
       expect(statsAfter.totalShares).toBe(1);

@@ -163,8 +163,26 @@ describe("i18n Localization Test Suite", () => {
     expect(interpolated).toBe("Round 2 of 5");
   });
 
-  it("omits placeholder App Store links from all share templates and provides localized round and badge-streak keys across EN, ES, and FR", () => {
-    for (const dict of [en, es, fr]) {
+  it("includes both App Store and Play Store links in all share templates and provides localized round and badge-streak keys across EN, ES, and FR", () => {
+    const localeConfigs = [
+      {
+        dict: en,
+        expectedAppStoreLine: "App Store: %{appStoreLink}",
+        expectedPlayStoreLine: "Play Store: %{playStoreLink}",
+      },
+      {
+        dict: es,
+        expectedAppStoreLine: "App Store: %{appStoreLink}",
+        expectedPlayStoreLine: "Play Store: %{playStoreLink}",
+      },
+      {
+        dict: fr,
+        expectedAppStoreLine: "App Store : %{appStoreLink}",
+        expectedPlayStoreLine: "Play Store : %{playStoreLink}",
+      },
+    ];
+
+    for (const { dict, expectedAppStoreLine, expectedPlayStoreLine } of localeConfigs) {
       const shareTemplates = [
         dict.selectTimer.shareMessage,
         dict.selectTimer.shareLiftingMessage,
@@ -176,9 +194,9 @@ describe("i18n Localization Test Suite", () => {
       ];
 
       for (const template of shareTemplates) {
-        expect(template).not.toContain("App Store");
-        expect(template).not.toContain("%{appStoreLink}");
-        expect(template).toContain("%{playStoreLink}");
+        expect(template).toContain(
+          `${expectedAppStoreLine}\n${expectedPlayStoreLine}`
+        );
       }
 
       expect(dict.common.roundSingular).toContain("%{count}");

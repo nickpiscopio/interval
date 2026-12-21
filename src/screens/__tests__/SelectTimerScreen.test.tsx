@@ -643,12 +643,19 @@ describe("SelectTimerScreen", () => {
     expect(message).toContain("Morning Mobility");
     expect(message).toContain("1 round");
     expect(message).toContain("1m");
+    expect(message).toContain("https://apps.apple.com/app/id6478241901");
     expect(message).toContain(
       "https://play.google.com/store/apps/details?id=com.plyonest.interval"
     );
+    expect(
+      message.indexOf("https://apps.apple.com/app/id6478241901")
+    ).toBeLessThan(
+      message.indexOf(
+        "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      )
+    );
     expect(message).toContain("interval://import?timer=");
     expect(message).not.toContain("[missing");
-    expect(message).not.toContain("apps.apple.com");
   });
 
   it("deletes selected timer via header delete action", async () => {
