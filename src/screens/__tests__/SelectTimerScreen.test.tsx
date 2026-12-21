@@ -30,18 +30,19 @@ describe("SelectTimerScreen", () => {
     jest.clearAllMocks();
   });
 
-  it("seeds and displays default daily timers on initial launch", async () => {
+  it("seeds and displays default AI-generated timers without Day prefixes on initial launch", async () => {
     const mockNavigation: any = {
       navigate: jest.fn(),
     };
 
-    const { getByText } = renderWithAlert(
+    const { getByText, queryByText } = renderWithAlert(
       <SelectTimerScreen navigation={mockNavigation} route={{} as any} />
     );
 
     await waitFor(() => {
       expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
-      expect(getByText(DEFAULT_AI_TIMERS[0].name)).toBeTruthy();
+      expect(getByText("💥 Full Body Power Blast!")).toBeTruthy();
+      expect(queryByText(/^Day\s+\d+:/i)).toBeNull();
     }, { timeout: 3500 });
   });
 

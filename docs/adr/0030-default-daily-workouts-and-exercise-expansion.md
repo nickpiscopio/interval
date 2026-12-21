@@ -26,3 +26,6 @@ Interval provides seeded default HIIT workout routines upon initial installation
 ## Consequences
 - **Positive**: High quality, progressive daily workout plan available out-of-the-box.
 - **Positive**: Rich bodyweight exercise library with step-by-step coaching instructions localized in English, Spanish, and French.
+
+## Amendments
+- **2026-12-21**: Removed the `Day 1:`–`Day 5:` display prefixes from the five seeded default AI-generated Timers for fresh installs (retaining their leading emojis: `💥 Full Body Power Blast!`, `🔥 Six-Pack Turbo Abs`, `💪 Upper Body Muscle Mania`, `🦵 Thunder Legs`, and `🧘‍♀️ Stretch & Chill`) so they present as standalone Timers rather than a fixed sequential schedule. Stable internal IDs (`default_day_1`–`default_day_5`), ordering, intervals, rounds, colors, and existing users' persisted local storage Timers remain unchanged.

@@ -4,7 +4,7 @@ import { INTERVAL_COLORS } from "../model/Interval";
 export const DEFAULT_AI_TIMERS: Timer[] = [
   {
     id: "default_day_1",
-    name: "Day 1: 💥 Full Body Power Blast!",
+    name: "💥 Full Body Power Blast!",
     rounds: 2,
     isAiGenerated: true,
     createdAt: 1700000000005,
@@ -23,7 +23,7 @@ export const DEFAULT_AI_TIMERS: Timer[] = [
   },
   {
     id: "default_day_2",
-    name: "Day 2: 🔥 Six-Pack Turbo Abs",
+    name: "🔥 Six-Pack Turbo Abs",
     rounds: 2,
     isAiGenerated: true,
     createdAt: 1700000000004,
@@ -42,7 +42,7 @@ export const DEFAULT_AI_TIMERS: Timer[] = [
   },
   {
     id: "default_day_3",
-    name: "Day 3: 💪 Upper Body Muscle Mania",
+    name: "💪 Upper Body Muscle Mania",
     rounds: 2,
     isAiGenerated: true,
     createdAt: 1700000000003,
@@ -61,7 +61,7 @@ export const DEFAULT_AI_TIMERS: Timer[] = [
   },
   {
     id: "default_day_4",
-    name: "Day 4: 🦵 Thunder Legs",
+    name: "🦵 Thunder Legs",
     rounds: 2,
     isAiGenerated: true,
     createdAt: 1700000000002,
@@ -84,7 +84,7 @@ export const DEFAULT_AI_TIMERS: Timer[] = [
   },
   {
     id: "default_day_5",
-    name: "Day 5: 🧘‍♀️ Stretch & Chill",
+    name: "🧘‍♀️ Stretch & Chill",
     rounds: 3,
     isAiGenerated: true,
     createdAt: 1700000000001,
