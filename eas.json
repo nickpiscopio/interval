@@ -9,6 +9,7 @@
     },
     "production": {
       "autoIncrement": false,
+      "node": "24.12.0",
       "android": {
         "env": {
           "ANDROID_SDK_ROOT": "/Users/nickpiscopio/Library/Android/sdk"
