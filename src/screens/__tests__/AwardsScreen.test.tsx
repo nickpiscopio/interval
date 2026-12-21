@@ -386,11 +386,18 @@ describe("AwardsScreen", () => {
       expect("url" in payload).toBe(false);
 
       const message = payload.message as string;
+      expect(message).toContain("https://apps.apple.com/app/id6478241901");
       expect(message).toContain(
         "https://play.google.com/store/apps/details?id=com.plyonest.interval"
       );
+      expect(
+        message.indexOf("https://apps.apple.com/app/id6478241901")
+      ).toBeLessThan(
+        message.indexOf(
+          "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+        )
+      );
       expect(message).not.toContain("[missing");
-      expect(message).not.toContain("apps.apple.com");
     } finally {
       shareSpy.mockRestore();
     }
@@ -401,7 +408,7 @@ describe("AwardsScreen", () => {
     ["es", "Héroe del Primer Paso", " (🔥 ¡Racha de 5 Días!)"],
     ["fr", "Héros du Premier Pas", " (🔥 Série de 5 Jours !)"],
   ])(
-    "shares unlocked badge in %s locale with localized streak suffix and no placeholder iOS URL",
+    "shares unlocked badge in %s locale with localized streak suffix and both store URLs",
     async (locale, localizedBadgeName, expectedStreakSuffix) => {
       const originalLocale = getLocale();
       setLocale(locale);
@@ -449,11 +456,18 @@ describe("AwardsScreen", () => {
         if (locale !== "en") {
           expect(message).not.toContain("-Day Streak!");
         }
+        expect(message).toContain("https://apps.apple.com/app/id6478241901");
         expect(message).toContain(
           "https://play.google.com/store/apps/details?id=com.plyonest.interval"
         );
+        expect(
+          message.indexOf("https://apps.apple.com/app/id6478241901")
+        ).toBeLessThan(
+          message.indexOf(
+            "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+          )
+        );
         expect(message).not.toContain("[missing");
-        expect(message).not.toContain("apps.apple.com");
       } finally {
         setLocale(originalLocale);
         shareSpy.mockRestore();

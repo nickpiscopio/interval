@@ -1,4 +1,4 @@
-import { PLAY_STORE_LINK } from "../constants/storeLinks";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
 import { t } from "../i18n";
 import { normalizeInterval, normalizeWorkoutColor } from "../model/Interval";
 import {
@@ -238,6 +238,7 @@ export function buildPreWorkoutShareMessage(timer: Timer): string {
     name: timer.name,
     roundsLabel: formatShareRounds(timer.rounds),
     duration: formatShareDuration(totalSeconds),
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
     deepLink,
   });
@@ -276,6 +277,7 @@ export function buildPostWorkoutShareMessage({
     duration: formatShareDuration(effectiveDuration),
     streakText,
     badgeText,
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
     deepLink,
   });
@@ -296,12 +298,14 @@ export function buildBadgeShareMessage({
     name,
     description,
     streakText: formatBadgeShareStreakSuffix(currentStreak),
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
   });
 }
 
 export function buildAppShareMessage(): string {
   return t("awards.shareAppMessage", {
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
   });
 }
@@ -565,6 +569,7 @@ export function buildLiftingWorkoutShareMessage(
     name: workout.name,
     exerciseLabel,
     setLabel,
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
     deepLink,
   });
@@ -607,6 +612,7 @@ export function buildPostLiftingShareMessage({
     volume: formattedVolume,
     streakText,
     badgeText,
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
     deepLink,
   });
@@ -857,6 +863,7 @@ export function buildRoutineShareMessage(
   return t("selectTimer.shareRoutineMessage", {
     name: routine.name,
     workoutCountLabel,
+    appStoreLink: APP_STORE_LINK,
     playStoreLink: PLAY_STORE_LINK,
     deepLink,
   });

@@ -1,4 +1,4 @@
-import { PLAY_STORE_LINK } from "../../constants/storeLinks";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 import { getLocale, setLocale } from "../../i18n";
 import { INTERVAL_COLORS } from "../../model/Interval";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
@@ -10,6 +10,7 @@ import {
   buildBadgeShareMessage,
   buildLiftingWorkoutShareDeepLink,
   buildLiftingWorkoutShareMessage,
+  buildPostLiftingShareMessage,
   buildPostWorkoutShareMessage,
   buildPreWorkoutShareMessage,
   buildRoutineShareDeepLink,
@@ -57,9 +58,12 @@ describe("timerSharing utility", () => {
   };
 
   describe("store links", () => {
-    it("exposes the live Google Play Store URL", () => {
+    it("exposes the live Google Play Store and Apple App Store URLs", () => {
       expect(PLAY_STORE_LINK).toBe(
         "https://play.google.com/store/apps/details?id=com.plyonest.interval"
+      );
+      expect(APP_STORE_LINK).toBe(
+        "https://apps.apple.com/app/id6478241901"
       );
     });
   });
@@ -268,7 +272,7 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds complete pre-workout share messages in %s with zero missing placeholders and no iOS App Store URL",
+      "builds complete pre-workout share messages in %s with zero missing placeholders and both store URLs",
       (locale) => {
         setLocale(locale);
         const singleRoundTimer: Timer = {
@@ -279,12 +283,17 @@ describe("timerSharing utility", () => {
         const multiRoundMsg = buildPreWorkoutShareMessage(sampleTimer);
         const singleRoundMsg = buildPreWorkoutShareMessage(singleRoundTimer);
         const expectedLink = buildTimerShareDeepLink(sampleTimer);
+        const expectedStoreBlock =
+          locale === "fr"
+            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
 
         for (const msg of [multiRoundMsg, singleRoundMsg]) {
           expect(msg).not.toContain("[missing");
-          expect(msg).not.toContain("apps.apple.com");
-          expect(msg).not.toContain("App Store");
-          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain(expectedStoreBlock);
+          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+            msg.indexOf(PLAY_STORE_LINK)
+          );
           expect(msg).toContain("interval://import?timer=");
         }
 
@@ -319,14 +328,20 @@ describe("timerSharing utility", () => {
           newlyUnlockedBadgeNames: ["First Spark"],
         });
 
+        const expectedStoreBlock =
+          locale === "fr"
+            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
+
         expect(msg).not.toContain("[missing");
-        expect(msg).not.toContain("apps.apple.com");
-        expect(msg).not.toContain("App Store");
+        expect(msg).toContain(expectedStoreBlock);
+        expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+          msg.indexOf(PLAY_STORE_LINK)
+        );
         expect(msg).toContain(sampleTimer.name);
         expect(msg).toContain("1h 5m");
         expect(msg).toContain("7");
         expect(msg).toContain("First Spark");
-        expect(msg).toContain(PLAY_STORE_LINK);
         expect(msg).toContain(buildTimerShareDeepLink(sampleTimer));
       }
     );
@@ -349,7 +364,7 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds badge and app share messages in %s with Play Store link only and zero missing placeholders",
+      "builds badge and app share messages in %s with both store links and zero missing placeholders",
       (locale) => {
         setLocale(locale);
         const badgeMsg = buildBadgeShareMessage({
@@ -358,12 +373,17 @@ describe("timerSharing utility", () => {
           currentStreak: 7,
         });
         const appMsg = buildAppShareMessage();
+        const expectedStoreBlock =
+          locale === "fr"
+            ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+            : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
 
         for (const msg of [badgeMsg, appMsg]) {
           expect(msg).not.toContain("[missing");
-          expect(msg).not.toContain("apps.apple.com");
-          expect(msg).not.toContain("App Store");
-          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain(expectedStoreBlock);
+          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+            msg.indexOf(PLAY_STORE_LINK)
+          );
         }
 
         expect(badgeMsg).toContain("Iron Streak");
@@ -561,17 +581,55 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized Weight Lifting Workout share messages in %s with Play Store link and deep link",
+      "builds localized Weight Lifting Workout share messages in %s with both store links and deep link",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
+          const expectedStoreBlock =
+            locale === "fr"
+              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
           const msg = buildLiftingWorkoutShareMessage(sampleLiftingWorkout);
           expect(msg).not.toContain("[missing");
-          expect(msg).not.toContain("App Store");
-          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain(expectedStoreBlock);
+          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+            msg.indexOf(PLAY_STORE_LINK)
+          );
           expect(msg).toContain("interval://import?lifting=");
           expect(msg).toContain(sampleLiftingWorkout.name);
+        } finally {
+          setLocale(originalLocale);
+        }
+      }
+    );
+
+    it.each(["en", "es", "fr"] as const)(
+      "builds localized post-lifting workout share messages in %s with both store links and deep link",
+      (locale) => {
+        const originalLocale = getLocale();
+        setLocale(locale);
+        try {
+          const expectedStoreBlock =
+            locale === "fr"
+              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
+          const msg = buildPostLiftingShareMessage({
+            workout: sampleLiftingWorkout,
+            completedSets: 4,
+            formattedVolume: "4,500 lbs",
+            currentStreak: 3,
+            newlyUnlockedBadgeNames: ["Iron Mover"],
+          });
+          expect(msg).not.toContain("[missing");
+          expect(msg).toContain(expectedStoreBlock);
+          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+            msg.indexOf(PLAY_STORE_LINK)
+          );
+          expect(msg).toContain("interval://import?lifting=");
+          expect(msg).toContain(sampleLiftingWorkout.name);
+          expect(msg).toContain("4,500 lbs");
+          expect(msg).toContain("Iron Mover");
         } finally {
           setLocale(originalLocale);
         }
@@ -742,19 +800,25 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized Routine share messages in %s with Play Store link and deep link",
+      "builds localized Routine share messages in %s with both store links and deep link",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
+          const expectedStoreBlock =
+            locale === "fr"
+              ? `App Store : ${APP_STORE_LINK}\nPlay Store : ${PLAY_STORE_LINK}`
+              : `App Store: ${APP_STORE_LINK}\nPlay Store: ${PLAY_STORE_LINK}`;
           const msg = buildRoutineShareMessage(
             sampleRoutine,
             [sampleTimer],
             [sampleLifting]
           );
           expect(msg).not.toContain("[missing");
-          expect(msg).not.toContain("App Store");
-          expect(msg).toContain(PLAY_STORE_LINK);
+          expect(msg).toContain(expectedStoreBlock);
+          expect(msg.indexOf(APP_STORE_LINK)).toBeLessThan(
+            msg.indexOf(PLAY_STORE_LINK)
+          );
           expect(msg).toContain("interval://import?routine=");
           expect(msg).toContain(sampleRoutine.name);
         } finally {
