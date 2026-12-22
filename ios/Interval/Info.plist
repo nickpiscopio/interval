@@ -47,6 +47,8 @@
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Allow $(PRODUCT_NAME) to access your microphone for hands-free voice control during workouts.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>$(PRODUCT_NAME) does not access your photo library. This permission description is included only to satisfy iOS framework requirements for bundled media playback and file handling libraries.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Allow $(PRODUCT_NAME) to recognize Play and Pause voice commands during workouts.</string>
 	<key>RCTMetroPort</key>

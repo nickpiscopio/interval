@@ -22,7 +22,10 @@
       "googleServicesFile": "./firebase/GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.plyonest.interval",
-      "buildNumber": "59"
+      "buildNumber": "59",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "$(PRODUCT_NAME) does not access your photo library. This permission description is included only to satisfy iOS framework requirements for bundled media playback and file handling libraries."
+      }
     },
     "android": {
       "googleServicesFile": "./firebase/google-services.json",
