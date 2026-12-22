@@ -8,10 +8,23 @@ const EXPECTED_PHOTO_LIBRARY_USAGE_DESCRIPTION =
 
 type ExpoIosInfoPlist = Record<string, unknown>;
 
-function readExpoIosInfoPlist(): ExpoIosInfoPlist {
+type ExpoAppConfig = {
+  expo?: {
+    ios?: {
+      infoPlist?: ExpoIosInfoPlist;
+    };
+    plugins?: unknown[];
+  };
+};
+
+function readAppConfig(): ExpoAppConfig {
   const appJsonPath = path.join(PROJECT_ROOT, "app.json");
-  const appConfig = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
-  return (appConfig?.expo?.ios?.infoPlist ?? {}) as ExpoIosInfoPlist;
+  return JSON.parse(fs.readFileSync(appJsonPath, "utf8")) as ExpoAppConfig;
+}
+
+function readExpoIosInfoPlist(): ExpoIosInfoPlist {
+  const appConfig = readAppConfig();
+  return appConfig.expo?.ios?.infoPlist ?? {};
 }
 
 function readNativeInfoPlistString(key: string): string | null {
@@ -51,9 +64,8 @@ describe("iOS privacy permission usage descriptions", () => {
   });
 
   it("preserves existing Voice Control microphone and speech recognition usage descriptions in native iOS Info.plist", () => {
-    const appJsonPath = path.join(PROJECT_ROOT, "app.json");
-    const appConfig = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
-    const plugins: unknown[] = appConfig?.expo?.plugins ?? [];
+    const appConfig = readAppConfig();
+    const plugins = appConfig.expo?.plugins ?? [];
     const speechPlugin = plugins.find(
       (
         plugin
