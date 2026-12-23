@@ -13,15 +13,15 @@ All shared workout payloads live in the URL fragment (`#v2.<payload>`) and are d
 3. Cloudflare Pages automatically applies `web/_headers` so `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` are served directly with `Content-Type: application/json` and HTTP `200` (no redirects).
 4. Verify both manifests after deploying:
    ```bash
-   curl -i https://<your-domain>/.well-known/apple-app-site-association
-   curl -i https://<your-domain>/.well-known/assetlinks.json
+   curl -i https://interval.plyonest.com/.well-known/apple-app-site-association
+   curl -i https://interval.plyonest.com/.well-known/assetlinks.json
    ```
 
 ## Pre-Release Checklist (Before Shipping Production App)
 
-### 1. Swap the placeholder share domain (`interval-app.pages.dev`)
+### 1. Custom share domain (`interval.plyonest.com`) — Complete
 
-Replace `interval-app.pages.dev` with your permanent custom domain in **every** location below, then rebuild iOS and Android binaries:
+The permanent custom domain `interval.plyonest.com` is configured in every location below (rebuild iOS and Android binaries before release so native Associated Domains and App Links intent filters take effect):
 
 - `src/constants/shareLinks.ts` (`SHARE_DOMAIN`)
 - `app.json` (`ios.associatedDomains`, `android.intentFilters`)

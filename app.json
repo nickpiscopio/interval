@@ -24,7 +24,7 @@
       "bundleIdentifier": "com.plyonest.interval",
       "buildNumber": "60",
       "associatedDomains": [
-        "applinks:interval-app.pages.dev"
+        "applinks:interval.plyonest.com"
       ],
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "$(PRODUCT_NAME) does not access your photo library. This permission description is included only to satisfy iOS framework requirements for bundled media playback and file handling libraries."
@@ -55,17 +55,17 @@
           "data": [
             {
               "scheme": "https",
-              "host": "interval-app.pages.dev",
+              "host": "interval.plyonest.com",
               "pathPrefix": "/timer"
             },
             {
               "scheme": "https",
-              "host": "interval-app.pages.dev",
+              "host": "interval.plyonest.com",
               "pathPrefix": "/workout"
             },
             {
               "scheme": "https",
-              "host": "interval-app.pages.dev",
+              "host": "interval.plyonest.com",
               "pathPrefix": "/routine"
             }
           ]

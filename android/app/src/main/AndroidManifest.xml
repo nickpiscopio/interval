@@ -47,9 +47,9 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/timer"/>
-        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/workout"/>
-        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/routine"/>
+        <data android:scheme="https" android:host="interval.plyonest.com" android:pathPrefix="/timer"/>
+        <data android:scheme="https" android:host="interval.plyonest.com" android:pathPrefix="/workout"/>
+        <data android:scheme="https" android:host="interval.plyonest.com" android:pathPrefix="/routine"/>
       </intent-filter>
     </activity>
   </application>

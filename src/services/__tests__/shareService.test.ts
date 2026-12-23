@@ -22,13 +22,13 @@ describe("shareService", () => {
 
     const result = await shareWorkoutLink({
       title: "Share Timer: Tabata",
-      message: "Try my HIIT Timer!\n\nhttps://interval-app.pages.dev/timer#v2.abc",
+      message: "Try my HIIT Timer!\n\nhttps://interval.plyonest.com/timer#v2.abc",
     });
 
     expect(shareSpy).toHaveBeenCalledWith(
       {
         title: "Share Timer: Tabata",
-        message: "Try my HIIT Timer!\n\nhttps://interval-app.pages.dev/timer#v2.abc",
+        message: "Try my HIIT Timer!\n\nhttps://interval.plyonest.com/timer#v2.abc",
       },
       {
         dialogTitle: "Share Timer: Tabata",

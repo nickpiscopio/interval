@@ -11,9 +11,62 @@ import {
   buildTimerShareLink,
 } from "../utils/timerSharing";
 
-const WEB_ROOT = path.resolve(__dirname, "../../web");
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const WEB_ROOT = path.resolve(REPO_ROOT, "web");
 
 describe("Static Web Companion — Universal Linking & Cloudflare Pages", () => {
+  it("uses interval.plyonest.com as the permanent SHARE_DOMAIN and SHARE_BASE_URL", () => {
+    expect(SHARE_DOMAIN).toBe("interval.plyonest.com");
+    expect(SHARE_BASE_URL).toBe("https://interval.plyonest.com");
+  });
+
+  it("configures Expo app.json, iOS entitlements, and Android manifest for interval.plyonest.com with zero placeholder references", () => {
+    const appJsonPath = path.join(REPO_ROOT, "app.json");
+    const appJsonRaw = fs.readFileSync(appJsonPath, "utf8");
+    expect(appJsonRaw).not.toContain("interval-app.pages.dev");
+    const appJson = JSON.parse(appJsonRaw);
+    expect(appJson.expo.ios.associatedDomains).toContain(
+      `applinks:${SHARE_DOMAIN}`
+    );
+    const androidIntentData = appJson.expo.android.intentFilters.flatMap(
+      (filter: { data?: Array<{ scheme?: string; host?: string; pathPrefix?: string }> }) =>
+        filter.data ?? []
+    );
+    for (const prefix of ["/timer", "/workout", "/routine"]) {
+      expect(androidIntentData).toContainEqual({
+        scheme: "https",
+        host: SHARE_DOMAIN,
+        pathPrefix: prefix,
+      });
+    }
+
+    const entitlementsPath = path.join(
+      REPO_ROOT,
+      "ios",
+      "Interval",
+      "Interval.entitlements"
+    );
+    const entitlements = fs.readFileSync(entitlementsPath, "utf8");
+    expect(entitlements).toContain(`<string>applinks:${SHARE_DOMAIN}</string>`);
+    expect(entitlements).not.toContain("interval-app.pages.dev");
+
+    const manifestPath = path.join(
+      REPO_ROOT,
+      "android",
+      "app",
+      "src",
+      "main",
+      "AndroidManifest.xml"
+    );
+    const manifest = fs.readFileSync(manifestPath, "utf8");
+    expect(manifest).not.toContain("interval-app.pages.dev");
+    for (const prefix of ["/timer", "/workout", "/routine"]) {
+      expect(manifest).toContain(
+        `android:scheme="https" android:host="${SHARE_DOMAIN}" android:pathPrefix="${prefix}"`
+      );
+    }
+  });
+
   it("provides a valid Apple App Site Association file for Team ID N2GZ9B2SHK and com.plyonest.interval", () => {
     const aasaPath = path.join(
       WEB_ROOT,
@@ -90,6 +143,14 @@ describe("Static Web Companion — Universal Linking & Cloudflare Pages", () => 
     const content = fs.readFileSync(readmePath, "utf8");
     expect(content).toContain("Cloudflare Pages");
     expect(content).toContain(SHARE_DOMAIN);
+    expect(content).toContain(
+      `curl -i ${SHARE_BASE_URL}/.well-known/apple-app-site-association`
+    );
+    expect(content).toContain(
+      `curl -i ${SHARE_BASE_URL}/.well-known/assetlinks.json`
+    );
+    expect(content).not.toContain("interval-app.pages.dev");
+    expect(content).not.toContain("<your-domain>");
     expect(content).toContain("assetlinks.json");
     expect(content).toContain("SHA-256");
     expect(content).toContain("N2GZ9B2SHK");
@@ -770,6 +831,7 @@ describe("Static Web Companion — Social Preview Banners & Open Graph Metadata"
       expect(html).toContain(
         `name="twitter:image" content="${SHARE_BASE_URL}/assets/${page.ogImage}"`
       );
+      expect(html).not.toContain("interval-app.pages.dev");
     }
   });
 });
