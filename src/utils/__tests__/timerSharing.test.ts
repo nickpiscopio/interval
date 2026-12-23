@@ -8,6 +8,7 @@ import { encodeBase64, encodeBase64Url } from "../base64";
 import {
   buildAppShareMessage,
   buildBadgeShareMessage,
+  buildIntervalFileName,
   buildLiftingWorkoutShareDeepLink,
   buildLiftingWorkoutShareMessage,
   buildPostLiftingShareMessage,
@@ -17,9 +18,13 @@ import {
   buildRoutineShareMessage,
   buildTimerShareDeepLink,
   calculateTimerTotalSeconds,
+  decodeIntervalFile,
   decodeSharedLiftingWorkout,
   decodeSharedRoutine,
   decodeSharedTimer,
+  encodeLiftingIntervalFile,
+  encodeRoutineIntervalFile,
+  encodeTimerIntervalFile,
   formatBadgeShareStreakSuffix,
   formatShareDuration,
   formatShareRounds,
@@ -293,17 +298,16 @@ describe("timerSharing utility", () => {
         };
         const multiRoundMsg = buildPreWorkoutShareMessage(sampleTimer);
         const singleRoundMsg = buildPreWorkoutShareMessage(singleRoundTimer);
-        const expectedLink = buildTimerShareDeepLink(sampleTimer);
 
         for (const msg of [multiRoundMsg, singleRoundMsg]) {
           expect(msg).not.toContain("[missing");
           expectLocalizedStoreLinks(msg, locale);
-          expect(msg).toContain("interval://import?timer=");
+          expect(msg).not.toContain("interval://");
+          expect(msg).toContain(".interval");
         }
 
         expect(multiRoundMsg).toContain(sampleTimer.name);
         expect(multiRoundMsg).toContain("4m");
-        expect(multiRoundMsg).toContain(expectedLink);
 
         if (locale === "en") {
           expect(singleRoundMsg).toContain("1 round");
@@ -338,7 +342,8 @@ describe("timerSharing utility", () => {
         expect(msg).toContain("1h 5m");
         expect(msg).toContain("7");
         expect(msg).toContain("First Spark");
-        expect(msg).toContain(buildTimerShareDeepLink(sampleTimer));
+        expect(msg).not.toContain("interval://");
+        expect(msg).toContain(".interval");
       }
     );
 
@@ -578,7 +583,8 @@ describe("timerSharing utility", () => {
           const msg = buildLiftingWorkoutShareMessage(sampleLiftingWorkout);
           expect(msg).not.toContain("[missing");
           expectLocalizedStoreLinks(msg, locale);
-          expect(msg).toContain("interval://import?lifting=");
+          expect(msg).not.toContain("interval://");
+          expect(msg).toContain(".interval");
           expect(msg).toContain(sampleLiftingWorkout.name);
         } finally {
           setLocale(originalLocale);
@@ -587,7 +593,7 @@ describe("timerSharing utility", () => {
     );
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized post-lifting workout share messages in %s with both store links and deep link",
+      "builds localized post-lifting workout share messages in %s with both store links and .interval guidance",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
@@ -601,7 +607,8 @@ describe("timerSharing utility", () => {
           });
           expect(msg).not.toContain("[missing");
           expectLocalizedStoreLinks(msg, locale);
-          expect(msg).toContain("interval://import?lifting=");
+          expect(msg).not.toContain("interval://");
+          expect(msg).toContain(".interval");
           expect(msg).toContain(sampleLiftingWorkout.name);
           expect(msg).toContain("4,500 lbs");
           expect(msg).toContain("Iron Mover");
@@ -787,12 +794,170 @@ describe("timerSharing utility", () => {
           );
           expect(msg).not.toContain("[missing");
           expectLocalizedStoreLinks(msg, locale);
-          expect(msg).toContain("interval://import?routine=");
+          expect(msg).not.toContain("interval://");
+          expect(msg).toContain(".interval");
           expect(msg).toContain(sampleRoutine.name);
         } finally {
           setLocale(originalLocale);
         }
       }
     );
+  });
+
+  describe(".interval JSON file format & filename sanitization", () => {
+    it("encodes and decodes a HIIT Timer .interval file preserving Workout Color and normalizing Interval colors", () => {
+      const timerWithOffPaletteInterval: Timer = {
+        ...sampleTimer,
+        color: INTERVAL_COLORS.orange,
+        intervals: [
+          {
+            id: "i1",
+            name: "Sprint",
+            duration: 30,
+            color: "#123456",
+            sound: "whistle",
+            exerciseId: "burpees",
+          },
+          {
+            id: "i2",
+            name: "Recover",
+            duration: 15,
+            color: INTERVAL_COLORS.blue,
+          },
+        ],
+      };
+
+      const rawJson = encodeTimerIntervalFile(timerWithOffPaletteInterval);
+      const envelope = JSON.parse(rawJson);
+      expect(envelope.format).toBe("interval");
+      expect(envelope.version).toBe(1);
+      expect(envelope.type).toBe("timer");
+
+      const decoded = decodeIntervalFile(rawJson);
+      expect(decoded?.type).toBe("timer");
+      if (decoded?.type !== "timer") return;
+      expect(decoded.timer.name).toBe(timerWithOffPaletteInterval.name);
+      expect(decoded.timer.rounds).toBe(timerWithOffPaletteInterval.rounds);
+      expect(decoded.timer.color).toBe(INTERVAL_COLORS.orange);
+      expect(decoded.timer.intervals).toHaveLength(2);
+      expect(decoded.timer.intervals[0].color).not.toBe("#123456");
+      expect(Object.values(INTERVAL_COLORS)).toContain(decoded.timer.intervals[0].color);
+      expect(decoded.timer.intervals[1].color).toBe(INTERVAL_COLORS.blue);
+    });
+
+    it("encodes and decodes a Weight Lifting Workout .interval file preserving Workout Color and sets", () => {
+      const lifting: LiftingWorkout = {
+        id: "lift_local_99",
+        name: "Upper Strength",
+        color: INTERVAL_COLORS.purple,
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Bench Press",
+            notes: "Pause 1s",
+            sets: [
+              { id: "s_1", reps: 5, weightLbs: 185, resistanceType: "weight" },
+              {
+                id: "s_2",
+                reps: 12,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "red",
+                bandColors: ["red", "black"],
+              },
+            ],
+          },
+        ],
+      };
+
+      const rawJson = encodeLiftingIntervalFile(lifting);
+      const envelope = JSON.parse(rawJson);
+      expect(envelope.format).toBe("interval");
+      expect(envelope.version).toBe(1);
+      expect(envelope.type).toBe("lifting");
+
+      const decoded = decodeIntervalFile(rawJson);
+      expect(decoded?.type).toBe("lifting");
+      if (decoded?.type !== "lifting") return;
+      expect(decoded.workout.name).toBe("Upper Strength");
+      expect(decoded.workout.color).toBe(INTERVAL_COLORS.purple);
+      expect(decoded.workout.id).not.toBe(lifting.id);
+      expect(decoded.workout.exercises).toHaveLength(1);
+      expect(decoded.workout.exercises[0].notes).toBe("Pause 1s");
+      expect(decoded.workout.exercises[0].sets[1].bandColors).toEqual(["red", "black"]);
+    });
+
+    it("encodes and decodes a Routine .interval file with deduplicated workouts and color preservation", () => {
+      const timer: Timer = {
+        ...sampleTimer,
+        id: "timer_r1",
+        color: INTERVAL_COLORS.green,
+        intervals: [{ id: "i1", name: "Go", duration: 20, color: "#999999" }],
+      };
+      const lifting: LiftingWorkout = {
+        id: "lift_r1",
+        name: "Lower Day",
+        color: INTERVAL_COLORS.red,
+        createdAt: 1700000000000,
+        updatedAt: 1700000000000,
+        exercises: [
+          {
+            id: "ex_1",
+            name: "Squat",
+            sets: [{ id: "s_1", reps: 5, weightLbs: 225, resistanceType: "weight" }],
+          },
+        ],
+      };
+      const routine: Routine = {
+        id: "rt_1",
+        name: "Full Split",
+        createdAt: 1700000000000,
+        headIndex: 1,
+        slots: [
+          { slotId: "sl_1", workoutType: "lifting", workoutId: "lift_r1" },
+          { slotId: "sl_2", workoutType: "timer", workoutId: "timer_r1" },
+          { slotId: "sl_3", workoutType: "lifting", workoutId: "lift_r1" },
+        ],
+      };
+
+      const rawJson = encodeRoutineIntervalFile(routine, [timer], [lifting]);
+      const decoded = decodeIntervalFile(rawJson);
+      expect(decoded?.type).toBe("routine");
+      if (decoded?.type !== "routine") return;
+      expect(decoded.routine.name).toBe("Full Split");
+      expect(decoded.routine.slots).toHaveLength(3);
+      expect(decoded.routine.bundledTimers).toHaveLength(1);
+      expect(decoded.routine.bundledLiftingWorkouts).toHaveLength(1);
+      expect(decoded.routine.bundledTimers[0].color).toBe(INTERVAL_COLORS.green);
+      expect(Object.values(INTERVAL_COLORS)).toContain(
+        decoded.routine.bundledTimers[0].intervals[0].color
+      );
+      expect(decoded.routine.bundledLiftingWorkouts[0].color).toBe(INTERVAL_COLORS.red);
+    });
+
+    it("returns undefined for malformed, truncated, or unsupported .interval file payloads", () => {
+      expect(decodeIntervalFile("")).toBeUndefined();
+      expect(decodeIntervalFile("{truncated")).toBeUndefined();
+      expect(
+        decodeIntervalFile(JSON.stringify({ format: "other", version: 1, type: "timer", payload: {} }))
+      ).toBeUndefined();
+      expect(
+        decodeIntervalFile(JSON.stringify({ format: "interval", version: 99, type: "timer", payload: {} }))
+      ).toBeUndefined();
+      expect(
+        decodeIntervalFile(JSON.stringify({ format: "interval", version: 1, type: "unknown", payload: {} }))
+      ).toBeUndefined();
+      expect(
+        decodeIntervalFile(JSON.stringify({ format: "interval", version: 1, type: "timer", payload: { name: "Bad" } }))
+      ).toBeUndefined();
+    });
+
+    it("sanitizes filenames cleanly and appends the .interval extension", () => {
+      expect(buildIntervalFileName("Push / Pull: Day 1?")).toBe("Push Pull Day 1.interval");
+      expect(buildIntervalFileName("   ")).toBe("Workout.interval");
+      expect(buildIntervalFileName("Already.interval")).toBe("Already.interval");
+    });
   });
 });

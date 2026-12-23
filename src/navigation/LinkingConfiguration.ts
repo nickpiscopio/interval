@@ -25,6 +25,7 @@ import {
   extractSharedRoutineParam,
   extractSharedTimerParam,
 } from "../utils/timerSharing";
+import { isImportUri } from "../services/importService";
 
 function parseSharedTimerParam(rawData: string): Timer | undefined {
   const parsed =
@@ -92,6 +93,23 @@ const linking: LinkingOptions<RootStackParamList> = {
     Linking.createURL("/"),
     "interval://", // support native custom scheme
   ],
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    if (!url || isImportUri(url)) {
+      return null;
+    }
+    return url;
+  },
+  subscribe(listener) {
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      if (url && !isImportUri(url)) {
+        listener(url);
+      }
+    });
+    return () => {
+      subscription?.remove();
+    };
+  },
   config: {
     screens: {
       Root: "selecttimer",

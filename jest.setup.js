@@ -571,6 +571,40 @@ jest.mock("react-native-executorch", () => {
   };
 });
 
+// Mock react-native-blob-util
+jest.mock("react-native-blob-util", () => {
+  const files = new Map();
+  const fs = {
+    dirs: {
+      CacheDir: "/mock/cache",
+      DocumentDir: "/mock/documents",
+    },
+    writeFile: jest.fn(async (path, data) => {
+      files.set(path, data);
+      return typeof data === "string" ? data.length : 0;
+    }),
+    readFile: jest.fn(async (path) => {
+      if (files.has(path)) {
+        return files.get(path);
+      }
+      throw new Error(`ENOENT: no such file: ${path}`);
+    }),
+    exists: jest.fn(async (path) => files.has(path)),
+    unlink: jest.fn(async (path) => {
+      files.delete(path);
+    }),
+    __files: files,
+    __reset: () => {
+      files.clear();
+    },
+  };
+  return {
+    __esModule: true,
+    default: { fs },
+    fs,
+  };
+});
+
 // React Native's default Jest stub for UIManager.measureInWindow is a no-op that
 // never invokes its callback. Provide a default View.prototype.measureInWindow
 // that reports zero (unmeasured) bounds so components awaiting measurement don't

@@ -13,9 +13,9 @@ import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
 import { getRoutineById, getRoutines, upsertRoutine } from "../../services/routineService";
 import { getUserStats } from "../../services/badgeService";
+import ReactNativeBlobUtil from "react-native-blob-util";
 import {
-  parseSharedLiftingWorkoutDeepLink,
-  parseSharedRoutineDeepLink,
+  decodeIntervalFile,
 } from "../../utils/timerSharing";
 import * as Haptics from "expo-haptics";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
@@ -546,7 +546,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(remainingRoutines.map((r) => r.name)).toEqual(["Weekly Split (Copy)"]);
   });
 
-  it("shares a single selected Weight Lifting Workout via native share sheet with interval://import?lifting= link and credits recordShare()", async () => {
+  it("shares a single selected Weight Lifting Workout via native share sheet with a .interval file attachment and companion store-link message, crediting recordShare()", async () => {
     const shareSpy = jest
       .spyOn(Share, "share")
       .mockResolvedValue({ action: Share.sharedAction, activityType: "com.apple.UIKit.activity.CopyToPasteboard" });
@@ -579,14 +579,21 @@ describe("SelectTimerScreen unified Workouts list", () => {
         expect(shareSpy).toHaveBeenCalledTimes(1);
       });
 
-      const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string };
+      const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Push Strength");
-      const linkMatch = sharePayload.message.match(/interval:\/\/import\?lifting=[^\s]+/);
-      expect(linkMatch).not.toBeNull();
+      expect(sharePayload.message).not.toContain("interval://");
+      expect(sharePayload.url).toBe("file:///mock/cache/Push Strength.interval");
 
-      const decoded = parseSharedLiftingWorkoutDeepLink(linkMatch![0]);
-      expect(decoded?.name).toBe("Push Strength");
-      expect(decoded?.exercises).toHaveLength(2);
+      const writtenJson = await ReactNativeBlobUtil.fs.readFile(
+        "/mock/cache/Push Strength.interval",
+        "utf8"
+      );
+      const decoded = decodeIntervalFile(writtenJson);
+      expect(decoded?.type).toBe("lifting");
+      if (decoded?.type === "lifting") {
+        expect(decoded.workout.name).toBe("Push Strength");
+        expect(decoded.workout.exercises).toHaveLength(2);
+      }
 
       // Completed share credits Hype Machine via recordShare()
       await waitFor(async () => {
@@ -598,7 +605,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     }
   });
 
-  it("shares a single selected Routine via native share sheet with self-contained interval://import?routine= link and credits recordShare()", async () => {
+  it("shares a single selected Routine via native share sheet with a self-contained .interval file attachment and companion message, crediting recordShare()", async () => {
     await upsertRoutine({
       id: "routine_share_1",
       name: "Hybrid Split",
@@ -651,18 +658,25 @@ describe("SelectTimerScreen unified Workouts list", () => {
         expect(shareSpy).toHaveBeenCalledTimes(1);
       });
 
-      const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string };
+      const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Hybrid Split");
-      const linkMatch = sharePayload.message.match(/interval:\/\/import\?routine=[^\s]+/);
-      expect(linkMatch).not.toBeNull();
+      expect(sharePayload.message).not.toContain("interval://");
+      expect(sharePayload.url).toBe("file:///mock/cache/Hybrid Split.interval");
 
-      const decoded = parseSharedRoutineDeepLink(linkMatch![0]);
-      expect(decoded?.name).toBe("Hybrid Split");
-      expect(decoded?.slots).toHaveLength(2);
-      expect(decoded?.bundledLiftingWorkouts).toHaveLength(1);
-      expect(decoded?.bundledLiftingWorkouts[0].name).toBe("Push Strength");
-      expect(decoded?.bundledTimers).toHaveLength(1);
-      expect(decoded?.bundledTimers[0].name).toBe("Tabata Sprint");
+      const writtenJson = await ReactNativeBlobUtil.fs.readFile(
+        "/mock/cache/Hybrid Split.interval",
+        "utf8"
+      );
+      const decoded = decodeIntervalFile(writtenJson);
+      expect(decoded?.type).toBe("routine");
+      if (decoded?.type === "routine") {
+        expect(decoded.routine.name).toBe("Hybrid Split");
+        expect(decoded.routine.slots).toHaveLength(2);
+        expect(decoded.routine.bundledLiftingWorkouts).toHaveLength(1);
+        expect(decoded.routine.bundledLiftingWorkouts[0].name).toBe("Push Strength");
+        expect(decoded.routine.bundledTimers).toHaveLength(1);
+        expect(decoded.routine.bundledTimers[0].name).toBe("Tabata Sprint");
+      }
 
       // Completed share credits Hype Machine via recordShare()
       await waitFor(async () => {

@@ -250,6 +250,10 @@ export default function CreateRoutineScreen({
       setLiftingWorkouts(loadedLifting);
 
       if (existingRoutine && !isImportMode) {
+        persistedRoutineIdRef.current = existingRoutine.id;
+        persistedCreatedAtRef.current = existingRoutine.createdAt;
+        persistedLastPerformedAtRef.current = existingRoutine.lastPerformedAt;
+        setName(existingRoutine.name);
         const timerMap = new Map(loadedTimers.map((item) => [item.id, item]));
         const liftingMap = new Map(
           loadedLifting.map((item) => [item.id, item])

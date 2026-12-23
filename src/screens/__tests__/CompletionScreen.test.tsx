@@ -370,6 +370,10 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("1m 20s"),
+            url: "file:///mock/cache/Full Body Blast.interval",
+          }),
+          expect.objectContaining({
+            dialogTitle: "Share Workout: Full Body Blast",
           })
         );
       });
@@ -443,6 +447,10 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("15s"),
+            url: "file:///mock/cache/Full Body Blast.interval",
+          }),
+          expect.objectContaining({
+            dialogTitle: "Share Workout: Full Body Blast",
           })
         );
       });
@@ -724,7 +732,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Full Body Blast");
-      expect("url" in payload).toBe(false);
+      expect(payload.url).toBe("file:///mock/cache/Full Body Blast.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Full Body Blast");
@@ -735,7 +743,8 @@ describe("CompletionScreen", () => {
       expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
         message.indexOf(PLAY_STORE_LINK)
       );
-      expect(message).toContain("interval://import?timer=");
+      expect(message).not.toContain("interval://");
+      expect(message).toContain(".interval");
       expect(message).not.toContain("[missing");
     } finally {
       shareSpy.mockRestore();
@@ -1094,13 +1103,14 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Upper Strength");
-      expect("url" in payload).toBe(false);
+      expect(payload.url).toBe("file:///mock/cache/Upper Strength.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Upper Strength");
       expect(message).toContain("2 sets");
       expect(message).toContain("2240 lbs");
-      expect(message).toContain("interval://import?lifting=");
+      expect(message).not.toContain("interval://");
+      expect(message).toContain(".interval");
       expect(message).toContain(APP_STORE_LINK);
       expect(message).toContain(PLAY_STORE_LINK);
       expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(

@@ -637,7 +637,7 @@ describe("SelectTimerScreen", () => {
 
     const sharePayload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(sharePayload.title).toBe("Share Timer: Morning Mobility");
-    expect("url" in sharePayload).toBe(false);
+    expect(sharePayload.url).toBe("file:///mock/cache/Morning Mobility.interval");
     expect(typeof sharePayload.message).toBe("string");
 
     const message = sharePayload.message as string;
@@ -649,7 +649,8 @@ describe("SelectTimerScreen", () => {
     expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
       message.indexOf(PLAY_STORE_LINK)
     );
-    expect(message).toContain("interval://import?timer=");
+    expect(message).not.toContain("interval://");
+    expect(message).toContain(".interval");
     expect(message).not.toContain("[missing");
   });
 
@@ -726,7 +727,7 @@ describe("SelectTimerScreen", () => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(
           expect.anything(),
           "timer_shared",
-          { method: "link", count: 1 }
+          { method: "file", count: 1 }
         );
       });
 
