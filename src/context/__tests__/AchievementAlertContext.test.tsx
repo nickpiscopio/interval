@@ -22,7 +22,8 @@ import {
   resetAchievementAlertState,
 } from "../../services/achievementAlertBus";
 import Colors from "../../constants/Colors";
-import { RADIUS } from "../../constants/Spacing";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
 function SessionGuardConsumer({ active }: { active: boolean }) {
   useWorkoutSessionGuard(active);
@@ -109,7 +110,37 @@ describe("AchievementAlertProvider & Instant Achievement Alerts", () => {
     });
 
     const shareBtn = getByTestId("instant-achievement-share-btn");
-    expect(within(shareBtn).getByTestId("primary-button-surface")).toBeTruthy();
+    const shareSurface = within(shareBtn).getByTestId("primary-button-surface");
+    expect(shareSurface).toBeTruthy();
+    expect(StyleSheet.flatten(shareSurface.props.style).backgroundColor).toBe(
+      Colors.primary
+    );
+
+    const dismissBtn = getByTestId("instant-achievement-dismiss-btn");
+    const rawDismissStyle =
+      typeof dismissBtn.props.style === "function"
+        ? dismissBtn.props.style({ pressed: false })
+        : dismissBtn.props.style;
+    const dismissStyle = StyleSheet.flatten(rawDismissStyle);
+    expect(dismissStyle.borderRadius).toBe(RADIUS.md);
+    expect(dismissStyle.minHeight).toBe(TOUCH_TARGET.cta);
+    expect(dismissStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(dismissStyle.borderWidth).toBe(1.5);
+    expect(dismissStyle.borderColor).toBe(Colors.neutralAction.border);
+
+    const dismissTextStyle = StyleSheet.flatten(
+      within(dismissBtn).getByText("Done").props.style
+    );
+    expect(dismissTextStyle.color).toBe(Colors.neutralAction.text);
+    expect(dismissTextStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(dismissTextStyle.fontSize).toBe(FontSize.button.title);
+    expect(dismissTextStyle.lineHeight).toBe(FontSize.lineHeight.sm);
+    expect(dismissTextStyle.includeFontPadding).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.includeFontPadding
+    );
+    expect(dismissTextStyle.textAlignVertical).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.textAlignVertical
+    );
 
     await act(async () => {
       fireEvent.press(shareBtn);

@@ -414,8 +414,8 @@ describe("CustomAlertModal Component", () => {
     }
   });
 
-  it("renders 50/50 side-by-side alert buttons with soft-tinted positive/destructive surfaces, transparent cancel ghost style, bold vertically-centered text, and standard radius/touch targets", () => {
-    const { getByTestId, getByText, rerender } = render(
+  it("renders 50/50 side-by-side positive primary (solid blue) and secondary neutral (outlined light grey) buttons with bold vertically-centered text and standard radius/touch targets", () => {
+    const { getByTestId, getByText } = render(
       <CustomAlertModal
         visible={true}
         options={{
@@ -439,12 +439,15 @@ describe("CustomAlertModal Component", () => {
     expect(cancelStyle.flex).toBe(1);
     expect(cancelStyle.borderRadius).toBe(RADIUS.md);
     expect(cancelStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(cancelStyle.backgroundColor).toBe(Colors.transparent);
+    expect(cancelStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(cancelStyle.borderWidth).toBe(1.5);
+    expect(cancelStyle.borderColor).toBe(Colors.neutralAction.border);
 
     expect(confirmStyle.flex).toBe(1);
     expect(confirmStyle.borderRadius).toBe(RADIUS.md);
     expect(confirmStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(confirmStyle.backgroundColor).toBe(Colors.surface.tintActive);
+    expect(confirmStyle.backgroundColor).toBe(Colors.primary);
+    expect(confirmStyle.borderWidth ?? 0).toBe(0);
 
     const cancelTextStyle = StyleSheet.flatten(getByText("Cancel").props.style);
     const confirmTextStyle = StyleSheet.flatten(getByText("Confirm").props.style);
@@ -454,12 +457,14 @@ describe("CustomAlertModal Component", () => {
     expect(cancelTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
     expect(cancelTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
 
-    expect(confirmTextStyle.color).toBe(Colors.primary);
+    expect(confirmTextStyle.color).toBe(Colors.white);
     expect(confirmTextStyle.fontFamily).toBe("Poppins-Bold");
     expect(confirmTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
     expect(confirmTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
+  });
 
-    rerender(
+  it("renders negative primary (solid red, white bold text) when destructive is the primary confirmation action (paired with cancel or alone)", () => {
+    const { getByTestId, getByText, rerender } = render(
       <CustomAlertModal
         visible={true}
         options={{
@@ -473,22 +478,132 @@ describe("CustomAlertModal Component", () => {
       />
     );
 
-    const destructiveButtonsContainer = getByTestId("custom-alert-buttons");
-    expect(StyleSheet.flatten(destructiveButtonsContainer.props.style).flexDirection).toBe("row");
+    const buttonsContainer = getByTestId("custom-alert-buttons");
+    expect(StyleSheet.flatten(buttonsContainer.props.style).flexDirection).toBe("row");
 
-    const [, deleteButton] = destructiveButtonsContainer.children as any[];
+    const [cancelButton, deleteButton] = buttonsContainer.children as any[];
+    const cancelStyle = StyleSheet.flatten(cancelButton.props.style);
     const deleteStyle = StyleSheet.flatten(deleteButton.props.style);
     const deleteTextStyle = StyleSheet.flatten(getByText("Delete").props.style);
+
+    expect(cancelStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(cancelStyle.borderWidth).toBe(1.5);
+    expect(cancelStyle.borderColor).toBe(Colors.neutralAction.border);
 
     expect(deleteStyle.flex).toBe(1);
     expect(deleteStyle.borderRadius).toBe(RADIUS.md);
     expect(deleteStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(deleteStyle.backgroundColor).toBe(Colors.destructiveSurface);
+    expect(deleteStyle.backgroundColor).toBe(Colors.destructive);
+    expect(deleteStyle.borderWidth ?? 0).toBe(0);
 
-    expect(deleteTextStyle.color).toBe(Colors.destructive);
+    expect(deleteTextStyle.color).toBe(Colors.white);
     expect(deleteTextStyle.fontFamily).toBe("Poppins-Bold");
     expect(deleteTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
     expect(deleteTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
+
+    // Sole destructive button also renders as negative primary
+    rerender(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Remove Item?",
+          buttons: [{ text: "Remove", style: "destructive" }],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const [soleDeleteButton] = getByTestId("custom-alert-buttons").children as any[];
+    const soleDeleteStyle = StyleSheet.flatten(soleDeleteButton.props.style);
+    const soleDeleteTextStyle = StyleSheet.flatten(getByText("Remove").props.style);
+    expect(soleDeleteStyle.backgroundColor).toBe(Colors.destructive);
+    expect(soleDeleteTextStyle.color).toBe(Colors.white);
+  });
+
+  it("renders negative secondary (light red fill, 1.5px red border, red bold text) when destructive is paired alongside a positive primary CTA", () => {
+    const { getByTestId, getByText } = render(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Missing Required Fields",
+          buttons: [
+            { text: "Discard", style: "destructive" },
+            { text: "OK", style: "default" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const [discardButton, okButton] = getByTestId("custom-alert-buttons").children as any[];
+    const discardStyle = StyleSheet.flatten(discardButton.props.style);
+    const discardTextStyle = StyleSheet.flatten(getByText("Discard").props.style);
+    const okStyle = StyleSheet.flatten(okButton.props.style);
+    const okTextStyle = StyleSheet.flatten(getByText("OK").props.style);
+
+    expect(discardStyle.backgroundColor).toBe(Colors.destructiveSurface);
+    expect(discardStyle.borderWidth).toBe(1.5);
+    expect(discardStyle.borderColor).toBe(Colors.destructive);
+    expect(discardTextStyle.color).toBe(Colors.destructive);
+    expect(discardTextStyle.fontFamily).toBe("Poppins-Bold");
+    expect(discardTextStyle.includeFontPadding).toBe(VERTICAL_CENTER_TEXT_STYLE.includeFontPadding);
+    expect(discardTextStyle.textAlignVertical).toBe(VERTICAL_CENTER_TEXT_STYLE.textAlignVertical);
+
+    expect(okStyle.backgroundColor).toBe(Colors.primary);
+    expect(okTextStyle.color).toBe(Colors.white);
+  });
+
+  it("supports explicit emphasis overrides on alert buttons", () => {
+    const { getByTestId, getByText, rerender } = render(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Override Primary Destructive",
+          buttons: [
+            { text: "Keep", style: "default", emphasis: "secondary" },
+            { text: "Delete Anyway", style: "destructive", emphasis: "primary" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const [keepButton, deleteButton] = getByTestId("custom-alert-buttons").children as any[];
+    const keepStyle = StyleSheet.flatten(keepButton.props.style);
+    const keepTextStyle = StyleSheet.flatten(getByText("Keep").props.style);
+    const deleteStyle = StyleSheet.flatten(deleteButton.props.style);
+    const deleteTextStyle = StyleSheet.flatten(getByText("Delete Anyway").props.style);
+
+    expect(keepStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(keepStyle.borderWidth).toBe(1.5);
+    expect(keepStyle.borderColor).toBe(Colors.neutralAction.border);
+    expect(keepTextStyle.color).toBe(Colors.neutralAction.text);
+
+    expect(deleteStyle.backgroundColor).toBe(Colors.destructive);
+    expect(deleteTextStyle.color).toBe(Colors.white);
+
+    // Explicit secondary destructive even when paired with cancel
+    rerender(
+      <CustomAlertModal
+        visible={true}
+        options={{
+          title: "Override Secondary Destructive",
+          buttons: [
+            { text: "Cancel", style: "cancel" },
+            { text: "Discard Draft", style: "destructive", emphasis: "secondary" },
+          ],
+        }}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const [, secondaryDiscardBtn] = getByTestId("custom-alert-buttons").children as any[];
+    const secondaryDiscardStyle = StyleSheet.flatten(secondaryDiscardBtn.props.style);
+    const secondaryDiscardTextStyle = StyleSheet.flatten(getByText("Discard Draft").props.style);
+    expect(secondaryDiscardStyle.backgroundColor).toBe(Colors.destructiveSurface);
+    expect(secondaryDiscardStyle.borderWidth).toBe(1.5);
+    expect(secondaryDiscardStyle.borderColor).toBe(Colors.destructive);
+    expect(secondaryDiscardTextStyle.color).toBe(Colors.destructive);
   });
 
   it("keeps a follow-up alert visible when triggered synchronously from a previous alert button press", () => {

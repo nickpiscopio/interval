@@ -53,6 +53,7 @@ import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
 import Colors from "../constants/Colors";
 import BadgeMedal from "../components/BadgeMedal";
+import { MODAL_BUTTON_BORDER_WIDTH } from "../components/CustomAlertModal";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
   useAnimatedAlertModal,
@@ -1394,12 +1395,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: RADIUS.md,
     backgroundColor: Colors.neutralAction.surface,
+    borderWidth: MODAL_BUTTON_BORDER_WIDTH,
+    borderColor: Colors.neutralAction.border,
   },
   modalContinueText: {
-    fontSize: FontSize.sm,
+    fontSize: FontSize.button.title,
     lineHeight: FontSize.lineHeight.sm,
     fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
+    fontWeight: "700",
+    color: Colors.neutralAction.text,
     textAlign: "center",
     ...VERTICAL_CENTER_TEXT_STYLE,
   },

@@ -2,6 +2,9 @@ import React from "react";
 import { Animated, Modal, StyleSheet } from "react-native";
 import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import Colors from "../../constants/Colors";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { setLocale } from "../../i18n";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { DeloadPromptModal } from "../DeloadPromptModal";
@@ -74,8 +77,28 @@ describe("DeloadPromptModal", () => {
     expect(within(opt10).getByTestId("deload-recommended-pill")).toBeTruthy();
     expect(within(opt10).getByText("Recommended")).toBeTruthy();
 
-    // Apply default 10%
-    fireEvent.press(getByTestId("deload-apply-btn"));
+    // Apply default 10% — verify positive primary CTA treatment (solid brand blue, white bold vertically-centered text)
+    const applyBtn = getByTestId("deload-apply-btn");
+    const applySurfaceStyle = StyleSheet.flatten(
+      within(applyBtn).getByTestId("primary-button-surface").props.style
+    );
+    expect(applySurfaceStyle.backgroundColor).toBe(Colors.primary);
+    expect(applySurfaceStyle.borderRadius).toBe(RADIUS.md);
+    expect(applySurfaceStyle.minHeight).toBe(TOUCH_TARGET.cta);
+
+    const applyLabelStyle = StyleSheet.flatten(
+      within(applyBtn).getByText("Apply 10% Deload").props.style
+    );
+    expect(applyLabelStyle.color).toBe(Colors.white);
+    expect(applyLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(applyLabelStyle.includeFontPadding).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.includeFontPadding
+    );
+    expect(applyLabelStyle.textAlignVertical).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.textAlignVertical
+    );
+
+    fireEvent.press(applyBtn);
     expect(onApply).toHaveBeenCalledWith(10);
 
     // Switch to 15% and apply
