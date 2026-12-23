@@ -35,6 +35,8 @@
     "savedToast": "%{name} guardado.",
     "importErrorTitle": "No se pudo importar",
     "importErrorMessage": "Este archivo o enlace de entrenamiento no es válido, está dañado o no es compatible.",
+    "shareErrorTitle": "No se pudo compartir",
+    "shareErrorMessage": "Ocurrió un problema al preparar el archivo de entrenamiento. Inténtalo de nuevo.",
     "duplicatedToast": "%{name} creado",
     "undoToast": {
       "nameChange": "Cambio de nombre deshecho",

@@ -1,10 +1,11 @@
 import React from "react";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render as rtlRender, waitFor } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 const ReactNative = require("react-native");
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import CompletionScreen from "../CompletionScreen";
+import { AlertProvider } from "../../context/AlertContext";
 import { Timer } from "../../model/Timer";
 import { DEFAULT_USER_STATS, saveUserStats } from "../../services/badgeService";
 import { setWeightUnitPreference } from "../../services/preferencesService";
@@ -13,6 +14,10 @@ import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+function render(ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) {
+  return rtlRender(<AlertProvider>{ui}</AlertProvider>, options);
+}
 
 interface ScreenSpec {
   label: string;

@@ -27,14 +27,16 @@ describe("intervalFileService", () => {
     });
   });
 
-  it("writes a sanitized .interval file to the cache directory and returns a file:// URI", async () => {
+  it("writes a sanitized .interval file to the decoded cache path and returns a percent-encoded file:// URI", async () => {
     const content = JSON.stringify({ format: "interval", version: 1, type: "timer", payload: {} });
-    const result = await writeIntervalCacheFile("Push / Pull: Day 1", content);
+    const result = await writeIntervalCacheFile("Push / Pull: Day 1 #2 & 100%", content);
 
-    expect(result.filePath).toBe("/mock/cache/Push Pull Day 1.interval");
-    expect(result.fileUri).toBe("file:///mock/cache/Push Pull Day 1.interval");
+    expect(result.filePath).toBe("/mock/cache/Push Pull Day 1 #2 & 100%.interval");
+    expect(result.fileUri).toBe(
+      "file:///mock/cache/Push%20Pull%20Day%201%20%232%20%26%20100%25.interval"
+    );
     expect(ReactNativeBlobUtil.fs.writeFile).toHaveBeenCalledWith(
-      "/mock/cache/Push Pull Day 1.interval",
+      "/mock/cache/Push Pull Day 1 #2 & 100%.interval",
       content,
       "utf8"
     );
@@ -90,7 +92,7 @@ describe("intervalFileService", () => {
         {
           title: "Share Timer: Tabata Burn",
           message: "Try my workout! Download Interval...",
-          url: "file:///mock/cache/Tabata Burn.interval",
+          url: "file:///mock/cache/Tabata%20Burn.interval",
         },
         {
           dialogTitle: "Share Timer: Tabata Burn",
@@ -126,7 +128,7 @@ describe("intervalFileService", () => {
         "utf8"
       );
       expect(Sharing.shareAsync).toHaveBeenCalledWith(
-        "file:///mock/cache/Upper Body.interval",
+        "file:///mock/cache/Upper%20Body.interval",
         {
           mimeType: INTERVAL_FILE_MIME_TYPE,
           dialogTitle: "Share Workout: Upper Body",

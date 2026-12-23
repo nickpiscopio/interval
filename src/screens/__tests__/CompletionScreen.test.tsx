@@ -1,10 +1,12 @@
 import React from "react";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render as rtlRender, fireEvent, waitFor } from "@testing-library/react-native";
 import { Animated, Share, StyleSheet, Platform, Linking, Modal, Text } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import CompletionScreen from "../CompletionScreen";
+import { AlertProvider } from "../../context/AlertContext";
+import * as crashlyticsService from "../../services/crashlyticsService";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { Timer } from "../../model/Timer";
 import * as badgeService from "../../services/badgeService";
@@ -23,6 +25,10 @@ import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 
 const SafeAreaContext = require("react-native-safe-area-context");
+
+function render(ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) {
+  return rtlRender(<AlertProvider>{ui}</AlertProvider>, options);
+}
 
 describe("CompletionScreen", () => {
   const mockTimer: Timer = {
@@ -371,7 +377,7 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("1m 20s"),
-            url: "file:///mock/cache/Full Body Blast.interval",
+            url: "file:///mock/cache/Full%20Body%20Blast.interval",
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -448,7 +454,7 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("15s"),
-            url: "file:///mock/cache/Full Body Blast.interval",
+            url: "file:///mock/cache/Full%20Body%20Blast.interval",
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -733,7 +739,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Full Body Blast");
-      expect(payload.url).toBe("file:///mock/cache/Full Body Blast.interval");
+      expect(payload.url).toBe("file:///mock/cache/Full%20Body%20Blast.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Full Body Blast");
@@ -1106,7 +1112,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Upper Strength");
-      expect(payload.url).toBe("file:///mock/cache/Upper Strength.interval");
+      expect(payload.url).toBe("file:///mock/cache/Upper%20Strength.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Upper Strength");
@@ -1127,6 +1133,39 @@ describe("CompletionScreen", () => {
     } finally {
       shareSpy.mockRestore();
       recordShareSpy.mockRestore();
+    }
+  });
+
+  it("records a non-fatal Crashlytics error and displays a localized error alert when sharing fails", async () => {
+    const shareError = new Error("Completion share sheet failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
+
+    try {
+      const { getByTestId, getByText } = render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-share-workout")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-workout"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while preparing the workout file. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.completion");
+    } finally {
+      shareSpy.mockRestore();
+      crashlyticsSpy.mockRestore();
     }
   });
 
