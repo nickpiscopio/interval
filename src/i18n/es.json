@@ -2310,7 +2310,7 @@
     "durationSecondsShort": "%{seconds}s",
     "durationMinutesShort": "%{minutes}m",
     "durationHoursMinutesShort": "%{hours}h %{minutes}m",
-    "totalVolumeLabel": "Volumen Total",
+    "totalVolumeLabel": "Volumen Total (%{unit})",
     "completedSetsLabel": "Series Completadas",
     "exercisesLoggedLabel": "Ejercicios",
     "newlyUnlockedTitle": "Nuevos Logros Desbloqueados",

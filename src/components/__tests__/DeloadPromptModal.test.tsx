@@ -4,7 +4,7 @@ import { act, render, fireEvent, waitFor, within } from "@testing-library/react-
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import Colors from "../../constants/Colors";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
-import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { RADIUS, SCROLL_SHADOW_HEIGHT, TOUCH_TARGET } from "../../constants/Spacing";
 import { setLocale } from "../../i18n";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { DeloadPromptModal } from "../DeloadPromptModal";
@@ -29,7 +29,7 @@ describe("DeloadPromptModal", () => {
     expect(queryByTestId("deload-prompt-modal")).toBeNull();
   });
 
-  it("highlights 10% by default in inactivity mode, stacks 3 full-width option rows, has upper-right close icon with no bottom No thanks button, and applies selected percent", () => {
+  it("highlights 10% by default in inactivity mode, renders 3 equal-width horizontal percentage options with inline star icon on -10%, has upper-right close icon with no bottom No thanks button, and applies selected percent", () => {
     const onApply = jest.fn();
     const onDismiss = jest.fn();
 
@@ -56,9 +56,9 @@ describe("DeloadPromptModal", () => {
     expect(queryByText("No thanks")).toBeNull();
     expect(queryByText("Cancel")).toBeNull();
 
-    // Stacked full-width option rows with inline Recommended pill on -10%
+    // Horizontal three-column equal-width percentage options with filled Ionicons star on -10%
     const optionsContainer = getByTestId("deload-percent-options");
-    expect(StyleSheet.flatten(optionsContainer.props.style).flexDirection).not.toBe(
+    expect(StyleSheet.flatten(optionsContainer.props.style).flexDirection).toBe(
       "row"
     );
 
@@ -68,14 +68,29 @@ describe("DeloadPromptModal", () => {
 
     for (const opt of [opt5, opt10, opt15]) {
       const flat = StyleSheet.flatten(opt.props.style);
-      expect(flat.width).toBe("100%");
+      expect(flat.flex).toBe(1);
       expect(flat.flexDirection).toBe("row");
+      expect(flat.alignItems).toBe("center");
+      expect(flat.justifyContent).toBe("center");
+      expect(flat.borderRadius).toBe(RADIUS.md);
+      expect(flat.minHeight).toBeGreaterThanOrEqual(TOUCH_TARGET.min);
     }
 
     expect(opt10.props.accessibilityState.selected).toBe(true);
     expect(opt5.props.accessibilityState.selected).toBe(false);
-    expect(within(opt10).getByTestId("deload-recommended-pill")).toBeTruthy();
-    expect(within(opt10).getByText("Recommended")).toBeTruthy();
+    expect(opt10.props.accessibilityLabel).toBe("-10%, Recommended");
+    expect(opt5.props.accessibilityLabel).toBe("-5%");
+    expect(opt15.props.accessibilityLabel).toBe("-15%");
+
+    // Inline filled Ionicons star replaces visible "Recommended" text pill
+    expect(queryByTestId("deload-recommended-pill")).toBeNull();
+    expect(queryByText("Recommended")).toBeNull();
+    const starIcon = within(opt10).getByTestId("deload-recommended-star");
+    expect(starIcon.props.iconLibrary).toBe("Ionicons");
+    expect(starIcon.props.children).toBe("star");
+    expect(starIcon.props.color).toBe(Colors.primary);
+    expect(within(opt5).queryByTestId("deload-recommended-star")).toBeNull();
+    expect(within(opt15).queryByTestId("deload-recommended-star")).toBeNull();
 
     // Apply default 10% — verify positive primary CTA treatment (solid brand blue, white bold vertically-centered text)
     const applyBtn = getByTestId("deload-apply-btn");
@@ -101,9 +116,14 @@ describe("DeloadPromptModal", () => {
     fireEvent.press(applyBtn);
     expect(onApply).toHaveBeenCalledWith(10);
 
-    // Switch to 15% and apply
+    // Switch to 15% and apply — star icon adopts unselected color and CTA updates
     fireEvent.press(opt15);
     expect(opt15.props.accessibilityState.selected).toBe(true);
+    expect(opt10.props.accessibilityState.selected).toBe(false);
+    expect(within(opt10).getByTestId("deload-recommended-star").props.color).toBe(
+      Colors.textScale.primary
+    );
+    expect(within(getByTestId("deload-apply-btn")).getByText("Apply 15% Deload")).toBeTruthy();
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).toHaveBeenCalledWith(15);
 
@@ -139,7 +159,7 @@ describe("DeloadPromptModal", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("renders untruncated Recommended pill across en, es, and fr locales", () => {
+  it("preserves localized Recommended accessibilityLabel on -10% across en, es, and fr locales without rendering a visible text badge", () => {
     const expectedByLocale = [
       { locale: "en", badge: "Recommended" },
       { locale: "es", badge: "Recomendado" },
@@ -148,7 +168,7 @@ describe("DeloadPromptModal", () => {
 
     for (const { locale, badge } of expectedByLocale) {
       setLocale(locale);
-      const { getByTestId, unmount } = render(
+      const { getByTestId, queryByText, unmount } = render(
         <DeloadPromptModal
           visible={true}
           mode="inactivity"
@@ -159,10 +179,10 @@ describe("DeloadPromptModal", () => {
         />
       );
 
-      const pill = getByTestId("deload-recommended-pill");
-      const pillText = within(pill).getByText(badge);
-      expect(pillText).toBeTruthy();
-      expect(StyleSheet.flatten(pill.props.style).flexShrink).toBe(0);
+      const opt10 = getByTestId("deload-option-10");
+      expect(opt10.props.accessibilityLabel).toBe(`-10%, ${badge}`);
+      expect(queryByText(badge)).toBeNull();
+      expect(within(opt10).getByTestId("deload-recommended-star")).toBeTruthy();
       unmount();
     }
   });
@@ -217,7 +237,7 @@ describe("DeloadPromptModal", () => {
     }
   });
 
-  it("centers percentage option labels and recommended badge vertically without altering horizontal layout", () => {
+  it("centers percentage option labels vertically with bold typography in the horizontal row", () => {
     const { getByTestId, getByText } = render(
       <DeloadPromptModal
         visible={true}
@@ -233,24 +253,15 @@ describe("DeloadPromptModal", () => {
     const optRowStyle = StyleSheet.flatten(opt10.props.style);
     expect(optRowStyle.flexDirection).toBe("row");
     expect(optRowStyle.alignItems).toBe("center");
-    expect(optRowStyle.justifyContent).toBe("space-between");
+    expect(optRowStyle.justifyContent).toBe("center");
 
     const percentText = getByText("-10%");
     const percentStyle = StyleSheet.flatten(percentText.props.style);
+    expect(percentStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(percentStyle.fontWeight).toBe("700");
     expect(percentStyle.includeFontPadding).toBe(false);
     expect(percentStyle.textAlignVertical).toBe("center");
     expect(typeof percentStyle.lineHeight).toBe("number");
-
-    const recommendedPill = getByTestId("deload-recommended-pill");
-    const pillStyle = StyleSheet.flatten(recommendedPill.props.style);
-    expect(pillStyle.alignItems).toBe("center");
-    expect(pillStyle.justifyContent).toBe("center");
-
-    const recommendedText = within(recommendedPill).getByText("Recommended");
-    const recommendedTextStyle = StyleSheet.flatten(recommendedText.props.style);
-    expect(recommendedTextStyle.includeFontPadding).toBe(false);
-    expect(recommendedTextStyle.textAlignVertical).toBe("center");
-    expect(typeof recommendedTextStyle.lineHeight).toBe("number");
   });
 
   it("uses the shared snappy alert entrance and 100ms exit animation instead of native fade", () => {
@@ -447,5 +458,109 @@ describe("DeloadPromptModal", () => {
     fireEvent.press(benchCheckbox);
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("shows dynamic top gradient scroll shadow when scrolled down and 1px bottom hairline divider only while more exercises remain below", () => {
+    const manyExercises = [
+      { id: "ex_1", name: "Barbell Back Squat", isStale: true },
+      { id: "ex_2", name: "Romanian Deadlift", isStale: true },
+      { id: "ex_3", name: "Barbell Bench Press", isStale: false },
+      { id: "ex_4", name: "Overhead Press", isStale: false },
+      { id: "ex_5", name: "Barbell Row", isStale: false },
+      { id: "ex_6", name: "Pull-Up", isStale: false },
+    ];
+
+    const { getByTestId, queryByTestId, rerender } = render(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={manyExercises}
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const scrollView = getByTestId("deload-exercise-scroll");
+
+    // Before layout/content measurement, neither scroll cue is visible
+    expect(queryByTestId("deload-exercise-scroll-shadow-top")).toBeNull();
+    expect(queryByTestId("deload-exercise-scroll-shadow-bottom")).toBeNull();
+
+    // Viewport 156px, content 320px (scrollable, unscrolled at top)
+    fireEvent(scrollView, "layout", {
+      nativeEvent: { layout: { width: 312, height: 156 } },
+    });
+    fireEvent(scrollView, "contentSizeChange", 312, 320);
+
+    expect(queryByTestId("deload-exercise-scroll-shadow-top")).toBeNull();
+    const bottomDivider = getByTestId("deload-exercise-scroll-shadow-bottom");
+    expect(bottomDivider.props.pointerEvents).toBe("none");
+    expect(StyleSheet.flatten(bottomDivider.props.style)).toMatchObject({
+      height: 1,
+      backgroundColor: Colors.borderDefault,
+    });
+
+    // Scroll partway down -> both top 12px gradient shadow and bottom 1px hairline divider visible
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 40 },
+        contentSize: { width: 312, height: 320 },
+        layoutMeasurement: { width: 312, height: 156 },
+      },
+    });
+
+    const topShadow = getByTestId("deload-exercise-scroll-shadow-top");
+    expect(topShadow.props.pointerEvents).toBe("none");
+    expect(topShadow.props.colors).toEqual(Colors.scrollShadowTop);
+    expect(StyleSheet.flatten(topShadow.props.style)).toMatchObject({
+      height: SCROLL_SHADOW_HEIGHT,
+    });
+    expect(getByTestId("deload-exercise-scroll-shadow-bottom")).toBeTruthy();
+
+    // Scroll to bottom -> top shadow remains, bottom hairline divider hides
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 164 },
+        contentSize: { width: 312, height: 320 },
+        layoutMeasurement: { width: 312, height: 156 },
+      },
+    });
+
+    expect(getByTestId("deload-exercise-scroll-shadow-top")).toBeTruthy();
+    expect(queryByTestId("deload-exercise-scroll-shadow-bottom")).toBeNull();
+
+    // Scroll back to top -> top shadow hides, bottom divider returns
+    fireEvent.scroll(scrollView, {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 0 },
+        contentSize: { width: 312, height: 320 },
+        layoutMeasurement: { width: 312, height: 156 },
+      },
+    });
+
+    expect(queryByTestId("deload-exercise-scroll-shadow-top")).toBeNull();
+    expect(getByTestId("deload-exercise-scroll-shadow-bottom")).toBeTruthy();
+
+    // Short list that fits without scrolling -> neither cue appears
+    rerender(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={manyExercises.slice(0, 2)}
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const shortScrollView = getByTestId("deload-exercise-scroll");
+    fireEvent(shortScrollView, "layout", {
+      nativeEvent: { layout: { width: 312, height: 156 } },
+    });
+    fireEvent(shortScrollView, "contentSizeChange", 312, 100);
+
+    expect(queryByTestId("deload-exercise-scroll-shadow-top")).toBeNull();
+    expect(queryByTestId("deload-exercise-scroll-shadow-bottom")).toBeNull();
   });
 });
