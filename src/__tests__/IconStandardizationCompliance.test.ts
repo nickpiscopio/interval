@@ -23,7 +23,6 @@ const DRAG_GRIP_MATERIAL_ICONS_ALLOWLIST = new Set([
  */
 const EDIT_PENCIL_MATERIAL_COMMUNITY_ICONS_ALLOWLIST = new Set([
   "src/components/AnalyticsTabView.tsx",
-  "src/screens/GenerateLiftingWorkoutScreen.tsx",
   "src/screens/RoutineDetailScreen.tsx",
 ]);
 
