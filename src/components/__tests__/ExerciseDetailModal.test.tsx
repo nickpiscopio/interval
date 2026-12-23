@@ -62,6 +62,32 @@ describe("ExerciseDetailModal Component", () => {
     });
   });
 
+  it("renders 'Add to Workout' when pickerContext is 'workout' and invokes select/close", async () => {
+    const onSelect = jest.fn();
+    const onClose = jest.fn();
+
+    const { getByText, queryByText } = render(
+      <ExerciseDetailModal
+        visible={true}
+        exercise={mockExercise}
+        mode="picker"
+        pickerContext="workout"
+        onClose={onClose}
+        onSelectExercise={onSelect}
+      />
+    );
+
+    expect(getByText("Add to Workout")).toBeTruthy();
+    expect(queryByText("Add to Timer")).toBeNull();
+
+    fireEvent.press(getByText("Add to Workout"));
+
+    await waitFor(() => {
+      expect(onSelect).toHaveBeenCalledWith(mockExercise);
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
   it("renders in library mode and handles Quick Routine and Custom Workout actions", async () => {
     const onQuickRoutine = jest.fn();
     const onCustomTimer = jest.fn();

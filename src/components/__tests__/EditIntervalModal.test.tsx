@@ -899,6 +899,26 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
       dismissSpy.mockRestore();
     }
   });
+
+  it("keeps 'Add to Timer' (not 'Add to Workout') in the Exercise Library picker for timer intervals", () => {
+    const onUpdate = jest.fn();
+    const { getByText, queryByText } = render(
+      <EditIntervalModal
+        visible={true}
+        interval={interval}
+        onClose={jest.fn()}
+        onUpdate={onUpdate}
+        onDelete={jest.fn()}
+        onDuplicate={jest.fn()}
+      />
+    );
+
+    fireEvent.press(getByText("Library"));
+    fireEvent.press(getByText("Tibialis Raises"));
+
+    expect(getByText("Add to Timer")).toBeTruthy();
+    expect(queryByText("Add to Workout")).toBeNull();
+  });
 });
 
 

@@ -53,6 +53,44 @@ describe("ExerciseDetailView Component", () => {
     });
   });
 
+  it("renders 'Add to Workout' when pickerContext is 'workout' and keeps 'Add to Timer' when pickerContext is 'timer'", async () => {
+    const onSelect = jest.fn();
+    const onBack = jest.fn();
+
+    const { getByText, queryByText, rerender } = render(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        pickerContext="workout"
+        onBack={onBack}
+        onSelectExercise={onSelect}
+      />
+    );
+
+    expect(getByText("Add to Workout")).toBeTruthy();
+    expect(queryByText("Add to Timer")).toBeNull();
+
+    fireEvent.press(getByText("Add to Workout"));
+
+    await waitFor(() => {
+      expect(onSelect).toHaveBeenCalledWith(mockExercise);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <ExerciseDetailView
+        exercise={mockExercise}
+        mode="picker"
+        pickerContext="timer"
+        onBack={onBack}
+        onSelectExercise={onSelect}
+      />
+    );
+
+    expect(getByText("Add to Timer")).toBeTruthy();
+    expect(queryByText("Add to Workout")).toBeNull();
+  });
+
   it("renders library mode actions and invokes callbacks with back navigation", async () => {
     const onQuickRoutine = jest.fn();
     const onCustomTimer = jest.fn();
