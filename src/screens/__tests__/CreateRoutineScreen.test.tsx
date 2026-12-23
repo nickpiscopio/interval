@@ -2772,9 +2772,9 @@ describe("CreateRoutineScreen", () => {
           expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
         });
 
-        const setItemSpy = jest
-          .spyOn(AsyncStorage, "setItem")
-          .mockRejectedValueOnce(new Error("disk full"));
+        (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(
+          new Error("disk full")
+        );
 
         fireEvent.press(getByTestId("btn-routine-menu"));
         fireEvent.press(getByTestId("btn-duplicate-routine"));
@@ -2790,11 +2790,159 @@ describe("CreateRoutineScreen", () => {
           expect.any(Error),
           "storage.duplicateRoutine"
         );
-        setItemSpy.mockRestore();
       } finally {
         consoleErrorSpy.mockRestore();
         (global as any).__DEV__ = originalDev;
       }
+    });
+  });
+
+  describe("Done mode (post-import)", () => {
+    const savedRoutine: Routine = {
+      id: "routine_done_1",
+      name: "Shared Split",
+      createdAt: 1700000000000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_done_1", workoutType: "lifting", workoutId: "lift_1" },
+        { slotId: "slot_done_2", workoutType: "timer", workoutId: "timer_1" },
+      ],
+    };
+
+    it("hides the left Back arrow while keeping the kebab menu, renders a bottom-docked Done button with dynamic bottom scroll shadow, and elevates the FAB row above the measured Done footer", async () => {
+      await upsertRoutine(savedRoutine);
+      const { navigation } = createGuardNav();
+
+      const { getByTestId, queryByTestId, getByText } = renderScreen({
+        navigation,
+        route: { params: { routine: savedRoutine, doneMode: true } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_done_1")).toBeTruthy();
+      });
+
+      // Left Back arrow is hidden
+      expect(queryByTestId("btn-back-create-routine")).toBeNull();
+
+      // Kebab menu remains available
+      expect(getByTestId("btn-routine-menu")).toBeTruthy();
+
+      // Bottom-docked Done primary button renders with safe-area padding
+      const doneFooter = getByTestId("routine-done-footer");
+      const doneFooterStyle = StyleSheet.flatten(doneFooter.props.style);
+      expect(doneFooterStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+      expect(getByTestId("btn-done-create-routine")).toBeTruthy();
+      expect(getByText("Done")).toBeTruthy();
+
+      // Measure footer height -> FAB row elevates cleanly above Done footer
+      fireEvent(doneFooter, "layout", {
+        nativeEvent: { layout: { x: 0, y: 700, width: 390, height: 102 } },
+      });
+
+      const fabContainerStyle = StyleSheet.flatten(
+        getByTestId("routine-add-workout-fab-container").props.style
+      );
+      expect(fabContainerStyle.bottom).toBe(102 + Spacing.md);
+
+      const list = getByTestId("routine-slots-reorderable-list");
+      const listContentStyle = StyleSheet.flatten(
+        list.props.contentContainerStyle
+      );
+      expect(listContentStyle.paddingBottom).toBeGreaterThanOrEqual(
+        56 + Spacing.md * 2
+      );
+
+      // Dynamic bottom scroll shadow appears when content overflows below
+      expect(queryByTestId("routine-editor-bottom-shadow")).toBeNull();
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(getByTestId("routine-editor-bottom-shadow")).toBeTruthy();
+
+      // Disappears when scrolled to bottom
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 700 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(queryByTestId("routine-editor-bottom-shadow")).toBeNull();
+    });
+
+    it("tapping Done without further edits navigates cleanly to Root, and tapping Done after edits flushes persistence before returning to Root", async () => {
+      await upsertRoutine(savedRoutine);
+
+      // Case 1: no further edits
+      const navUnchanged = createGuardNav();
+      const unchanged = renderScreen({
+        navigation: navUnchanged.navigation,
+        route: { params: { routine: savedRoutine, doneMode: true } },
+      });
+      await waitFor(() => {
+        expect(
+          unchanged.getByTestId("routine-slot-row-slot_done_1")
+        ).toBeTruthy();
+      });
+      fireEvent.press(unchanged.getByTestId("btn-done-create-routine"));
+      await waitFor(() => {
+        expect(navUnchanged.navigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      unchanged.unmount();
+
+      // Case 2: further edits -> flushes edits, shows toast, pops to Root
+      const navEdited = createGuardNav();
+      const edited = renderScreen({
+        navigation: navEdited.navigation,
+        route: { params: { routine: savedRoutine, doneMode: true } },
+      });
+      await waitFor(() => {
+        expect(edited.getByTestId("routine-slot-row-slot_done_1")).toBeTruthy();
+      });
+      fireEvent.changeText(
+        edited.getByTestId("input-routine-name"),
+        "Shared Split Edited"
+      );
+      fireEvent.press(edited.getByTestId("btn-done-create-routine"));
+
+      await waitFor(async () => {
+        const stored = await getRoutines();
+        expect(stored[0].name).toBe("Shared Split Edited");
+        expect(navEdited.navigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      expect(edited.getByText("Shared Split Edited saved.")).toBeTruthy();
+    });
+
+    it("hardware back in Done mode flushes further edits and exits cleanly", async () => {
+      await upsertRoutine(savedRoutine);
+      const { navigation, emitBeforeRemove, executedActions } = createGuardNav();
+
+      const { getByTestId } = renderScreen({
+        navigation,
+        route: { params: { routine: savedRoutine, doneMode: true } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId("routine-slot-row-slot_done_1")).toBeTruthy();
+      });
+
+      fireEvent.changeText(
+        getByTestId("input-routine-name"),
+        "Routine Back Saved"
+      );
+
+      emitBeforeRemove({ type: "GO_BACK" });
+
+      await waitFor(async () => {
+        const stored = await getRoutines();
+        expect(stored[0].name).toBe("Routine Back Saved");
+        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+      });
     });
   });
 });

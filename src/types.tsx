@@ -41,9 +41,9 @@ declare global {
 export type RootStackParamList = {
   Root: undefined;
   AddWorkoutChooser: undefined;
-  CreateTimer: { timer?: Timer } | undefined;
+  CreateTimer: { timer?: Timer; doneMode?: boolean } | undefined;
   CreateLiftingWorkout:
-    | { workout?: LiftingWorkout; isImportPreview?: boolean }
+    | { workout?: LiftingWorkout; isImportPreview?: boolean; doneMode?: boolean }
     | undefined;
   LiftingWorkout: {
     workout: LiftingWorkout;
@@ -56,6 +56,7 @@ export type RootStackParamList = {
         routine?: Routine;
         importedRoutine?: DecodedSharedRoutine;
         returnTo?: "RoutineDetail" | "Home";
+        doneMode?: boolean;
       }
     | undefined;
   RoutineDetail: { routineId: string };

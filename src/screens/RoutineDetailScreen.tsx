@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -18,10 +18,24 @@ import { ResolvedRoutineSlot, Routine } from "../model/Routine";
 import { normalizeWorkoutColor } from "../model/Interval";
 import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
-import { getRoutineById, resolveRoutineSlots } from "../services/routineService";
+import {
+  deleteRoutine,
+  getRoutineById,
+  getRoutines,
+  resolveRoutineSlots,
+  upsertRoutine,
+} from "../services/routineService";
 import { getLiftingWorkouts } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import { recordNonFatalError } from "../services/crashlyticsService";
+import {
+  cloneRoutineAsNew,
+  resolveSaveAsNewName,
+} from "../utils/workoutCopyHelpers";
+import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
 import { EmptyState } from "../components/EmptyState";
+import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
@@ -40,13 +54,21 @@ export default function RoutineDetailScreen({
 }: RootStackScreenProps<"RoutineDetail">) {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
+  const { showAlert } = useAlert();
+  const { showToast } = useToast();
   const { routineId } = route.params;
 
+  const [activeRoutineId, setActiveRoutineId] = useState<string>(routineId);
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [timers, setTimers] = useState<Timer[]>([]);
   const [liftingWorkouts, setLiftingWorkouts] = useState<LiftingWorkout[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const isDuplicatingRef = useRef(false);
   const scrollShadow = useScrollShadow();
+
+  useEffect(() => {
+    setActiveRoutineId(routineId);
+  }, [routineId]);
 
   useEffect(() => {
     if (!isFocused) return;
@@ -69,7 +91,7 @@ export default function RoutineDetailScreen({
       }
 
       const [loadedRoutine, loadedLifting] = await Promise.all([
-        getRoutineById(routineId),
+        getRoutineById(activeRoutineId),
         getLiftingWorkouts(),
       ]);
 
@@ -83,12 +105,82 @@ export default function RoutineDetailScreen({
     return () => {
       mounted = false;
     };
-  }, [isFocused, routineId]);
+  }, [isFocused, activeRoutineId]);
 
   const resolvedSlots = useMemo(() => {
     if (!routine) return [];
     return resolveRoutineSlots(routine, timers, liftingWorkouts);
   }, [routine, timers, liftingWorkouts]);
+
+  async function handleDuplicate() {
+    if (!routine || isDuplicatingRef.current) return;
+    isDuplicatingRef.current = true;
+    try {
+      const existingRoutines = await getRoutines();
+      const copyName = resolveSaveAsNewName(
+        routine.name,
+        routine.name,
+        existingRoutines.map((r) => r.name),
+        t("createTimer.copySuffix")
+      );
+      const duplicated = cloneRoutineAsNew(routine, { name: copyName });
+      await upsertRoutine(duplicated);
+
+      void logEvent("routine_duplicated", {
+        slot_count: duplicated.slots.length,
+      });
+
+      setActiveRoutineId(duplicated.id);
+      setRoutine(duplicated);
+      if (typeof navigation.setParams === "function") {
+        navigation.setParams({ routineId: duplicated.id });
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t("common.duplicatedToast", { name: duplicated.name }));
+    } catch (error) {
+      recordNonFatalError(error, "storage.duplicateRoutine");
+      console.error(error);
+      showAlert({
+        title: t("generateLifting.saveErrorTitle"),
+        message: t("generateLifting.saveErrorMessage"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+    } finally {
+      isDuplicatingRef.current = false;
+    }
+  }
+
+  function handleDelete() {
+    if (!routine) return;
+    const targetRoutine = routine;
+    showAlert({
+      title: t("routines.deleteConfirmTitle"),
+      message: t("routines.deleteConfirmMessage", {
+        name: targetRoutine.name,
+      }),
+      icon: "trash",
+      buttons: [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: async () => {
+            await deleteRoutine(targetRoutine.id);
+            void logEvent("routine_deleted", {
+              slot_count: targetRoutine.slots.length,
+            });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            if (typeof navigation.popToTop === "function") {
+              navigation.popToTop();
+            } else {
+              navigation.goBack();
+            }
+          },
+        },
+      ],
+    });
+  }
 
   function handleLaunchSlot(resolved: ResolvedRoutineSlot) {
     if (!routine) return;
@@ -129,25 +221,40 @@ export default function RoutineDetailScreen({
         backTestID="btn-back-routine-detail"
         rightAction={
           routine ? (
-            <TouchableOpacity
-              testID="btn-edit-routine"
-              accessibilityRole="button"
-              accessibilityLabel={t("routines.editTitle")}
-              style={styles.editButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                navigation.navigate("CreateRoutine", {
-                  routine,
-                  returnTo: "RoutineDetail",
-                });
-              }}
+            <View
+              testID="routine-detail-header-actions"
+              style={styles.headerActions}
             >
-              <MaterialCommunityIcons
-                name="pencil-outline"
-                size={24}
-                color={Colors.textScale.primary}
+              <TouchableOpacity
+                testID="btn-edit-routine"
+                accessibilityRole="button"
+                accessibilityLabel={t("routines.editTitle")}
+                style={styles.editButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  navigation.navigate("CreateRoutine", {
+                    routine,
+                    returnTo: "RoutineDetail",
+                  });
+                }}
+              >
+                <MaterialCommunityIcons
+                  name="pencil-outline"
+                  size={24}
+                  color={Colors.textScale.primary}
+                />
+              </TouchableOpacity>
+              <EditorKebabMenu
+                onDuplicate={handleDuplicate}
+                duplicateLabel={t("common.duplicate")}
+                duplicateItemTestID="btn-duplicate-routine-detail"
+                onDelete={handleDelete}
+                deleteLabel={t("routines.deleteRoutine")}
+                triggerTestID="btn-routine-detail-menu"
+                menuTestID="routine-detail-kebab-menu"
+                deleteItemTestID="btn-delete-routine-detail"
               />
-            </TouchableOpacity>
+            </View>
           ) : undefined
         }
       />
@@ -290,10 +397,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface.screen,
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   editButton: {
     width: TOUCH_TARGET.icon,
     height: TOUCH_TARGET.icon,
-    marginRight: -10,
     alignItems: "center",
     justifyContent: "center",
   },
