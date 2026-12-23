@@ -403,6 +403,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
                   expect(divStyle.width).toBe(1);
                   expect(divStyle.backgroundColor).toBe(Colors.borderDefault);
                   expect(divStyle.alignSelf).toBe("center");
+                  expect(divStyle.marginHorizontal).toBe(Spacing.sm);
                 }
               });
             }
@@ -414,6 +415,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
               expect(tileStyle.flexShrink).toBe(1);
               expect(tileStyle.maxWidth).toBe("100%");
               expect(tileStyle.height).toBeUndefined();
+              expect(tileStyle.paddingHorizontal).toBe(Spacing.sm);
 
               const tileTexts = tile.findAllByType(Text);
               expect(tileTexts.length).toBe(2);
@@ -757,10 +759,10 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
       }
     );
 
-    it("preserves equal 3-column alignment with 2 dividers at mild accessibility fontScale 1.25 on 320px narrow viewport", async () => {
+    it("preserves equal 3-column alignment with 2 dividers at mild accessibility fontScale 1.25 on 390px standard viewport", async () => {
       const dimSpy = jest
         .spyOn(ReactNative, "useWindowDimensions")
-        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.25 });
+        .mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1.25 });
 
       try {
         const { getByTestId } = render(
@@ -785,7 +787,7 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
           getByTestId("completion-stats-card").props.style
         );
         const availableCardWidth =
-          320 -
+          390 -
           (statsCardStyle.marginHorizontal as number) * 2 -
           (statsCardStyle.padding as number) * 2;
 
@@ -801,6 +803,46 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
         expect(volumeBox.width).toBeCloseTo(exercisesBox.width, 1);
         expect(getByTestId("completion-stat-divider-0-0")).toBeTruthy();
         expect(getByTestId("completion-stat-divider-0-1")).toBeTruthy();
+      } finally {
+        dimSpy.mockRestore();
+      }
+    });
+
+    it("wraps Weight Lifting stats into 2+1 rows at fontScale 1.25 on 320px narrow viewport to account for wider divider spacing", async () => {
+      const dimSpy = jest
+        .spyOn(ReactNative, "useWindowDimensions")
+        .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.25 });
+
+      try {
+        const { getByTestId, queryByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+            route={{
+              params: {
+                mode: "lifting",
+                liftingSession: MOCK_LIFTING_SESSION,
+                liftingWorkout: MOCK_LIFTING_WORKOUT,
+                userStats: MOCK_STATS_WITH_STREAK,
+              },
+            } as any}
+          />
+        );
+
+        await waitFor(() => {
+          expect(getByTestId("completion-stats-row-1")).toBeTruthy();
+        });
+
+        const row0 = getByTestId("completion-stats-row-0");
+        const row1 = getByTestId("completion-stats-row-1");
+        expect(row0.children.map((c: any) => c.props?.testID)).toEqual([
+          "completion-stat-tile-sets",
+          "completion-stat-divider-0-0",
+          "completion-stat-tile-exercises",
+        ]);
+        expect(row1.children.map((c: any) => c.props?.testID)).toEqual([
+          "completion-stat-tile-volume",
+        ]);
+        expect(queryByTestId("completion-stat-divider-1-0")).toBeNull();
       } finally {
         dimSpy.mockRestore();
       }
