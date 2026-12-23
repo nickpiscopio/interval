@@ -6,15 +6,22 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { CommonActions } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
+import { Timer } from "../model/Timer";
 import {
   generateWorkoutWithWhimsicalName,
   GeneratorParams,
 } from "../services/timerGenerator";
 import { logEvent } from "../services/analyticsService";
+import { recordNonFatalError } from "../services/crashlyticsService";
+import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -26,11 +33,14 @@ import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
 
 const MIN_LOADING_DURATION_MS = 2000;
+const TIMERS_STORAGE_KEY = "@hiit_timers";
 
 export default function GenerateTimerScreen({
   navigation,
 }: RootStackScreenProps<"GenerateTimer">) {
   const insets = useSafeAreaInsets();
+  const { showAlert } = useAlert();
+  const { showToast } = useToast();
   const scrollShadow = useScrollShadow();
   const isMountedRef = useRef(true);
   const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,9 +91,63 @@ export default function GenerateTimerScreen({
       interval_count: generatedTimer.intervals.length,
       rounds: generatedTimer.rounds,
     });
-    setGenerating(false);
-    // Route to CreateTimer in preview state
-    navigation.navigate("CreateTimer", { timer: generatedTimer });
+
+    try {
+      const existingData = await AsyncStorage.getItem(TIMERS_STORAGE_KEY);
+      const parsedTimers: Timer[] = existingData ? JSON.parse(existingData) : [];
+      const savedTimers = Array.isArray(parsedTimers) ? parsedTimers : [];
+      const nextTimers = savedTimers.some((item) => item.id === generatedTimer.id)
+        ? savedTimers.map((item) =>
+            item.id === generatedTimer.id ? generatedTimer : item
+          )
+        : [...savedTimers, generatedTimer];
+      await AsyncStorage.setItem(TIMERS_STORAGE_KEY, JSON.stringify(nextTimers));
+
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      const totalSeconds =
+        generatedTimer.rounds *
+        generatedTimer.intervals.reduce(
+          (sum, interval) => sum + Math.max(0, interval.duration),
+          0
+        );
+      void logEvent("timer_saved", {
+        mode: "create",
+        is_ai_generated: true,
+        interval_count: generatedTimer.intervals.length,
+        rounds: generatedTimer.rounds,
+        total_seconds: totalSeconds,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast(t("common.savedToast", { name: generatedTimer.name }));
+      setGenerating(false);
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 1,
+          routes: [
+            { name: "Root" },
+            {
+              name: "CreateTimer",
+              params: { timer: generatedTimer, doneMode: true },
+            },
+          ],
+        })
+      );
+    } catch (e) {
+      recordNonFatalError(e, "storage.saveGeneratedTimer");
+      if (!isMountedRef.current) {
+        return;
+      }
+      setGenerating(false);
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.saveError"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+    }
   }
 
   if (generating) {

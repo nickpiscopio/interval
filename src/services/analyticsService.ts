@@ -75,7 +75,7 @@ export interface AnalyticsEventMap {
     count: number;
   };
   timer_shared: {
-    method: "link" | "completion_card";
+    method: "file" | "link" | "completion_card";
     count: number;
   };
   timer_imported: {
@@ -84,7 +84,7 @@ export interface AnalyticsEventMap {
     total_seconds: number;
   };
   lifting_workout_shared: {
-    method: "link" | "completion_card";
+    method: "file" | "link" | "completion_card";
     exercise_count: number;
   };
   lifting_workout_imported: {
@@ -92,7 +92,7 @@ export interface AnalyticsEventMap {
     total_sets: number;
   };
   routine_shared: {
-    method: "link";
+    method: "file" | "link";
     slot_count: number;
   };
   routine_imported: {
@@ -173,7 +173,7 @@ export interface AnalyticsEventMap {
     unit: "lbs" | "kg";
   };
   deload_applied: {
-    source: "inactivity_prompt" | "manual";
+    source: "inactivity_prompt" | "staleness_prompt" | "manual";
     deload_percent: number;
     workout_count: number;
     unit: "lbs" | "kg";
@@ -234,7 +234,7 @@ export interface AnalyticsEventMap {
     unit: "lbs" | "kg";
   };
   deload_prompt_dismissed: {
-    source: "inactivity_prompt" | "manual";
+    source: "inactivity_prompt" | "staleness_prompt" | "manual";
   };
   deload_step_up: {
     from_percent: number;

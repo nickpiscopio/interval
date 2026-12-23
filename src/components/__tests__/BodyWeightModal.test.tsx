@@ -1,6 +1,8 @@
 import React from "react";
 import { Animated, Keyboard, Modal, Platform, StyleSheet } from "react-native";
-import { act, render, fireEvent } from "@testing-library/react-native";
+import { act, render, fireEvent, within } from "@testing-library/react-native";
+import Colors from "../../constants/Colors";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { BodyWeightModal } from "../BodyWeightModal";
@@ -75,11 +77,27 @@ describe("BodyWeightModal", () => {
     fireEvent.press(getByTestId("btn-body-weight-today"));
     expect(baseProps.onPressToday).toHaveBeenCalledTimes(1);
 
-    // Full-width Save CTA
+    // Full-width Save CTA uses standardized positive primary styling (solid brand blue, white bold vertically-centered text)
     const saveContainer = getByTestId("body-weight-save-container");
     expect(StyleSheet.flatten(saveContainer.props.style).width).toBe("100%");
     const saveBtn = getByTestId("btn-save-body-weight");
-    expect(getByText("Save Weight")).toBeTruthy();
+    const saveSurfaceStyle = StyleSheet.flatten(
+      within(saveBtn).getByTestId("primary-button-surface").props.style
+    );
+    expect(saveSurfaceStyle.backgroundColor).toBe(Colors.primary);
+    expect(saveSurfaceStyle.borderRadius).toBe(RADIUS.md);
+    expect(saveSurfaceStyle.minHeight).toBe(TOUCH_TARGET.cta);
+
+    const saveLabel = getByText("Save Weight");
+    const saveLabelStyle = StyleSheet.flatten(saveLabel.props.style);
+    expect(saveLabelStyle.color).toBe(Colors.white);
+    expect(saveLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(saveLabelStyle.includeFontPadding).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.includeFontPadding
+    );
+    expect(saveLabelStyle.textAlignVertical).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.textAlignVertical
+    );
     fireEvent.press(saveBtn);
     expect(baseProps.onSave).toHaveBeenCalledTimes(1);
 

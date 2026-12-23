@@ -34,7 +34,7 @@ import {
 function renderScreen(
   workout?: LiftingWorkout,
   isImportPreview?: boolean,
-  options?: { canGoBack?: boolean }
+  options?: { canGoBack?: boolean; doneMode?: boolean }
 ) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
   const canGoBackValue = options?.canGoBack ?? true;
@@ -115,8 +115,10 @@ function renderScreen(
                   key: "CreateLiftingWorkout",
                   name: "CreateLiftingWorkout",
                   params: workout
-                    ? { workout, isImportPreview }
-                    : undefined,
+                    ? { workout, isImportPreview, doneMode: options?.doneMode }
+                    : options?.doneMode
+                      ? { doneMode: options.doneMode }
+                      : undefined,
                 } as any
               }
             />
@@ -3118,6 +3120,148 @@ describe("CreateLiftingWorkoutScreen", () => {
       expect(storedAfterDelete).toHaveLength(1);
       expect(storedAfterDelete[0].id).toBe(baseWorkout.id);
       expect(storedAfterDelete[0].name).toBe("Upper Push");
+    });
+  });
+
+  describe("Done mode (post-generation / post-import)", () => {
+    const generatedWorkout: LiftingWorkout = {
+      id: "lift_gen_done_1",
+      name: "AI Upper Blast",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      isAiGenerated: true,
+      exercises: [
+        {
+          id: "lex_gen_1",
+          name: "Bench Press",
+          sets: [
+            { id: "set_gen_1", reps: 8, weightLbs: 135, completed: false },
+          ],
+        },
+      ],
+    };
+
+    it("hides the left Back arrow while keeping the kebab menu and Play button, renders a bottom-docked Done button with dynamic bottom scroll shadow, and elevates the FAB row above the measured Done footer", async () => {
+      await saveLiftingWorkouts([generatedWorkout]);
+
+      const { getByTestId, queryByTestId, getByText } = renderScreen(
+        generatedWorkout,
+        undefined,
+        { doneMode: true }
+      );
+
+      // Left Back arrow is hidden
+      expect(queryByTestId("btn-back-create-lifting")).toBeNull();
+
+      // Kebab menu and Play button remain available
+      expect(getByTestId("btn-lifting-menu")).toBeTruthy();
+      expect(getByTestId("btn-start-lifting-workout")).toBeTruthy();
+
+      // Bottom row aligns flush with Spacing.screen without back-arrow indent
+      const bottomRowStyle = StyleSheet.flatten(
+        getByTestId("lifting-header-bottom-row").props.style
+      );
+      expect(bottomRowStyle.paddingLeft).toBe(Spacing.screen);
+
+      // Bottom-docked Done primary button renders with safe-area padding
+      const doneFooter = getByTestId("lifting-done-footer");
+      const doneFooterStyle = StyleSheet.flatten(doneFooter.props.style);
+      expect(doneFooterStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+      expect(getByTestId("btn-done-create-lifting")).toBeTruthy();
+      expect(getByText("Done")).toBeTruthy();
+
+      // Measure footer height -> FAB row elevates cleanly above the Done footer
+      fireEvent(doneFooter, "layout", {
+        nativeEvent: { layout: { x: 0, y: 700, width: 390, height: 100 } },
+      });
+
+      const fabContainerStyle = StyleSheet.flatten(
+        getByTestId("lifting-add-exercise-fab-container").props.style
+      );
+      expect(fabContainerStyle.bottom).toBe(100 + Spacing.md);
+
+      const list = getByTestId("lifting-exercises-reorderable-list");
+      const listContentStyle = StyleSheet.flatten(
+        list.props.contentContainerStyle
+      );
+      expect(listContentStyle.paddingBottom).toBeGreaterThanOrEqual(
+        56 + Spacing.md * 2
+      );
+
+      // Dynamic bottom scroll shadow appears when content overflows below
+      expect(queryByTestId("lifting-editor-bottom-shadow")).toBeNull();
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(getByTestId("lifting-editor-bottom-shadow")).toBeTruthy();
+
+      // Disappears when scrolled to bottom
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 700 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(queryByTestId("lifting-editor-bottom-shadow")).toBeNull();
+    });
+
+    it("tapping Done without further edits navigates cleanly to Root, and tapping Done after edits flushes persistence before returning to Root", async () => {
+      await saveLiftingWorkouts([generatedWorkout]);
+
+      // Case 1: no further edits -> returns cleanly to Root
+      const unchanged = renderScreen(generatedWorkout, undefined, {
+        doneMode: true,
+      });
+      fireEvent.press(unchanged.getByTestId("btn-done-create-lifting"));
+      await waitFor(() => {
+        expect(unchanged.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      unchanged.unmount();
+
+      // Case 2: further edits -> flushes edits to storage, shows toast, and pops to Root
+      const edited = renderScreen(generatedWorkout, undefined, {
+        doneMode: true,
+      });
+      fireEvent.changeText(
+        edited.getByTestId("lifting-workout-name-input"),
+        "AI Upper Blast Edited"
+      );
+      fireEvent.press(edited.getByTestId("btn-done-create-lifting"));
+
+      await waitFor(async () => {
+        const stored = await getLiftingWorkouts();
+        expect(stored[0].name).toBe("AI Upper Blast Edited");
+        expect(edited.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      expect(edited.getByText("AI Upper Blast Edited saved.")).toBeTruthy();
+    });
+
+    it("hardware back in Done mode flushes further edits and exits cleanly", async () => {
+      await saveLiftingWorkouts([generatedWorkout]);
+
+      const { getByTestId, emitBeforeRemove, executedActions } = renderScreen(
+        generatedWorkout,
+        undefined,
+        { doneMode: true }
+      );
+
+      fireEvent.changeText(
+        getByTestId("lifting-workout-name-input"),
+        "Hardware Back Saved"
+      );
+
+      emitBeforeRemove({ type: "GO_BACK" });
+
+      await waitFor(async () => {
+        const stored = await getLiftingWorkouts();
+        expect(stored[0].name).toBe("Hardware Back Saved");
+        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+      });
     });
   });
 });

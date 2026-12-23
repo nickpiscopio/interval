@@ -55,9 +55,9 @@ describe("createLocalAndroidBuildCommand", () => {
       buildNumber: "51",
       date: "2026-12-14",
       filename: "build_2026-12-14_51.aab",
-      outputPath: "./dist/builds/build_2026-12-14_51.aab",
+      outputPath: "./dist/builds/android/build_2026-12-14_51.aab",
       command:
-        "eas build --platform android --local --output=./dist/builds/build_2026-12-14_51.aab",
+        "eas build --platform android --profile production --local --output=./dist/builds/android/build_2026-12-14_51.aab",
     });
   });
 
@@ -84,7 +84,7 @@ describe("createLocalAndroidBuildCommand", () => {
       filename: "build_2026-01-05_52.aab",
       outputPath: "./custom-out/build_2026-01-05_52.aab",
       command:
-        "eas build --platform android --local --output=./custom-out/build_2026-01-05_52.aab",
+        "eas build --platform android --profile production --local --output=./custom-out/build_2026-01-05_52.aab",
     });
   });
 

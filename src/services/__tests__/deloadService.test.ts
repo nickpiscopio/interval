@@ -2,16 +2,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   DELOAD_PERCENT_OPTIONS,
   SEVEN_DAYS_MS,
-  applyDeloadToAllWorkouts,
   applyDeloadToWorkout,
+  applyManualDeloadToWorkout,
   computeStepUpWorkout,
-  dismissDeloadPromptForGap,
-  getLastActivityTimestamp,
+  dismissWorkoutDeloadPromptForToday,
+  evaluateWorkoutDeloadStaleness,
   hasReachedBaseline,
+  isWorkoutDeloadSnoozedToday,
   keepCurrentWeightsAndClearDeload,
   resolveDeloadAfterSession,
   restoreBaselineWeights,
-  shouldPromptInactivityDeload,
 } from "../deloadService";
 import {
   appendLiftingSession,
@@ -50,102 +50,232 @@ describe("deloadService", () => {
     jest.clearAllMocks();
   });
 
-  describe("cross-workout 7-day inactivity detection", () => {
+  describe("per-exercise 7-day staleness detection", () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
-    const NOW = 1700000000000 + 20 * DAY_MS;
+    const NOW = new Date("2026-12-23T14:00:00.000Z").getTime();
 
-    it("does not prompt when user has no completed workouts of any kind", async () => {
-      await saveLiftingWorkouts([makeWorkout()]);
-      const result = await shouldPromptInactivityDeload(NOW);
-      expect(result.shouldPrompt).toBe(false);
-      expect(result.lastActivityTimestamp).toBeUndefined();
-    });
-
-    it("does not prompt when user has zero weight lifting workouts even after 7+ days inactive", async () => {
-      await saveUserStats({
-        ...DEFAULT_USER_STATS,
-        lastWorkoutCompletionTimestamp: NOW - 10 * DAY_MS,
-      });
-
-      const result = await shouldPromptInactivityDeload(NOW);
-      expect(result.shouldPrompt).toBe(false);
-    });
-
-    it("does not prompt when last HIIT workout was fewer than 7 days ago", async () => {
-      await saveLiftingWorkouts([makeWorkout()]);
-      await saveUserStats({
-        ...DEFAULT_USER_STATS,
-        lastWorkoutCompletionTimestamp: NOW - (SEVEN_DAYS_MS - 1000),
-      });
-
-      const result = await shouldPromptInactivityDeload(NOW);
-      expect(result.shouldPrompt).toBe(false);
-    });
-
-    it("does not prompt when lifting session is recent even if HIIT timestamp is old", async () => {
-      await saveLiftingWorkouts([makeWorkout()]);
+    it("never prompts first-time lifters with zero prior lifting sessions even if HIIT activity is old", async () => {
       await saveUserStats({
         ...DEFAULT_USER_STATS,
         lastWorkoutCompletionTimestamp: NOW - 14 * DAY_MS,
       });
+
+      const workout = makeWorkout({
+        exercises: [
+          {
+            id: "ex_bench",
+            exerciseId: "barbell_bench_press",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185 }],
+          },
+        ],
+      });
+
+      const result = await evaluateWorkoutDeloadStaleness(workout, NOW);
+      expect(result.shouldPrompt).toBe(false);
+      expect(result.staleExerciseIds).toEqual([]);
+    });
+
+    it("ignores recent HIIT Timer completions when evaluating lifting staleness", async () => {
+      // User has a lifting session 10 days ago, and a HIIT Timer yesterday
+      await saveUserStats({
+        ...DEFAULT_USER_STATS,
+        lastWorkoutCompletionTimestamp: NOW - 1 * DAY_MS,
+      });
       await appendLiftingSession({
-        id: "lsess_1",
+        id: "lsess_old",
         workoutId: "lift_1",
         workoutName: "Upper Push",
-        completedAt: NOW - 2 * DAY_MS,
+        completedAt: NOW - 10 * DAY_MS,
         durationSeconds: 1800,
-        exercises: [],
-        totalVolumeLbs: 0,
+        exercises: [
+          {
+            id: "ex_bench",
+            exerciseId: "barbell_bench_press",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185, completed: true }],
+          },
+        ],
+        totalVolumeLbs: 1480,
       });
 
-      const lastTs = await getLastActivityTimestamp();
-      expect(lastTs).toBe(NOW - 2 * DAY_MS);
-
-      const result = await shouldPromptInactivityDeload(NOW);
-      expect(result.shouldPrompt).toBe(false);
-    });
-
-    it("prompts when both HIIT and lifting activity are >= 7 days old and user has >= 1 lifting workout", async () => {
-      await saveLiftingWorkouts([makeWorkout()]);
-      const lastActivity = NOW - 8 * DAY_MS;
-      await saveUserStats({
-        ...DEFAULT_USER_STATS,
-        lastWorkoutCompletionTimestamp: lastActivity,
+      const workout = makeWorkout({
+        exercises: [
+          {
+            id: "ex_bench",
+            exerciseId: "barbell_bench_press",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185 }],
+          },
+        ],
       });
 
-      const result = await shouldPromptInactivityDeload(NOW);
+      const result = await evaluateWorkoutDeloadStaleness(workout, NOW);
       expect(result.shouldPrompt).toBe(true);
-      expect(result.daysInactive).toBe(8);
-      expect(result.lastActivityTimestamp).toBe(lastActivity);
+      expect(result.staleExerciseIds).toEqual(["ex_bench"]);
     });
 
-    it("snoozes prompt for the dismissed inactivity gap and re-prompts only after a newer workout + 7 more days", async () => {
-      await saveLiftingWorkouts([makeWorkout()]);
-      const firstGapTs = NOW - 9 * DAY_MS;
-      await saveUserStats({
-        ...DEFAULT_USER_STATS,
-        lastWorkoutCompletionTimestamp: firstGapTs,
+    it("marks exercises recently trained by exact exerciseId, similar targetMuscles/bodyParts, or custom normalized name, and flags only stale ones", async () => {
+      // Logged 3 days ago: Dumbbell Bench Press (chest / Pectoralis Major) + Custom Cable Fly
+      await appendLiftingSession({
+        id: "lsess_recent",
+        workoutId: "lift_other",
+        workoutName: "Push Day",
+        completedAt: NOW - 3 * DAY_MS,
+        durationSeconds: 1800,
+        exercises: [
+          {
+            id: "logged_db_bench",
+            exerciseId: "dumbbell_bench_press",
+            name: "Dumbbell Bench Press",
+            sets: [{ id: "s1", reps: 10, weightLbs: 70, completed: true }],
+          },
+          {
+            id: "logged_custom",
+            name: "  My Custom   Curl ",
+            sets: [{ id: "s2", reps: 12, weightLbs: 35, completed: true }],
+          },
+        ],
+        totalVolumeLbs: 1120,
       });
 
-      expect((await shouldPromptInactivityDeload(NOW)).shouldPrompt).toBe(true);
-
-      await dismissDeloadPromptForGap(firstGapTs);
-      expect((await shouldPromptInactivityDeload(NOW)).shouldPrompt).toBe(false);
-      // Even 20 days later for the SAME gap, still snoozed
-      expect(
-        (await shouldPromptInactivityDeload(NOW + 20 * DAY_MS)).shouldPrompt
-      ).toBe(false);
-
-      // User completes a workout, then goes inactive for 7+ days again
-      const secondActivityTs = NOW + 21 * DAY_MS;
-      await saveUserStats({
-        ...DEFAULT_USER_STATS,
-        lastWorkoutCompletionTimestamp: secondActivityTs,
+      const workout = makeWorkout({
+        exercises: [
+          // Similar via catalog chest / Pectoralis Major -> recently trained
+          {
+            id: "ex_bb_bench",
+            exerciseId: "barbell_bench_press",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185 }],
+          },
+          // Custom exercise matching normalized name -> recently trained
+          {
+            id: "ex_custom_match",
+            name: "my custom curl",
+            sets: [{ id: "s2", reps: 12, weightLbs: 35 }],
+          },
+          // Legs not trained in last 7 days -> STALE
+          {
+            id: "ex_squat",
+            exerciseId: "barbell_back_squat",
+            name: "Barbell Back Squat",
+            sets: [{ id: "s3", reps: 5, weightLbs: 225 }],
+          },
+          // Unmatched custom exercise -> STALE
+          {
+            id: "ex_custom_stale",
+            name: "My Custom Calf Press",
+            sets: [{ id: "s4", reps: 15, weightLbs: 90 }],
+          },
+          // Band-only exercise -> ignored (not weighted)
+          {
+            id: "ex_band_only",
+            name: "Band Pull Aparts",
+            sets: [
+              {
+                id: "s5",
+                reps: 15,
+                weightLbs: 0,
+                resistanceType: "band",
+                bandColor: "red",
+              },
+            ],
+          },
+        ],
       });
-      expect(
-        (await shouldPromptInactivityDeload(secondActivityTs + 7 * DAY_MS))
-          .shouldPrompt
-      ).toBe(true);
+
+      const result = await evaluateWorkoutDeloadStaleness(workout, NOW);
+      expect(result.shouldPrompt).toBe(true);
+      expect(result.staleExerciseIds).toEqual(["ex_squat", "ex_custom_stale"]);
+      expect(result.weightedExerciseIds).toEqual([
+        "ex_bb_bench",
+        "ex_custom_match",
+        "ex_squat",
+        "ex_custom_stale",
+      ]);
+    });
+
+    it("excludes exercises already under an active deload state from staleExerciseIds", async () => {
+      await appendLiftingSession({
+        id: "lsess_old",
+        workoutId: "lift_1",
+        workoutName: "Upper Push",
+        completedAt: NOW - 10 * DAY_MS,
+        durationSeconds: 1800,
+        exercises: [
+          {
+            id: "ex_bench",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185, completed: true }],
+          },
+        ],
+        totalVolumeLbs: 1480,
+      });
+
+      const workout = makeWorkout({
+        exercises: [
+          {
+            id: "ex_bench",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 165 }],
+          },
+          {
+            id: "ex_squat",
+            name: "Barbell Back Squat",
+            sets: [{ id: "s2", reps: 5, weightLbs: 225 }],
+          },
+        ],
+        deloadState: {
+          deloadPercent: 10,
+          currentStepPercent: 90,
+          startedAt: NOW - DAY_MS,
+          baselineWeightsLbs: {
+            ex_bench: [185],
+          },
+        },
+      });
+
+      const result = await evaluateWorkoutDeloadStaleness(workout, NOW);
+      expect(result.shouldPrompt).toBe(true);
+      expect(result.staleExerciseIds).toEqual(["ex_squat"]);
+    });
+
+    it("snoozes the automatic prompt for that workout for the rest of the local calendar day and re-enables the next day", async () => {
+      await appendLiftingSession({
+        id: "lsess_old",
+        workoutId: "lift_1",
+        workoutName: "Upper Push",
+        completedAt: NOW - 10 * DAY_MS,
+        durationSeconds: 1800,
+        exercises: [
+          {
+            id: "ex_bench",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 185, completed: true }],
+          },
+        ],
+        totalVolumeLbs: 1480,
+      });
+
+      const workout1 = makeWorkout({ id: "lift_1" });
+      const workout2 = makeWorkout({ id: "lift_2", name: "Other Workout" });
+
+      expect((await evaluateWorkoutDeloadStaleness(workout1, NOW)).shouldPrompt).toBe(true);
+
+      await dismissWorkoutDeloadPromptForToday("lift_1", NOW);
+      expect(await isWorkoutDeloadSnoozedToday("lift_1", NOW)).toBe(true);
+      expect(await isWorkoutDeloadSnoozedToday("lift_2", NOW)).toBe(false);
+
+      // Same day: lift_1 snoozed, lift_2 still prompts
+      const sameDayCheck = await evaluateWorkoutDeloadStaleness(workout1, NOW + 60 * 60 * 1000);
+      expect(sameDayCheck.shouldPrompt).toBe(false);
+      expect(sameDayCheck.snoozedToday).toBe(true);
+      expect((await evaluateWorkoutDeloadStaleness(workout2, NOW)).shouldPrompt).toBe(true);
+
+      // Next calendar day: lift_1 prompts again
+      const nextDay = NOW + DAY_MS;
+      expect(await isWorkoutDeloadSnoozedToday("lift_1", nextDay)).toBe(false);
+      expect((await evaluateWorkoutDeloadStaleness(workout1, nextDay)).shouldPrompt).toBe(true);
     });
   });
 
@@ -238,31 +368,74 @@ describe("deloadService", () => {
     });
   });
 
-  describe("applyDeloadToAllWorkouts", () => {
-    it("deloads all persisted lifting workouts, snoozes the gap, and logs deload_applied", async () => {
+  describe("partial-workout per-exercise deload", () => {
+    it("reduces weights and records baselines strictly for selectedExerciseIds while leaving unselected exercises untouched", async () => {
       const logSpy = jest.spyOn(analyticsService, "logEvent");
-      await saveLiftingWorkouts([
-        makeWorkout({ id: "lift_1" }),
-        makeWorkout({ id: "lift_2", name: "Lower" }),
-      ]);
+      const multiWorkout = makeWorkout({
+        id: "lift_partial",
+        exercises: [
+          {
+            id: "ex_bench",
+            name: "Barbell Bench Press",
+            sets: [{ id: "s1", reps: 8, weightLbs: 200 }],
+          },
+          {
+            id: "ex_squat",
+            name: "Barbell Back Squat",
+            sets: [{ id: "s2", reps: 5, weightLbs: 300 }],
+          },
+        ],
+      });
+      await saveLiftingWorkouts([multiWorkout]);
 
-      const updated = await applyDeloadToAllWorkouts(
+      const deloaded = await applyManualDeloadToWorkout(
+        multiWorkout,
         10,
         "lbs",
-        1700000000000,
-        1700800000000
+        1700800000000,
+        ["ex_squat"],
+        "staleness_prompt"
       );
 
-      expect(updated).toHaveLength(2);
-      expect(updated[0].exercises[0].sets[0].weightLbs).toBe(120);
-      expect(updated[1].exercises[0].sets[1].weightLbs).toBe(180);
+      // Bench untouched; Squat reduced 300 -> 270
+      expect(deloaded.exercises[0].sets[0].weightLbs).toBe(200);
+      expect(deloaded.exercises[1].sets[0].weightLbs).toBe(270);
+      expect(deloaded.deloadState?.baselineWeightsLbs).toEqual({
+        ex_squat: [300],
+      });
 
-      const persisted = await getLiftingWorkoutById("lift_2");
-      expect(persisted?.deloadState?.deloadPercent).toBe(10);
+      // Step-up only steps up ex_squat, leaving ex_bench untouched
+      const stepped = computeStepUpWorkout(deloaded, "lbs", 1700850000000);
+      expect(stepped.exercises[0].sets[0].weightLbs).toBe(200);
+      expect(stepped.exercises[1].sets[0].weightLbs).toBe(285);
+
+      // Baseline recovery checks only ex_squat
+      expect(
+        hasReachedBaseline(
+          [
+            {
+              id: "ex_bench",
+              name: "Barbell Bench Press",
+              sets: [{ id: "s1", reps: 8, weightLbs: 150, completed: true }],
+            },
+            {
+              id: "ex_squat",
+              name: "Barbell Back Squat",
+              sets: [{ id: "s2", reps: 5, weightLbs: 300, completed: true }],
+            },
+          ],
+          deloaded.deloadState!
+        )
+      ).toBe(true);
+
+      const persisted = await getLiftingWorkoutById("lift_partial");
+      expect(persisted?.deloadState?.baselineWeightsLbs).toEqual({
+        ex_squat: [300],
+      });
       expect(logSpy).toHaveBeenCalledWith("deload_applied", {
-        source: "inactivity_prompt",
+        source: "staleness_prompt",
         deload_percent: 10,
-        workout_count: 2,
+        workout_count: 1,
         unit: "lbs",
       });
     });

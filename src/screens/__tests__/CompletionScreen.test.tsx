@@ -370,6 +370,10 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("1m 20s"),
+            url: "file:///mock/cache/Full Body Blast.interval",
+          }),
+          expect.objectContaining({
+            dialogTitle: "Share Workout: Full Body Blast",
           })
         );
       });
@@ -443,6 +447,10 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("15s"),
+            url: "file:///mock/cache/Full Body Blast.interval",
+          }),
+          expect.objectContaining({
+            dialogTitle: "Share Workout: Full Body Blast",
           })
         );
       });
@@ -631,11 +639,20 @@ describe("CompletionScreen", () => {
     expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
     expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
 
-    // Modal Continue/OK button uses 16px radius and 48px height
+    // Modal Continue/OK button uses standardized secondary neutral styling (16px radius, 48px height, 1.5px neutral border, dark grey bold vertically-centered text)
     const continueBtn = getByTestId("completion-modal-continue-btn");
     const continueBtnStyle = StyleSheet.flatten(continueBtn.props.style);
     expect(continueBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(continueBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(continueBtnStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(continueBtnStyle.borderWidth).toBe(1.5);
+    expect(continueBtnStyle.borderColor).toBe(Colors.neutralAction.border);
+
+    const continueLabelStyle = StyleSheet.flatten(getByText("OK").props.style);
+    expect(continueLabelStyle.color).toBe(Colors.neutralAction.text);
+    expect(continueLabelStyle.fontFamily).toBe("Poppins-Bold");
+    expect(continueLabelStyle.includeFontPadding).toBe(false);
+    expect(continueLabelStyle.textAlignVertical).toBe("center");
 
     // Pressing OK closes modal
     fireEvent.press(getByText("OK"));
@@ -715,7 +732,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Full Body Blast");
-      expect("url" in payload).toBe(false);
+      expect(payload.url).toBe("file:///mock/cache/Full Body Blast.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Full Body Blast");
@@ -726,7 +743,8 @@ describe("CompletionScreen", () => {
       expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
         message.indexOf(PLAY_STORE_LINK)
       );
-      expect(message).toContain("interval://import?timer=");
+      expect(message).not.toContain("interval://");
+      expect(message).toContain(".interval");
       expect(message).not.toContain("[missing");
     } finally {
       shareSpy.mockRestore();
@@ -1085,13 +1103,14 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Upper Strength");
-      expect("url" in payload).toBe(false);
+      expect(payload.url).toBe("file:///mock/cache/Upper Strength.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Upper Strength");
       expect(message).toContain("2 sets");
       expect(message).toContain("2240 lbs");
-      expect(message).toContain("interval://import?lifting=");
+      expect(message).not.toContain("interval://");
+      expect(message).toContain(".interval");
       expect(message).toContain(APP_STORE_LINK);
       expect(message).toContain(PLAY_STORE_LINK);
       expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
@@ -1680,6 +1699,33 @@ describe("CompletionScreen", () => {
       );
       expect(dividerStyle.width).toBe(1);
       expect(dividerStyle.backgroundColor).toBe(Colors.borderDefault);
+      expect(dividerStyle.marginHorizontal).toBe(Spacing.sm);
+
+      const secondDividerStyle = StyleSheet.flatten(
+        getByTestId("completion-stat-divider-0-1").props.style
+      );
+      expect(secondDividerStyle.marginHorizontal).toBe(Spacing.sm);
+
+      // Each stat tile box has comfortable horizontal padding around the dividers
+      for (const tileId of [
+        "completion-stat-tile-sets",
+        "completion-stat-tile-exercises",
+        "completion-stat-tile-volume",
+      ]) {
+        const tileStyle = StyleSheet.flatten(getByTestId(tileId).props.style);
+        expect(tileStyle.paddingHorizontal).toBe(Spacing.sm);
+      }
+
+      // "Total Volume" label and horizontal divider above the time summary row remain unchanged
+      const volumeTile = getByTestId("completion-stat-tile-volume");
+      const volumeTexts = volumeTile.findAllByType(Text).map((n: any) => String(n.props.children));
+      expect(volumeTexts[0]).toBe("Total Volume");
+
+      const infoRow = getByTestId("lifting-completion-info-row");
+      const infoRowStyle = StyleSheet.flatten(infoRow.props.style);
+      expect(infoRowStyle.borderTopWidth).toBe(1);
+      expect(infoRowStyle.borderTopColor).toBe(Colors.neutralAction.surface);
+      expect(infoRowStyle.paddingTop).toBe(Spacing.md);
     });
 
     it("omits the banner streak pill and keeps Weight Lifting stats as Completed Sets, Exercises, Total Volume when streak === 0", async () => {

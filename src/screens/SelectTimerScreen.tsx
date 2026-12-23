@@ -59,7 +59,11 @@ import {
   buildLiftingWorkoutShareMessage,
   buildPreWorkoutShareMessage,
   buildRoutineShareMessage,
+  encodeLiftingIntervalFile,
+  encodeRoutineIntervalFile,
+  encodeTimerIntervalFile,
 } from "../utils/timerSharing";
+import { shareIntervalFile } from "../services/intervalFileService";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -73,13 +77,6 @@ import { RoutinesTabView } from "../components/RoutinesTabView";
 import { EmptyState } from "../components/EmptyState";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
 import { SettingsBottomSheet } from "../components/SettingsBottomSheet";
-import { DeloadPromptModal } from "../components/DeloadPromptModal";
-import {
-  DeloadPercent,
-  applyDeloadToAllWorkouts,
-  dismissDeloadPromptForGap,
-  shouldPromptInactivityDeload,
-} from "../services/deloadService";
 import { WorkoutsTabIcon } from "../components/WorkoutsTabIcon";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
 import { useAlert } from "../context/AlertContext";
@@ -139,11 +136,6 @@ export default function SelectTimerScreen({
   const [showLegalGate, setShowLegalGate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showLegalReview, setShowLegalReview] = useState(false);
-  const [deloadPrompt, setDeloadPrompt] = useState<{
-    visible: boolean;
-    daysInactive: number;
-    lastActivityTimestamp?: number;
-  }>({ visible: false, daysInactive: 7 });
   const [legalAcceptedDate, setLegalAcceptedDate] = useState<string | null>(null);
   const [selectedWorkoutKeys, setSelectedWorkoutKeys] = useState<string[]>([]);
   const [selectedRoutineIds, setSelectedRoutineIds] = useState<string[]>([]);
@@ -290,12 +282,6 @@ export default function SelectTimerScreen({
     ]);
   }
 
-  function hideDeloadPrompt() {
-    setDeloadPrompt((prev) =>
-      prev.visible ? { ...prev, visible: false } : prev
-    );
-  }
-
   async function loadTimers(requestId: number, startTime = Date.now()) {
     const isInitial = !hasStartedInitialLoadRef.current;
     if (isInitial) {
@@ -364,24 +350,6 @@ export default function SelectTimerScreen({
           trackRootTabScreen("Routines");
         }
       }
-
-      if (isLegalAccepted && loadedLifting.length > 0) {
-        const inactivity = await shouldPromptInactivityDeload();
-        if (loadRequestIdRef.current !== requestId) {
-          return;
-        }
-        if (inactivity.shouldPrompt) {
-          setDeloadPrompt({
-            visible: true,
-            daysInactive: inactivity.daysInactive,
-            lastActivityTimestamp: inactivity.lastActivityTimestamp,
-          });
-        } else {
-          hideDeloadPrompt();
-        }
-      } else {
-        hideDeloadPrompt();
-      }
     } catch (e) {
       recordNonFatalError(e, "storage.loadTimers");
       console.warn("Failed to load timers from AsyncStorage:", e);
@@ -441,14 +409,17 @@ export default function SelectTimerScreen({
   async function handleShareTimer(timer: Timer) {
     try {
       const message = buildPreWorkoutShareMessage(timer);
-      const result = await Share.share({
+      const fileContent = encodeTimerIntervalFile(timer);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareTimerTitle", { name: timer.name }),
         message,
+        fileName: timer.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
-        void logEvent("timer_shared", { method: "link", count: 1 });
+        void logEvent("timer_shared", { method: "file", count: 1 });
       }
     } catch (e) {
       console.warn("Failed to share timer:", e);
@@ -458,15 +429,18 @@ export default function SelectTimerScreen({
   async function handleShareLiftingWorkout(workout: LiftingWorkout) {
     try {
       const message = buildLiftingWorkoutShareMessage(workout);
-      const result = await Share.share({
+      const fileContent = encodeLiftingIntervalFile(workout);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
         message,
+        fileName: workout.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("lifting_workout_shared", {
-          method: "link",
+          method: "file",
           exercise_count: workout.exercises.length,
         });
       }
@@ -478,15 +452,18 @@ export default function SelectTimerScreen({
   async function handleShareRoutine(routine: Routine) {
     try {
       const message = buildRoutineShareMessage(routine, timers, liftingWorkouts);
-      const result = await Share.share({
+      const fileContent = encodeRoutineIntervalFile(routine, timers, liftingWorkouts);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
         message,
+        fileName: routine.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("routine_shared", {
-          method: "link",
+          method: "file",
           slot_count: routine.slots.length,
         });
       }
@@ -1623,31 +1600,6 @@ export default function SelectTimerScreen({
         mode="review"
         acceptedDate={legalAcceptedDate}
         onClose={() => setShowLegalReview(false)}
-      />
-
-      {/* 7-Day Inactivity Deload Prompt Modal */}
-      <DeloadPromptModal
-        visible={deloadPrompt.visible && !showLegalGate}
-        mode="inactivity"
-        daysInactive={deloadPrompt.daysInactive}
-        weightUnit={weightUnit}
-        onApply={async (percent: DeloadPercent) => {
-          setDeloadPrompt((prev) => ({ ...prev, visible: false }));
-          const updated = await applyDeloadToAllWorkouts(
-            percent,
-            weightUnit,
-            deloadPrompt.lastActivityTimestamp
-          );
-          setLiftingWorkouts(updated);
-          const savedOrder = await getUnifiedWorkoutOrder();
-          setUnifiedWorkouts(mergeUnifiedWorkouts(timers, updated, savedOrder));
-        }}
-        onDismiss={async () => {
-          setDeloadPrompt((prev) => ({ ...prev, visible: false }));
-          if (deloadPrompt.lastActivityTimestamp !== undefined) {
-            await dismissDeloadPromptForGap(deloadPrompt.lastActivityTimestamp);
-          }
-        }}
       />
     </View>
   );

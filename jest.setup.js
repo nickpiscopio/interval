@@ -177,6 +177,12 @@ jest.mock("expo-linking", () => ({
   openURL: jest.fn().mockResolvedValue(true),
 }));
 
+// Mock Expo Sharing
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  shareAsync: jest.fn().mockResolvedValue(undefined),
+}));
+
 // Mock Expo Font & Splash Screen
 jest.mock("expo-font", () => ({
   loadAsync: jest.fn().mockResolvedValue(true),
@@ -568,6 +574,40 @@ jest.mock("react-native-executorch", () => {
         },
       },
     },
+  };
+});
+
+// Mock react-native-blob-util
+jest.mock("react-native-blob-util", () => {
+  const files = new Map();
+  const fs = {
+    dirs: {
+      CacheDir: "/mock/cache",
+      DocumentDir: "/mock/documents",
+    },
+    writeFile: jest.fn(async (path, data) => {
+      files.set(path, data);
+      return typeof data === "string" ? data.length : 0;
+    }),
+    readFile: jest.fn(async (path) => {
+      if (files.has(path)) {
+        return files.get(path);
+      }
+      throw new Error(`ENOENT: no such file: ${path}`);
+    }),
+    exists: jest.fn(async (path) => files.has(path)),
+    unlink: jest.fn(async (path) => {
+      files.delete(path);
+    }),
+    __files: files,
+    __reset: () => {
+      files.clear();
+    },
+  };
+  return {
+    __esModule: true,
+    default: { fs },
+    fs,
   };
 });
 

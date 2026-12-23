@@ -36,6 +36,13 @@ import ReorderableList, {
 } from "../components/ReorderableList";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
+import {
+  EditorDoneFooter,
+  executeEditorDonePress,
+  useEditorDoneFooterMetrics,
+} from "../components/EditorDoneFooter";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
 import {
@@ -130,6 +137,7 @@ export default function CreateTimerScreen({
   const listRef = useRef<ReorderableListRef>(null);
 
   const editTimer = route.params?.timer;
+  const isDoneMode = Boolean(route.params?.doneMode);
   const isImportMode = Boolean(
     editTimer &&
       typeof editTimer.id === "string" &&
@@ -137,6 +145,7 @@ export default function CreateTimerScreen({
       !editTimer.createdAt
   );
   const isEditMode = Boolean(editTimer && !isImportMode);
+  const listScrollShadow = useScrollShadow();
 
   // Form State
   const [timerName, setTimerName] = useState("");
@@ -214,6 +223,11 @@ export default function CreateTimerScreen({
     paused: showEditIntervalModal,
     defaultBottomRowHeight: DEFAULT_TIMER_BOTTOM_ROW_HEIGHT,
   });
+
+  const doneFooterMetrics = useEditorDoneFooterMetrics(
+    isDoneMode && !isReorderMode,
+    metrics
+  );
 
   const {
     handleHeaderRow1Layout,
@@ -805,6 +819,15 @@ export default function CreateTimerScreen({
     onAutoSave: () => persistTimerDraft({ silent: true }),
   });
 
+  async function handleDonePress() {
+    await executeEditorDonePress({
+      hasUnsavedChanges,
+      persistDraft: persistTimerDraft,
+      allowNextExit,
+      navigation,
+    });
+  }
+
   // Start workout directly without saving
   function startTimer() {
     if (!timerName.trim()) {
@@ -1159,23 +1182,25 @@ export default function CreateTimerScreen({
               onLayout={handleHeaderRow1Layout}
               style={editorHeaderStyles.topCardRow}
             >
-              <TouchableOpacity
-                testID="btn-back-create-timer"
-                accessibilityRole="button"
-                accessibilityLabel={t("common.back")}
-                activeOpacity={0.6}
-                onPress={() => navigation.goBack()}
-                style={editorHeaderStyles.backButton}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons
-                  name="arrow-back"
-                  size={24}
-                  color={Colors.textScale.primary}
-                  accessible={false}
-                  importantForAccessibility="no"
-                />
-              </TouchableOpacity>
+              {!isDoneMode ? (
+                <TouchableOpacity
+                  testID="btn-back-create-timer"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.back")}
+                  activeOpacity={0.6}
+                  onPress={() => navigation.goBack()}
+                  style={editorHeaderStyles.backButton}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons
+                    name="arrow-back"
+                    size={24}
+                    color={Colors.textScale.primary}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  />
+                </TouchableOpacity>
+              ) : null}
 
               <Animated.View
                 testID="timer-header-name-field"
@@ -1282,6 +1307,7 @@ export default function CreateTimerScreen({
             }
             style={[
               editorHeaderStyles.expandedIndentedRow,
+              isDoneMode && styles.doneModeBottomRow,
               animatedHeaderPlayButtonStyles.expandedHeaderSecondRow,
               bottomRowAnimatedStyle,
             ]}
@@ -1447,21 +1473,38 @@ export default function CreateTimerScreen({
             keyboardDismissMode="none"
             onDragEnd={handleReorderIntervals}
             onScroll={handleListScroll}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
             scrollEventThrottle={16}
             renderItem={renderIntervalItem}
             ListHeaderComponent={listHeader}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: metrics.listBottomPadding },
+              { paddingBottom: doneFooterMetrics.listBottomPadding },
             ]}
           />
+          {isDoneMode && !isReorderMode ? (
+            <ScrollShadow
+              edge="bottom"
+              visible={listScrollShadow.showBottomShadow}
+              testID="timer-editor-bottom-shadow"
+            />
+          ) : null}
         </View>
       </KeyboardViewport>
+
+      {isDoneMode && !isReorderMode ? (
+        <EditorDoneFooter
+          onPress={handleDonePress}
+          onLayout={doneFooterMetrics.handleFooterLayout}
+          containerTestID="timer-done-footer"
+          buttonTestID="btn-done-create-timer"
+        />
+      ) : null}
 
       {/* Floating Undo + Add Interval FAB Row */}
       {!isReorderMode && (
         <EditorFabRow
-          bottomOffset={metrics.fabBottomOffset}
+          bottomOffset={doneFooterMetrics.fabBottomOffset}
           canUndo={canUndo}
           onUndo={handleUndo}
           onAdd={addInterval}
@@ -1689,5 +1732,8 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins-Medium",
     color: Colors.textScale.secondary,
     marginRight: Spacing.xs,
+  },
+  doneModeBottomRow: {
+    paddingLeft: Spacing.screen,
   },
 });

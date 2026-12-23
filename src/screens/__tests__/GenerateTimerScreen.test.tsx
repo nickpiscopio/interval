@@ -1,9 +1,13 @@
 import React from "react";
 import { StyleSheet } from "react-native";
 import { render, fireEvent, act } from "@testing-library/react-native";
+import { CommonActions } from "@react-navigation/native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { download, createLLMChatSession } from "react-native-executorch";
 import GenerateTimerScreen from "../GenerateTimerScreen";
+import { AlertProvider } from "../../context/AlertContext";
+import { ToastProvider } from "../../context/ToastContext";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import {
@@ -14,9 +18,20 @@ import {
 const mockDownload = download as jest.Mock;
 const mockCreateLLMChatSession = createLLMChatSession as jest.Mock;
 
+function renderGenerateTimer(mockNavigation: any = {}) {
+  return render(
+    <AlertProvider>
+      <ToastProvider>
+        <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
+      </ToastProvider>
+    </AlertProvider>
+  );
+}
+
 describe("GenerateTimerScreen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetTimerNameServiceForTests();
+    await AsyncStorage.clear();
     jest.clearAllMocks();
     mockDownload.mockResolvedValue({
       modelPath: "/mock/cache/smollm2_135m.pte",
@@ -40,9 +55,7 @@ describe("GenerateTimerScreen", () => {
   });
 
   it("renders rebranded 'Workout Generator' title, description without AI, and 16px screen padding", () => {
-    const { getByText, getByTestId, queryByText } = render(
-      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
-    );
+    const { getByText, getByTestId, queryByText } = renderGenerateTimer();
 
     expect(getByText("Workout Generator")).toBeTruthy();
     expect(queryByText("AI Workout Generator")).toBeNull();
@@ -57,9 +70,7 @@ describe("GenerateTimerScreen", () => {
   });
 
   it("renders fitness survey questions, options, unified left-aligned ScreenHeader, and PrimaryButton AI gradient CTA", () => {
-    const { getByText, getByTestId, getByRole } = render(
-      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
-    );
+    const { getByText, getByTestId, getByRole } = renderGenerateTimer();
 
     const headerTitle = getByRole("header");
     expect(headerTitle.props.children).toBe("Workout Generator");
@@ -97,9 +108,7 @@ describe("GenerateTimerScreen", () => {
       return {};
     };
 
-    const { getByText } = render(
-      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
-    );
+    const { getByText } = renderGenerateTimer();
 
     const selectedLabel = getByText("Total body");
     const unselectedLabel = getByText("Lower body");
@@ -146,15 +155,23 @@ describe("GenerateTimerScreen", () => {
     expect(prevSelectedChipStyle.backgroundColor).toBe(Colors.surface.card);
   });
 
-  it("selects options, triggers on-device whimsical naming, and navigates to CreateTimer", async () => {
+  it("selects options, triggers on-device whimsical naming, auto-saves to @hiit_timers with a toast, and resets stack onto CreateTimer in Done mode", async () => {
     jest.useFakeTimers();
+    const existingTimer = {
+      id: "existing_1",
+      name: "Existing Timer",
+      rounds: 2,
+      intervals: [{ id: "i1", name: "Work", duration: 30, color: "#1ACC6C" }],
+      createdAt: 1000,
+    };
+    await AsyncStorage.setItem("@hiit_timers", JSON.stringify([existingTimer]));
+
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Get toned"));
     fireEvent.press(getByText("Bulk up"));
@@ -175,15 +192,31 @@ describe("GenerateTimerScreen", () => {
       await jest.advanceTimersByTimeAsync(2000);
     });
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith(
-      "CreateTimer",
+    const storedRaw = await AsyncStorage.getItem("@hiit_timers");
+    const storedTimers = storedRaw ? JSON.parse(storedRaw) : [];
+    expect(storedTimers).toHaveLength(2);
+    expect(storedTimers[0].id).toBe("existing_1");
+    expect(storedTimers[1]).toEqual(
       expect.objectContaining({
-        timer: expect.objectContaining({
-          name: "Spaghetti Leg Express",
-          isAiGenerated: true,
-        }),
+        name: "Spaghetti Leg Express",
+        isAiGenerated: true,
       })
     );
+
+    expect(getByText("Spaghetti Leg Express saved.")).toBeTruthy();
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: "Root" },
+          {
+            name: "CreateTimer",
+            params: { timer: storedTimers[1], doneMode: true },
+          },
+        ],
+      })
+    );
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 
   it("shows loading indicator during generation and falls back cleanly at 2000ms while background warmup continues", async () => {
@@ -198,27 +231,33 @@ describe("GenerateTimerScreen", () => {
 
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Generate Timer"));
 
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
 
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      await jest.advanceTimersByTimeAsync(2000);
     });
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith(
-      "CreateTimer",
-      expect.objectContaining({
-        timer: expect.objectContaining({
-          name: expect.any(String),
-          isAiGenerated: true,
-        }),
+    const storedRaw = await AsyncStorage.getItem("@hiit_timers");
+    const storedTimers = storedRaw ? JSON.parse(storedRaw) : [];
+    expect(storedTimers).toHaveLength(1);
+    expect(storedTimers[0].isAiGenerated).toBe(true);
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: "Root" },
+          {
+            name: "CreateTimer",
+            params: { timer: storedTimers[0], doneMode: true },
+          },
+        ],
       })
     );
   });
@@ -228,34 +267,42 @@ describe("GenerateTimerScreen", () => {
 
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Generate Timer"));
 
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
 
     await act(async () => {
-      jest.advanceTimersByTime(1999);
+      await jest.advanceTimersByTimeAsync(1999);
     });
 
     expect(getByText("Coaching Engine Active...")).toBeTruthy();
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(1);
+      await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(mockNavigation.navigate).toHaveBeenCalledWith(
-      "CreateTimer",
-      expect.objectContaining({
-        timer: expect.objectContaining({
-          name: "Spaghetti Leg Express",
-          isAiGenerated: true,
-        }),
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: "Root" },
+          {
+            name: "CreateTimer",
+            params: {
+              timer: expect.objectContaining({
+                name: "Spaghetti Leg Express",
+                isAiGenerated: true,
+              }),
+              doneMode: true,
+            },
+          },
+        ],
       })
     );
   });
@@ -275,20 +322,19 @@ describe("GenerateTimerScreen", () => {
 
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Generate Timer"));
 
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      await jest.advanceTimersByTimeAsync(2000);
     });
 
     // First tap falls back cleanly at 2000ms without stalling
-    expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1);
     expect(mockDownload).toHaveBeenCalledTimes(1);
 
     // Background warmup finishes uninterrupted and caches model/session
@@ -309,15 +355,47 @@ describe("GenerateTimerScreen", () => {
     });
 
     expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockNavigation.navigate).toHaveBeenLastCalledWith(
-      "CreateTimer",
-      expect.objectContaining({
-        timer: expect.objectContaining({
-          name: "Spaghetti Leg Express",
-          isAiGenerated: true,
-        }),
+    expect(mockNavigation.dispatch).toHaveBeenLastCalledWith(
+      CommonActions.reset({
+        index: 1,
+        routes: [
+          { name: "Root" },
+          {
+            name: "CreateTimer",
+            params: {
+              timer: expect.objectContaining({
+                name: "Spaghetti Leg Express",
+                isAiGenerated: true,
+              }),
+              doneMode: true,
+            },
+          },
+        ],
       })
     );
+  });
+
+  it("shows an error alert and stays on the questionnaire when auto-saving the generated timer fails", async () => {
+    jest.useFakeTimers();
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      dispatch: jest.fn(),
+    };
+
+    const { getByText } = renderGenerateTimer(mockNavigation);
+
+    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(
+      new Error("Storage full")
+    );
+
+    fireEvent.press(getByText("Generate Timer"));
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+
+    expect(getByText("Failed to save timer. Please try again.")).toBeTruthy();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
   });
 
   it("cancels pending navigation if unmounted during the 2000ms loading floor", async () => {
@@ -325,11 +403,10 @@ describe("GenerateTimerScreen", () => {
 
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText, unmount } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText, unmount } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Generate Timer"));
 
@@ -340,10 +417,11 @@ describe("GenerateTimerScreen", () => {
     unmount();
 
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      await jest.advanceTimersByTimeAsync(2000);
     });
 
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem("@hiit_timers")).toBeNull();
   });
 
   it("does not navigate if unmounted while async generation is in flight", async () => {
@@ -357,11 +435,10 @@ describe("GenerateTimerScreen", () => {
 
     const mockNavigation: any = {
       navigate: jest.fn(),
+      dispatch: jest.fn(),
     };
 
-    const { getByText, unmount } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByText, unmount } = renderGenerateTimer(mockNavigation);
 
     fireEvent.press(getByText("Generate Timer"));
     unmount();
@@ -374,7 +451,7 @@ describe("GenerateTimerScreen", () => {
       });
     });
 
-    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
   });
 
   it("navigates back when header back button is pressed", () => {
@@ -382,9 +459,7 @@ describe("GenerateTimerScreen", () => {
       goBack: jest.fn(),
     };
 
-    const { getByTestId } = render(
-      <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-    );
+    const { getByTestId } = renderGenerateTimer(mockNavigation);
 
     const backBtn = getByTestId("header-back-button");
     const style = StyleSheet.flatten(backBtn.props.style);
@@ -403,11 +478,10 @@ describe("GenerateTimerScreen", () => {
       jest.useFakeTimers();
       const mockNavigation: any = {
         navigate: jest.fn(),
+        dispatch: jest.fn(),
       };
 
-      const { getByText } = render(
-        <GenerateTimerScreen navigation={mockNavigation} route={{} as any} />
-      );
+      const { getByText } = renderGenerateTimer(mockNavigation);
 
       fireEvent.press(getByText("Get toned"));
       fireEvent.press(getByText("Abs"));
@@ -415,7 +489,7 @@ describe("GenerateTimerScreen", () => {
       fireEvent.press(getByText("Generate Timer"));
 
       await act(async () => {
-        jest.advanceTimersByTime(2000);
+        await jest.advanceTimersByTimeAsync(2000);
       });
 
       expect(firebaseLogEvent).toHaveBeenCalledWith(
@@ -435,9 +509,7 @@ describe("GenerateTimerScreen", () => {
   });
 
   it("anchors the primary Generate CTA to a bottom footer with safe-area padding and renders dynamic top/bottom scroll shadows", () => {
-    const { getByTestId, queryByTestId } = render(
-      <GenerateTimerScreen navigation={{} as any} route={{} as any} />
-    );
+    const { getByTestId, queryByTestId } = renderGenerateTimer();
 
     const footer = getByTestId("generate-timer-footer");
     const footerStyle = StyleSheet.flatten(footer.props.style);

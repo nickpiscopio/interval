@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { EXERCISE_CATALOG } from "../constants/exerciseCatalog";
+import { Exercise } from "../model/Exercise";
 import {
   DeloadState,
+  LiftingExercise,
   LiftingWorkout,
   LoggedLiftingExercise,
 } from "../model/LiftingWorkout";
@@ -8,7 +11,6 @@ import {
   applyPercentageAndRoundDownLbs,
   WeightUnit,
 } from "../utils/weightUnits";
-import { getUserStats } from "./badgeService";
 import {
   getLiftingSessions,
   getLiftingWorkouts,
@@ -18,8 +20,8 @@ import {
 import { logEvent } from "./analyticsService";
 import { recordNonFatalError } from "./crashlyticsService";
 
-export const DELOAD_PROMPT_DISMISSED_KEY =
-  "@interval_deload_prompt_dismissed_ts";
+export const DELOAD_WORKOUT_SNOOZE_KEY =
+  "@interval_deload_workout_snooze_dates";
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const BASELINE_TOLERANCE_LBS = 0.05;
@@ -29,10 +31,11 @@ export type DeloadPercent = (typeof DELOAD_PERCENT_OPTIONS)[number];
 export const DEFAULT_DELOAD_PERCENT: DeloadPercent = 10;
 export const STEP_UP_PERCENT = 5;
 
-export interface InactivityDeloadCheck {
+export interface WorkoutDeloadStalenessResult {
   shouldPrompt: boolean;
-  daysInactive: number;
-  lastActivityTimestamp?: number;
+  staleExerciseIds: string[];
+  weightedExerciseIds: string[];
+  snoozedToday: boolean;
 }
 
 export interface DeloadSessionResolution {
@@ -41,87 +44,209 @@ export interface DeloadSessionResolution {
   updatedWorkout?: LiftingWorkout;
 }
 
-export async function getDismissedDeloadTimestamp(): Promise<number | null> {
+function normalizeExerciseName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+const CATALOG_BY_ID = new Map<string, Exercise>();
+const CATALOG_BY_NORMALIZED_NAME = new Map<string, Exercise>();
+
+for (const item of EXERCISE_CATALOG) {
+  CATALOG_BY_ID.set(item.id, item);
+  CATALOG_BY_NORMALIZED_NAME.set(normalizeExerciseName(item.name), item);
+}
+
+function resolveCatalogExercise(exercise: {
+  exerciseId?: string;
+  name: string;
+}): Exercise | undefined {
+  if (exercise.exerciseId) {
+    const byId = CATALOG_BY_ID.get(exercise.exerciseId);
+    if (byId) return byId;
+  }
+  const norm = normalizeExerciseName(exercise.name);
+  return norm ? CATALOG_BY_NORMALIZED_NAME.get(norm) : undefined;
+}
+
+export function isWeightedExercise(
+  exercise: {
+    sets: Array<{
+      weightLbs: number;
+      resistanceType?: string;
+      completed?: boolean;
+    }>;
+  },
+  requireCompleted = false
+): boolean {
+  return exercise.sets.some(
+    (set) =>
+      set.resistanceType !== "band" &&
+      Number.isFinite(set.weightLbs) &&
+      set.weightLbs > 0 &&
+      (!requireCompleted || set.completed !== false)
+  );
+}
+
+function exercisesMatchForRecency(
+  candidate: LiftingExercise,
+  recent: LoggedLiftingExercise
+): boolean {
+  if (
+    candidate.exerciseId &&
+    recent.exerciseId &&
+    candidate.exerciseId === recent.exerciseId
+  ) {
+    return true;
+  }
+  if (candidate.id === recent.id) {
+    return true;
+  }
+
+  const normCandidate = normalizeExerciseName(candidate.name);
+  const normRecent = normalizeExerciseName(recent.name);
+  if (normCandidate !== "" && normCandidate === normRecent) {
+    return true;
+  }
+
+  const catCandidate = resolveCatalogExercise(candidate);
+  const catRecent = resolveCatalogExercise(recent);
+  if (!catCandidate || !catRecent) {
+    return false;
+  }
+
+  if (catCandidate.bodyParts?.length && catRecent.bodyParts?.length) {
+    const recentBodyParts = new Set(catRecent.bodyParts);
+    if (catCandidate.bodyParts.some((bp) => recentBodyParts.has(bp))) {
+      return true;
+    }
+  }
+
+  if (catCandidate.targetMuscles?.length && catRecent.targetMuscles?.length) {
+    const recentMuscles = new Set(
+      catRecent.targetMuscles.map((m) => m.trim().toLowerCase())
+    );
+    if (
+      catCandidate.targetMuscles.some((m) =>
+        recentMuscles.has(m.trim().toLowerCase())
+      )
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function getLocalDateKey(timestampMs: number): string {
+  const date = new Date(timestampMs);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function getWorkoutSnoozeMap(): Promise<Record<string, string>> {
   try {
-    const raw = await AsyncStorage.getItem(DELOAD_PROMPT_DISMISSED_KEY);
-    if (!raw) return null;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    const raw = await AsyncStorage.getItem(DELOAD_WORKOUT_SNOOZE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+    return {};
   } catch (e) {
-    recordNonFatalError(e, "storage.getDismissedDeloadTimestamp");
-    return null;
+    recordNonFatalError(e, "storage.getWorkoutSnoozeMap");
+    return {};
   }
 }
 
-export async function dismissDeloadPromptForGap(
-  lastActivityTimestamp: number
+export async function isWorkoutDeloadSnoozedToday(
+  workoutId: string,
+  now = Date.now()
+): Promise<boolean> {
+  const map = await getWorkoutSnoozeMap();
+  return map[workoutId] === getLocalDateKey(now);
+}
+
+export async function dismissWorkoutDeloadPromptForToday(
+  workoutId: string,
+  now = Date.now()
 ): Promise<void> {
   try {
-    await AsyncStorage.setItem(
-      DELOAD_PROMPT_DISMISSED_KEY,
-      String(lastActivityTimestamp)
-    );
+    const map = await getWorkoutSnoozeMap();
+    map[workoutId] = getLocalDateKey(now);
+    await AsyncStorage.setItem(DELOAD_WORKOUT_SNOOZE_KEY, JSON.stringify(map));
   } catch (e) {
-    recordNonFatalError(e, "storage.dismissDeloadPromptForGap");
+    recordNonFatalError(e, "storage.dismissWorkoutDeloadPromptForToday");
   }
 }
 
-export async function getLastActivityTimestamp(): Promise<number | undefined> {
-  const [stats, sessions] = await Promise.all([
-    getUserStats(),
+export async function evaluateWorkoutDeloadStaleness(
+  workout: LiftingWorkout,
+  now = Date.now()
+): Promise<WorkoutDeloadStalenessResult> {
+  const weightedExercises = workout.exercises.filter((ex) =>
+    isWeightedExercise(ex, false)
+  );
+  const weightedExerciseIds = weightedExercises.map((ex) => ex.id);
+
+  const [sessions, snoozedToday] = await Promise.all([
     getLiftingSessions(),
+    isWorkoutDeloadSnoozedToday(workout.id, now),
   ]);
 
-  let latest: number | undefined =
-    typeof stats.lastWorkoutCompletionTimestamp === "number" &&
-    Number.isFinite(stats.lastWorkoutCompletionTimestamp) &&
-    stats.lastWorkoutCompletionTimestamp > 0
-      ? stats.lastWorkoutCompletionTimestamp
-      : undefined;
+  if (weightedExercises.length === 0 || sessions.length === 0) {
+    return {
+      shouldPrompt: false,
+      staleExerciseIds: [],
+      weightedExerciseIds,
+      snoozedToday,
+    };
+  }
 
+  const recentLoggedWeightedExercises: LoggedLiftingExercise[] = [];
   for (const session of sessions) {
     if (
-      typeof session.completedAt === "number" &&
-      Number.isFinite(session.completedAt) &&
-      session.completedAt > 0
+      typeof session.completedAt !== "number" ||
+      !Number.isFinite(session.completedAt) ||
+      session.completedAt <= 0
     ) {
-      if (latest === undefined || session.completedAt > latest) {
-        latest = session.completedAt;
+      continue;
+    }
+    if (now - session.completedAt < SEVEN_DAYS_MS) {
+      for (const loggedEx of session.exercises) {
+        if (isWeightedExercise(loggedEx, true)) {
+          recentLoggedWeightedExercises.push(loggedEx);
+        }
       }
     }
   }
 
-  return latest;
-}
+  const activeBaselines = workout.deloadState?.baselineWeightsLbs;
+  const staleExerciseIds: string[] = [];
 
-export async function shouldPromptInactivityDeload(
-  now = Date.now()
-): Promise<InactivityDeloadCheck> {
-  const [workouts, lastActivityTimestamp, dismissedTs] = await Promise.all([
-    getLiftingWorkouts(),
-    getLastActivityTimestamp(),
-    getDismissedDeloadTimestamp(),
-  ]);
+  for (const ex of weightedExercises) {
+    const existingBaseline = activeBaselines?.[ex.id];
+    const isAlreadyDeloaded =
+      Array.isArray(existingBaseline) &&
+      existingBaseline.some((w) => Number.isFinite(w) && w > 0);
+    if (isAlreadyDeloaded) {
+      continue;
+    }
 
-  if (workouts.length === 0 || lastActivityTimestamp === undefined) {
-    return { shouldPrompt: false, daysInactive: 0, lastActivityTimestamp };
-  }
-
-  const elapsedMs = now - lastActivityTimestamp;
-  const daysInactive = Math.max(0, Math.floor(elapsedMs / ONE_DAY_MS));
-
-  if (elapsedMs < SEVEN_DAYS_MS) {
-    return { shouldPrompt: false, daysInactive, lastActivityTimestamp };
-  }
-
-  if (dismissedTs === lastActivityTimestamp) {
-    return { shouldPrompt: false, daysInactive, lastActivityTimestamp };
+    const trainedRecently = recentLoggedWeightedExercises.some((recent) =>
+      exercisesMatchForRecency(ex, recent)
+    );
+    if (!trainedRecently) {
+      staleExerciseIds.push(ex.id);
+    }
   }
 
   return {
-    shouldPrompt: true,
-    daysInactive,
-    lastActivityTimestamp,
+    shouldPrompt: !snoozedToday && staleExerciseIds.length > 0,
+    staleExerciseIds,
+    weightedExerciseIds,
+    snoozedToday,
   };
 }
 
@@ -129,14 +254,28 @@ export function applyDeloadToWorkout(
   workout: LiftingWorkout,
   deloadPercent: DeloadPercent,
   unit: WeightUnit,
-  now = Date.now()
+  now = Date.now(),
+  selectedExerciseIds?: string[]
 ): LiftingWorkout {
+  const selectedSet =
+    selectedExerciseIds !== undefined ? new Set(selectedExerciseIds) : null;
+  if (selectedSet !== null && selectedSet.size === 0) {
+    return workout;
+  }
+
   const multiplier = (100 - deloadPercent) / 100;
   const existingState = workout.deloadState;
   const existingBaselines = existingState?.baselineWeightsLbs;
 
-  const baselineWeightsLbs: Record<string, number[]> = {};
+  const baselineWeightsLbs: Record<string, number[]> = existingBaselines
+    ? { ...existingBaselines }
+    : {};
+
   const exercises = workout.exercises.map((ex) => {
+    if (selectedSet !== null && !selectedSet.has(ex.id)) {
+      return ex;
+    }
+
     const prevBaseline = existingBaselines?.[ex.id];
     const exBaseline = ex.sets.map((set, idx) => {
       if (set.resistanceType === "band") {
@@ -189,43 +328,29 @@ export function applyDeloadToWorkout(
   };
 }
 
-export async function applyDeloadToAllWorkouts(
-  deloadPercent: DeloadPercent,
-  unit: WeightUnit,
-  lastActivityTimestamp?: number,
-  now = Date.now()
-): Promise<LiftingWorkout[]> {
-  const workouts = await getLiftingWorkouts();
-  const updated = workouts.map((w) =>
-    applyDeloadToWorkout(w, deloadPercent, unit, now)
-  );
-  await saveLiftingWorkouts(updated);
-
-  if (lastActivityTimestamp !== undefined) {
-    await dismissDeloadPromptForGap(lastActivityTimestamp);
-  }
-
-  void logEvent("deload_applied", {
-    source: "inactivity_prompt",
-    deload_percent: deloadPercent,
-    workout_count: updated.length,
-    unit,
-  });
-
-  return updated;
-}
-
 export async function applyManualDeloadToWorkout(
   workout: LiftingWorkout,
   deloadPercent: DeloadPercent,
   unit: WeightUnit,
-  now = Date.now()
+  now = Date.now(),
+  selectedExerciseIds?: string[],
+  source: "manual" | "staleness_prompt" = "manual"
 ): Promise<LiftingWorkout> {
-  const deloaded = applyDeloadToWorkout(workout, deloadPercent, unit, now);
+  const deloaded = applyDeloadToWorkout(
+    workout,
+    deloadPercent,
+    unit,
+    now,
+    selectedExerciseIds
+  );
   await upsertLiftingWorkout(deloaded);
 
+  if (source === "staleness_prompt") {
+    await dismissWorkoutDeloadPromptForToday(workout.id, now);
+  }
+
   void logEvent("deload_applied", {
-    source: "manual",
+    source,
     deload_percent: deloadPercent,
     workout_count: 1,
     unit,

@@ -4,6 +4,7 @@
  *
  */
 import {
+  CommonActions,
   NavigationContainer,
   useNavigationContainerRef,
 } from "@react-navigation/native";
@@ -11,6 +12,7 @@ import {
   createStackNavigator,
   CardStyleInterpolators,
 } from "@react-navigation/stack";
+import * as Linking from "expo-linking";
 import * as React from "react";
 
 import SelectTimerScreen from "../screens/SelectTimerScreen";
@@ -28,6 +30,10 @@ import GenerateTimerScreen from "../screens/GenerateTimerScreen";
 import GenerateLiftingWorkoutScreen from "../screens/GenerateLiftingWorkoutScreen";
 import CompletionScreen from "../screens/CompletionScreen";
 import AwardsScreen from "../screens/AwardsScreen";
+import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
+import { t } from "../i18n";
+import { importFromUri, isImportUri } from "../services/importService";
 import {
   resetActiveRootTab,
   resolveRouteScreenName,
@@ -36,10 +42,120 @@ import {
 
 export default function Navigation() {
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
+  const { showAlert } = useAlert();
+  const { showToast } = useToast();
+  const pendingImportUrlRef = React.useRef<string | null>(null);
+  const isMountedRef = React.useRef(true);
 
   React.useEffect(() => {
+    isMountedRef.current = true;
     resetActiveRootTab();
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
+
+  const processImportUrl = React.useCallback(
+    async (url: string) => {
+      if (!isImportUri(url)) {
+        return;
+      }
+
+      if (!navigationRef.isReady()) {
+        pendingImportUrlRef.current = url;
+        return;
+      }
+
+      const result = await importFromUri(url);
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      if (!result.ok) {
+        showAlert({
+          title: t("common.importErrorTitle"),
+          message: t("common.importErrorMessage"),
+          icon: "error",
+          buttons: [{ text: t("common.ok"), style: "default" }],
+        });
+        return;
+      }
+
+      showToast(t("common.savedToast", { name: result.displayName }));
+
+      if (result.type === "timer") {
+        navigationRef.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [
+              { name: "Root" },
+              {
+                name: "CreateTimer",
+                params: { timer: result.timer, doneMode: true },
+              },
+            ],
+          })
+        );
+        return;
+      }
+
+      if (result.type === "lifting") {
+        navigationRef.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [
+              { name: "Root" },
+              {
+                name: "CreateLiftingWorkout",
+                params: { workout: result.workout, doneMode: true },
+              },
+            ],
+          })
+        );
+        return;
+      }
+
+      navigationRef.dispatch(
+        CommonActions.reset({
+          index: 1,
+          routes: [
+            { name: "Root" },
+            {
+              name: "CreateRoutine",
+              params: { routine: result.routine, doneMode: true },
+            },
+          ],
+        })
+      );
+    },
+    [navigationRef, showAlert, showToast]
+  );
+
+  React.useEffect(() => {
+    let active = true;
+
+    void Promise.resolve(Linking.getInitialURL())
+      .then((initialUrl) => {
+        if (!active || !initialUrl || !isImportUri(initialUrl)) {
+          return;
+        }
+        void processImportUrl(initialUrl);
+      })
+      .catch(() => {
+        // Swallow Linking.getInitialURL errors safely
+      });
+
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      if (url && isImportUri(url)) {
+        void processImportUrl(url);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, [processImportUrl]);
 
   const syncCurrentScreen = () => {
     const currentScreen = resolveRouteScreenName(
@@ -48,11 +164,20 @@ export default function Navigation() {
     trackScreenIfChanged(currentScreen);
   };
 
+  const handleReady = () => {
+    syncCurrentScreen();
+    const pendingUrl = pendingImportUrlRef.current;
+    if (pendingUrl) {
+      pendingImportUrlRef.current = null;
+      void processImportUrl(pendingUrl);
+    }
+  };
+
   return (
     <NavigationContainer
       ref={navigationRef}
       linking={LinkingConfiguration}
-      onReady={syncCurrentScreen}
+      onReady={handleReady}
       onStateChange={syncCurrentScreen}
     >
       <RootNavigator />

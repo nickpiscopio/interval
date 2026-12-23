@@ -2,6 +2,9 @@ import React from "react";
 import { Animated, Modal, StyleSheet } from "react-native";
 import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import Colors from "../../constants/Colors";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
+import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { setLocale } from "../../i18n";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { DeloadPromptModal } from "../DeloadPromptModal";
@@ -74,8 +77,28 @@ describe("DeloadPromptModal", () => {
     expect(within(opt10).getByTestId("deload-recommended-pill")).toBeTruthy();
     expect(within(opt10).getByText("Recommended")).toBeTruthy();
 
-    // Apply default 10%
-    fireEvent.press(getByTestId("deload-apply-btn"));
+    // Apply default 10% — verify positive primary CTA treatment (solid brand blue, white bold vertically-centered text)
+    const applyBtn = getByTestId("deload-apply-btn");
+    const applySurfaceStyle = StyleSheet.flatten(
+      within(applyBtn).getByTestId("primary-button-surface").props.style
+    );
+    expect(applySurfaceStyle.backgroundColor).toBe(Colors.primary);
+    expect(applySurfaceStyle.borderRadius).toBe(RADIUS.md);
+    expect(applySurfaceStyle.minHeight).toBe(TOUCH_TARGET.cta);
+
+    const applyLabelStyle = StyleSheet.flatten(
+      within(applyBtn).getByText("Apply 10% Deload").props.style
+    );
+    expect(applyLabelStyle.color).toBe(Colors.white);
+    expect(applyLabelStyle.fontFamily).toBe(FontSize.fontFamily.bold);
+    expect(applyLabelStyle.includeFontPadding).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.includeFontPadding
+    );
+    expect(applyLabelStyle.textAlignVertical).toBe(
+      VERTICAL_CENTER_TEXT_STYLE.textAlignVertical
+    );
+
+    fireEvent.press(applyBtn);
     expect(onApply).toHaveBeenCalledWith(10);
 
     // Switch to 15% and apply
@@ -356,5 +379,73 @@ describe("DeloadPromptModal", () => {
       (global as any).__DEV__ = originalDev;
       jest.useRealTimers();
     }
+  });
+
+  it("pre-selects stale exercises in staleness mode, lets users toggle individual checkboxes or select all weighted exercises, and passes selected IDs to onApply", () => {
+    const onApply = jest.fn();
+    const onDismiss = jest.fn();
+
+    const { getByTestId, getByText } = render(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={[
+          { id: "ex_squat", name: "Barbell Back Squat", isStale: true },
+          { id: "ex_rdl", name: "Romanian Deadlift", isStale: true },
+          { id: "ex_bench", name: "Barbell Bench Press", isStale: false },
+        ]}
+        onApply={onApply}
+        onDismiss={onDismiss}
+      />
+    );
+
+    expect(getByText("Time to Deload?")).toBeTruthy();
+
+    const squatCheckbox = getByTestId("deload-exercise-option-ex_squat");
+    const rdlCheckbox = getByTestId("deload-exercise-option-ex_rdl");
+    const benchCheckbox = getByTestId("deload-exercise-option-ex_bench");
+
+    // Stale exercises pre-selected; recently trained exercise unchecked
+    expect(squatCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(benchCheckbox.props.accessibilityState.checked).toBe(false);
+
+    // Toggle off one stale exercise and apply -> only remaining stale exercise is passed
+    fireEvent.press(rdlCheckbox);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).toHaveBeenCalledWith(10, ["ex_squat"]);
+
+    // Stale exercises render the shared MetadataPill badge and select-all meets 44px touch target
+    const stalePill = getByTestId("deload-stale-pill-ex_squat");
+    expect(within(stalePill).getByText("7+ days")).toBeTruthy();
+    expect(StyleSheet.flatten(stalePill.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+
+    const selectAllBtn = getByTestId("deload-select-all-btn");
+    expect(StyleSheet.flatten(selectAllBtn.props.style).minHeight).toBeGreaterThanOrEqual(
+      TOUCH_TARGET.icon
+    );
+
+    // Tap Select All -> all weighted exercises in the workout are selected
+    fireEvent.press(selectAllBtn);
+    expect(squatCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(benchCheckbox.props.accessibilityState.checked).toBe(true);
+
+    fireEvent.press(getByTestId("deload-option-15"));
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).toHaveBeenCalledWith(15, ["ex_squat", "ex_rdl", "ex_bench"]);
+
+    // Uncheck all -> apply button does not invoke onApply
+    onApply.mockClear();
+    fireEvent.press(squatCheckbox);
+    fireEvent.press(rdlCheckbox);
+    fireEvent.press(benchCheckbox);
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).not.toHaveBeenCalled();
   });
 });

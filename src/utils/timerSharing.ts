@@ -235,7 +235,6 @@ export function formatBadgeShareStreakSuffix(
 }
 
 export function buildPreWorkoutShareMessage(timer: Timer): string {
-  const deepLink = buildTimerShareDeepLink(timer);
   const totalSeconds = calculateTimerTotalSeconds(timer);
 
   return t("selectTimer.shareMessage", {
@@ -243,7 +242,6 @@ export function buildPreWorkoutShareMessage(timer: Timer): string {
     roundsLabel: formatShareRounds(timer.rounds),
     duration: formatShareDuration(totalSeconds),
     ...STORE_LINK_PARAMS,
-    deepLink,
   });
 }
 
@@ -260,7 +258,6 @@ export function buildPostWorkoutShareMessage({
   currentStreak,
   newlyUnlockedBadgeNames,
 }: PostWorkoutShareOptions): string {
-  const deepLink = buildTimerShareDeepLink(timer);
   const effectiveDuration =
     durationSeconds ?? calculateTimerTotalSeconds(timer);
   const streakText =
@@ -281,7 +278,6 @@ export function buildPostWorkoutShareMessage({
     streakText,
     badgeText,
     ...STORE_LINK_PARAMS,
-    deepLink,
   });
 }
 
@@ -550,7 +546,6 @@ export function parseSharedLiftingWorkoutDeepLink(
 export function buildLiftingWorkoutShareMessage(
   workout: LiftingWorkout
 ): string {
-  const deepLink = buildLiftingWorkoutShareDeepLink(workout);
   const exerciseCount = workout.exercises.length;
   const totalSets = workout.exercises.reduce(
     (sum, ex) => sum + ex.sets.length,
@@ -570,7 +565,6 @@ export function buildLiftingWorkoutShareMessage(
     exerciseLabel,
     setLabel,
     ...STORE_LINK_PARAMS,
-    deepLink,
   });
 }
 
@@ -589,7 +583,6 @@ export function buildPostLiftingShareMessage({
   currentStreak,
   newlyUnlockedBadgeNames,
 }: PostLiftingShareOptions): string {
-  const deepLink = buildLiftingWorkoutShareDeepLink(workout);
   const setLabel =
     completedSets === 1
       ? t("selectTimer.setCountSingular")
@@ -612,7 +605,6 @@ export function buildPostLiftingShareMessage({
     streakText,
     badgeText,
     ...STORE_LINK_PARAMS,
-    deepLink,
   });
 }
 
@@ -749,77 +741,83 @@ export function buildRoutineShareDeepLink(
   return `${SHARED_ROUTINE_DEEP_LINK_BASE}${encoded}`;
 }
 
+function hydrateSharedRoutinePayload(
+  parsed: unknown
+): DecodedSharedRoutine | undefined {
+  if (!parsed || typeof parsed !== "object") {
+    return undefined;
+  }
+  const record = parsed as Record<string, unknown>;
+  if (
+    typeof record.name !== "string" ||
+    !Array.isArray(record.slots) ||
+    !Array.isArray(record.timers) ||
+    !Array.isArray(record.lifting)
+  ) {
+    return undefined;
+  }
+
+  const bundledTimers: Timer[] = [];
+  for (const rawTimer of record.timers) {
+    const hydrated = hydrateSharedTimerPayload(rawTimer);
+    if (!hydrated) {
+      return undefined;
+    }
+    bundledTimers.push(hydrated);
+  }
+
+  const bundledLiftingWorkouts: LiftingWorkout[] = [];
+  for (const rawLifting of record.lifting) {
+    const hydrated = hydrateSharedLiftingPayload(rawLifting);
+    if (!hydrated) {
+      return undefined;
+    }
+    bundledLiftingWorkouts.push(hydrated);
+  }
+
+  const slots: DecodedSharedRoutineSlot[] = [];
+  for (const rawSlot of record.slots as Array<Record<string, unknown>>) {
+    if (!rawSlot || typeof rawSlot !== "object") continue;
+    const workoutType = rawSlot.workoutType;
+    const refIndex = rawSlot.refIndex;
+    if (
+      (workoutType !== "timer" && workoutType !== "lifting") ||
+      typeof refIndex !== "number" ||
+      !Number.isInteger(refIndex) ||
+      refIndex < 0
+    ) {
+      continue;
+    }
+    if (workoutType === "timer" && refIndex >= bundledTimers.length) {
+      continue;
+    }
+    if (
+      workoutType === "lifting" &&
+      refIndex >= bundledLiftingWorkouts.length
+    ) {
+      continue;
+    }
+    slots.push({
+      slotId: generateSlotId(),
+      workoutType,
+      refIndex,
+    });
+  }
+
+  return {
+    name: record.name,
+    slots,
+    bundledTimers,
+    bundledLiftingWorkouts,
+  };
+}
+
 export function decodeSharedRoutine(
   encodedData: string
 ): DecodedSharedRoutine | undefined {
   try {
     const parsed = decodeBase64UrlJson(encodedData);
-    if (!parsed || typeof parsed !== "object") {
-      return undefined;
-    }
-    const record = parsed as Record<string, unknown>;
-    if (
-      typeof record.name !== "string" ||
-      !Array.isArray(record.slots) ||
-      !Array.isArray(record.timers) ||
-      !Array.isArray(record.lifting)
-    ) {
-      return undefined;
-    }
-
-    const bundledTimers: Timer[] = [];
-    for (const rawTimer of record.timers) {
-      const hydrated = hydrateSharedTimerPayload(rawTimer);
-      if (!hydrated) {
-        return undefined;
-      }
-      bundledTimers.push(hydrated);
-    }
-
-    const bundledLiftingWorkouts: LiftingWorkout[] = [];
-    for (const rawLifting of record.lifting) {
-      const hydrated = hydrateSharedLiftingPayload(rawLifting);
-      if (!hydrated) {
-        return undefined;
-      }
-      bundledLiftingWorkouts.push(hydrated);
-    }
-
-    const slots: DecodedSharedRoutineSlot[] = [];
-    for (const rawSlot of record.slots as Array<Record<string, unknown>>) {
-      if (!rawSlot || typeof rawSlot !== "object") continue;
-      const workoutType = rawSlot.workoutType;
-      const refIndex = rawSlot.refIndex;
-      if (
-        (workoutType !== "timer" && workoutType !== "lifting") ||
-        typeof refIndex !== "number" ||
-        !Number.isInteger(refIndex) ||
-        refIndex < 0
-      ) {
-        continue;
-      }
-      if (workoutType === "timer" && refIndex >= bundledTimers.length) {
-        continue;
-      }
-      if (
-        workoutType === "lifting" &&
-        refIndex >= bundledLiftingWorkouts.length
-      ) {
-        continue;
-      }
-      slots.push({
-        slotId: generateSlotId(),
-        workoutType,
-        refIndex,
-      });
-    }
-
-    return {
-      name: record.name,
-      slots,
-      bundledTimers,
-      bundledLiftingWorkouts,
-    };
+    return hydrateSharedRoutinePayload(parsed);
   } catch {
     return undefined;
   }
@@ -849,9 +847,6 @@ export function buildRoutineShareMessage(
   liftingWorkouts: LiftingWorkout[]
 ): string {
   const payload = serializeRoutineForShare(routine, timers, liftingWorkouts);
-  const deepLink = `${SHARED_ROUTINE_DEEP_LINK_BASE}${encodeBase64Url(
-    JSON.stringify(payload)
-  )}`;
   const slotCount = payload.slots.length;
   const workoutCountLabel =
     slotCount === 1
@@ -862,6 +857,130 @@ export function buildRoutineShareMessage(
     name: routine.name,
     workoutCountLabel,
     ...STORE_LINK_PARAMS,
-    deepLink,
   });
+}
+
+// --- Offline .interval File Format ---
+
+export const INTERVAL_FILE_FORMAT = "interval" as const;
+export const INTERVAL_FILE_FORMAT_VERSION = 1 as const;
+export const INTERVAL_FILE_EXTENSION = ".interval";
+export const INTERVAL_FILE_MIME_TYPE = "application/vnd.plyonest.interval+json";
+export const INTERVAL_FILE_UTI = "com.plyonest.interval.workout";
+
+export type IntervalFileEnvelope =
+  | {
+      format: typeof INTERVAL_FILE_FORMAT;
+      version: typeof INTERVAL_FILE_FORMAT_VERSION;
+      type: "timer";
+      payload: SharedTimerPayload;
+    }
+  | {
+      format: typeof INTERVAL_FILE_FORMAT;
+      version: typeof INTERVAL_FILE_FORMAT_VERSION;
+      type: "lifting";
+      payload: SharedLiftingWorkoutPayload;
+    }
+  | {
+      format: typeof INTERVAL_FILE_FORMAT;
+      version: typeof INTERVAL_FILE_FORMAT_VERSION;
+      type: "routine";
+      payload: SharedRoutinePayload;
+    };
+
+export type DecodedIntervalImport =
+  | { type: "timer"; timer: Timer }
+  | { type: "lifting"; workout: LiftingWorkout }
+  | { type: "routine"; routine: DecodedSharedRoutine };
+
+export function buildIntervalFileName(
+  name: string,
+  fallback = "Workout"
+): string {
+  const raw = typeof name === "string" ? name : "";
+  const withoutExtension = raw.replace(/\.interval$/i, "");
+  const sanitized = withoutExtension
+    .replace(/[/\\:*?"<>|\x00-\x1f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64)
+    .trim();
+  const baseName = sanitized.length > 0 ? sanitized : fallback;
+  return `${baseName}${INTERVAL_FILE_EXTENSION}`;
+}
+
+export function encodeTimerIntervalFile(timer: Timer): string {
+  const envelope: IntervalFileEnvelope = {
+    format: INTERVAL_FILE_FORMAT,
+    version: INTERVAL_FILE_FORMAT_VERSION,
+    type: "timer",
+    payload: serializeTimerForShare(timer),
+  };
+  return JSON.stringify(envelope);
+}
+
+export function encodeLiftingIntervalFile(workout: LiftingWorkout): string {
+  const envelope: IntervalFileEnvelope = {
+    format: INTERVAL_FILE_FORMAT,
+    version: INTERVAL_FILE_FORMAT_VERSION,
+    type: "lifting",
+    payload: serializeLiftingWorkoutForShare(workout),
+  };
+  return JSON.stringify(envelope);
+}
+
+export function encodeRoutineIntervalFile(
+  routine: Routine,
+  timers: Timer[],
+  liftingWorkouts: LiftingWorkout[]
+): string {
+  const envelope: IntervalFileEnvelope = {
+    format: INTERVAL_FILE_FORMAT,
+    version: INTERVAL_FILE_FORMAT_VERSION,
+    type: "routine",
+    payload: serializeRoutineForShare(routine, timers, liftingWorkouts),
+  };
+  return JSON.stringify(envelope);
+}
+
+export function decodeIntervalFile(
+  jsonText: string
+): DecodedIntervalImport | undefined {
+  if (!jsonText || typeof jsonText !== "string") {
+    return undefined;
+  }
+
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== "object") {
+      return undefined;
+    }
+
+    const record = parsed as Record<string, unknown>;
+    if (
+      record.format !== INTERVAL_FILE_FORMAT ||
+      record.version !== INTERVAL_FILE_FORMAT_VERSION
+    ) {
+      return undefined;
+    }
+
+    if (record.type === "timer") {
+      const timer = hydrateSharedTimerPayload(record.payload);
+      return timer ? { type: "timer", timer } : undefined;
+    }
+
+    if (record.type === "lifting") {
+      const workout = hydrateSharedLiftingPayload(record.payload);
+      return workout ? { type: "lifting", workout } : undefined;
+    }
+
+    if (record.type === "routine") {
+      const routine = hydrateSharedRoutinePayload(record.payload);
+      return routine ? { type: "routine", routine } : undefined;
+    }
+
+    return undefined;
+  } catch {
+    return undefined;
+  }
 }
