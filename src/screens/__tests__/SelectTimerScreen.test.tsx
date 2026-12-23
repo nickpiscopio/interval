@@ -637,20 +637,18 @@ describe("SelectTimerScreen", () => {
 
     const sharePayload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(sharePayload.title).toBe("Share Timer: Morning Mobility");
-    expect(sharePayload.url).toBe("file:///mock/cache/Morning%20Mobility.interval");
+    expect(sharePayload.url).toBeUndefined();
     expect(typeof sharePayload.message).toBe("string");
 
     const message = sharePayload.message as string;
     expect(message).toContain("Morning Mobility");
     expect(message).toContain("1 round");
     expect(message).toContain("1m");
-    expect(message).toContain(APP_STORE_LINK);
-    expect(message).toContain(PLAY_STORE_LINK);
-    expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
-      message.indexOf(PLAY_STORE_LINK)
-    );
+    expect(message).not.toContain(APP_STORE_LINK);
+    expect(message).not.toContain(PLAY_STORE_LINK);
     expect(message).not.toContain("interval://");
-    expect(message).toContain(".interval");
+    expect(message).not.toContain(".interval");
+    expect(message).toContain("https://interval-app.pages.dev/timer#v2.");
     expect(message).not.toContain("[missing");
   });
 
@@ -675,7 +673,7 @@ describe("SelectTimerScreen", () => {
       await waitFor(() => {
         expect(getByText("Unable to Share")).toBeTruthy();
         expect(
-          getByText("Something went wrong while preparing the workout file. Please try again.")
+          getByText("Something went wrong while sharing. Please try again.")
         ).toBeTruthy();
       });
 
@@ -763,7 +761,7 @@ describe("SelectTimerScreen", () => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(
           expect.anything(),
           "timer_shared",
-          { method: "file", count: 1 }
+          { method: "link", count: 1 }
         );
       });
 

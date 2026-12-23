@@ -26,13 +26,11 @@ import {
   buildBadgeShareMessage,
   buildPostLiftingShareMessage,
   buildPostWorkoutShareMessage,
-  encodeLiftingIntervalFile,
-  encodeTimerIntervalFile,
 } from "../utils/timerSharing";
 import {
   handleShareError,
-  shareIntervalFile,
-} from "../services/intervalFileService";
+  shareWorkoutLink,
+} from "../services/shareService";
 import {
   recordWorkoutCompletion,
   recordShare,
@@ -447,8 +445,6 @@ export default function CompletionScreen({
     try {
       let shareMessage: string;
       let shareTitle: string;
-      let fileName: string;
-      let fileContent: string;
 
       if (isLiftingMode && liftingWorkout && liftingSession) {
         shareMessage = buildPostLiftingShareMessage({
@@ -465,8 +461,6 @@ export default function CompletionScreen({
         shareTitle = t("completion.shareWorkoutTitle", {
           name: workoutDisplayName,
         });
-        fileName = liftingWorkout.name;
-        fileContent = encodeLiftingIntervalFile(liftingWorkout);
       } else if (timer) {
         shareMessage = buildPostWorkoutShareMessage({
           timer,
@@ -475,17 +469,13 @@ export default function CompletionScreen({
           newlyUnlockedBadgeNames: presentedBadges.map((item) => item.badge.name),
         });
         shareTitle = t("completion.shareWorkoutTitle", { name: timer.name });
-        fileName = timer.name;
-        fileContent = encodeTimerIntervalFile(timer);
       } else {
         return;
       }
 
-      const result = await shareIntervalFile({
+      const result = await shareWorkoutLink({
         title: shareTitle,
         message: shareMessage,
-        fileName,
-        fileContent,
       });
 
       if (result.action === Share.sharedAction) {

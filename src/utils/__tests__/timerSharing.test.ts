@@ -1,3 +1,8 @@
+import {
+  SHARE_BASE_URL,
+  SHARE_DOMAIN,
+  SHARE_PAYLOAD_VERSION_PREFIX,
+} from "../../constants/shareLinks";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 import { getLocale, setLocale } from "../../i18n";
 import { INTERVAL_COLORS } from "../../model/Interval";
@@ -8,23 +13,22 @@ import { encodeBase64, encodeBase64Url } from "../base64";
 import {
   buildAppShareMessage,
   buildBadgeShareMessage,
-  buildIntervalFileName,
   buildLiftingWorkoutShareDeepLink,
+  buildLiftingWorkoutShareLink,
   buildLiftingWorkoutShareMessage,
   buildPostLiftingShareMessage,
   buildPostWorkoutShareMessage,
   buildPreWorkoutShareMessage,
   buildRoutineShareDeepLink,
+  buildRoutineShareLink,
   buildRoutineShareMessage,
   buildTimerShareDeepLink,
+  buildTimerShareLink,
   calculateTimerTotalSeconds,
-  decodeIntervalFile,
+  decodeShareLink,
   decodeSharedLiftingWorkout,
   decodeSharedRoutine,
   decodeSharedTimer,
-  encodeLiftingIntervalFile,
-  encodeRoutineIntervalFile,
-  encodeTimerIntervalFile,
   formatBadgeShareStreakSuffix,
   formatShareDuration,
   formatShareRounds,
@@ -288,7 +292,7 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds complete pre-workout share messages in %s with zero missing placeholders and both store URLs",
+      "builds concise pre-workout share messages in %s with the HTTPS Share Link and no inline store links",
       (locale) => {
         setLocale(locale);
         const singleRoundTimer: Timer = {
@@ -298,14 +302,18 @@ describe("timerSharing utility", () => {
         };
         const multiRoundMsg = buildPreWorkoutShareMessage(sampleTimer);
         const singleRoundMsg = buildPreWorkoutShareMessage(singleRoundTimer);
+        const expectedLink = buildTimerShareLink(sampleTimer);
 
         for (const msg of [multiRoundMsg, singleRoundMsg]) {
           expect(msg).not.toContain("[missing");
-          expectLocalizedStoreLinks(msg, locale);
+          expect(msg).not.toContain(APP_STORE_LINK);
+          expect(msg).not.toContain(PLAY_STORE_LINK);
           expect(msg).not.toContain("interval://");
-          expect(msg).toContain(".interval");
+          expect(msg).not.toContain(".interval");
+          expect(msg).toContain(`${SHARE_BASE_URL}/timer#${SHARE_PAYLOAD_VERSION_PREFIX}`);
         }
 
+        expect(multiRoundMsg).toContain(expectedLink);
         expect(multiRoundMsg).toContain(sampleTimer.name);
         expect(multiRoundMsg).toContain("4m");
 
@@ -326,7 +334,7 @@ describe("timerSharing utility", () => {
     );
 
     it.each(["en", "es", "fr"] as const)(
-      "builds complete post-workout share messages in %s with streak, badges, and duration without missing placeholders",
+      "builds concise post-workout share messages in %s with streak, badges, duration, and HTTPS Share Link",
       (locale) => {
         setLocale(locale);
         const msg = buildPostWorkoutShareMessage({
@@ -337,13 +345,15 @@ describe("timerSharing utility", () => {
         });
 
         expect(msg).not.toContain("[missing");
-        expectLocalizedStoreLinks(msg, locale);
+        expect(msg).not.toContain(APP_STORE_LINK);
+        expect(msg).not.toContain(PLAY_STORE_LINK);
         expect(msg).toContain(sampleTimer.name);
         expect(msg).toContain("1h 5m");
         expect(msg).toContain("7");
         expect(msg).toContain("First Spark");
         expect(msg).not.toContain("interval://");
-        expect(msg).toContain(".interval");
+        expect(msg).not.toContain(".interval");
+        expect(msg).toContain(buildTimerShareLink(sampleTimer));
       }
     );
 
@@ -575,17 +585,19 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized Weight Lifting Workout share messages in %s with both store links and deep link",
+      "builds concise localized Weight Lifting Workout share messages in %s with the HTTPS Share Link",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
         try {
           const msg = buildLiftingWorkoutShareMessage(sampleLiftingWorkout);
           expect(msg).not.toContain("[missing");
-          expectLocalizedStoreLinks(msg, locale);
+          expect(msg).not.toContain(APP_STORE_LINK);
+          expect(msg).not.toContain(PLAY_STORE_LINK);
           expect(msg).not.toContain("interval://");
-          expect(msg).toContain(".interval");
+          expect(msg).not.toContain(".interval");
           expect(msg).toContain(sampleLiftingWorkout.name);
+          expect(msg).toContain(buildLiftingWorkoutShareLink(sampleLiftingWorkout));
         } finally {
           setLocale(originalLocale);
         }
@@ -593,7 +605,7 @@ describe("timerSharing utility", () => {
     );
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized post-lifting workout share messages in %s with both store links and .interval guidance",
+      "builds concise localized post-lifting workout share messages in %s with the HTTPS Share Link",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
@@ -606,12 +618,14 @@ describe("timerSharing utility", () => {
             newlyUnlockedBadgeNames: ["Iron Mover"],
           });
           expect(msg).not.toContain("[missing");
-          expectLocalizedStoreLinks(msg, locale);
+          expect(msg).not.toContain(APP_STORE_LINK);
+          expect(msg).not.toContain(PLAY_STORE_LINK);
           expect(msg).not.toContain("interval://");
-          expect(msg).toContain(".interval");
+          expect(msg).not.toContain(".interval");
           expect(msg).toContain(sampleLiftingWorkout.name);
           expect(msg).toContain("4,500 lbs");
           expect(msg).toContain("Iron Mover");
+          expect(msg).toContain(buildLiftingWorkoutShareLink(sampleLiftingWorkout));
         } finally {
           setLocale(originalLocale);
         }
@@ -782,7 +796,7 @@ describe("timerSharing utility", () => {
     });
 
     it.each(["en", "es", "fr"] as const)(
-      "builds localized Routine share messages in %s with both store links and deep link",
+      "builds concise localized Routine share messages in %s with the HTTPS Share Link",
       (locale) => {
         const originalLocale = getLocale();
         setLocale(locale);
@@ -793,10 +807,14 @@ describe("timerSharing utility", () => {
             [sampleLifting]
           );
           expect(msg).not.toContain("[missing");
-          expectLocalizedStoreLinks(msg, locale);
+          expect(msg).not.toContain(APP_STORE_LINK);
+          expect(msg).not.toContain(PLAY_STORE_LINK);
           expect(msg).not.toContain("interval://");
-          expect(msg).toContain(".interval");
+          expect(msg).not.toContain(".interval");
           expect(msg).toContain(sampleRoutine.name);
+          expect(msg).toContain(
+            buildRoutineShareLink(sampleRoutine, [sampleTimer], [sampleLifting])
+          );
         } finally {
           setLocale(originalLocale);
         }
@@ -804,8 +822,8 @@ describe("timerSharing utility", () => {
     );
   });
 
-  describe(".interval JSON file format & filename sanitization", () => {
-    it("encodes and decodes a HIIT Timer .interval file preserving Workout Color and normalizing Interval colors", () => {
+  describe("Compressed v2 Universal Link codec (fflate raw deflate + base64url)", () => {
+    it("encodes and decodes a HIIT Timer HTTPS Share Link and interval://timer#v2 link, preserving Workout Color and normalizing Interval colors", () => {
       const timerWithOffPaletteInterval: Timer = {
         ...sampleTimer,
         color: INTERVAL_COLORS.orange,
@@ -827,25 +845,38 @@ describe("timerSharing utility", () => {
         ],
       };
 
-      const rawJson = encodeTimerIntervalFile(timerWithOffPaletteInterval);
-      const envelope = JSON.parse(rawJson);
-      expect(envelope.format).toBe("interval");
-      expect(envelope.version).toBe(1);
-      expect(envelope.type).toBe("timer");
+      const shareLink = buildTimerShareLink(timerWithOffPaletteInterval);
+      expect(shareLink.startsWith(`https://${SHARE_DOMAIN}/timer#v2.`)).toBe(true);
+      const fragmentPayload = shareLink.split("#v2.")[1];
+      expect(fragmentPayload).toMatch(/^[A-Za-z0-9_-]+$/);
 
-      const decoded = decodeIntervalFile(rawJson);
-      expect(decoded?.type).toBe("timer");
-      if (decoded?.type !== "timer") return;
-      expect(decoded.timer.name).toBe(timerWithOffPaletteInterval.name);
-      expect(decoded.timer.rounds).toBe(timerWithOffPaletteInterval.rounds);
-      expect(decoded.timer.color).toBe(INTERVAL_COLORS.orange);
-      expect(decoded.timer.intervals).toHaveLength(2);
-      expect(decoded.timer.intervals[0].color).not.toBe("#123456");
-      expect(Object.values(INTERVAL_COLORS)).toContain(decoded.timer.intervals[0].color);
-      expect(decoded.timer.intervals[1].color).toBe(INTERVAL_COLORS.blue);
+      const decodedHttps = decodeShareLink(shareLink);
+      expect(decodedHttps?.type).toBe("timer");
+      if (decodedHttps?.type !== "timer") return;
+      expect(decodedHttps.timer.name).toBe(timerWithOffPaletteInterval.name);
+      expect(decodedHttps.timer.rounds).toBe(timerWithOffPaletteInterval.rounds);
+      expect(decodedHttps.timer.color).toBe(INTERVAL_COLORS.orange);
+      expect(decodedHttps.timer.isAiGenerated).toBe(true);
+      expect(decodedHttps.timer.intervals).toHaveLength(2);
+      expect(decodedHttps.timer.intervals[0].color).not.toBe("#123456");
+      expect(Object.values(INTERVAL_COLORS)).toContain(decodedHttps.timer.intervals[0].color);
+      expect(decodedHttps.timer.intervals[0].sound).toBe("whistle");
+      expect(decodedHttps.timer.intervals[0].exerciseId).toBe("burpees");
+      expect(decodedHttps.timer.intervals[1].color).toBe(INTERVAL_COLORS.blue);
+
+      // Also decodes trailing-slash HTTPS and custom scheme interval://timer#v2.<payload>
+      const schemeLink = `interval://timer#v2.${fragmentPayload}`;
+      const decodedScheme = decodeShareLink(schemeLink);
+      expect(decodedScheme?.type).toBe("timer");
+      if (decodedScheme?.type === "timer") {
+        expect(decodedScheme.timer.name).toBe(timerWithOffPaletteInterval.name);
+      }
+
+      const trailingSlashLink = `https://${SHARE_DOMAIN}/timer/#v2.${fragmentPayload}`;
+      expect(decodeShareLink(trailingSlashLink)?.type).toBe("timer");
     });
 
-    it("encodes and decodes a Weight Lifting Workout .interval file preserving Workout Color and sets", () => {
+    it("encodes and decodes a Weight Lifting Workout Share Link preserving Workout Color, weight sets, zero-weight sets, and band sets", () => {
       const lifting: LiftingWorkout = {
         id: "lift_local_99",
         name: "Upper Strength",
@@ -855,12 +886,14 @@ describe("timerSharing utility", () => {
         exercises: [
           {
             id: "ex_1",
+            exerciseId: "bench_press",
             name: "Bench Press",
             notes: "Pause 1s",
             sets: [
               { id: "s_1", reps: 5, weightLbs: 185, resistanceType: "weight" },
+              { id: "s_2", reps: 10, weightLbs: 0, resistanceType: "weight" },
               {
-                id: "s_2",
+                id: "s_3",
                 reps: 12,
                 weightLbs: 0,
                 resistanceType: "band",
@@ -872,24 +905,43 @@ describe("timerSharing utility", () => {
         ],
       };
 
-      const rawJson = encodeLiftingIntervalFile(lifting);
-      const envelope = JSON.parse(rawJson);
-      expect(envelope.format).toBe("interval");
-      expect(envelope.version).toBe(1);
-      expect(envelope.type).toBe("lifting");
+      const shareLink = buildLiftingWorkoutShareLink(lifting);
+      expect(shareLink.startsWith(`https://${SHARE_DOMAIN}/workout#v2.`)).toBe(true);
+      const fragmentPayload = shareLink.split("#v2.")[1];
+      expect(fragmentPayload).toMatch(/^[A-Za-z0-9_-]+$/);
 
-      const decoded = decodeIntervalFile(rawJson);
+      const decoded = decodeShareLink(shareLink);
       expect(decoded?.type).toBe("lifting");
       if (decoded?.type !== "lifting") return;
       expect(decoded.workout.name).toBe("Upper Strength");
       expect(decoded.workout.color).toBe(INTERVAL_COLORS.purple);
       expect(decoded.workout.id).not.toBe(lifting.id);
       expect(decoded.workout.exercises).toHaveLength(1);
+      expect(decoded.workout.exercises[0].exerciseId).toBe("bench_press");
       expect(decoded.workout.exercises[0].notes).toBe("Pause 1s");
-      expect(decoded.workout.exercises[0].sets[1].bandColors).toEqual(["red", "black"]);
+      expect(decoded.workout.exercises[0].sets[0]).toMatchObject({
+        reps: 5,
+        weightLbs: 185,
+        resistanceType: "weight",
+      });
+      expect(decoded.workout.exercises[0].sets[1]).toMatchObject({
+        reps: 10,
+        weightLbs: 0,
+        resistanceType: "weight",
+      });
+      expect(decoded.workout.exercises[0].sets[2]).toMatchObject({
+        reps: 12,
+        weightLbs: 0,
+        resistanceType: "band",
+        bandColor: "red",
+        bandColors: ["red", "black"],
+      });
+
+      const schemeDecoded = decodeShareLink(`interval://workout#v2.${fragmentPayload}`);
+      expect(schemeDecoded?.type).toBe("lifting");
     });
 
-    it("encodes and decodes a Routine .interval file with deduplicated workouts and color preservation", () => {
+    it("encodes and decodes a Routine Share Link with deduplicated workouts, color preservation, compression savings, and large Routine support", () => {
       const timer: Timer = {
         ...sampleTimer,
         id: "timer_r1",
@@ -902,13 +954,17 @@ describe("timerSharing utility", () => {
         color: INTERVAL_COLORS.red,
         createdAt: 1700000000000,
         updatedAt: 1700000000000,
-        exercises: [
-          {
-            id: "ex_1",
-            name: "Squat",
-            sets: [{ id: "s_1", reps: 5, weightLbs: 225, resistanceType: "weight" }],
-          },
-        ],
+        exercises: Array.from({ length: 8 }, (_, idx) => ({
+          id: `ex_${idx}`,
+          name: `Compound Movement ${idx + 1}`,
+          notes: "Controlled eccentric tempo",
+          sets: Array.from({ length: 4 }, (_, sIdx) => ({
+            id: `s_${idx}_${sIdx}`,
+            reps: 8,
+            weightLbs: 135 + idx * 10,
+            resistanceType: "weight" as const,
+          })),
+        })),
       };
       const routine: Routine = {
         id: "rt_1",
@@ -922,8 +978,13 @@ describe("timerSharing utility", () => {
         ],
       };
 
-      const rawJson = encodeRoutineIntervalFile(routine, [timer], [lifting]);
-      const decoded = decodeIntervalFile(rawJson);
+      const shareLink = buildRoutineShareLink(routine, [timer], [lifting]);
+      const legacyDeepLink = buildRoutineShareDeepLink(routine, [timer], [lifting]);
+      expect(shareLink.startsWith(`https://${SHARE_DOMAIN}/routine#v2.`)).toBe(true);
+      // Compressed v2 URL should be substantially shorter than legacy uncompressed base64url
+      expect(shareLink.length).toBeLessThan(legacyDeepLink.length);
+
+      const decoded = decodeShareLink(shareLink);
       expect(decoded?.type).toBe("routine");
       if (decoded?.type !== "routine") return;
       expect(decoded.routine.name).toBe("Full Split");
@@ -935,29 +996,22 @@ describe("timerSharing utility", () => {
         decoded.routine.bundledTimers[0].intervals[0].color
       );
       expect(decoded.routine.bundledLiftingWorkouts[0].color).toBe(INTERVAL_COLORS.red);
+
+      const fragmentPayload = shareLink.split("#v2.")[1];
+      expect(decodeShareLink(`interval://routine#v2.${fragmentPayload}`)?.type).toBe("routine");
     });
 
-    it("returns undefined for malformed, truncated, or unsupported .interval file payloads", () => {
-      expect(decodeIntervalFile("")).toBeUndefined();
-      expect(decodeIntervalFile("{truncated")).toBeUndefined();
-      expect(
-        decodeIntervalFile(JSON.stringify({ format: "other", version: 1, type: "timer", payload: {} }))
-      ).toBeUndefined();
-      expect(
-        decodeIntervalFile(JSON.stringify({ format: "interval", version: 99, type: "timer", payload: {} }))
-      ).toBeUndefined();
-      expect(
-        decodeIntervalFile(JSON.stringify({ format: "interval", version: 1, type: "unknown", payload: {} }))
-      ).toBeUndefined();
-      expect(
-        decodeIntervalFile(JSON.stringify({ format: "interval", version: 1, type: "timer", payload: { name: "Bad" } }))
-      ).toBeUndefined();
-    });
+    it("returns undefined for truncated, corrupted, wrong-version, or wrong-host Share Links", () => {
+      const validLink = buildTimerShareLink(sampleTimer);
+      const truncatedLink = validLink.slice(0, Math.floor(validLink.length * 0.65));
 
-    it("sanitizes filenames cleanly and appends the .interval extension", () => {
-      expect(buildIntervalFileName("Push / Pull: Day 1?")).toBe("Push Pull Day 1.interval");
-      expect(buildIntervalFileName("   ")).toBe("Workout.interval");
-      expect(buildIntervalFileName("Already.interval")).toBe("Already.interval");
+      expect(decodeShareLink("")).toBeUndefined();
+      expect(decodeShareLink(truncatedLink)).toBeUndefined();
+      expect(decodeShareLink(`https://${SHARE_DOMAIN}/timer#v1.abc`)).toBeUndefined();
+      expect(decodeShareLink(`https://${SHARE_DOMAIN}/timer#v2.!!!invalid!!!`)).toBeUndefined();
+      expect(decodeShareLink(`https://${SHARE_DOMAIN}/timer`)).toBeUndefined();
+      expect(decodeShareLink(`https://${SHARE_DOMAIN}/unknown#v2.abc`)).toBeUndefined();
+      expect(decodeShareLink("https://evil.example.com/timer#v2.abc")).toBeUndefined();
     });
   });
 });

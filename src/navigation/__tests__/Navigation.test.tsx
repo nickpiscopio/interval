@@ -2,7 +2,6 @@ import React from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
-import ReactNativeBlobUtil from "react-native-blob-util";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import {
@@ -11,12 +10,13 @@ import {
 } from "@react-native-firebase/crashlytics";
 import Navigation from "../index";
 import LinkingConfiguration from "../LinkingConfiguration";
+import { SHARE_BASE_URL } from "../../constants/shareLinks";
 import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
 import {
-  encodeLiftingIntervalFile,
-  encodeRoutineIntervalFile,
-  encodeTimerIntervalFile,
+  buildLiftingWorkoutShareLink,
+  buildRoutineShareLink,
+  buildTimerShareLink,
 } from "../../utils/timerSharing";
 import { getLiftingWorkouts } from "../../services/liftingService";
 import { getRoutines } from "../../services/routineService";
@@ -32,7 +32,6 @@ describe("Navigation Root Stack", () => {
     await AsyncStorage.clear();
     await AsyncStorage.setItem("@legal_disclaimer_accepted", "true");
     jest.clearAllMocks();
-    (ReactNativeBlobUtil.fs as any).__reset?.();
     (Linking.getInitialURL as jest.Mock).mockResolvedValue(null);
     (global as any).__DEV__ = false;
   });
@@ -143,14 +142,14 @@ describe("Navigation Root Stack", () => {
   it("delegates all import URIs to importService by filtering them out of LinkingConfiguration without a duplicate getStateFromPath parser", async () => {
     expect(LinkingConfiguration.getStateFromPath).toBeUndefined();
 
-    // getInitialURL filters out file://, content://, and interval://import URLs
+    // getInitialURL filters out HTTPS Share Links, interval://<type>#v2, and legacy interval://import URLs
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
-      "file:///mock/cache/Workout.interval"
+      `${SHARE_BASE_URL}/timer#v2.abc`
     );
     expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
 
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
-      "content://com.whatsapp.provider.media/item/42"
+      "interval://workout#v2.abc"
     );
     expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
 
@@ -178,9 +177,9 @@ describe("Navigation Root Stack", () => {
     const navListener = jest.fn();
     const unsubscribe = LinkingConfiguration.subscribe!(navListener);
 
-    capturedCallback!({ url: "file:///mock/cache/Workout.interval" });
+    capturedCallback!({ url: `${SHARE_BASE_URL}/routine#v2.xyz` });
     capturedCallback!({ url: "interval://import?lifting=xyz" });
-    capturedCallback!({ url: "interval://import?routine=xyz" });
+    capturedCallback!({ url: "interval://routine#v2.xyz" });
     expect(navListener).not.toHaveBeenCalled();
 
     capturedCallback!({ url: "interval://selecttimer" });
@@ -189,7 +188,7 @@ describe("Navigation Root Stack", () => {
     unsubscribe?.();
   });
 
-  it("auto-saves a cold-start .interval HIIT Timer file into Done mode above Root with toast and returns cleanly to Root on Done", async () => {
+  it("auto-saves a cold-start HTTPS HIIT Timer Share Link into Done mode above Root with toast and returns cleanly to Root on Done", async () => {
     const incomingTimer: Timer = {
       id: "ext_timer_1",
       name: "Sprint HIIT",
@@ -201,17 +200,13 @@ describe("Navigation Root Stack", () => {
         { id: "i2", name: "Rest", duration: 15, color: INTERVAL_COLORS.blue },
       ],
     };
-    await ReactNativeBlobUtil.fs.writeFile(
-      "/mock/cache/Sprint HIIT.interval",
-      encodeTimerIntervalFile(incomingTimer),
-      "utf8"
-    );
+    const shareLink = buildTimerShareLink(incomingTimer);
 
     // Simulate a slow initial URL (>150ms) to prove React Navigation's 150ms timeout does not drop it
     (Linking.getInitialURL as jest.Mock).mockImplementation(
       () =>
         new Promise((resolve) =>
-          setTimeout(() => resolve("file:///mock/cache/Sprint%20HIIT.interval"), 200)
+          setTimeout(() => resolve(shareLink), 200)
         )
     );
 
@@ -249,7 +244,7 @@ describe("Navigation Root Stack", () => {
     );
   });
 
-  it("handles warm-start .interval Weight Lifting Workout re-import even when CreateLiftingWorkout is already open", async () => {
+  it("handles warm-start Weight Lifting Workout re-import (HTTPS & interval://workout#v2) even when CreateLiftingWorkout is already open", async () => {
     let urlListener: ((event: { url: string }) => void) | null = null;
     (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
       if (eventName === "url") {
@@ -285,20 +280,11 @@ describe("Navigation Root Stack", () => {
       ],
     };
 
-    await ReactNativeBlobUtil.fs.writeFile(
-      "/mock/cache/Push Day.interval",
-      encodeLiftingIntervalFile(pushWorkout),
-      "utf8"
-    );
-    await ReactNativeBlobUtil.fs.writeFile(
-      "content://com.whatsapp.provider.media/item/pull",
-      encodeLiftingIntervalFile(pullWorkout),
-      "utf8"
-    );
+    const pushLink = buildLiftingWorkoutShareLink(pushWorkout);
+    const pullHttpsLink = buildLiftingWorkoutShareLink(pullWorkout);
+    const pullSchemeLink = `interval://workout#${pullHttpsLink.split("#")[1]}`;
 
-    (Linking.getInitialURL as jest.Mock).mockResolvedValue(
-      "file:///mock/cache/Push%20Day.interval"
-    );
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue(pushLink);
 
     const { getByTestId, getByText, queryByTestId } = render(
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -323,7 +309,7 @@ describe("Navigation Root Stack", () => {
     // Warm-start re-import while CreateLiftingWorkout is already mounted
     expect(urlListener).not.toBeNull();
     await act(async () => {
-      urlListener!({ url: "content://com.whatsapp.provider.media/item/pull" });
+      urlListener!({ url: pullSchemeLink });
     });
 
     await waitFor(
@@ -340,7 +326,7 @@ describe("Navigation Root Stack", () => {
     );
   });
 
-  it("auto-saves a warm-start .interval Routine into CreateRoutine Done mode and shows a localized error alert on malformed payloads", async () => {
+  it("auto-saves a warm-start Routine Share Link into CreateRoutine Done mode and shows a localized error alert on truncated payloads", async () => {
     let urlListener: ((event: { url: string }) => void) | null = null;
     (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
       if (eventName === "url") {
@@ -363,16 +349,8 @@ describe("Navigation Root Stack", () => {
       headIndex: 0,
       slots: [{ slotId: "sl_1", workoutType: "timer", workoutId: "bt_1" }],
     };
-    await ReactNativeBlobUtil.fs.writeFile(
-      "/mock/cache/Weekend Split.interval",
-      encodeRoutineIntervalFile(bundledRoutine, [bundledTimer], []),
-      "utf8"
-    );
-    await ReactNativeBlobUtil.fs.writeFile(
-      "/mock/cache/corrupt.interval",
-      "{not-valid-json",
-      "utf8"
-    );
+    const routineShareLink = buildRoutineShareLink(bundledRoutine, [bundledTimer], []);
+    const truncatedLink = routineShareLink.slice(0, Math.floor(routineShareLink.length * 0.6));
 
     const { getByTestId, getByText, queryByTestId } = render(
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -391,24 +369,24 @@ describe("Navigation Root Stack", () => {
       { timeout: 3500 }
     );
 
-    // 1. Malformed .interval file shows standardized error alert and stays on Root
+    // 1. Truncated Share Link shows standardized error alert and stays on Root
     await act(async () => {
-      urlListener!({ url: "file:///mock/cache/corrupt.interval" });
+      urlListener!({ url: truncatedLink });
     });
 
     await waitFor(() => {
       expect(getByText("Unable to Import")).toBeTruthy();
       expect(
-        getByText("This workout file or link is invalid, corrupted, or unsupported.")
+        getByText("This workout link is invalid, truncated, or unsupported.")
       ).toBeTruthy();
     });
     expect(queryByTestId("btn-done-create-routine")).toBeNull();
     expect(firebaseRecordError).toHaveBeenCalled();
     fireEvent.press(getByText("OK"));
 
-    // 2. Valid .interval Routine file auto-saves and opens CreateRoutine in Done mode
+    // 2. Valid Routine Share Link auto-saves and opens CreateRoutine in Done mode
     await act(async () => {
-      urlListener!({ url: "file:///mock/cache/Weekend%20Split.interval" });
+      urlListener!({ url: routineShareLink });
     });
 
     await waitFor(

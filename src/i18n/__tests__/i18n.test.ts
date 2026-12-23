@@ -183,17 +183,27 @@ describe("i18n Localization Test Suite", () => {
     ];
 
     for (const { dict, expectedAppStoreLine, expectedPlayStoreLine } of localeConfigs) {
-      const shareTemplates = [
+      const shareLinkTemplates = [
         dict.selectTimer.shareMessage,
         dict.selectTimer.shareLiftingMessage,
         dict.selectTimer.shareRoutineMessage,
         dict.completion.shareMessage,
         dict.completion.shareLiftingMessage,
+      ];
+
+      for (const template of shareLinkTemplates) {
+        expect(template).toContain("%{shareLink}");
+        expect(template).not.toContain("%{appStoreLink}");
+        expect(template).not.toContain("%{playStoreLink}");
+        expect(template).not.toContain(".interval");
+      }
+
+      const storeLinkTemplates = [
         dict.completion.shareBadgeMessage,
         dict.awards.shareAppMessage,
       ];
 
-      for (const template of shareTemplates) {
+      for (const template of storeLinkTemplates) {
         expect(template).toContain(
           `${expectedAppStoreLine}\n${expectedPlayStoreLine}`
         );
