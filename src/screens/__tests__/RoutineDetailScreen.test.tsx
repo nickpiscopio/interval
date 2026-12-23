@@ -10,6 +10,9 @@ import FontSize from "../../constants/FontSize";
 import RoutineDetailScreen from "../RoutineDetailScreen";
 import CompletionScreen from "../CompletionScreen";
 import { AlertProvider } from "../../context/AlertContext";
+import { ToastProvider } from "../../context/ToastContext";
+import { MODAL_BUTTON_BORDER_WIDTH } from "../../components/CustomAlertModal";
+import { TOUCH_TARGET } from "../../constants/Spacing";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Routine } from "../../model/Routine";
@@ -18,7 +21,7 @@ import {
   getLiftingSessions,
   saveLiftingWorkouts,
 } from "../../services/liftingService";
-import { getRoutineById, upsertRoutine } from "../../services/routineService";
+import { getRoutineById, getRoutines, upsertRoutine } from "../../services/routineService";
 
 const timerA: Timer = {
   id: "t_cardio",
@@ -61,7 +64,9 @@ const liftingC: LiftingWorkout = {
 const renderWithProviders = (ui: React.ReactElement) =>
   render(
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AlertProvider>{ui}</AlertProvider>
+      <ToastProvider>
+        <AlertProvider>{ui}</AlertProvider>
+      </ToastProvider>
     </GestureHandlerRootView>
   );
 
@@ -568,5 +573,221 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     );
     expect(plainLiftingStyle.borderLeftWidth).toBeUndefined();
     expect(plainLiftingStyle.borderLeftColor).toBeUndefined();
+  });
+
+  it("renders the shared kebab menu next to the edit pencil icon with 44x44 touch targets and optical right-edge alignment", async () => {
+    const routine: Routine = {
+      id: "r_menu",
+      name: "Push Pull Legs",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      popToTop: jest.fn(),
+      setParams: jest.fn(),
+    };
+    const { getByTestId, queryByTestId, getByText } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_menu" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("btn-edit-routine")).toBeTruthy();
+      expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+    });
+
+    const editButtonStyle = StyleSheet.flatten(
+      getByTestId("btn-edit-routine").props.style
+    );
+    expect(editButtonStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(editButtonStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(editButtonStyle.marginRight).toBeUndefined();
+
+    const menuButtonStyle = StyleSheet.flatten(
+      getByTestId("btn-routine-detail-menu").props.style
+    );
+    expect(menuButtonStyle.width).toBe(TOUCH_TARGET.icon);
+    expect(menuButtonStyle.height).toBe(TOUCH_TARGET.icon);
+    expect(menuButtonStyle.marginRight).toBe(-10);
+
+    expect(queryByTestId("routine-detail-kebab-menu")).toBeNull();
+
+    fireEvent.press(getByTestId("btn-routine-detail-menu"));
+
+    await waitFor(() => {
+      expect(getByTestId("routine-detail-kebab-menu")).toBeTruthy();
+    });
+
+    expect(getByTestId("btn-duplicate-routine-detail")).toBeTruthy();
+    expect(getByTestId("btn-delete-routine-detail")).toBeTruthy();
+    expect(getByText("Duplicate")).toBeTruthy();
+    expect(getByText("Delete Routine")).toBeTruthy();
+  });
+
+  it("duplicates the routine from the kebab menu, persists it with fresh slot IDs and headIndex 0, shows a toast, and switches to the copy", async () => {
+    const routine: Routine = {
+      id: "r_dup_src",
+      name: "Hybrid Weekly",
+      createdAt: 1000,
+      lastPerformedAt: 5000,
+      headIndex: 1,
+      slots: [
+        { slotId: "orig_slot_timer", workoutType: "timer", workoutId: "t_cardio" },
+        { slotId: "orig_slot_upper", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      popToTop: jest.fn(),
+      setParams: jest.fn(),
+    };
+    const { getByTestId, getByRole } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_dup_src" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByRole("header").props.children).toBe("Hybrid Weekly");
+    });
+
+    fireEvent.press(getByTestId("btn-routine-detail-menu"));
+    await waitFor(() => {
+      expect(getByTestId("btn-duplicate-routine-detail")).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId("btn-duplicate-routine-detail"));
+
+    await waitFor(() => {
+      expect(getByRole("header").props.children).toBe("Hybrid Weekly (Copy)");
+      expect(getByTestId("toast-message").props.children).toBe(
+        "Hybrid Weekly (Copy) created"
+      );
+    });
+
+    const allRoutines = await getRoutines();
+    expect(allRoutines).toHaveLength(2);
+    const original = allRoutines.find((r) => r.id === "r_dup_src");
+    const copy = allRoutines.find((r) => r.id !== "r_dup_src");
+    expect(original).toBeDefined();
+    expect(copy).toBeDefined();
+    expect(copy!.name).toBe("Hybrid Weekly (Copy)");
+    expect(copy!.headIndex).toBe(0);
+    expect(copy!.lastPerformedAt).toBeUndefined();
+    expect(copy!.slots).toHaveLength(2);
+    expect(copy!.slots.map((s) => ({ workoutType: s.workoutType, workoutId: s.workoutId }))).toEqual([
+      { workoutType: "timer", workoutId: "t_cardio" },
+      { workoutType: "lifting", workoutId: "l_upper" },
+    ]);
+    expect(copy!.slots[0].slotId).not.toBe("orig_slot_timer");
+    expect(copy!.slots[1].slotId).not.toBe("orig_slot_upper");
+
+    expect(mockNav.setParams).toHaveBeenCalledWith({ routineId: copy!.id });
+
+    // Tapping Edit now opens the editor for the duplicated routine
+    fireEvent.press(getByTestId("btn-edit-routine"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("CreateRoutine", {
+      routine: copy,
+      returnTo: "RoutineDetail",
+    });
+  });
+
+  it("opens the standardized delete confirmation alert from the kebab menu, respects cancel, and deletes + returns to Routines tab on confirm", async () => {
+    const routine: Routine = {
+      id: "r_del",
+      name: "Weekend Split",
+      createdAt: 1000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_del_1", workoutType: "lifting", workoutId: "l_upper" },
+      ],
+    };
+    await upsertRoutine(routine);
+
+    const mockNav: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      popToTop: jest.fn(),
+      setParams: jest.fn(),
+    };
+    const { getByTestId, getByLabelText, getByText } = renderWithProviders(
+      <RoutineDetailScreen
+        navigation={mockNav}
+        route={{ params: { routineId: "r_del" } } as any}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId("btn-routine-detail-menu"));
+    await waitFor(() => {
+      expect(getByTestId("btn-delete-routine-detail")).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId("btn-delete-routine-detail"));
+
+    await waitFor(() => {
+      expect(getByTestId("custom-alert-card")).toBeTruthy();
+    });
+
+    const alertCard = getByTestId("custom-alert-card");
+    expect(within(alertCard).getByText("Delete Routine")).toBeTruthy();
+
+    const cancelButton = within(alertCard).getByLabelText("Cancel");
+    const cancelStyle = StyleSheet.flatten(cancelButton.props.style);
+    expect(cancelStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(cancelStyle.borderWidth).toBe(MODAL_BUTTON_BORDER_WIDTH);
+    expect(cancelStyle.borderColor).toBe(Colors.neutralAction.border);
+    const cancelTextStyle = StyleSheet.flatten(
+      within(cancelButton).getByText("Cancel").props.style
+    );
+    expect(cancelTextStyle.color).toBe(Colors.neutralAction.text);
+
+    const deleteButton = within(alertCard).getByLabelText("Delete");
+    const deleteStyle = StyleSheet.flatten(deleteButton.props.style);
+    expect(deleteStyle.backgroundColor).toBe(Colors.destructive);
+    const deleteTextStyle = StyleSheet.flatten(
+      within(deleteButton).getByText("Delete").props.style
+    );
+    expect(deleteTextStyle.color).toBe(Colors.white);
+
+    // Cancel keeps routine intact and does not navigate
+    fireEvent.press(cancelButton);
+    expect(await getRoutineById("r_del")).toBeDefined();
+    expect(mockNav.popToTop).not.toHaveBeenCalled();
+    expect(mockNav.goBack).not.toHaveBeenCalled();
+
+    // Re-open menu and confirm delete
+    fireEvent.press(getByTestId("btn-routine-detail-menu"));
+    await waitFor(() => {
+      expect(getByTestId("btn-delete-routine-detail")).toBeTruthy();
+    });
+    fireEvent.press(getByTestId("btn-delete-routine-detail"));
+
+    await waitFor(() => {
+      expect(getByLabelText("Delete")).toBeTruthy();
+    });
+    fireEvent.press(getByLabelText("Delete"));
+
+    await waitFor(async () => {
+      expect(await getRoutineById("r_del")).toBeUndefined();
+      expect(mockNav.popToTop).toHaveBeenCalledTimes(1);
+    });
+    expect(getByText("Weekend Split")).toBeTruthy();
   });
 });
