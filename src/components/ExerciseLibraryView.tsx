@@ -39,6 +39,7 @@ import { t } from "../i18n";
 export interface ExerciseLibraryViewProps {
   onStartQuickRoutine?: (exercise: Exercise) => void;
   onCreateCustomTimer?: (exercise: Exercise) => void;
+  onCreateCustomLiftingWorkout?: (exercise: Exercise) => void;
   onSelect?: (exercise: Exercise) => void;
   onBack?: () => void;
   onClose?: () => void;
@@ -59,6 +60,7 @@ const CATEGORIES = [
 export function ExerciseLibraryView({
   onStartQuickRoutine,
   onCreateCustomTimer,
+  onCreateCustomLiftingWorkout,
   onSelect,
   onBack,
   onClose,
@@ -215,6 +217,7 @@ export function ExerciseLibraryView({
           }}
           onStartQuickRoutine={onStartQuickRoutine}
           onCreateCustomTimer={onCreateCustomTimer}
+          onCreateCustomLiftingWorkout={onCreateCustomLiftingWorkout}
         />
       </View>
     );
@@ -543,6 +546,7 @@ export function ExerciseLibraryView({
           }}
           onStartQuickRoutine={onStartQuickRoutine}
           onCreateCustomTimer={onCreateCustomTimer}
+          onCreateCustomLiftingWorkout={onCreateCustomLiftingWorkout}
         />
       )}
     </View>

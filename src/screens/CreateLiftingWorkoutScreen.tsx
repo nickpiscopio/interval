@@ -235,7 +235,10 @@ export default function CreateLiftingWorkoutScreen({
         editWorkout.id.startsWith("shared_lift_") &&
         !editWorkout.createdAt)
   );
-  const isEditMode = Boolean(editWorkout) && !isImportMode;
+  const isUnsavedDraft = Boolean(
+    isImportMode || (editWorkout && !editWorkout.createdAt)
+  );
+  const isEditMode = Boolean(editWorkout) && !isUnsavedDraft;
   const listScrollShadow = useScrollShadow();
 
   const initialDraftExercises = useMemo<DraftExercise[]>(
@@ -521,7 +524,7 @@ export default function CreateLiftingWorkoutScreen({
   );
 
   const hasUnsavedChanges =
-    (isImportMode && !hasPersistedInitialImportRef.current) ||
+    (isUnsavedDraft && !hasPersistedInitialImportRef.current) ||
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
       initialSnapshot;
 
@@ -591,7 +594,7 @@ export default function CreateLiftingWorkoutScreen({
 
       const existingWorkouts = await getLiftingWorkouts();
       const isExistingSaved = Boolean(
-        !isImportMode &&
+        !isUnsavedDraft &&
           workoutId &&
           existingWorkouts.some((w) => w.id === workoutId)
       );

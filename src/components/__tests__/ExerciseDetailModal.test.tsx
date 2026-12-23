@@ -88,9 +88,10 @@ describe("ExerciseDetailModal Component", () => {
     });
   });
 
-  it("renders in library mode and handles Quick Routine and Custom Workout actions", async () => {
+  it("renders in library mode and handles Start Quick Timer, Custom Timer, and Custom Lifting Workout actions", async () => {
     const onQuickRoutine = jest.fn();
     const onCustomTimer = jest.fn();
+    const onCustomLiftingWorkout = jest.fn();
     const onClose = jest.fn();
 
     const { getByText, getByTestId } = render(
@@ -101,20 +102,27 @@ describe("ExerciseDetailModal Component", () => {
         onClose={onClose}
         onStartQuickRoutine={onQuickRoutine}
         onCreateCustomTimer={onCustomTimer}
+        onCreateCustomLiftingWorkout={onCustomLiftingWorkout}
       />
     );
 
-    const quickBtn = getByText("Start Quick Routine");
+    const quickBtn = getByText("Start Quick Timer");
     fireEvent.press(quickBtn);
     await waitFor(() => {
       expect(onQuickRoutine).toHaveBeenCalledWith(mockExercise);
       expect(onClose).toHaveBeenCalled();
     });
 
-    const customBtn = getByText("Create Custom Workout");
-    fireEvent.press(customBtn);
+    const customTimerBtn = getByText("Custom Timer");
+    fireEvent.press(customTimerBtn);
     await waitFor(() => {
       expect(onCustomTimer).toHaveBeenCalledWith(mockExercise);
+    });
+
+    const customLiftingBtn = getByText("Custom Lifting Workout");
+    fireEvent.press(customLiftingBtn);
+    await waitFor(() => {
+      expect(onCustomLiftingWorkout).toHaveBeenCalledWith(mockExercise);
     });
 
     const backBtn = getByTestId("exercise-detail-back-btn");
@@ -222,8 +230,9 @@ describe("ExerciseDetailModal Component", () => {
     // Header is outside scrollView (sticky at top of sheetContainer), while footerActions is inside scrollView
     expect(within(scrollView).queryByTestId("exercise-detail-header")).toBeNull();
     expect(within(scrollView).getByText("1. Stand with back flat against a wall.")).toBeTruthy();
-    expect(within(scrollView).getByText("Start Quick Routine")).toBeTruthy();
-    expect(within(scrollView).getByText("Create Custom Workout")).toBeTruthy();
+    expect(within(scrollView).getByText("Start Quick Timer")).toBeTruthy();
+    expect(within(scrollView).getByText("Custom Timer")).toBeTruthy();
+    expect(within(scrollView).getByText("Custom Lifting Workout")).toBeTruthy();
   });
 
   it("caps long exercises at 90% height while keeping all instructions and bottom actions scrollable", () => {
@@ -252,6 +261,7 @@ describe("ExerciseDetailModal Component", () => {
     const scrollView = getByTestId("exercise-detail-scroll");
     expect(scrollView.props.scrollEnabled).not.toBe(false);
     expect(within(scrollView).getByText("20. Detailed step 20 with form cues.")).toBeTruthy();
-    expect(within(scrollView).getByText("Create Custom Workout")).toBeTruthy();
+    expect(within(scrollView).getByText("Custom Timer")).toBeTruthy();
+    expect(within(scrollView).getByText("Custom Lifting Workout")).toBeTruthy();
   });
 });
