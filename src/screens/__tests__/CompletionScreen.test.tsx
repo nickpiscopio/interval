@@ -631,11 +631,20 @@ describe("CompletionScreen", () => {
     expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
     expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
 
-    // Modal Continue/OK button uses 16px radius and 48px height
+    // Modal Continue/OK button uses standardized secondary neutral styling (16px radius, 48px height, 1.5px neutral border, dark grey bold vertically-centered text)
     const continueBtn = getByTestId("completion-modal-continue-btn");
     const continueBtnStyle = StyleSheet.flatten(continueBtn.props.style);
     expect(continueBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(continueBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(continueBtnStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(continueBtnStyle.borderWidth).toBe(1.5);
+    expect(continueBtnStyle.borderColor).toBe(Colors.neutralAction.border);
+
+    const continueLabelStyle = StyleSheet.flatten(getByText("OK").props.style);
+    expect(continueLabelStyle.color).toBe(Colors.neutralAction.text);
+    expect(continueLabelStyle.fontFamily).toBe("Poppins-Bold");
+    expect(continueLabelStyle.includeFontPadding).toBe(false);
+    expect(continueLabelStyle.textAlignVertical).toBe("center");
 
     // Pressing OK closes modal
     fireEvent.press(getByText("OK"));

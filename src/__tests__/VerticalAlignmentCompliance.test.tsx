@@ -335,7 +335,12 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
           options={{
             title: "Confirm",
             message: "Proceed?",
-            buttons: [{ text: "Confirm Action", style: "default" }],
+            buttons: [
+              { text: "Cancel Action", style: "cancel" },
+              { text: "Discard Action", style: "destructive" },
+              { text: "Delete Action", style: "destructive", emphasis: "primary" },
+              { text: "Confirm Action", style: "default" },
+            ],
           }}
           onDismiss={jest.fn()}
         />
@@ -358,6 +363,9 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
     expectVerticallyCentered(getByText("Equipment Tag").props.style);
     expectVerticallyCentered(getByLabelText("Workout Title").props.style);
     expectVerticallyCentered(getByText("Red").props.style);
+    expectVerticallyCentered(getByText("Cancel Action").props.style);
+    expectVerticallyCentered(getByText("Discard Action").props.style);
+    expectVerticallyCentered(getByText("Delete Action").props.style);
     expectVerticallyCentered(getByText("Confirm Action").props.style);
     expectVerticallyCentered(getByTestId("compliance-kv-input").props.style);
 

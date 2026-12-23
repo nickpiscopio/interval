@@ -22,10 +22,51 @@ import {
   useRetainedModalData,
 } from "../hooks/useAnimatedAlertModal";
 
+export type AlertButtonVariant =
+  | "positivePrimary"
+  | "secondary"
+  | "negativePrimary"
+  | "negativeSecondary";
+
+export const MODAL_BUTTON_BORDER_WIDTH = 1.5;
+
 export interface AlertButton {
   text: string;
   style?: "default" | "cancel" | "destructive";
+  emphasis?: "primary" | "secondary";
   onPress?: () => void;
+}
+
+function hasPositivePrimaryButton(buttons: AlertButton[]): boolean {
+  return buttons.some(
+    (b) =>
+      (b.style === "default" || b.style === undefined) &&
+      b.emphasis !== "secondary"
+  );
+}
+
+function resolveAlertButtonVariant(
+  btn: AlertButton,
+  allButtons: AlertButton[]
+): AlertButtonVariant {
+  if (btn.style === "cancel") {
+    return "secondary";
+  }
+  if (btn.style === "destructive") {
+    if (btn.emphasis === "primary") {
+      return "negativePrimary";
+    }
+    if (btn.emphasis === "secondary") {
+      return "negativeSecondary";
+    }
+    return hasPositivePrimaryButton(allButtons)
+      ? "negativeSecondary"
+      : "negativePrimary";
+  }
+  if (btn.emphasis === "secondary") {
+    return "secondary";
+  }
+  return "positivePrimary";
 }
 
 export interface AlertOptions {
@@ -259,18 +300,20 @@ export function CustomAlertModal({
               ]}
             >
               {buttons.map((btn, index) => {
-                const isDestructive = btn.style === "destructive";
-                const isCancel = btn.style === "cancel";
+                const variant = resolveAlertButtonVariant(btn, buttons);
 
-                let btnStyle = styles.defaultButton;
-                let textStyle = styles.defaultButtonText;
+                let btnStyle = styles.positivePrimaryButton;
+                let textStyle = styles.positivePrimaryButtonText;
 
-                if (isDestructive) {
-                  btnStyle = styles.destructiveButton;
-                  textStyle = styles.destructiveButtonText;
-                } else if (isCancel) {
-                  btnStyle = styles.cancelButton;
-                  textStyle = styles.cancelButtonText;
+                if (variant === "secondary") {
+                  btnStyle = styles.secondaryButton;
+                  textStyle = styles.secondaryButtonText;
+                } else if (variant === "negativePrimary") {
+                  btnStyle = styles.negativePrimaryButton;
+                  textStyle = styles.negativePrimaryButtonText;
+                } else if (variant === "negativeSecondary") {
+                  btnStyle = styles.negativeSecondaryButton;
+                  textStyle = styles.negativeSecondaryButtonText;
                 }
 
                 return (
@@ -385,7 +428,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   baseButton: {
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderRadius: RADIUS.md,
     alignItems: "center",
@@ -393,27 +436,38 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET.min,
   },
   baseButtonText: {
-    fontSize: FontSize.sm,
+    fontSize: FontSize.button.title,
     lineHeight: FontSize.lineHeight.sm,
-    fontFamily: "Poppins-Bold",
+    fontFamily: FontSize.fontFamily.bold,
+    fontWeight: "700",
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
-  defaultButton: {
-    backgroundColor: Colors.surface.tintActive,
+  positivePrimaryButton: {
+    backgroundColor: Colors.primary,
   },
-  defaultButtonText: {
-    color: Colors.primary,
+  positivePrimaryButtonText: {
+    color: Colors.white,
   },
-  destructiveButton: {
-    backgroundColor: Colors.destructiveSurface,
+  secondaryButton: {
+    backgroundColor: Colors.neutralAction.surface,
+    borderWidth: MODAL_BUTTON_BORDER_WIDTH,
+    borderColor: Colors.neutralAction.border,
   },
-  destructiveButtonText: {
-    color: Colors.destructive,
-  },
-  cancelButton: {
-    backgroundColor: Colors.transparent,
-  },
-  cancelButtonText: {
+  secondaryButtonText: {
     color: Colors.neutralAction.text,
+  },
+  negativePrimaryButton: {
+    backgroundColor: Colors.destructive,
+  },
+  negativePrimaryButtonText: {
+    color: Colors.white,
+  },
+  negativeSecondaryButton: {
+    backgroundColor: Colors.destructiveSurface,
+    borderWidth: MODAL_BUTTON_BORDER_WIDTH,
+    borderColor: Colors.destructive,
+  },
+  negativeSecondaryButtonText: {
+    color: Colors.destructive,
   },
 });

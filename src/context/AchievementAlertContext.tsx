@@ -33,6 +33,7 @@ import {
   flushDeferredBadgeUnlocks,
 } from "../services/achievementAlertBus";
 import BadgeMedal from "../components/BadgeMedal";
+import { MODAL_BUTTON_BORDER_WIDTH } from "../components/CustomAlertModal";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
@@ -364,12 +365,15 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
-    borderWidth: 1,
+    paddingVertical: Spacing.sm,
+    borderWidth: MODAL_BUTTON_BORDER_WIDTH,
     borderColor: Colors.neutralAction.border,
   },
   modalDismissBtnText: {
-    fontSize: FontSize.base,
+    fontSize: FontSize.button.title,
+    lineHeight: FontSize.lineHeight.sm,
     fontFamily: FontSize.fontFamily.bold,
+    fontWeight: "700",
     color: Colors.neutralAction.text,
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
