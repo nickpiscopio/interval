@@ -5,7 +5,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>404 — Interval</title>
     <link rel="icon" type="image/png" href="/assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/assets/styles.css" />
+    <script>
+      if (window.location.protocol === "file:") {
+        function toRelative(value) {
+          return value.replace(/^\//, "");
+        }
+        function rewriteAttr(selector, attr) {
+          var els = document.querySelectorAll(selector);
+          for (var i = 0; i < els.length; i += 1) {
+            els[i].setAttribute(attr, toRelative(els[i].getAttribute(attr)));
+          }
+        }
+        rewriteAttr('link[href^="/assets/"]', "href");
+        document.addEventListener("DOMContentLoaded", function () {
+          if (document.body) {
+            var prefix = document.body.getAttribute("data-badges-prefix");
+            if (prefix && prefix.indexOf("/assets/") === 0) {
+              document.body.setAttribute("data-badges-prefix", toRelative(prefix));
+            }
+          }
+          rewriteAttr('img[src^="/assets/"]', "src");
+          var scripts = document.querySelectorAll('script[src^="/assets/"]');
+          var queue = [];
+          for (var k = 0; k < scripts.length; k += 1) {
+            queue.push(toRelative(scripts[k].getAttribute("src")));
+          }
+          (function loadNext(idx) {
+            if (idx >= queue.length) return;
+            var s = document.createElement("script");
+            s.src = queue[idx];
+            s.onload = function () {
+              loadNext(idx + 1);
+            };
+            document.body.appendChild(s);
+          })(0);
+        });
+      }
+    </script>
   </head>
   <body class="theme-notfound" data-badges-prefix="/assets/badges/">
     <div class="page-backdrop">

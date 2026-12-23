@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import {
   download,
   createLLMChatSession,
@@ -580,5 +582,21 @@ describe("timerNameService", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("declares and resolves react-native-blob-util for react-native-executorch peer dependency", () => {
+    const rootPkgPath = path.resolve(__dirname, "../../../package.json");
+    const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
+    expect(rootPkg.dependencies?.["react-native-blob-util"]).toBeDefined();
+
+    const executorchDir = path.dirname(
+      require.resolve("react-native-executorch/package.json")
+    );
+    const resolvedBlobUtil = require.resolve("react-native-blob-util/package.json", {
+      paths: [executorchDir],
+    });
+    expect(fs.existsSync(resolvedBlobUtil)).toBe(true);
   });
 });

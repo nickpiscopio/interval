@@ -305,6 +305,10 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(enKeys.length).toBeGreaterThan(25);
     expect(esKeys).toEqual(enKeys);
     expect(frKeys).toEqual(enKeys);
+    expect(enKeys).not.toContain("brand.homeLink");
+    expect(enKeys).not.toContain("landing.prevSlide");
+    expect(enKeys).not.toContain("landing.nextSlide");
+    expect(enKeys.filter((k) => k.startsWith("mockup."))).toEqual([]);
 
     for (const lang of ["en", "es", "fr"]) {
       for (const key of enKeys) {
@@ -522,7 +526,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(jsSource).not.toMatch(/location\.assign\s*\(/);
   });
 
-  it("provides themed styles and prefers-reduced-motion support in web/assets/styles.css", () => {
+  it("provides themed styles, Poppins-Bold brand wordmark weight, and prefers-reduced-motion support in web/assets/styles.css and landing.css", () => {
     const cssPath = path.join(WEB_ROOT, "assets", "styles.css");
     expect(fs.existsSync(cssPath)).toBe(true);
     const css = fs.readFileSync(cssPath, "utf8");
@@ -530,6 +534,20 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(css).toContain(".theme-workout");
     expect(css).toContain(".theme-routine");
     expect(css).toContain("prefers-reduced-motion: reduce");
+
+    const brandLinkRule = css.match(/\.brand-link\s*\{[^}]*\}/);
+    expect(brandLinkRule).not.toBeNull();
+    expect(brandLinkRule![0]).toMatch(/font-weight:\s*700\s*;/);
+    expect(brandLinkRule![0]).not.toMatch(/font-weight:\s*800\s*;/);
+
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+    const heroTitleRule = landingCss.match(/\.hero-title\s*\{[^}]*\}/);
+    expect(heroTitleRule).not.toBeNull();
+    expect(heroTitleRule![0]).toMatch(/font-weight:\s*700\s*;/);
+    expect(heroTitleRule![0]).not.toMatch(/font-weight:\s*900\s*;/);
   });
 
   it("provides themed Share Pages (/timer/, /workout/, /routine/) with OG tags, store links, manual Open button, and zero auto-redirects", () => {
@@ -560,12 +578,17 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       expect(html).toContain("../assets/codec.js");
       expect(html).toContain("../assets/i18n.js");
       expect(html).toContain("../assets/share-page.js");
+      expect(html).toContain("fonts.googleapis.com/css2?family=Poppins");
+      expect(html).not.toContain("Explore Interval");
+      expect(html).not.toContain("brand.homeLink");
+      expect(html).toContain('data-i18n="share.privacyNote"');
+      expect(normalizedHtml).toContain('<a class="brand-link" href="/">');
       expect(html).not.toMatch(/http-equiv=["']refresh["']/i);
       expect(html).not.toMatch(/window\.location\s*=/);
     }
   });
 
-  it("provides a playful 404.html page with store links and return link", () => {
+  it("provides a playful 404.html page with store links, return link, Poppins font, root-relative hosted paths, and a file: protocol fallback", () => {
     const notFoundPath = path.join(WEB_ROOT, "404.html");
     expect(fs.existsSync(notFoundPath)).toBe(true);
 
@@ -574,6 +597,99 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(html).toContain('href="/"');
     expect(html).toContain(APP_STORE_LINK);
     expect(html).toContain(PLAY_STORE_LINK);
+    expect(html).toContain("fonts.googleapis.com/css2?family=Poppins");
+
+    // Preserve root-relative /assets/... paths for hosted nested 404 routes
+    expect(html).toContain('href="/assets/favicon.png"');
+    expect(html).toContain('href="/assets/styles.css"');
+    expect(html).toContain('data-badges-prefix="/assets/badges/"');
+    expect(html).toContain('src="/assets/icon.png"');
+    expect(html).toContain('src="/assets/badges/app-store-en.svg"');
+    expect(html).toContain('src="/assets/badges/google-play-en.svg"');
+    expect(html).toContain('src="/assets/i18n.js"');
+    expect(html).toContain('src="/assets/share-page.js"');
+
+    // Verify inline file: protocol fallback script exists and rewrites /assets/ -> assets/
+    const inlineScriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    expect(inlineScriptMatch).not.toBeNull();
+    const inlineScript = inlineScriptMatch![1];
+    expect(inlineScript).toContain("file:");
+
+    // Simulate file: execution against a minimal DOM harness
+    const makeEl = (attrs: Record<string, string>) => ({
+      attrs: { ...attrs },
+      getAttribute(name: string) {
+        return this.attrs[name] ?? null;
+      },
+      setAttribute(name: string, value: string) {
+        this.attrs[name] = value;
+      },
+    });
+    const linkEls = [
+      makeEl({ href: "/assets/favicon.png" }),
+      makeEl({ href: "/assets/styles.css" }),
+    ];
+    const imgEls = [
+      makeEl({ src: "/assets/icon.png" }),
+      makeEl({ src: "/assets/badges/app-store-en.svg" }),
+      makeEl({ src: "/assets/badges/google-play-en.svg" }),
+    ];
+    const scriptEls = [
+      makeEl({ src: "/assets/fflate.min.js" }),
+      makeEl({ src: "/assets/codec.js" }),
+      makeEl({ src: "/assets/i18n.js" }),
+      makeEl({ src: "/assets/share-page.js" }),
+    ];
+    const bodyEl = makeEl({ "data-badges-prefix": "/assets/badges/" });
+    const appendedScripts: Array<{ src: string; onload?: () => void }> = [];
+    let domReadyHandler: (() => void) | null = null;
+
+    const mockDocument = {
+      body: Object.assign(bodyEl, {
+        appendChild(node: { src: string; onload?: () => void }) {
+          appendedScripts.push(node);
+          if (typeof node.onload === "function") {
+            node.onload();
+          }
+        },
+      }),
+      querySelectorAll(selector: string) {
+        if (selector.includes("link")) return linkEls;
+        if (selector.includes("img")) return imgEls;
+        if (selector.includes("script")) return scriptEls;
+        return [];
+      },
+      addEventListener(event: string, cb: () => void) {
+        if (event === "DOMContentLoaded") {
+          domReadyHandler = cb;
+        }
+      },
+      createElement(_tag: string) {
+        return { src: "", onload: undefined as (() => void) | undefined };
+      },
+    };
+
+    const runFallback = new Function("window", "document", inlineScript);
+    runFallback({ location: { protocol: "file:" } }, mockDocument);
+    expect(linkEls.map((el) => el.getAttribute("href"))).toEqual([
+      "assets/favicon.png",
+      "assets/styles.css",
+    ]);
+
+    expect(domReadyHandler).not.toBeNull();
+    domReadyHandler!();
+    expect(bodyEl.getAttribute("data-badges-prefix")).toBe("assets/badges/");
+    expect(imgEls.map((el) => el.getAttribute("src"))).toEqual([
+      "assets/icon.png",
+      "assets/badges/app-store-en.svg",
+      "assets/badges/google-play-en.svg",
+    ]);
+    expect(appendedScripts.map((s) => s.src)).toEqual([
+      "assets/fflate.min.js",
+      "assets/codec.js",
+      "assets/i18n.js",
+      "assets/share-page.js",
+    ]);
   });
 });
 
@@ -658,7 +774,7 @@ describe("Static Web Companion — Social Preview Banners & Open Graph Metadata"
   });
 });
 
-describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mockups", () => {
+describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Feature Grid", () => {
   it("renders the playful hero with Interval logo, tagline, Free!/100% Offline pills, localized badges, and decorative accents", () => {
     const indexPath = path.join(WEB_ROOT, "index.html");
     expect(fs.existsSync(indexPath)).toBe(true);
@@ -680,62 +796,137 @@ describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mo
     expect(html).toContain("deco-confetti");
   });
 
-  it("includes all 8 rebuilt interactive HTML/CSS phone mockups in the swipeable showcase", () => {
+  it("replaces phone mockups and carousel controls with a responsive 8-card whimsical illustrated feature grid", () => {
     const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
-    const expectedMockups = [
-      'data-mockup="workouts"',
-      'data-mockup="editor"',
-      'data-mockup="live-timer"',
-      'data-mockup="analytics"',
-      'data-mockup="medals"',
-      'data-mockup="routines"',
-      'data-mockup="exercises"',
-      'data-mockup="deloads"',
+
+    // Zero fake phone frames or carousel controls
+    expect(html).not.toContain("phone-frame");
+    expect(html).not.toContain("phone-screen");
+    expect(html).not.toContain("data-mockup=");
+    expect(html).not.toContain("carousel-wrap");
+    expect(html).not.toContain("carousel-track");
+    expect(html).not.toContain("carousel-controls");
+    expect(html).not.toContain("carousel-prev");
+    expect(html).not.toContain("carousel-next");
+    expect(html).not.toContain("carousel-dot");
+    expect(html).not.toContain("mockup-slide");
+
+    expect(html).toContain('class="feature-grid"');
+
+    const expectedFeatures = [
+      "timers",
+      "lifting",
+      "routines",
+      "ai-coach",
+      "exercises",
+      "deloads",
+      "analytics-medals",
+      "share-links",
     ];
 
-    for (const marker of expectedMockups) {
-      expect(html).toContain(marker);
+    const cardMatches = Array.from(
+      html.matchAll(/<article[^>]*class="[^"]*feature-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)
+    ).map((m) => m[0]);
+    expect(cardMatches).toHaveLength(8);
+
+    for (const featureId of expectedFeatures) {
+      const card = cardMatches.find((c) => c.includes(`data-feature="${featureId}"`));
+      expect(card).toBeDefined();
+      expect(card!).toContain("<svg");
+      expect(card!).toContain("</svg>");
+      expect(card!).toContain(`data-i18n="feature.${featureId}.title"`);
+      expect(card!).toContain(`data-i18n="feature.${featureId}.desc"`);
     }
-
-    // 7 bold interval color dots in the Interval Editor mockup
-    const colorDotMatches = html.match(/data-editor-color="/g) ?? [];
-    expect(colorDotMatches.length).toBe(7);
-
-    // Tap-to-jump timeline segments in the Live HIIT Timer mockup
-    const timerSegmentMatches = html.match(/data-timer-step="/g) ?? [];
-    expect(timerSegmentMatches.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("pauses decorative animations and transitions under prefers-reduced-motion in landing.css", () => {
+  it("removes obsolete phone/carousel CSS and pauses decorative and card-artwork animations under prefers-reduced-motion", () => {
     const cssPath = path.join(WEB_ROOT, "assets", "landing.css");
     expect(fs.existsSync(cssPath)).toBe(true);
     const css = fs.readFileSync(cssPath, "utf8");
+
+    expect(css).toContain(".feature-grid");
+    expect(css).toContain(".feature-card");
+    expect(css).not.toContain(".phone-frame");
+    expect(css).not.toContain(".carousel-track");
+    expect(css).not.toContain(".carousel-controls");
+    expect(css).not.toContain(".mockup-slide");
+
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toContain("animation: none");
+    expect(css).toContain("transition: none");
   });
 
-  it("ensures every data-i18n key used in web/index.html exists in EN, ES, and FR", () => {
+  it("ensures every data-i18n and data-i18n-aria-label key in web/index.html exists in EN, ES, and FR with glossary-aligned copy", () => {
     const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
     const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
-    const keyMatches = Array.from(html.matchAll(/data-i18n="([^"]+)"/g)).map(
+    const textKeys = Array.from(html.matchAll(/data-i18n="([^"]+)"/g)).map(
       (m) => m[1]
     );
-    expect(keyMatches.length).toBeGreaterThanOrEqual(45);
+    const ariaKeys = Array.from(
+      html.matchAll(/data-i18n-aria-label="([^"]+)"/g)
+    ).map((m) => m[1]);
 
-    const uniqueKeys = Array.from(new Set(keyMatches));
+    expect(textKeys.length).toBeGreaterThanOrEqual(24);
+    expect(ariaKeys.length).toBeGreaterThanOrEqual(2);
+
+    const uniqueKeys = Array.from(new Set([...textKeys, ...ariaKeys]));
     for (const key of uniqueKeys) {
       for (const lang of ["en", "es", "fr"]) {
         expect(typeof i18n.TRANSLATIONS[lang][key]).toBe("string");
         expect(i18n.TRANSLATIONS[lang][key].trim().length).toBeGreaterThan(0);
       }
     }
+
+    // Spot-check glossary terminology across all 8 English feature cards
+    const en = i18n.TRANSLATIONS.en;
+    expect(en["feature.timers.desc"]).toMatch(/Interval Sounds/i);
+    expect(en["feature.timers.desc"]).toMatch(/Interval Timeline/i);
+    expect(en["feature.timers.desc"]).toMatch(/Voice Control/i);
+    expect(en["feature.lifting.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["feature.lifting.desc"]).toMatch(/Fitness Band Tracking/i);
+    expect(en["feature.routines.desc"]).toMatch(/Circular Routine Order/i);
+    expect(en["feature.ai-coach.desc"]).toMatch(/Timers/i);
+    expect(en["feature.ai-coach.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["feature.exercises.desc"]).toMatch(/Exercise Library/i);
+    expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
+    expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/1RM/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/SVG Achievement Medals/i);
+    expect(en["feature.share-links.title"]).toMatch(/Share Links/i);
+    expect(en["feature.share-links.desc"]).toMatch(/Share Link/i);
+
+    // Verify applyTranslations updates both textContent and aria-label
+    const textNode = {
+      textContent: "",
+      getAttribute: (name: string) =>
+        name === "data-i18n" ? "feature.timers.title" : null,
+    };
+    const ariaNode = {
+      ariaLabel: "",
+      getAttribute: (name: string) =>
+        name === "data-i18n-aria-label" ? "landing.featureGridLabel" : null,
+      setAttribute(name: string, value: string) {
+        if (name === "aria-label") this.ariaLabel = value;
+      },
+    };
+    i18n.applyTranslations("fr", {
+      querySelectorAll(selector: string) {
+        if (selector === "[data-i18n]") return [textNode];
+        if (selector === "[data-i18n-aria-label]") return [ariaNode];
+        return [];
+      },
+    });
+    expect(textNode.textContent).toBe(i18n.TRANSLATIONS.fr["feature.timers.title"]);
+    expect(ariaNode.ariaLabel).toBe(i18n.TRANSLATIONS.fr["landing.featureGridLabel"]);
   });
 
-  it("provides testable platform ordering and interactive mockup helpers in web/assets/landing.js", () => {
+  it("keeps platform ordering and language switching in web/assets/landing.js while removing obsolete mockup helpers", () => {
     const landing = require(path.join(WEB_ROOT, "assets", "landing.js"));
-    expect(landing.EDITOR_COLORS).toHaveLength(7);
-    expect(landing.LIVE_TIMER_STEPS.length).toBeGreaterThanOrEqual(4);
-    expect(landing.MEDAL_ITEMS.length).toBeGreaterThanOrEqual(6);
+    expect(landing.EDITOR_COLORS).toBeUndefined();
+    expect(landing.LIVE_TIMER_STEPS).toBeUndefined();
+    expect(landing.MEDAL_ITEMS).toBeUndefined();
+    expect(landing.getLiveTimerStep).toBeUndefined();
+    expect(landing.getMedalItem).toBeUndefined();
 
     expect(
       landing.detectPlatform(
@@ -752,12 +943,6 @@ describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mo
     expect(landing.getBadgeOrder("ios")).toEqual(["ios", "android"]);
     expect(landing.getBadgeOrder("android")).toEqual(["android", "ios"]);
     expect(landing.getBadgeOrder("desktop")).toEqual(["ios", "android"]);
-
-    const step = landing.getLiveTimerStep(1);
-    expect(step).toMatchObject({
-      index: 1,
-      time: "0:40",
-      labelKey: "mockup.liveTimer.phase2",
-    });
+    expect(typeof landing.initLanding).toBe("function");
   });
 });
