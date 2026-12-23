@@ -631,11 +631,20 @@ describe("CompletionScreen", () => {
     expect(shareLabelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
     expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
 
-    // Modal Continue/OK button uses 16px radius and 48px height
+    // Modal Continue/OK button uses standardized secondary neutral styling (16px radius, 48px height, 1.5px neutral border, dark grey bold vertically-centered text)
     const continueBtn = getByTestId("completion-modal-continue-btn");
     const continueBtnStyle = StyleSheet.flatten(continueBtn.props.style);
     expect(continueBtnStyle.borderRadius).toBe(RADIUS.md);
     expect(continueBtnStyle.minHeight).toBe(TOUCH_TARGET.min);
+    expect(continueBtnStyle.backgroundColor).toBe(Colors.neutralAction.surface);
+    expect(continueBtnStyle.borderWidth).toBe(1.5);
+    expect(continueBtnStyle.borderColor).toBe(Colors.neutralAction.border);
+
+    const continueLabelStyle = StyleSheet.flatten(getByText("OK").props.style);
+    expect(continueLabelStyle.color).toBe(Colors.neutralAction.text);
+    expect(continueLabelStyle.fontFamily).toBe("Poppins-Bold");
+    expect(continueLabelStyle.includeFontPadding).toBe(false);
+    expect(continueLabelStyle.textAlignVertical).toBe("center");
 
     // Pressing OK closes modal
     fireEvent.press(getByText("OK"));
@@ -1680,6 +1689,33 @@ describe("CompletionScreen", () => {
       );
       expect(dividerStyle.width).toBe(1);
       expect(dividerStyle.backgroundColor).toBe(Colors.borderDefault);
+      expect(dividerStyle.marginHorizontal).toBe(Spacing.sm);
+
+      const secondDividerStyle = StyleSheet.flatten(
+        getByTestId("completion-stat-divider-0-1").props.style
+      );
+      expect(secondDividerStyle.marginHorizontal).toBe(Spacing.sm);
+
+      // Each stat tile box has comfortable horizontal padding around the dividers
+      for (const tileId of [
+        "completion-stat-tile-sets",
+        "completion-stat-tile-exercises",
+        "completion-stat-tile-volume",
+      ]) {
+        const tileStyle = StyleSheet.flatten(getByTestId(tileId).props.style);
+        expect(tileStyle.paddingHorizontal).toBe(Spacing.sm);
+      }
+
+      // "Total Volume" label and horizontal divider above the time summary row remain unchanged
+      const volumeTile = getByTestId("completion-stat-tile-volume");
+      const volumeTexts = volumeTile.findAllByType(Text).map((n: any) => String(n.props.children));
+      expect(volumeTexts[0]).toBe("Total Volume");
+
+      const infoRow = getByTestId("lifting-completion-info-row");
+      const infoRowStyle = StyleSheet.flatten(infoRow.props.style);
+      expect(infoRowStyle.borderTopWidth).toBe(1);
+      expect(infoRowStyle.borderTopColor).toBe(Colors.neutralAction.surface);
+      expect(infoRowStyle.paddingTop).toBe(Spacing.md);
     });
 
     it("omits the banner streak pill and keeps Weight Lifting stats as Completed Sets, Exercises, Total Volume when streak === 0", async () => {
