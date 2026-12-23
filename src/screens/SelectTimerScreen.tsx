@@ -59,7 +59,11 @@ import {
   buildLiftingWorkoutShareMessage,
   buildPreWorkoutShareMessage,
   buildRoutineShareMessage,
+  encodeLiftingIntervalFile,
+  encodeRoutineIntervalFile,
+  encodeTimerIntervalFile,
 } from "../utils/timerSharing";
+import { shareIntervalFile } from "../services/intervalFileService";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -405,14 +409,17 @@ export default function SelectTimerScreen({
   async function handleShareTimer(timer: Timer) {
     try {
       const message = buildPreWorkoutShareMessage(timer);
-      const result = await Share.share({
+      const fileContent = encodeTimerIntervalFile(timer);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareTimerTitle", { name: timer.name }),
         message,
+        fileName: timer.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
-        void logEvent("timer_shared", { method: "link", count: 1 });
+        void logEvent("timer_shared", { method: "file", count: 1 });
       }
     } catch (e) {
       console.warn("Failed to share timer:", e);
@@ -422,15 +429,18 @@ export default function SelectTimerScreen({
   async function handleShareLiftingWorkout(workout: LiftingWorkout) {
     try {
       const message = buildLiftingWorkoutShareMessage(workout);
-      const result = await Share.share({
+      const fileContent = encodeLiftingIntervalFile(workout);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
         message,
+        fileName: workout.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("lifting_workout_shared", {
-          method: "link",
+          method: "file",
           exercise_count: workout.exercises.length,
         });
       }
@@ -442,15 +452,18 @@ export default function SelectTimerScreen({
   async function handleShareRoutine(routine: Routine) {
     try {
       const message = buildRoutineShareMessage(routine, timers, liftingWorkouts);
-      const result = await Share.share({
+      const fileContent = encodeRoutineIntervalFile(routine, timers, liftingWorkouts);
+      const result = await shareIntervalFile({
         title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
         message,
+        fileName: routine.name,
+        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("routine_shared", {
-          method: "link",
+          method: "file",
           slot_count: routine.slots.length,
         });
       }

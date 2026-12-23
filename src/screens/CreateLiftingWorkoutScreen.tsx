@@ -332,6 +332,33 @@ export default function CreateLiftingWorkoutScreen({
       exercises: DraftExercise[];
     }>();
 
+  const syncedWorkoutIdRef = useRef<string | undefined>(editWorkout?.id);
+  useEffect(() => {
+    if (!editWorkout || editWorkout.id === syncedWorkoutIdRef.current) {
+      return;
+    }
+    syncedWorkoutIdRef.current = editWorkout.id;
+    const nextDraftExercises = workoutToDraftExercises(editWorkout, weightUnit);
+    const nextColor = normalizeWorkoutColor(editWorkout.color);
+    setWorkoutName(editWorkout.name ?? "");
+    setWorkoutColor(nextColor);
+    setExercises(nextDraftExercises);
+    setInitialSnapshot(
+      serializeLiftingDraft(editWorkout.name ?? "", nextDraftExercises, nextColor)
+    );
+    persistedWorkoutIdRef.current = isEditMode ? editWorkout.id : null;
+    persistedCreatedAtRef.current = isEditMode ? editWorkout.createdAt : null;
+    persistedLastPerformedAtRef.current = isEditMode
+      ? editWorkout.lastPerformedAt
+      : undefined;
+    persistedDeloadStateRef.current = isEditMode
+      ? editWorkout.deloadState
+      : undefined;
+    hasDuplicatedRef.current = false;
+    hasPersistedInitialImportRef.current = false;
+    resetHistory();
+  }, [editWorkout, isEditMode, resetHistory, weightUnit]);
+
   const handleNameChange = useCallback(
     (nextText: string) => {
       const hasNewline = /[\r\n]/.test(nextText);

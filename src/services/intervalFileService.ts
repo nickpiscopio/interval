@@ -1,0 +1,70 @@
+import { Share } from "react-native";
+import ReactNativeBlobUtil from "react-native-blob-util";
+import { buildIntervalFileName } from "../utils/timerSharing";
+
+export interface WrittenIntervalFile {
+  filePath: string;
+  fileUri: string;
+}
+
+export interface ShareIntervalFileOptions {
+  title: string;
+  message: string;
+  fileName: string;
+  fileContent: string;
+}
+
+function normalizeFilePathForRead(uri: string): string {
+  if (uri.startsWith("content://")) {
+    return uri;
+  }
+  const stripped = uri.startsWith("file://") ? uri.slice("file://".length) : uri;
+  try {
+    return decodeURIComponent(stripped);
+  } catch {
+    return stripped;
+  }
+}
+
+export async function writeIntervalCacheFile(
+  name: string,
+  content: string
+): Promise<WrittenIntervalFile> {
+  const safeFileName = buildIntervalFileName(name);
+  const cacheDir = ReactNativeBlobUtil.fs.dirs.CacheDir.replace(/\/+$/, "");
+  const filePath = `${cacheDir}/${safeFileName}`;
+
+  await ReactNativeBlobUtil.fs.writeFile(filePath, content, "utf8");
+
+  const fileUri = filePath.startsWith("file://")
+    ? filePath
+    : `file://${filePath}`;
+
+  return { filePath, fileUri };
+}
+
+export async function readIntervalFileUri(uri: string): Promise<string> {
+  const targetPath = normalizeFilePathForRead(uri);
+  return ReactNativeBlobUtil.fs.readFile(targetPath, "utf8");
+}
+
+export async function shareIntervalFile({
+  title,
+  message,
+  fileName,
+  fileContent,
+}: ShareIntervalFileOptions): ReturnType<typeof Share.share> {
+  const { fileUri } = await writeIntervalCacheFile(fileName, fileContent);
+
+  return Share.share(
+    {
+      title,
+      message,
+      url: fileUri,
+    },
+    {
+      dialogTitle: title,
+      subject: title,
+    }
+  );
+}

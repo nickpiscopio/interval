@@ -43,6 +43,20 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="interval"/>
       </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="file" android:host="*" android:pathPattern=".*\\.interval" android:mimeType="*/*"/>
+        <data android:scheme="content" android:host="*" android:pathPattern=".*\\.interval" android:mimeType="*/*"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="content" android:mimeType="application/vnd.plyonest.interval+json"/>
+        <data android:scheme="file" android:mimeType="application/vnd.plyonest.interval+json"/>
+      </intent-filter>
     </activity>
   </application>
 </manifest>
