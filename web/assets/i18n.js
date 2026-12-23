@@ -15,7 +15,6 @@
       "brand.tagline": "HIIT Timers, Weight Lifting & Routines — 100% Offline",
       "brand.freePill": "Free!",
       "brand.offlinePill": "100% Offline",
-      "brand.homeLink": "Explore Interval",
 
       "share.badge.timer": "Shared HIIT Timer",
       "share.badge.workout": "Shared Weight Lifting Workout",
@@ -178,7 +177,6 @@
       "brand.tagline": "Temporizadores HIIT, Pesas y Rutinas — 100% Sin Conexión",
       "brand.freePill": "¡Gratis!",
       "brand.offlinePill": "100% Sin Conexión",
-      "brand.homeLink": "Explorar Interval",
 
       "share.badge.timer": "Temporizador HIIT Compartido",
       "share.badge.workout": "Entrenamiento de Pesas Compartido",
@@ -341,7 +339,6 @@
       "brand.tagline": "Minuteurs HIIT, Musculation et Routines — 100 % Hors Ligne",
       "brand.freePill": "Gratuit !",
       "brand.offlinePill": "100 % Hors Ligne",
-      "brand.homeLink": "Découvrir Interval",
 
       "share.badge.timer": "Minuteur HIIT Partagé",
       "share.badge.workout": "Séance de Musculation Partagée",

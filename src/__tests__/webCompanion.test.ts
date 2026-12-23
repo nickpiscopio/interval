@@ -305,6 +305,7 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(enKeys.length).toBeGreaterThan(25);
     expect(esKeys).toEqual(enKeys);
     expect(frKeys).toEqual(enKeys);
+    expect(enKeys).not.toContain("brand.homeLink");
 
     for (const lang of ["en", "es", "fr"]) {
       for (const key of enKeys) {
@@ -522,7 +523,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(jsSource).not.toMatch(/location\.assign\s*\(/);
   });
 
-  it("provides themed styles and prefers-reduced-motion support in web/assets/styles.css", () => {
+  it("provides themed styles, Poppins-Bold brand wordmark weight, and prefers-reduced-motion support in web/assets/styles.css and landing.css", () => {
     const cssPath = path.join(WEB_ROOT, "assets", "styles.css");
     expect(fs.existsSync(cssPath)).toBe(true);
     const css = fs.readFileSync(cssPath, "utf8");
@@ -530,6 +531,20 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(css).toContain(".theme-workout");
     expect(css).toContain(".theme-routine");
     expect(css).toContain("prefers-reduced-motion: reduce");
+
+    const brandLinkRule = css.match(/\.brand-link\s*\{[^}]*\}/);
+    expect(brandLinkRule).not.toBeNull();
+    expect(brandLinkRule![0]).toMatch(/font-weight:\s*700\s*;/);
+    expect(brandLinkRule![0]).not.toMatch(/font-weight:\s*800\s*;/);
+
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+    const heroTitleRule = landingCss.match(/\.hero-title\s*\{[^}]*\}/);
+    expect(heroTitleRule).not.toBeNull();
+    expect(heroTitleRule![0]).toMatch(/font-weight:\s*700\s*;/);
+    expect(heroTitleRule![0]).not.toMatch(/font-weight:\s*900\s*;/);
   });
 
   it("provides themed Share Pages (/timer/, /workout/, /routine/) with OG tags, store links, manual Open button, and zero auto-redirects", () => {
@@ -560,12 +575,17 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       expect(html).toContain("../assets/codec.js");
       expect(html).toContain("../assets/i18n.js");
       expect(html).toContain("../assets/share-page.js");
+      expect(html).toContain("fonts.googleapis.com/css2?family=Poppins");
+      expect(html).not.toContain("Explore Interval");
+      expect(html).not.toContain("brand.homeLink");
+      expect(html).toContain('data-i18n="share.privacyNote"');
+      expect(normalizedHtml).toContain('<a class="brand-link" href="/">');
       expect(html).not.toMatch(/http-equiv=["']refresh["']/i);
       expect(html).not.toMatch(/window\.location\s*=/);
     }
   });
 
-  it("provides a playful 404.html page with store links and return link", () => {
+  it("provides a playful 404.html page with store links, return link, Poppins font, root-relative hosted paths, and a file: protocol fallback", () => {
     const notFoundPath = path.join(WEB_ROOT, "404.html");
     expect(fs.existsSync(notFoundPath)).toBe(true);
 
@@ -574,6 +594,99 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(html).toContain('href="/"');
     expect(html).toContain(APP_STORE_LINK);
     expect(html).toContain(PLAY_STORE_LINK);
+    expect(html).toContain("fonts.googleapis.com/css2?family=Poppins");
+
+    // Preserve root-relative /assets/... paths for hosted nested 404 routes
+    expect(html).toContain('href="/assets/favicon.png"');
+    expect(html).toContain('href="/assets/styles.css"');
+    expect(html).toContain('data-badges-prefix="/assets/badges/"');
+    expect(html).toContain('src="/assets/icon.png"');
+    expect(html).toContain('src="/assets/badges/app-store-en.svg"');
+    expect(html).toContain('src="/assets/badges/google-play-en.svg"');
+    expect(html).toContain('src="/assets/i18n.js"');
+    expect(html).toContain('src="/assets/share-page.js"');
+
+    // Verify inline file: protocol fallback script exists and rewrites /assets/ -> assets/
+    const inlineScriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    expect(inlineScriptMatch).not.toBeNull();
+    const inlineScript = inlineScriptMatch![1];
+    expect(inlineScript).toContain("file:");
+
+    // Simulate file: execution against a minimal DOM harness
+    const makeEl = (attrs: Record<string, string>) => ({
+      attrs: { ...attrs },
+      getAttribute(name: string) {
+        return this.attrs[name] ?? null;
+      },
+      setAttribute(name: string, value: string) {
+        this.attrs[name] = value;
+      },
+    });
+    const linkEls = [
+      makeEl({ href: "/assets/favicon.png" }),
+      makeEl({ href: "/assets/styles.css" }),
+    ];
+    const imgEls = [
+      makeEl({ src: "/assets/icon.png" }),
+      makeEl({ src: "/assets/badges/app-store-en.svg" }),
+      makeEl({ src: "/assets/badges/google-play-en.svg" }),
+    ];
+    const scriptEls = [
+      makeEl({ src: "/assets/fflate.min.js" }),
+      makeEl({ src: "/assets/codec.js" }),
+      makeEl({ src: "/assets/i18n.js" }),
+      makeEl({ src: "/assets/share-page.js" }),
+    ];
+    const bodyEl = makeEl({ "data-badges-prefix": "/assets/badges/" });
+    const appendedScripts: Array<{ src: string; onload?: () => void }> = [];
+    let domReadyHandler: (() => void) | null = null;
+
+    const mockDocument = {
+      body: Object.assign(bodyEl, {
+        appendChild(node: { src: string; onload?: () => void }) {
+          appendedScripts.push(node);
+          if (typeof node.onload === "function") {
+            node.onload();
+          }
+        },
+      }),
+      querySelectorAll(selector: string) {
+        if (selector.includes("link")) return linkEls;
+        if (selector.includes("img")) return imgEls;
+        if (selector.includes("script")) return scriptEls;
+        return [];
+      },
+      addEventListener(event: string, cb: () => void) {
+        if (event === "DOMContentLoaded") {
+          domReadyHandler = cb;
+        }
+      },
+      createElement(_tag: string) {
+        return { src: "", onload: undefined as (() => void) | undefined };
+      },
+    };
+
+    const runFallback = new Function("window", "document", inlineScript);
+    runFallback({ location: { protocol: "file:" } }, mockDocument);
+    expect(linkEls.map((el) => el.getAttribute("href"))).toEqual([
+      "assets/favicon.png",
+      "assets/styles.css",
+    ]);
+
+    expect(domReadyHandler).not.toBeNull();
+    domReadyHandler!();
+    expect(bodyEl.getAttribute("data-badges-prefix")).toBe("assets/badges/");
+    expect(imgEls.map((el) => el.getAttribute("src"))).toEqual([
+      "assets/icon.png",
+      "assets/badges/app-store-en.svg",
+      "assets/badges/google-play-en.svg",
+    ]);
+    expect(appendedScripts.map((s) => s.src)).toEqual([
+      "assets/fflate.min.js",
+      "assets/codec.js",
+      "assets/i18n.js",
+      "assets/share-page.js",
+    ]);
   });
 });
 
