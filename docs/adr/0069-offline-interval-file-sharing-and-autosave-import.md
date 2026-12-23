@@ -1,5 +1,7 @@
 # 69. Offline `.interval` File Sharing and Auto-Save Import Pipeline
 
+**Status:** Superseded by [ADR-0070](0070-universal-link-sharing-and-static-web-companion.md) (file-based `.interval` sharing and `react-native-blob-util` removed; the unified auto-save import pipeline and Done-mode presentation are retained).
+
 *Amends ADRs [0002](0002-share-via-deep-links.md), [0008](0008-import-preview-screen.md), and [0061](0061-self-contained-routine-and-lifting-deep-link-sharing.md).*
 
 ## Context

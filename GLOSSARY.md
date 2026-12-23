@@ -186,3 +186,11 @@ _Avoid_: Pending Notification, Stale Badge, Unread Trophy
 **Semantic Pill System**:
 The unified full-pill (`RADIUS.full`) visual language shared across interactive filter/selection chips (`SelectableChip`, rendered with a `1.5px` border, unified white unselected surface, `size="md"` or compact `size="sm"`, and `>= 44px` hit-slop touch targets) and read-only metadata tags (`MetadataPill`, rendered borderless with `borderWidth: 0`), pairing identical `Poppins-Bold` typography, vertical text centering (`VERTICAL_CENTER_TEXT_STYLE`), and semantic color tokens—blue (`primary`: Categories and default selections), green (`accent`: Body Part Focus), and neutral grey (`neutral`: Equipment, Difficulty, and Target Muscles)—so filters, Exercise Cards, and Exercise Details communicate consistent meaning at a glance (see ADR 0067).
 _Avoid_: Rectangular Chips, Ad-Hoc Category Badges, Bordered Read-Only Tags, Blue Target Muscle Chips
+
+**Share Link**:
+A public web link that carries an entire Timer, Weight Lifting Workout, or Routine inside the link itself, so it can be sent through any app and imported by tapping it, with no account or server storing the workout.
+_Avoid_: Deep Link (for the web form), .interval File, Share URL, Short Link
+
+**Share Page**:
+The playful public web page a Share Link opens when Interval isn't installed, previewing the shared workout and offering the iOS and Android downloads plus an "open in Interval" shortcut.
+_Avoid_: Landing Page (reserved for the site's root page with no shared workout), Web Preview, Fallback Page
