@@ -395,39 +395,41 @@
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
 }
 
-.feature-card:hover .art-float,
-.feature-card:active .art-float {
-  transform: translateY(-6px);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .feature-card:hover .art-float,
+  .feature-card:active .art-float {
+    transform: translateY(-6px);
+  }
 
-.feature-card:hover .art-spin,
-.feature-card:active .art-spin {
-  transform: rotate(28deg);
-}
+  .feature-card:hover .art-spin,
+  .feature-card:active .art-spin {
+    transform: rotate(28deg);
+  }
 
-.feature-card:hover .art-tilt,
-.feature-card:active .art-tilt {
-  transform: translateY(-4px) rotate(-6deg);
-}
+  .feature-card:hover .art-tilt,
+  .feature-card:active .art-tilt {
+    transform: translateY(-4px) rotate(-6deg);
+  }
 
-.feature-card:hover .art-pulse,
-.feature-card:active .art-pulse {
-  transform: scale(1.09);
-}
+  .feature-card:hover .art-pulse,
+  .feature-card:active .art-pulse {
+    transform: scale(1.09);
+  }
 
-.feature-card:hover .art-glide,
-.feature-card:active .art-glide {
-  transform: translate(7px, -6px) rotate(4deg);
-}
+  .feature-card:hover .art-glide,
+  .feature-card:active .art-glide {
+    transform: translate(7px, -6px) rotate(4deg);
+  }
 
-.feature-card:hover .art-bounce,
-.feature-card:active .art-bounce {
-  transform: translateY(-7px) scale(1.06);
-}
+  .feature-card:hover .art-bounce,
+  .feature-card:active .art-bounce {
+    transform: translateY(-7px) scale(1.06);
+  }
 
-.feature-card:hover .art-sparkle,
-.feature-card:active .art-sparkle {
-  transform: scale(1.22) rotate(18deg);
+  .feature-card:hover .art-sparkle,
+  .feature-card:active .art-sparkle {
+    transform: scale(1.22) rotate(18deg);
+  }
 }
 
 /* Bottom CTA & Footer */
@@ -512,21 +514,7 @@
 
   .feature-card:hover,
   .feature-card:focus-within,
-  .feature-card:active,
-  .feature-card:hover .art-float,
-  .feature-card:active .art-float,
-  .feature-card:hover .art-spin,
-  .feature-card:active .art-spin,
-  .feature-card:hover .art-tilt,
-  .feature-card:active .art-tilt,
-  .feature-card:hover .art-pulse,
-  .feature-card:active .art-pulse,
-  .feature-card:hover .art-glide,
-  .feature-card:active .art-glide,
-  .feature-card:hover .art-bounce,
-  .feature-card:active .art-bounce,
-  .feature-card:hover .art-sparkle,
-  .feature-card:active .art-sparkle {
+  .feature-card:active {
     transform: none !important;
   }
 }
