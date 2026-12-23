@@ -60,3 +60,77 @@ export const decodeBase64Url = (str: string): string => {
   const padded = normalized + "=".repeat(padLength);
   return decodeBase64(padded);
 };
+
+const urlChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const urlLookup = new Int16Array(128).fill(-1);
+for (let i = 0; i < urlChars.length; i++) {
+  urlLookup[urlChars.charCodeAt(i)] = i;
+}
+
+export const encodeBytesBase64Url = (bytes: Uint8Array): string => {
+  let result = "";
+  const len = bytes.length;
+  let i = 0;
+  while (i < len) {
+    const b1 = bytes[i++];
+    const hasB2 = i < len;
+    const b2 = hasB2 ? bytes[i++] : 0;
+    const hasB3 = i < len;
+    const b3 = hasB3 ? bytes[i++] : 0;
+
+    result += urlChars.charAt(b1 >> 2);
+    result += urlChars.charAt(((b1 & 3) << 4) | (b2 >> 4));
+    if (hasB2) {
+      result += urlChars.charAt(((b2 & 15) << 2) | (b3 >> 6));
+    }
+    if (hasB3) {
+      result += urlChars.charAt(b3 & 63);
+    }
+  }
+  return result;
+};
+
+export const decodeBytesBase64Url = (str: string): Uint8Array | null => {
+  if (!str || typeof str !== "string") {
+    return null;
+  }
+  const len = str.length;
+  const rem = len % 4;
+  if (rem === 1) {
+    return null;
+  }
+
+  const outLen = Math.floor((len * 3) / 4);
+  const out = new Uint8Array(outLen);
+  let outIdx = 0;
+
+  for (let i = 0; i < len; i += 4) {
+    const c1 = str.charCodeAt(i);
+    const c2 = str.charCodeAt(i + 1);
+    const e1 = c1 < 128 ? urlLookup[c1] : -1;
+    const e2 = c2 < 128 ? urlLookup[c2] : -1;
+    if (e1 === -1 || e2 === -1) {
+      return null;
+    }
+
+    const hasC3 = i + 2 < len;
+    const hasC4 = i + 3 < len;
+    const c3 = hasC3 ? str.charCodeAt(i + 2) : 0;
+    const c4 = hasC4 ? str.charCodeAt(i + 3) : 0;
+    const e3 = hasC3 ? (c3 < 128 ? urlLookup[c3] : -1) : 0;
+    const e4 = hasC4 ? (c4 < 128 ? urlLookup[c4] : -1) : 0;
+    if ((hasC3 && e3 === -1) || (hasC4 && e4 === -1)) {
+      return null;
+    }
+
+    out[outIdx++] = (e1 << 2) | (e2 >> 4);
+    if (hasC3) {
+      out[outIdx++] = ((e2 & 15) << 4) | (e3 >> 2);
+    }
+    if (hasC4) {
+      out[outIdx++] = ((e3 & 3) << 6) | e4;
+    }
+  }
+
+  return out;
+};

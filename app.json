@@ -23,37 +23,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.plyonest.interval",
       "buildNumber": "60",
+      "associatedDomains": [
+        "applinks:interval-app.pages.dev"
+      ],
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "$(PRODUCT_NAME) does not access your photo library. This permission description is included only to satisfy iOS framework requirements for bundled media playback and file handling libraries.",
-        "LSSupportsOpeningDocumentsInPlace": true,
-        "CFBundleDocumentTypes": [
-          {
-            "CFBundleTypeName": "Interval Workout",
-            "CFBundleTypeRole": "Editor",
-            "LSHandlerRank": "Owner",
-            "LSItemContentTypes": [
-              "com.plyonest.interval.workout"
-            ]
-          }
-        ],
-        "UTExportedTypeDeclarations": [
-          {
-            "UTTypeIdentifier": "com.plyonest.interval.workout",
-            "UTTypeDescription": "Interval Workout File",
-            "UTTypeConformsTo": [
-              "public.json",
-              "public.data"
-            ],
-            "UTTypeTagSpecification": {
-              "public.filename-extension": [
-                "interval"
-              ],
-              "public.mime-type": [
-                "application/vnd.plyonest.interval+json"
-              ]
-            }
-          }
-        ]
+        "NSPhotoLibraryUsageDescription": "$(PRODUCT_NAME) does not access your photo library. This permission description is included only to satisfy iOS framework requirements for bundled media playback and file handling libraries."
       }
     },
     "android": {
@@ -73,39 +47,26 @@
       "intentFilters": [
         {
           "action": "VIEW",
+          "autoVerify": true,
           "category": [
             "DEFAULT",
             "BROWSABLE"
           ],
           "data": [
             {
-              "scheme": "file",
-              "host": "*",
-              "pathPattern": ".*\\.interval",
-              "mimeType": "*/*"
+              "scheme": "https",
+              "host": "interval-app.pages.dev",
+              "pathPrefix": "/timer"
             },
             {
-              "scheme": "content",
-              "host": "*",
-              "pathPattern": ".*\\.interval",
-              "mimeType": "*/*"
-            }
-          ]
-        },
-        {
-          "action": "VIEW",
-          "category": [
-            "DEFAULT",
-            "BROWSABLE"
-          ],
-          "data": [
-            {
-              "scheme": "content",
-              "mimeType": "application/vnd.plyonest.interval+json"
+              "scheme": "https",
+              "host": "interval-app.pages.dev",
+              "pathPrefix": "/workout"
             },
             {
-              "scheme": "file",
-              "mimeType": "application/vnd.plyonest.interval+json"
+              "scheme": "https",
+              "host": "interval-app.pages.dev",
+              "pathPrefix": "/routine"
             }
           ]
         }
@@ -165,8 +126,7 @@
       ],
       "@react-native-firebase/app",
       "@react-native-firebase/analytics",
-      "@react-native-firebase/crashlytics",
-      "expo-sharing"
+      "@react-native-firebase/crashlytics"
     ],
     "runtimeVersion": {
       "policy": "sdkVersion"

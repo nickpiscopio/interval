@@ -8,12 +8,14 @@ import { LinkingOptions } from "@react-navigation/native";
 import * as Linking from "expo-linking";
 
 import { RootStackParamList } from "../types";
+import { SHARE_BASE_URL } from "../constants/shareLinks";
 import { isImportUri } from "../services/importService";
 
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [
     Linking.createURL("/"),
     "interval://", // support native custom scheme
+    SHARE_BASE_URL, // support HTTPS Universal Links / App Links
   ],
   async getInitialURL() {
     const url = await Linking.getInitialURL();

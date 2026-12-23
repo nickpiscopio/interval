@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import ReactNativeBlobUtil from "react-native-blob-util";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
+import { SHARE_BASE_URL } from "../../constants/shareLinks";
 import {
   decodeImportFromUri,
   importFromUri,
@@ -11,11 +11,11 @@ import { getLiftingWorkouts } from "../liftingService";
 import { getRoutines } from "../routineService";
 import {
   buildLiftingWorkoutShareDeepLink,
+  buildLiftingWorkoutShareLink,
   buildRoutineShareDeepLink,
+  buildRoutineShareLink,
   buildTimerShareDeepLink,
-  encodeLiftingIntervalFile,
-  encodeRoutineIntervalFile,
-  encodeTimerIntervalFile,
+  buildTimerShareLink,
 } from "../../utils/timerSharing";
 import { INTERVAL_COLORS } from "../../model/Interval";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
@@ -72,7 +72,6 @@ describe("importService", () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     jest.clearAllMocks();
-    (ReactNativeBlobUtil.fs as any).__reset?.();
     (global as any).__DEV__ = false;
   });
 
@@ -81,14 +80,24 @@ describe("importService", () => {
   });
 
   describe("isImportUri", () => {
-    it("matches file://, content://, and interval://import URLs and rejects unrelated URLs", () => {
-      expect(isImportUri("file:///tmp/Workout.interval")).toBe(true);
-      expect(isImportUri("content://com.android.providers.downloads/document/42")).toBe(true);
+    it("matches HTTPS Share Links, interval://<type>#... links, and legacy interval://import URLs while rejecting file://, content://, and unrelated URLs", () => {
+      expect(isImportUri(`${SHARE_BASE_URL}/timer#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/workout#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/routine#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer/#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer`)).toBe(true);
+      expect(isImportUri("interval://timer#v2.abc")).toBe(true);
+      expect(isImportUri("interval://workout#v2.abc")).toBe(true);
+      expect(isImportUri("interval://routine#v2.abc")).toBe(true);
       expect(isImportUri("interval://import?timer=abc")).toBe(true);
       expect(isImportUri("interval://import?lifting=abc")).toBe(true);
       expect(isImportUri("interval://import?routine=abc")).toBe(true);
       expect(isImportUri("exp://127.0.0.1:8081/--/import?timer=abc")).toBe(true);
 
+      expect(isImportUri("file:///tmp/Workout.interval")).toBe(false);
+      expect(isImportUri("content://com.android.providers.downloads/document/42")).toBe(false);
+      expect(isImportUri("https://evil.example.com/timer#v2.abc")).toBe(false);
+      expect(isImportUri("interval://timer")).toBe(false);
       expect(isImportUri(null)).toBe(false);
       expect(isImportUri(undefined)).toBe(false);
       expect(isImportUri("")).toBe(false);
@@ -98,16 +107,10 @@ describe("importService", () => {
     });
   });
 
-  describe("importFromUri (.interval files & interval:// deep links)", () => {
-    it("auto-saves a HIIT Timer from a file:// .interval file and logs timer_imported", async () => {
-      const fileContent = encodeTimerIntervalFile(sampleTimer);
-      await ReactNativeBlobUtil.fs.writeFile(
-        "/mock/cache/Tabata Blast.interval",
-        fileContent,
-        "utf8"
-      );
-
-      const result = await importFromUri("file:///mock/cache/Tabata%20Blast.interval");
+  describe("importFromUri (HTTPS Share Links, interval://<type>#v2, and legacy interval://import)", () => {
+    it("auto-saves a HIIT Timer from an HTTPS Share Link and logs timer_imported", async () => {
+      const shareLink = buildTimerShareLink(sampleTimer);
+      const result = await importFromUri(shareLink);
       expect(result.ok).toBe(true);
       if (!result.ok || result.type !== "timer") return;
 
@@ -128,15 +131,12 @@ describe("importService", () => {
       );
     });
 
-    it("auto-saves a Weight Lifting Workout from an Android content:// .interval file and logs lifting_workout_imported", async () => {
-      const fileContent = encodeLiftingIntervalFile(sampleLifting);
-      await ReactNativeBlobUtil.fs.writeFile(
-        "content://com.whatsapp.provider.media/item/99",
-        fileContent,
-        "utf8"
-      );
+    it("auto-saves a Weight Lifting Workout from an interval://workout#v2 link and logs lifting_workout_imported", async () => {
+      const httpsLink = buildLiftingWorkoutShareLink(sampleLifting);
+      const fragment = httpsLink.split("#")[1];
+      const schemeLink = `interval://workout#${fragment}`;
 
-      const result = await importFromUri("content://com.whatsapp.provider.media/item/99");
+      const result = await importFromUri(schemeLink);
       expect(result.ok).toBe(true);
       if (!result.ok || result.type !== "lifting") return;
 
@@ -156,19 +156,14 @@ describe("importService", () => {
       );
     });
 
-    it("auto-saves a Routine and its deduplicated bundled workouts from a .interval file", async () => {
-      const fileContent = encodeRoutineIntervalFile(
+    it("auto-saves a Routine and its deduplicated bundled workouts from an HTTPS Share Link", async () => {
+      const shareLink = buildRoutineShareLink(
         sampleRoutine,
         [sampleTimer],
         [sampleLifting]
       );
-      await ReactNativeBlobUtil.fs.writeFile(
-        "/mock/cache/Weekly Split.interval",
-        fileContent,
-        "utf8"
-      );
 
-      const result = await importFromUri("file:///mock/cache/Weekly%20Split.interval");
+      const result = await importFromUri(shareLink);
       expect(result.ok).toBe(true);
       if (!result.ok || result.type !== "routine") return;
 
@@ -211,14 +206,15 @@ describe("importService", () => {
       expect(routineResult.ok && routineResult.type).toBe("routine");
     });
 
-    it("returns ok: false and records non-fatal error for malformed or unreadable files and links", async () => {
-      await ReactNativeBlobUtil.fs.writeFile("/mock/cache/corrupt.interval", "{bad json", "utf8");
+    it("returns ok: false and records non-fatal error for truncated, malformed, or unsupported links", async () => {
+      const validLink = buildTimerShareLink(sampleTimer);
+      const truncatedLink = validLink.slice(0, Math.floor(validLink.length * 0.6));
 
-      const corruptFile = await importFromUri("file:///mock/cache/corrupt.interval");
-      expect(corruptFile.ok).toBe(false);
+      const truncatedResult = await importFromUri(truncatedLink);
+      expect(truncatedResult.ok).toBe(false);
 
-      const missingFile = await importFromUri("file:///mock/cache/missing.interval");
-      expect(missingFile.ok).toBe(false);
+      const missingFragment = await importFromUri(`${SHARE_BASE_URL}/timer`);
+      expect(missingFragment.ok).toBe(false);
 
       const badLink = await importFromUri("interval://import?timer=!!!corrupt!!!");
       expect(badLink.ok).toBe(false);

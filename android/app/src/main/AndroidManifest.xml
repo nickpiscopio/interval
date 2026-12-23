@@ -43,19 +43,13 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="interval"/>
       </intent-filter>
-      <intent-filter>
+      <intent-filter android:autoVerify="true">
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="file" android:host="*" android:pathPattern=".*\\.interval" android:mimeType="*/*"/>
-        <data android:scheme="content" android:host="*" android:pathPattern=".*\\.interval" android:mimeType="*/*"/>
-      </intent-filter>
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW"/>
-        <category android:name="android.intent.category.DEFAULT"/>
-        <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="content" android:mimeType="application/vnd.plyonest.interval+json"/>
-        <data android:scheme="file" android:mimeType="application/vnd.plyonest.interval+json"/>
+        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/timer"/>
+        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/workout"/>
+        <data android:scheme="https" android:host="interval-app.pages.dev" android:pathPrefix="/routine"/>
       </intent-filter>
     </activity>
   </application>
