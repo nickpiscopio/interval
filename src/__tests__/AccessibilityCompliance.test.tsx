@@ -101,7 +101,7 @@ describe("App-Wide Accessibility Baseline Compliance", () => {
       );
 
     expect(getByRole("header")).toBeTruthy();
-    const tenPct = getByLabelText("-10%");
+    const tenPct = getByLabelText("-10%, Recommended");
     expect(tenPct.props.accessibilityRole).toBe("radio");
     expect(tenPct.props.accessibilityState).toEqual({ selected: true });
     const closeBtn = getByTestId("deload-close-btn");

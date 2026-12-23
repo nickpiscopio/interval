@@ -63,7 +63,10 @@ import {
   encodeRoutineIntervalFile,
   encodeTimerIntervalFile,
 } from "../utils/timerSharing";
-import { shareIntervalFile } from "../services/intervalFileService";
+import {
+  handleShareError,
+  shareIntervalFile,
+} from "../services/intervalFileService";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -422,12 +425,7 @@ export default function SelectTimerScreen({
         void logEvent("timer_shared", { method: "file", count: 1 });
       }
     } catch (e) {
-      recordNonFatalError(e, "share.timer");
-      showAlert({
-        title: t("common.shareErrorTitle"),
-        message: t("common.shareErrorMessage"),
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+      handleShareError(e, "share.timer", showAlert);
     }
   }
 
@@ -450,12 +448,7 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      recordNonFatalError(e, "share.liftingWorkout");
-      showAlert({
-        title: t("common.shareErrorTitle"),
-        message: t("common.shareErrorMessage"),
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+      handleShareError(e, "share.liftingWorkout", showAlert);
     }
   }
 
@@ -478,12 +471,7 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      recordNonFatalError(e, "share.routine");
-      showAlert({
-        title: t("common.shareErrorTitle"),
-        message: t("common.shareErrorMessage"),
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+      handleShareError(e, "share.routine", showAlert);
     }
   }
 

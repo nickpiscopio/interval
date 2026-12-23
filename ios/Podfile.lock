@@ -116,6 +116,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - ExpoSharing (58.0.25):
+    - ExpoModulesCore
   - ExpoSpeechRecognition (58.2.0):
     - ExpoModulesCore
   - ExpoSplashScreen (58.0.15):
@@ -2453,6 +2455,7 @@ DEPENDENCIES:
   - ExpoModulesWorklets (from `../node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
   - ExpoModulesWorkletsAdapter (from `../node_modules/expo-modules-core`)
   - ExpoScreenOrientation (from `../node_modules/expo-screen-orientation/ios`)
+  - ExpoSharing (from `../node_modules/expo-sharing/ios`)
   - ExpoSpeechRecognition (from `../node_modules/expo-speech-recognition/ios`)
   - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
   - ExpoStatusBar (from `../node_modules/expo-status-bar/ios`)
@@ -2607,6 +2610,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-modules-core"
   ExpoScreenOrientation:
     :path: "../node_modules/expo-screen-orientation/ios"
+  ExpoSharing:
+    :path: "../node_modules/expo-sharing/ios"
   ExpoSpeechRecognition:
     :path: "../node_modules/expo-speech-recognition/ios"
   ExpoSplashScreen:
@@ -2841,6 +2846,7 @@ SPEC CHECKSUMS:
   ExpoModulesWorklets: cbf1f681d196eeda8b23f1f3285645433cebfb2f
   ExpoModulesWorkletsAdapter: db4bfb9f10cd93c05ed85f5ffa75bb2eb2f10db8
   ExpoScreenOrientation: 35a570ce183c24c5253ebd6c3f06bc1c939344ec
+  ExpoSharing: dfafadcb74c9a6e640c1ade1633cdd54d4d188c4
   ExpoSpeechRecognition: fe5034b710eaeec7f856b1b59257b70b3ecf73e3
   ExpoSplashScreen: 8faa4bb34aa5deee97b024ac1060167cf2b25305
   ExpoStatusBar: 2c483956629695fe37c84629ba590c7e5025a8b0

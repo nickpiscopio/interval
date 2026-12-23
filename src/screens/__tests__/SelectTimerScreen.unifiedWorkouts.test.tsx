@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor, within } from "@testing-library/react-nativ
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import SelectTimerScreen from "../SelectTimerScreen";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -13,7 +14,6 @@ import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
 import { getRoutineById, getRoutines, upsertRoutine } from "../../services/routineService";
 import { getUserStats } from "../../services/badgeService";
-import * as crashlyticsService from "../../services/crashlyticsService";
 import ReactNativeBlobUtil from "react-native-blob-util";
 import {
   decodeIntervalFile,
@@ -690,9 +690,10 @@ describe("SelectTimerScreen unified Workouts list", () => {
   });
 
   it("records a non-fatal Crashlytics error and shows a localized alert when sharing a Weight Lifting Workout fails", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
     const shareError = new Error("Lifting share failed");
     const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
-    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
 
     try {
       const { getByTestId, getByText } = renderSelectTimerScreen();
@@ -714,10 +715,14 @@ describe("SelectTimerScreen unified Workouts list", () => {
         ).toBeTruthy();
       });
 
-      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.liftingWorkout");
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.liftingWorkout"
+      );
     } finally {
+      (global as any).__DEV__ = originalDev;
       shareSpy.mockRestore();
-      crashlyticsSpy.mockRestore();
     }
   });
 
@@ -732,9 +737,10 @@ describe("SelectTimerScreen unified Workouts list", () => {
       ],
     });
 
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
     const shareError = new Error("Routine share failed");
     const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
-    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
 
     try {
       const { getByTestId, getByText } = renderSelectTimerScreen();
@@ -756,10 +762,14 @@ describe("SelectTimerScreen unified Workouts list", () => {
         ).toBeTruthy();
       });
 
-      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.routine");
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.routine"
+      );
     } finally {
+      (global as any).__DEV__ = originalDev;
       shareSpy.mockRestore();
-      crashlyticsSpy.mockRestore();
     }
   });
 

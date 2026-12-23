@@ -29,7 +29,10 @@ import {
   encodeLiftingIntervalFile,
   encodeTimerIntervalFile,
 } from "../utils/timerSharing";
-import { shareIntervalFile } from "../services/intervalFileService";
+import {
+  handleShareError,
+  shareIntervalFile,
+} from "../services/intervalFileService";
 import {
   recordWorkoutCompletion,
   recordShare,
@@ -507,12 +510,7 @@ export default function CompletionScreen({
         }
       }
     } catch (error) {
-      recordNonFatalError(error, "share.completion");
-      showAlert({
-        title: t("common.shareErrorTitle"),
-        message: t("common.shareErrorMessage"),
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
+      handleShareError(error, "share.completion", showAlert);
     }
   }
 

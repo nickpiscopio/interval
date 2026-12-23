@@ -4,9 +4,9 @@ import { Animated, Share, StyleSheet, Platform, Linking, Modal, Text } from "rea
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import CompletionScreen from "../CompletionScreen";
 import { AlertProvider } from "../../context/AlertContext";
-import * as crashlyticsService from "../../services/crashlyticsService";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { Timer } from "../../model/Timer";
 import * as badgeService from "../../services/badgeService";
@@ -1137,9 +1137,10 @@ describe("CompletionScreen", () => {
   });
 
   it("records a non-fatal Crashlytics error and displays a localized error alert when sharing fails", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
     const shareError = new Error("Completion share sheet failed");
     const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
-    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
 
     try {
       const { getByTestId, getByText } = render(
@@ -1162,10 +1163,14 @@ describe("CompletionScreen", () => {
         ).toBeTruthy();
       });
 
-      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.completion");
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.completion"
+      );
     } finally {
+      (global as any).__DEV__ = originalDev;
       shareSpy.mockRestore();
-      crashlyticsSpy.mockRestore();
     }
   });
 

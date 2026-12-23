@@ -7,7 +7,6 @@ import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
-import * as crashlyticsService from "../../services/crashlyticsService";
 import SelectTimerScreen from "../SelectTimerScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { DEFAULT_AI_TIMERS } from "../../constants/defaultTimers";
@@ -656,9 +655,10 @@ describe("SelectTimerScreen", () => {
   });
 
   it("records a non-fatal Crashlytics error and displays a localized error alert when sharing a timer fails", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
     const shareError = new Error("Native share sheet failed");
     const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
-    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
 
     try {
       const { getByTestId, getByText } = renderWithAlert(
@@ -679,10 +679,14 @@ describe("SelectTimerScreen", () => {
         ).toBeTruthy();
       });
 
-      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.timer");
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.timer"
+      );
     } finally {
+      (global as any).__DEV__ = originalDev;
       shareSpy.mockRestore();
-      crashlyticsSpy.mockRestore();
     }
   });
 

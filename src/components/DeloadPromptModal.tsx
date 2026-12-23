@@ -95,8 +95,9 @@ export function DeloadPromptModal({
     if (visible) {
       setSelectedPercent(DEFAULT_DELOAD_PERCENT);
       setSelectedExerciseIds(getDefaultSelectedIds(mode, exercises));
+    } else {
+      resetExerciseScrollShadow();
     }
-    resetExerciseScrollShadow();
   }, [visible, mode, exercises, resetExerciseScrollShadow]);
 
   if (!shouldRender) {

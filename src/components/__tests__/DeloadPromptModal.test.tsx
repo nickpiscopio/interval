@@ -563,4 +563,47 @@ describe("DeloadPromptModal", () => {
     expect(queryByTestId("deload-exercise-scroll-shadow-top")).toBeNull();
     expect(queryByTestId("deload-exercise-scroll-shadow-bottom")).toBeNull();
   });
+
+  it("preserves the bottom hairline divider when re-rendered with a new exercises array reference while visible", () => {
+    const manyExercises = [
+      { id: "ex_1", name: "Barbell Back Squat", isStale: true },
+      { id: "ex_2", name: "Romanian Deadlift", isStale: true },
+      { id: "ex_3", name: "Barbell Bench Press", isStale: false },
+      { id: "ex_4", name: "Overhead Press", isStale: false },
+      { id: "ex_5", name: "Barbell Row", isStale: false },
+      { id: "ex_6", name: "Pull-Up", isStale: false },
+    ];
+
+    const { getByTestId, rerender } = render(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={manyExercises}
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const scrollView = getByTestId("deload-exercise-scroll");
+    fireEvent(scrollView, "layout", {
+      nativeEvent: { layout: { width: 312, height: 156 } },
+    });
+    fireEvent(scrollView, "contentSizeChange", 312, 320);
+
+    expect(getByTestId("deload-exercise-scroll-shadow-bottom")).toBeTruthy();
+
+    rerender(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={manyExercises.map((ex) => ({ ...ex }))}
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    );
+
+    expect(getByTestId("deload-exercise-scroll-shadow-bottom")).toBeTruthy();
+  });
 });
