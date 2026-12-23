@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Interval — HIIT Timer &amp; Lifting (Free &amp; 100% Offline)</title>
+    <meta
+      name="description"
+      content="Build colorful HIIT timers, log every weight lifting set and PR, cycle circular routines, and train 100% offline — completely free on iOS and Android."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Interval" />
+    <meta property="og:title" content="Interval — HIIT Timer & Lifting" />
+    <meta
+      property="og:description"
+      content="Colorful HIIT timers, weight lifting logs, PR charts, 66 shiny medals, circular routines, and smart deloads — Free & 100% Offline."
+    />
+    <meta property="og:url" content="https://interval-app.pages.dev/" />
+    <meta
+      property="og:image"
+      content="https://interval-app.pages.dev/assets/og-default.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Interval — HIIT Timer & Lifting" />
+    <meta
+      name="twitter:description"
+      content="Colorful HIIT timers, weight lifting logs, PR charts, 66 shiny medals, circular routines, and smart deloads — Free & 100% Offline."
+    />
+    <meta
+      name="twitter:image"
+      content="https://interval-app.pages.dev/assets/og-default.png"
+    />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+    <link rel="stylesheet" href="assets/landing.css" />
+  </head>
+  <body class="landing-body">
+    <header class="landing-hero">
+      <div class="landing-deco" aria-hidden="true">
+        <div class="deco-blob landing-blob-a"></div>
+        <div class="deco-blob landing-blob-b"></div>
+        <div class="deco-blob landing-blob-c"></div>
+        <span class="deco-sparkle landing-sparkle-a">✦</span>
+        <span class="deco-sparkle landing-sparkle-b">✦</span>
+        <span class="deco-sparkle landing-sparkle-c">✦</span>
+        <span class="deco-sparkle landing-sparkle-d">✦</span>
+        <span class="deco-confetti confetti-1"></span>
+        <span class="deco-confetti confetti-2"></span>
+        <span class="deco-confetti confetti-3"></span>
+        <span class="deco-confetti confetti-4"></span>
+        <span class="deco-confetti confetti-5"></span>
+      </div>
+
+      <nav class="landing-nav" aria-label="Primary">
+        <a class="brand-link" href="/">
+          <img
+            class="brand-icon"
+            src="assets/icon.png"
+            alt="Interval"
+            width="38"
+            height="38"
+          />
+          <span data-i18n="brand.name">Interval</span>
+        </a>
+
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-set-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-set-lang="es" aria-pressed="false">ES</button>
+          <button type="button" class="lang-btn" data-set-lang="fr" aria-pressed="false">FR</button>
+        </div>
+      </nav>
+
+      <div class="hero-inner">
+        <div class="hero-icon-wrap">
+          <img
+            class="hero-icon"
+            src="assets/icon.png"
+            alt="Interval app icon"
+            width="84"
+            height="84"
+          />
+        </div>
+        <h1 class="hero-title" data-i18n="brand.name">Interval</h1>
+        <p class="hero-tagline" data-i18n="landing.heroTagline">
+          HIIT Timer &amp; Lifting
+        </p>
+
+        <div class="hero-pills">
+          <span class="pill-white" data-i18n="brand.freePill">Free!</span>
+          <span class="pill-white" data-i18n="brand.offlinePill">100% Offline</span>
+          <span class="pill-white" data-i18n="landing.pillPrivacy">No Account Needed</span>
+        </div>
+
+        <p class="hero-lead" data-i18n="landing.heroLead">
+          Build colorful HIIT timers, log every lift and PR, cycle circular
+          routines, and train 100% offline — completely free.
+        </p>
+
+        <div class="store-badges hero-badges" data-store-badges>
+          <a
+            class="store-badge-link"
+            data-badge-platform="ios"
+            href="https://apps.apple.com/app/id6478241901"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              src="assets/badges/app-store-en.svg"
+              alt="Download on the App Store"
+              height="52"
+            />
+          </a>
+          <a
+            class="store-badge-link"
+            data-badge-platform="android"
+            href="https://play.google.com/store/apps/details?id=com.plyonest.interval"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              src="assets/badges/google-play-en.svg"
+              alt="Get it on Google Play"
+              height="52"
+            />
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="showcase-section" aria-labelledby="showcase-heading">
+        <div class="showcase-header">
+          <span class="showcase-eyebrow" data-i18n="landing.showcaseEyebrow">
+            Interactive Feature Tour
+          </span>
+          <h2 id="showcase-heading" class="showcase-title" data-i18n="landing.showcaseTitle">
+            Everything you need to train smarter
+          </h2>
+          <p class="showcase-hint" data-i18n="landing.showcaseHint">
+            Swipe or use the arrows — tap color dots, timer bars, and medals inside the phones!
+          </p>
+        </div>
+
+        <div class="carousel-wrap">
+          <div id="showcase-track" class="carousel-track">
+            <!-- 1. Workouts List -->
+            <article class="mockup-slide" data-mockup="workouts">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.workouts.header">Workouts</h4>
+                    <span class="phone-chip phone-chip-green">3</span>
+                  </div>
+                  <div class="mock-tabs" role="tablist">
+                    <button type="button" class="mock-tab is-active" data-workout-filter="all" data-i18n="mockup.workouts.tabAll">All</button>
+                    <button type="button" class="mock-tab" data-workout-filter="hiit" data-i18n="mockup.workouts.tabHiit">HIIT</button>
+                    <button type="button" class="mock-tab" data-workout-filter="lift" data-i18n="mockup.workouts.tabLift">Lifting</button>
+                  </div>
+                  <div class="mock-card-list">
+                    <div class="mock-workout-card" data-workout-kind="hiit" style="--card-accent: #1acc6c">
+                      <div>
+                        <div class="mock-workout-title" data-i18n="mockup.workouts.item1Name">Morning Tabata</div>
+                        <div class="mock-workout-meta" data-i18n="mockup.workouts.item1Meta">8 rounds · 4m 00s</div>
+                      </div>
+                      <span class="mock-play-pill" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="mock-workout-card" data-workout-kind="lift" style="--card-accent: #1a6ccc">
+                      <div>
+                        <div class="mock-workout-title" data-i18n="mockup.workouts.item2Name">Push Day Strength</div>
+                        <div class="mock-workout-meta" data-i18n="mockup.workouts.item2Meta">5 exercises · 18 sets</div>
+                      </div>
+                      <span class="mock-play-pill" aria-hidden="true">▶</span>
+                    </div>
+                    <div class="mock-workout-card" data-workout-kind="hiit" style="--card-accent: #f97316">
+                      <div>
+                        <div class="mock-workout-title" data-i18n="mockup.workouts.item3Name">Core Finisher</div>
+                        <div class="mock-workout-meta" data-i18n="mockup.workouts.item3Meta">4 rounds · 6m 00s</div>
+                      </div>
+                      <span class="mock-play-pill" aria-hidden="true">▶</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.workouts.title">All Your Workouts</h3>
+                <p data-i18n="mockup.workouts.desc">Keep HIIT timers and weight lifting sessions organized in one fast, clutter-free library.</p>
+              </div>
+            </article>
+
+            <!-- 2. Interval Editor with 7 Bold Colors -->
+            <article class="mockup-slide" data-mockup="editor">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.editor.header">Interval Editor</h4>
+                    <span class="phone-chip" data-i18n="mockup.editor.rounds">4 Rounds</span>
+                  </div>
+                  <p class="editor-label" data-i18n="mockup.editor.colorLabel">Tap a color dot:</p>
+                  <div class="color-dot-row" role="group" aria-label="Interval color picker">
+                    <button type="button" class="color-dot-btn is-selected" data-editor-color="#1ACC6C" style="--dot-color: #1ACC6C" aria-label="Green"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#3B82F6" style="--dot-color: #3B82F6" aria-label="Blue"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#F97316" style="--dot-color: #F97316" aria-label="Orange"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#EF4444" style="--dot-color: #EF4444" aria-label="Red"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#8338EC" style="--dot-color: #8338EC" aria-label="Purple"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#EAB308" style="--dot-color: #EAB308" aria-label="Yellow"></button>
+                    <button type="button" class="color-dot-btn" data-editor-color="#06B6D4" style="--dot-color: #06B6D4" aria-label="Cyan"></button>
+                  </div>
+                  <div class="mock-card-list">
+                    <div class="editor-phase-card" style="--phase-color: #eab308">
+                      <span class="editor-phase-name" data-i18n="mockup.editor.phase1">Warmup</span>
+                      <span class="editor-phase-time">0:30</span>
+                    </div>
+                    <div id="editor-active-card" class="editor-phase-card is-highlighted" style="--phase-color: #1ACC6C">
+                      <span class="editor-phase-name" data-i18n="mockup.editor.phase2">All-Out Sprint</span>
+                      <span class="editor-phase-time">0:40</span>
+                    </div>
+                    <div class="editor-phase-card" style="--phase-color: #3b82f6">
+                      <span class="editor-phase-name" data-i18n="mockup.editor.phase3">Active Rest</span>
+                      <span class="editor-phase-time">0:20</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.editor.title">7 Bold Interval Colors</h3>
+                <p data-i18n="mockup.editor.desc">Color-code every sprint, hold, and rest phase so you can read your workout from across the gym.</p>
+              </div>
+            </article>
+
+            <!-- 3. Live HIIT Timer with Tap-to-Jump -->
+            <article class="mockup-slide" data-mockup="live-timer">
+              <div class="phone-frame">
+                <div class="phone-screen phone-screen-dark">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <span class="phone-chip phone-chip-green" data-i18n="mockup.liveTimer.roundBadge">Round 2 / 4</span>
+                    <span class="phone-chip">HIIT</span>
+                  </div>
+                  <div id="live-timer-ring" class="live-timer-ring" style="--live-color: #1ACC6C">
+                    <div id="live-timer-clock" class="live-timer-clock">0:40</div>
+                    <div id="live-timer-phase" class="live-timer-phase" data-i18n="mockup.liveTimer.phase2">Sprint</div>
+                  </div>
+                  <p class="timeline-hint" data-i18n="mockup.liveTimer.tapHint">Tap any bar to jump</p>
+                  <div class="timeline-bars" role="group" aria-label="Interval timeline">
+                    <button type="button" class="timeline-bar" data-timer-step="0" style="--seg-color: #EAB308">
+                      <span class="timeline-bar-swatch"></span>
+                      <span data-i18n="mockup.liveTimer.phase1">Warmup</span>
+                    </button>
+                    <button type="button" class="timeline-bar is-active" data-timer-step="1" style="--seg-color: #1ACC6C">
+                      <span class="timeline-bar-swatch"></span>
+                      <span data-i18n="mockup.liveTimer.phase2">Sprint</span>
+                    </button>
+                    <button type="button" class="timeline-bar" data-timer-step="2" style="--seg-color: #3B82F6">
+                      <span class="timeline-bar-swatch"></span>
+                      <span data-i18n="mockup.liveTimer.phase3">Recover</span>
+                    </button>
+                    <button type="button" class="timeline-bar" data-timer-step="3" style="--seg-color: #F97316">
+                      <span class="timeline-bar-swatch"></span>
+                      <span data-i18n="mockup.liveTimer.phase4">Finisher</span>
+                    </button>
+                  </div>
+                  <div class="live-timer-actions">
+                    <button type="button" class="live-btn live-btn-secondary" data-i18n="mockup.liveTimer.pause">Pause</button>
+                    <button type="button" id="live-timer-next" class="live-btn live-btn-primary" data-i18n="mockup.liveTimer.next">Next</button>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.liveTimer.title">Live HIIT Timer</h3>
+                <p data-i18n="mockup.liveTimer.desc">Crystal-clear countdowns with audio cues and tap-to-jump timeline bars.</p>
+              </div>
+            </article>
+
+            <!-- 4. Analytics PR Charts -->
+            <article class="mockup-slide" data-mockup="analytics">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.analytics.header">Bench Press PR</h4>
+                    <span class="phone-chip phone-chip-amber" data-i18n="mockup.analytics.badge">New PR!</span>
+                  </div>
+                  <div class="analytics-stats">
+                    <div class="analytics-stat-card">
+                      <div class="analytics-stat-label" data-i18n="mockup.analytics.stat1Label">Est. 1RM</div>
+                      <div class="analytics-stat-val">225 lbs</div>
+                    </div>
+                    <div class="analytics-stat-card">
+                      <div class="analytics-stat-label" data-i18n="mockup.analytics.stat2Label">Sessions</div>
+                      <div class="analytics-stat-val">34</div>
+                    </div>
+                  </div>
+                  <div class="pr-chart-box">
+                    <svg class="pr-chart-svg" viewBox="0 0 220 110" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="prFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#1a6ccc" stop-opacity="0.32" />
+                          <stop offset="100%" stop-color="#1acc6c" stop-opacity="0.02" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M12 90 L52 78 L92 66 L132 54 L172 34 L208 18 L208 102 L12 102 Z" fill="url(#prFill)" />
+                      <path d="M12 90 L52 78 L92 66 L132 54 L172 34 L208 18" fill="none" stroke="#1a6ccc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+                      <circle cx="52" cy="78" r="4" fill="#1a6ccc" />
+                      <circle cx="132" cy="54" r="4" fill="#0ea5e9" />
+                      <circle cx="208" cy="18" r="6" fill="#1acc6c" stroke="#ffffff" stroke-width="2.5" />
+                    </svg>
+                    <span class="pr-trend-pill" data-i18n="mockup.analytics.trend">+25 lbs in 8 weeks</span>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.analytics.title">Analytics &amp; PR Charts</h3>
+                <p data-i18n="mockup.analytics.desc">Watch your estimated 1RM, total volume, and personal records climb week after week.</p>
+              </div>
+            </article>
+
+            <!-- 5. 66 Shiny Medals -->
+            <article class="mockup-slide" data-mockup="medals">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.medals.header">Trophy Case</h4>
+                    <span class="phone-chip phone-chip-amber" data-i18n="mockup.medals.count">66 Medals</span>
+                  </div>
+                  <div class="medal-grid">
+                    <button type="button" class="medal-tile" data-medal-id="m1">
+                      <span class="medal-emoji" aria-hidden="true">🔥</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m1">First Sweat</span>
+                    </button>
+                    <button type="button" class="medal-tile is-selected" data-medal-id="m2">
+                      <span class="medal-emoji" aria-hidden="true">⚡</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m2">7-Day Streak</span>
+                    </button>
+                    <button type="button" class="medal-tile" data-medal-id="m3">
+                      <span class="medal-emoji" aria-hidden="true">💯</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m3">100 Sets Club</span>
+                    </button>
+                    <button type="button" class="medal-tile" data-medal-id="m4">
+                      <span class="medal-emoji" aria-hidden="true">⏱️</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m4">HIIT Hero</span>
+                    </button>
+                    <button type="button" class="medal-tile" data-medal-id="m5">
+                      <span class="medal-emoji" aria-hidden="true">🏆</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m5">Iron PR</span>
+                    </button>
+                    <button type="button" class="medal-tile" data-medal-id="m6">
+                      <span class="medal-emoji" aria-hidden="true">🔁</span>
+                      <span class="medal-label" data-i18n="mockup.medals.m6">Routine Pro</span>
+                    </button>
+                  </div>
+                  <div class="medal-detail-box">
+                    <div id="medal-detail-title" class="medal-detail-title" data-i18n="mockup.medals.m2">7-Day Streak</div>
+                    <div id="medal-detail-desc" class="medal-detail-desc" data-i18n="mockup.medals.m2Desc">Train 7 days in a row without missing.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.medals.title">66 Shiny Medals</h3>
+                <p data-i18n="mockup.medals.desc">Unlock playful trophies for streaks, milestones, volume clubs, and consistency.</p>
+              </div>
+            </article>
+
+            <!-- 6. Circular Routines -->
+            <article class="mockup-slide" data-mockup="routines">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.routines.header">Weekly Split</h4>
+                    <span class="phone-chip phone-chip-purple">↻ 3</span>
+                  </div>
+                  <div class="mock-card-list">
+                    <button type="button" class="routine-slot-card is-next" data-routine-slot="0">
+                      <span class="routine-num">1</span>
+                      <span class="routine-name" data-i18n="mockup.routines.slot1">Push Day Strength</span>
+                      <span class="routine-next-tag" data-i18n="mockup.routines.upNext">Up Next</span>
+                    </button>
+                    <button type="button" class="routine-slot-card" data-routine-slot="1">
+                      <span class="routine-num">2</span>
+                      <span class="routine-name" data-i18n="mockup.routines.slot2">Tabata Sprint HIIT</span>
+                      <span class="routine-next-tag" data-i18n="mockup.routines.upNext" hidden>Up Next</span>
+                    </button>
+                    <button type="button" class="routine-slot-card" data-routine-slot="2">
+                      <span class="routine-num">3</span>
+                      <span class="routine-name" data-i18n="mockup.routines.slot3">Pull &amp; Legs Power</span>
+                      <span class="routine-next-tag" data-i18n="mockup.routines.upNext" hidden>Up Next</span>
+                    </button>
+                  </div>
+                  <div class="routine-loop-banner" data-i18n="mockup.routines.cycleHint">
+                    Loops automatically after slot 3
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.routines.title">Circular Routines</h3>
+                <p data-i18n="mockup.routines.desc">Mix HIIT timers and lifting days into a rotating split that always queues what's next.</p>
+              </div>
+            </article>
+
+            <!-- 7. 109 Moves + PT Guides -->
+            <article class="mockup-slide" data-mockup="exercises">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.exercises.header">Exercise Library</h4>
+                    <span class="phone-chip" data-i18n="mockup.exercises.count">109 Moves</span>
+                  </div>
+                  <div class="pt-move-card">
+                    <div class="pt-move-title" data-i18n="mockup.exercises.moveName">Romanian Deadlift</div>
+                    <span class="pt-muscles" data-i18n="mockup.exercises.muscles">Hamstrings · Glutes</span>
+                    <div class="pt-guide-box">
+                      <div class="pt-guide-badge" data-i18n="mockup.exercises.ptBadge">PT Form Guide</div>
+                      <ul class="pt-cue-list">
+                        <li data-i18n="mockup.exercises.cue1">Hinge at hips with soft knees and flat back.</li>
+                        <li data-i18n="mockup.exercises.cue2">Keep bar gliding close along your shins.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.exercises.title">109 Moves + PT Guides</h3>
+                <p data-i18n="mockup.exercises.desc">Browse 109 built-in exercises with physical-therapist form cues and muscle targets.</p>
+              </div>
+            </article>
+
+            <!-- 8. Smart Deloads -->
+            <article class="mockup-slide" data-mockup="deloads">
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <div class="phone-top-row">
+                    <h4 class="phone-heading" data-i18n="mockup.deloads.header">Smart Deload</h4>
+                    <span class="phone-chip phone-chip-green">-20%</span>
+                  </div>
+                  <div class="deload-banner" data-i18n="mockup.deloads.status">
+                    Recovery Week Ready
+                  </div>
+                  <div class="deload-bars">
+                    <div>
+                      <div class="deload-row-label">
+                        <span data-i18n="mockup.deloads.beforeLabel">Working Set</span>
+                        <span>185 lbs</span>
+                      </div>
+                      <div class="deload-track">
+                        <div class="deload-fill-before"></div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="deload-row-label">
+                        <span data-i18n="mockup.deloads.afterLabel">Deload (-20%)</span>
+                        <span>150 lbs</span>
+                      </div>
+                      <div class="deload-track">
+                        <div class="deload-fill-after"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="deload-cta-btn"
+                    class="deload-cta-btn"
+                    data-i18n="mockup.deloads.cta"
+                  >
+                    Apply Recovery Week
+                  </button>
+                </div>
+              </div>
+              <div class="slide-caption">
+                <h3 data-i18n="mockup.deloads.title">Smart Deloads</h3>
+                <p data-i18n="mockup.deloads.desc">Spot fatigue early and automatically scale weights for a smart recovery week.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="carousel-controls">
+            <button
+              type="button"
+              id="carousel-prev"
+              class="carousel-btn"
+              aria-label="Previous feature"
+            >
+              ←
+            </button>
+            <div class="carousel-dots" role="tablist" aria-label="Feature slides">
+              <button type="button" class="carousel-dot is-active" data-slide-dot="0" aria-label="Slide 1"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="1" aria-label="Slide 2"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="2" aria-label="Slide 3"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="3" aria-label="Slide 4"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="4" aria-label="Slide 5"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="5" aria-label="Slide 6"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="6" aria-label="Slide 7"></button>
+              <button type="button" class="carousel-dot" data-slide-dot="7" aria-label="Slide 8"></button>
+            </div>
+            <button
+              type="button"
+              id="carousel-next"
+              class="carousel-btn"
+              aria-label="Next feature"
+            >
+              →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="landing-bottom-cta">
+        <div class="bottom-cta-card">
+          <h2 data-i18n="landing.footerCtaTitle">Ready to train on your terms?</h2>
+          <p data-i18n="landing.footerCtaSubtitle">
+            Free forever, zero tracking, and 100% offline on iOS &amp; Android.
+          </p>
+          <div class="store-badges" data-store-badges>
+            <a
+              class="store-badge-link"
+              data-badge-platform="ios"
+              href="https://apps.apple.com/app/id6478241901"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img
+                src="assets/badges/app-store-en.svg"
+                alt="Download on the App Store"
+                height="48"
+              />
+            </a>
+            <a
+              class="store-badge-link"
+              data-badge-platform="android"
+              href="https://play.google.com/store/apps/details?id=com.plyonest.interval"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img
+                src="assets/badges/google-play-en.svg"
+                alt="Get it on Google Play"
+                height="48"
+              />
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <p data-i18n="landing.footerPrivacy">
+        Interval — Built for athletes who just want to press start.
+      </p>
+    </footer>
+
+    <script src="assets/i18n.js"></script>
+    <script src="assets/landing.js"></script>
+  </body>
+</html>
