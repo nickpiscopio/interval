@@ -357,7 +357,7 @@
   --card-border: rgba(131, 56, 236, 0.36);
 }
 
-.feature-card[data-feature="ai-coach"] {
+.feature-card[data-feature="workout-generator"] {
   --card-bg: linear-gradient(145deg, #eef2ff 0%, #faf5ff 100%);
   --card-border: rgba(124, 58, 237, 0.36);
 }

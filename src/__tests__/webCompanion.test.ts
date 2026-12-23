@@ -308,6 +308,7 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(enKeys).not.toContain("brand.homeLink");
     expect(enKeys).not.toContain("landing.prevSlide");
     expect(enKeys).not.toContain("landing.nextSlide");
+    expect(enKeys).not.toContain("share.aiTag");
     expect(enKeys.filter((k) => k.startsWith("mockup."))).toEqual([]);
 
     for (const lang of ["en", "es", "fr"]) {
@@ -513,6 +514,80 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       hasFragment: true,
     });
     expect(brokenHtml).toContain("Oups, ce lien de séance semble incomplet");
+  });
+
+  it("renders generated Timer and Weight Lifting Workout Share Page previews cleanly without any AI badge while keeping codec decoding backward-compatible", () => {
+    const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+
+    const generatedTimer: Timer = {
+      id: "t_gen",
+      name: "Generated Tabata",
+      rounds: 4,
+      color: "#1ACC6C",
+      isAiGenerated: true,
+      createdAt: 0,
+      intervals: [
+        { id: "i1", name: "Work", duration: 20, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 10, color: "#3B82F6" },
+      ],
+    };
+    const timerFragment = buildTimerShareLink(generatedTimer).slice(
+      buildTimerShareLink(generatedTimer).indexOf("#")
+    );
+    const decodedTimer = codec.decodeShareFragment("timer", timerFragment);
+    expect(decodedTimer).not.toBeNull();
+    expect(decodedTimer.isAiGenerated).toBe(true);
+
+    const generatedWorkout: LiftingWorkout = {
+      id: "l_gen",
+      name: "Generated Upper",
+      isAiGenerated: true,
+      createdAt: 0,
+      updatedAt: 0,
+      exercises: [
+        {
+          id: "e1",
+          name: "Overhead Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 95, resistanceType: "weight" }],
+        },
+      ],
+    };
+    const workoutFragment = buildLiftingWorkoutShareLink(generatedWorkout).slice(
+      buildLiftingWorkoutShareLink(generatedWorkout).indexOf("#")
+    );
+    const decodedWorkout = codec.decodeShareFragment("workout", workoutFragment);
+    expect(decodedWorkout).not.toBeNull();
+    expect(decodedWorkout.isAiGenerated).toBe(true);
+
+    for (const lang of ["en", "es", "fr"]) {
+      const timerHtml = sharePage.renderPreviewHtml("timer", decodedTimer, {
+        lang,
+        unit: "lbs",
+        hasFragment: true,
+      });
+      expect(timerHtml).toContain("Generated Tabata");
+      expect(timerHtml).toContain("Work");
+      expect(timerHtml).not.toContain("pill-glass");
+      expect(timerHtml).not.toMatch(/AI Crafted|Creado con IA|Créé par IA|share\.aiTag/i);
+
+      const workoutHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
+        lang,
+        unit: "lbs",
+        hasFragment: true,
+      });
+      expect(workoutHtml).toContain("Generated Upper");
+      expect(workoutHtml).toContain("Overhead Press");
+      expect(workoutHtml).not.toContain("pill-glass");
+      expect(workoutHtml).not.toMatch(/AI Crafted|Creado con IA|Créé par IA|share\.aiTag/i);
+    }
+
+    const sharePageSource = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "share-page.js"),
+      "utf8"
+    );
+    expect(sharePageSource).not.toContain("share.aiTag");
+    expect(sharePageSource).not.toContain("isAiGenerated");
   });
 
   it("never performs automatic custom-scheme JS redirects in share-page.js", () => {
@@ -817,7 +892,7 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       "timers",
       "lifting",
       "routines",
-      "ai-coach",
+      "workout-generator",
       "exercises",
       "deloads",
       "analytics-medals",
@@ -828,6 +903,7 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       html.matchAll(/<article[^>]*class="[^"]*feature-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)
     ).map((m) => m[0]);
     expect(cardMatches).toHaveLength(8);
+    expect(cardMatches[3]).toContain('data-feature="workout-generator"');
 
     for (const featureId of expectedFeatures) {
       const card = cardMatches.find((c) => c.includes(`data-feature="${featureId}"`));
@@ -885,8 +961,23 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     expect(en["feature.lifting.desc"]).toMatch(/Weight Lifting Workouts/i);
     expect(en["feature.lifting.desc"]).toMatch(/Fitness Band Tracking/i);
     expect(en["feature.routines.desc"]).toMatch(/Circular Routine Order/i);
-    expect(en["feature.ai-coach.desc"]).toMatch(/Timers/i);
-    expect(en["feature.ai-coach.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["feature.workout-generator.title"]).toBe("Offline Workout Generator");
+    expect(i18n.TRANSLATIONS.es["feature.workout-generator.title"]).toBe(
+      "Generador Sin Conexión"
+    );
+    expect(i18n.TRANSLATIONS.fr["feature.workout-generator.title"]).toBe(
+      "Générateur Hors Ligne"
+    );
+    expect(en["feature.workout-generator.desc"]).toMatch(/Timers/i);
+    expect(en["feature.workout-generator.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["landing.showcaseTitle"]).toBe("Everything you need to train smarter");
+    expect(en["feature.deloads.title"]).toBe("Smart Deloads");
+    expect(en["landing.showcaseSubtitle"]).toMatch(/workout generator/i);
+    expect(en["landing.showcaseSubtitle"]).toMatch(/100% offline/i);
+    expect(i18n.TRANSLATIONS.es["landing.showcaseSubtitle"]).toMatch(/generador/i);
+    expect(i18n.TRANSLATIONS.es["landing.showcaseSubtitle"]).toMatch(/100% sin conexión/i);
+    expect(i18n.TRANSLATIONS.fr["landing.showcaseSubtitle"]).toMatch(/générateur/i);
+    expect(i18n.TRANSLATIONS.fr["landing.showcaseSubtitle"]).toMatch(/100 % hors ligne/i);
     expect(en["feature.exercises.desc"]).toMatch(/Exercise Library/i);
     expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
     expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
@@ -944,5 +1035,31 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     expect(landing.getBadgeOrder("android")).toEqual(["android", "ios"]);
     expect(landing.getBadgeOrder("desktop")).toEqual(["ios", "android"]);
     expect(typeof landing.initLanding).toBe("function");
+  });
+
+  it("removes all AI copy, identifiers, gradient IDs, and comments from Landing Page HTML, CSS, and i18n assets", () => {
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+    const i18nSource = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "i18n.js"),
+      "utf8"
+    );
+
+    expect(landingCss).toContain('.feature-card[data-feature="workout-generator"]');
+    expect(indexHtml).toContain("Offline Workout Generator");
+    expect(indexHtml).toContain('id="generatorOrb"');
+    expect(indexHtml).toContain('fill="url(#generatorOrb)"');
+
+    for (const source of [indexHtml, landingCss, i18nSource]) {
+      expect(source).not.toMatch(/ai-coach/i);
+      expect(source).not.toMatch(/aiOrb/i);
+      expect(source).not.toMatch(/on-device intelligence/i);
+      expect(source).not.toMatch(/inteligencia en tu dispositivo/i);
+      expect(source).not.toMatch(/\bAI\b/);
+      expect(source).not.toMatch(/\bIA\b/);
+    }
   });
 });
