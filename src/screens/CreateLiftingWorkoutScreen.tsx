@@ -59,6 +59,13 @@ import {
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
+  EditorDoneFooter,
+  navigateToEditorRoot,
+  useEditorDoneFooterMetrics,
+} from "../components/EditorDoneFooter";
+import { ScrollShadow } from "../components/ScrollShadow";
+import { useScrollShadow } from "../hooks/useScrollShadow";
+import {
   editorHeaderStyles,
   sanitizeEditorNameInput,
   useCollapsibleEditorHeader,
@@ -220,6 +227,7 @@ export default function CreateLiftingWorkoutScreen({
   const { weightUnit } = usePreferences();
 
   const editWorkout = route.params?.workout;
+  const isDoneMode = Boolean(route.params?.doneMode);
   const isImportMode = Boolean(
     route.params?.isImportPreview ||
       (editWorkout &&
@@ -228,6 +236,7 @@ export default function CreateLiftingWorkoutScreen({
         !editWorkout.createdAt)
   );
   const isEditMode = Boolean(editWorkout) && !isImportMode;
+  const listScrollShadow = useScrollShadow();
 
   const initialDraftExercises = useMemo<DraftExercise[]>(
     () => (editWorkout ? workoutToDraftExercises(editWorkout, weightUnit) : []),
@@ -299,6 +308,8 @@ export default function CreateLiftingWorkoutScreen({
     defaultBottomRowHeight: DEFAULT_LIFTING_BOTTOM_ROW_HEIGHT,
     defaultCollapsedMetaHeight: 20,
   });
+
+  const doneFooterMetrics = useEditorDoneFooterMetrics(isDoneMode, metrics);
 
   const {
     handleHeaderRow1Layout,
@@ -766,6 +777,22 @@ export default function CreateLiftingWorkoutScreen({
     }
   }
 
+  async function handleDonePress() {
+    Keyboard.dismiss();
+    const exitToRoot = () => {
+      allowNextExit();
+      navigateToEditorRoot(navigation);
+    };
+    if (hasUnsavedChanges) {
+      const saved = await persistWorkout({
+        silent: false,
+        onDiscard: exitToRoot,
+      });
+      if (!saved) return;
+    }
+    exitToRoot();
+  }
+
   const renderExerciseCard = useCallback(
     ({
       item: exercise,
@@ -847,23 +874,25 @@ export default function CreateLiftingWorkoutScreen({
             onLayout={handleHeaderRow1Layout}
             style={editorHeaderStyles.topCardRow}
           >
-            <TouchableOpacity
-              testID="btn-back-create-lifting"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.back")}
-              activeOpacity={0.6}
-              onPress={handleBackPress}
-              style={editorHeaderStyles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name="arrow-back"
-                size={24}
-                color={Colors.textScale.primary}
-                accessible={false}
-                importantForAccessibility="no"
-              />
-            </TouchableOpacity>
+            {!isDoneMode ? (
+              <TouchableOpacity
+                testID="btn-back-create-lifting"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.back")}
+                activeOpacity={0.6}
+                onPress={handleBackPress}
+                style={editorHeaderStyles.backButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={24}
+                  color={Colors.textScale.primary}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
+              </TouchableOpacity>
+            ) : null}
 
             <Animated.View
               testID="lifting-header-name-field"
@@ -950,6 +979,7 @@ export default function CreateLiftingWorkoutScreen({
           }
           style={[
             editorHeaderStyles.expandedIndentedRow,
+            isDoneMode && styles.doneModeBottomRow,
             animatedHeaderPlayButtonStyles.expandedHeaderSecondRow,
             bottomRowAnimatedStyle,
           ]}
@@ -1038,6 +1068,7 @@ export default function CreateLiftingWorkoutScreen({
             activeScale={1.03}
             onDragEnd={handleReorderExercises}
             onScroll={handleListScroll}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
             renderItem={renderExerciseCard}
             ListHeaderComponent={listHeader}
             ListFooterComponent={listFooter}
@@ -1045,14 +1076,30 @@ export default function CreateLiftingWorkoutScreen({
             keyboardDismissMode="none"
             contentContainerStyle={{
               ...styles.scrollContent,
-              paddingBottom: metrics.listBottomPadding,
+              paddingBottom: doneFooterMetrics.listBottomPadding,
             }}
           />
+          {isDoneMode ? (
+            <ScrollShadow
+              edge="bottom"
+              visible={listScrollShadow.showBottomShadow}
+              testID="lifting-editor-bottom-shadow"
+            />
+          ) : null}
         </View>
       </KeyboardViewport>
 
+      {isDoneMode ? (
+        <EditorDoneFooter
+          onPress={handleDonePress}
+          onLayout={doneFooterMetrics.handleFooterLayout}
+          containerTestID="lifting-done-footer"
+          buttonTestID="btn-done-create-lifting"
+        />
+      ) : null}
+
       <EditorFabRow
-        bottomOffset={metrics.fabBottomOffset}
+        bottomOffset={doneFooterMetrics.fabBottomOffset}
         canUndo={canUndo}
         onUndo={handleUndo}
         onAdd={openNewExerciseSheet}
@@ -1176,5 +1223,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     justifyContent: "center",
+  },
+  doneModeBottomRow: {
+    paddingLeft: Spacing.screen,
   },
 });

@@ -32,7 +32,10 @@ import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 
-function renderCreateTimerScreen(routeParams?: { timer?: Timer }) {
+function renderCreateTimerScreen(routeParams?: {
+  timer?: Timer;
+  doneMode?: boolean;
+}) {
   const beforeRemoveListeners = new Set<(e: any) => void>();
   const mockNavigation: any = {
     setOptions: jest.fn(),
@@ -2712,6 +2715,159 @@ describe("CreateTimerScreen", () => {
       expect(storedAfterDelete).toHaveLength(1);
       expect(storedAfterDelete[0].id).toBe(baseTimer.id);
       expect(storedAfterDelete[0].name).toBe("Morning Blast");
+    });
+  });
+
+  describe("Done mode (post-generation / post-import)", () => {
+    const generatedTimer: Timer = {
+      id: "ai_done_1",
+      name: "Spaghetti Leg Express",
+      rounds: 3,
+      createdAt: 1700000000000,
+      isAiGenerated: true,
+      intervals: [
+        { id: "int_d1", name: "Squats", duration: 30, color: "#1ACC6C" },
+        { id: "int_d2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+
+    it("hides the left Back arrow while keeping the kebab menu and Play button, renders a bottom-docked Done button with dynamic bottom scroll shadow, and elevates the FAB row above the measured Done footer", async () => {
+      await AsyncStorage.setItem(
+        "@hiit_timers",
+        JSON.stringify([generatedTimer])
+      );
+
+      const { getByTestId, queryByTestId, getByText } = renderCreateTimerScreen({
+        timer: generatedTimer,
+        doneMode: true,
+      });
+
+      // Left Back arrow is hidden
+      expect(queryByTestId("btn-back-create-timer")).toBeNull();
+
+      // Kebab menu and Play button remain available
+      expect(getByTestId("btn-timer-menu")).toBeTruthy();
+      expect(getByTestId("btn-start-timer")).toBeTruthy();
+
+      // Bottom row aligns flush with Spacing.screen without back-arrow indent
+      const bottomRowStyle = StyleSheet.flatten(
+        getByTestId("timer-header-bottom-row").props.style
+      );
+      expect(bottomRowStyle.paddingLeft).toBe(Spacing.screen);
+
+      // Bottom-docked Done primary button renders with safe-area padding
+      const doneFooter = getByTestId("timer-done-footer");
+      const doneFooterStyle = StyleSheet.flatten(doneFooter.props.style);
+      expect(doneFooterStyle.paddingBottom).toBeGreaterThanOrEqual(34);
+      expect(getByTestId("btn-done-create-timer")).toBeTruthy();
+      expect(getByText("Done")).toBeTruthy();
+
+      // Measure footer height -> FAB row elevates cleanly above Done footer
+      fireEvent(doneFooter, "layout", {
+        nativeEvent: { layout: { x: 0, y: 700, width: 390, height: 104 } },
+      });
+
+      const fabContainerStyle = StyleSheet.flatten(
+        getByTestId("timer-add-interval-fab-container").props.style
+      );
+      expect(fabContainerStyle.bottom).toBe(104 + Spacing.md);
+
+      const list = getByTestId("interval-list");
+      const listContentStyle = StyleSheet.flatten(
+        list.props.contentContainerStyle
+      );
+      expect(listContentStyle.paddingBottom).toBeGreaterThanOrEqual(
+        PRIMARY_FAB_SIZE + Spacing.md * 2
+      );
+
+      // Dynamic bottom scroll shadow appears when content overflows below
+      expect(queryByTestId("timer-editor-bottom-shadow")).toBeNull();
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(getByTestId("timer-editor-bottom-shadow")).toBeTruthy();
+
+      // Disappears when scrolled to bottom
+      fireEvent.scroll(list, {
+        nativeEvent: {
+          contentOffset: { x: 0, y: 700 },
+          contentSize: { width: 390, height: 1200 },
+          layoutMeasurement: { width: 390, height: 500 },
+        },
+      });
+      expect(queryByTestId("timer-editor-bottom-shadow")).toBeNull();
+    });
+
+    it("tapping Done without further edits navigates cleanly to Root, and tapping Done after edits flushes persistence before returning to Root", async () => {
+      await AsyncStorage.setItem(
+        "@hiit_timers",
+        JSON.stringify([generatedTimer])
+      );
+
+      // Case 1: no further edits -> pops cleanly to Root
+      const unchanged = renderCreateTimerScreen({
+        timer: generatedTimer,
+        doneMode: true,
+      });
+      fireEvent.press(unchanged.getByTestId("btn-done-create-timer"));
+      await waitFor(() => {
+        expect(unchanged.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      unchanged.unmount();
+
+      // Case 2: further edits -> persists edits, shows toast, pops to Root
+      const edited = renderCreateTimerScreen({
+        timer: generatedTimer,
+        doneMode: true,
+      });
+      fireEvent.changeText(
+        edited.getByTestId("input-timer-name"),
+        "Spaghetti Leg Edited"
+      );
+      fireEvent.press(edited.getByTestId("btn-done-create-timer"));
+
+      await waitFor(async () => {
+        const stored: Timer[] = JSON.parse(
+          (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+        );
+        expect(stored[0].name).toBe("Spaghetti Leg Edited");
+        expect(edited.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+      });
+      expect(edited.getByText("Spaghetti Leg Edited saved.")).toBeTruthy();
+    });
+
+    it("hardware back in Done mode flushes further edits and exits cleanly", async () => {
+      await AsyncStorage.setItem(
+        "@hiit_timers",
+        JSON.stringify([generatedTimer])
+      );
+
+      const { getByTestId, emitBeforeRemove, mockNavigation } =
+        renderCreateTimerScreen({
+          timer: generatedTimer,
+          doneMode: true,
+        });
+
+      fireEvent.changeText(
+        getByTestId("input-timer-name"),
+        "Timer Back Saved"
+      );
+
+      emitBeforeRemove({ type: "GO_BACK" });
+
+      await waitFor(async () => {
+        const stored: Timer[] = JSON.parse(
+          (await AsyncStorage.getItem("@hiit_timers")) || "[]"
+        );
+        expect(stored[0].name).toBe("Timer Back Saved");
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith({
+          type: "GO_BACK",
+        });
+      });
     });
   });
 });

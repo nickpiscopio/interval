@@ -16,6 +16,11 @@ import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
+import {
+  EditorDoneFooter,
+  navigateToEditorRoot,
+  useEditorDoneFooterMetrics,
+} from "../components/EditorDoneFooter";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import {
   buildValidationAlertButtons,
@@ -146,6 +151,7 @@ export default function CreateRoutineScreen({
   const { showToast } = useToast();
   const existingRoutine = route.params?.routine;
   const importedRoutine = route.params?.importedRoutine;
+  const isDoneMode = Boolean(route.params?.doneMode);
   const isImportMode = Boolean(importedRoutine);
   const isEditing = Boolean(existingRoutine) && !isImportMode;
 
@@ -181,6 +187,7 @@ export default function CreateRoutineScreen({
   const duplicatedRoutineIdRef = useRef<string | null>(null);
   const hasUpdatedPrevDetailRouteRef = useRef<boolean>(false);
   const pickerScrollShadow = useScrollShadow();
+  const listScrollShadow = useScrollShadow();
 
   const {
     isHeaderCollapsed,
@@ -200,6 +207,8 @@ export default function CreateRoutineScreen({
     titleInputAnimatedStyle,
     collapsedTitleAnimatedStyle,
   } = useCollapsibleEditorHeader();
+
+  const doneFooterMetrics = useEditorDoneFooterMetrics(isDoneMode, metrics);
 
   const { canUndo, pushSnapshot, popSnapshot, resetHistory } =
     useEditorUndoHistory<{ name: string; slots: DraftRoutineSlot[] }>();
@@ -843,6 +852,22 @@ export default function CreateRoutineScreen({
     }
   }
 
+  async function handleDonePress() {
+    Keyboard.dismiss();
+    const exitToRoot = () => {
+      allowNextExit();
+      navigateToEditorRoot(navigation);
+    };
+    if (hasUnsavedChanges) {
+      const saved = await persistRoutine({
+        silent: false,
+        onDiscard: exitToRoot,
+      });
+      if (!saved) return;
+    }
+    exitToRoot();
+  }
+
   return (
     <View testID="routine-editor-container" style={styles.container}>
       <StatusBar style="dark" />
@@ -861,23 +886,25 @@ export default function CreateRoutineScreen({
             testID="routine-header-content"
             style={[editorHeaderStyles.topCardRow, topCardAnimatedStyle]}
           >
-            <TouchableOpacity
-              testID="btn-back-create-routine"
-              accessibilityRole="button"
-              accessibilityLabel={t("common.back")}
-              activeOpacity={0.6}
-              onPress={handleBackPress}
-              style={editorHeaderStyles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name="arrow-back"
-                size={24}
-                color={Colors.textScale.primary}
-                accessible={false}
-                importantForAccessibility="no"
-              />
-            </TouchableOpacity>
+            {!isDoneMode ? (
+              <TouchableOpacity
+                testID="btn-back-create-routine"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.back")}
+                activeOpacity={0.6}
+                onPress={handleBackPress}
+                style={editorHeaderStyles.backButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={24}
+                  color={Colors.textScale.primary}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
+              </TouchableOpacity>
+            ) : null}
 
             <Animated.View
               testID="routine-header-name-field"
@@ -947,19 +974,36 @@ export default function CreateRoutineScreen({
             activeScale={1.03}
             onDragEnd={handleReorderSlots}
             onScroll={handleListScroll}
+            onScrollStateChange={listScrollShadow.onScrollStateChange}
             renderItem={renderSlotItem}
             ListHeaderComponent={listHeader}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
             contentContainerStyle={{
-              paddingBottom: metrics.listBottomPadding,
+              paddingBottom: doneFooterMetrics.listBottomPadding,
             }}
           />
+          {isDoneMode ? (
+            <ScrollShadow
+              edge="bottom"
+              visible={listScrollShadow.showBottomShadow}
+              testID="routine-editor-bottom-shadow"
+            />
+          ) : null}
         </View>
       </KeyboardViewport>
 
+      {isDoneMode ? (
+        <EditorDoneFooter
+          onPress={handleDonePress}
+          onLayout={doneFooterMetrics.handleFooterLayout}
+          containerTestID="routine-done-footer"
+          buttonTestID="btn-done-create-routine"
+        />
+      ) : null}
+
       <EditorFabRow
-        bottomOffset={metrics.fabBottomOffset}
+        bottomOffset={doneFooterMetrics.fabBottomOffset}
         canUndo={canUndo}
         onUndo={handleUndo}
         onAdd={handleOpenPicker}

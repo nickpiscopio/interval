@@ -4,18 +4,16 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
+import { CommonActions } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RootStackScreenProps } from "../types";
 import { EquipmentType } from "../model/Exercise";
-import { BAND_COLOR_HEX, LiftingWorkout } from "../model/LiftingWorkout";
 import {
   EQUIPMENT_CATALOG,
   getLocalizedEquipmentName,
@@ -30,8 +28,8 @@ import {
 import { upsertLiftingWorkout } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
 import { useAlert } from "../context/AlertContext";
+import { useToast } from "../context/ToastContext";
 import { usePreferences } from "../context/PreferencesContext";
-import { formatWeight } from "../utils/weightUnits";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -39,8 +37,8 @@ import { SelectableChip } from "../components/SelectableChip";
 import { useScrollShadow } from "../hooks/useScrollShadow";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
-import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
-import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
+import FontSize from "../constants/FontSize";
+import Spacing from "../constants/Spacing";
 
 const FOCUS_OPTIONS: Array<{ id: LiftingFocus; labelKey: string }> = [
   { id: "full_body", labelKey: "generateLifting.focusFullBody" },
@@ -70,8 +68,8 @@ export default function GenerateLiftingWorkoutScreen({
 }: RootStackScreenProps<"GenerateLiftingWorkout">) {
   const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
-  const { weightUnit, selectedEquipment, setSelectedEquipment } =
-    usePreferences();
+  const { showToast } = useToast();
+  const { selectedEquipment, setSelectedEquipment } = usePreferences();
   const isMountedRef = useRef(true);
   const minDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -79,13 +77,8 @@ export default function GenerateLiftingWorkoutScreen({
   const [experience, setExperience] = useState<LiftingExperience>("beginner");
   const [workoutLength, setWorkoutLength] =
     useState<LiftingWorkoutLength>("standard");
-  const [previewWorkout, setPreviewWorkout] = useState<LiftingWorkout | null>(
-    null
-  );
   const [generating, setGenerating] = useState(false);
-  const [saving, setSaving] = useState(false);
   const questionnaireScrollShadow = useScrollShadow();
-  const previewScrollShadow = useScrollShadow();
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -155,56 +148,51 @@ export default function GenerateLiftingWorkoutScreen({
       exercise_count: workout.exercises.length,
     });
 
-    previewScrollShadow.reset();
-    setGenerating(false);
-    setPreviewWorkout(workout);
-  }
-
-  async function handleSaveWorkout() {
-    if (!previewWorkout || saving) {
-      return;
-    }
-    setSaving(true);
     try {
-      await upsertLiftingWorkout(previewWorkout);
-      const totalSets = previewWorkout.exercises.reduce(
+      await upsertLiftingWorkout(workout);
+      if (!isMountedRef.current) {
+        return;
+      }
+      const totalSets = workout.exercises.reduce(
         (sum, ex) => sum + ex.sets.length,
         0
       );
       void logEvent("lifting_workout_created", {
         mode: "create",
         is_ai_generated: true,
-        exercise_count: previewWorkout.exercises.length,
+        exercise_count: workout.exercises.length,
         total_sets: totalSets,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      navigation.popToTop();
+      showToast(t("common.savedToast", { name: workout.name }));
+      setGenerating(false);
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 1,
+          routes: [
+            { name: "Root" },
+            {
+              name: "CreateLiftingWorkout",
+              params: { workout, doneMode: true },
+            },
+          ],
+        })
+      );
     } catch {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setGenerating(false);
       showAlert({
         title: t("generateLifting.saveErrorTitle"),
         message: t("generateLifting.saveErrorMessage"),
         icon: "error",
         buttons: [{ text: t("common.ok") }],
       });
-    } finally {
-      setSaving(false);
     }
-  }
-
-  function handleCustomizeWorkout() {
-    if (!previewWorkout) {
-      return;
-    }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    navigation.navigate("CreateLiftingWorkout", { workout: previewWorkout });
   }
 
   function handleBack() {
-    if (previewWorkout) {
-      previewScrollShadow.reset();
-      setPreviewWorkout(null);
-      return;
-    }
     navigation.goBack();
   }
 
@@ -222,172 +210,6 @@ export default function GenerateLiftingWorkoutScreen({
         <Text style={styles.loadingSubtitle}>
           {t("generateLifting.loadingSubtitle")}
         </Text>
-      </View>
-    );
-  }
-
-  if (previewWorkout) {
-    const totalSets = previewWorkout.exercises.reduce(
-      (sum, ex) => sum + ex.sets.length,
-      0
-    );
-
-    return (
-      <View style={styles.screen}>
-        <StatusBar style="dark" />
-
-        <ScreenHeader
-          title={t("generateLifting.previewTitle")}
-          onBack={handleBack}
-        />
-
-        <View style={styles.scrollWrapper}>
-          <ScrollView
-            testID="generate-lifting-preview-scroll"
-            style={styles.container}
-            contentContainerStyle={[
-              styles.previewContent,
-              { paddingBottom: Spacing.xl },
-            ]}
-            {...previewScrollShadow.scrollProps}
-          >
-          <View style={styles.summaryCard}>
-            <View style={styles.aiBadgeRow}>
-              <LinearGradient
-                colors={Colors.aiGradient}
-                start={Colors.aiGradientCoordinates.start}
-                end={Colors.aiGradientCoordinates.end}
-                style={styles.aiBadge}
-              >
-                <Ionicons name="sparkles" size={12} color={Colors.white} />
-                <Text style={styles.aiBadgeText}>
-                  {t("generateLifting.aiBadge")}
-                </Text>
-              </LinearGradient>
-            </View>
-            <Text style={styles.previewWorkoutName}>{previewWorkout.name}</Text>
-            <Text style={styles.previewMeta}>
-              {t("generateLifting.summaryMeta", {
-                exercises: previewWorkout.exercises.length,
-                sets: totalSets,
-              })}
-            </Text>
-          </View>
-
-          {previewWorkout.exercises.map((exercise, index) => {
-            const firstSet = exercise.sets[0];
-            const setCount = exercise.sets.length;
-            const reps = firstSet?.reps ?? 0;
-            const weightLbs = firstSet?.weightLbs ?? 0;
-
-            return (
-              <View
-                key={exercise.id}
-                testID={`preview-exercise-${index}`}
-                style={styles.exerciseCard}
-              >
-                <View style={styles.exerciseIndexBadge}>
-                  <Text maxFontSizeMultiplier={1.3} style={styles.exerciseIndexText}>
-                    {index + 1}
-                  </Text>
-                </View>
-                <View style={styles.exerciseBody}>
-                  <Text style={styles.exerciseName}>{exercise.name}</Text>
-                  <View style={styles.exerciseMetaRow}>
-                    <Text style={styles.exerciseMetaText}>
-                      {t("generateLifting.setsRepsFormat", {
-                        sets: setCount,
-                        reps,
-                      })}
-                    </Text>
-                    <Text style={styles.exerciseMetaDot}>•</Text>
-                    {weightLbs > 0 ? (
-                      <Text style={styles.exerciseWeightText}>
-                        {formatWeight(weightLbs, weightUnit)}
-                      </Text>
-                    ) : exercise.usedBand && exercise.bandColor ? (
-                      <View style={styles.bandPill}>
-                        <View
-                          style={[
-                            styles.bandSwatch,
-                            {
-                              backgroundColor:
-                                BAND_COLOR_HEX[exercise.bandColor],
-                            },
-                          ]}
-                        />
-                        <Text style={styles.exerciseMetaText}>
-                          {t("generateLifting.bandFormat", {
-                            color: t(
-                              `lifting.bandColors.${exercise.bandColor}`
-                            ),
-                          })}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.exerciseMetaText}>
-                        {t("generateLifting.bodyweightLabel")}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </View>
-            );
-          })}
-          </ScrollView>
-          <ScrollShadow
-            edge="top"
-            visible={previewScrollShadow.showTopShadow}
-            testID="generate-lifting-preview-header-shadow"
-          />
-          <ScrollShadow
-            edge="bottom"
-            visible={previewScrollShadow.showBottomShadow}
-            testID="generate-lifting-preview-footer-shadow"
-          />
-        </View>
-
-        <View
-          testID="generate-lifting-preview-footer"
-          style={[
-            styles.footer,
-            styles.previewFooter,
-            { paddingBottom: Math.max(insets.bottom, Spacing.md) },
-          ]}
-        >
-          <PrimaryButton
-            testID="save-generated-lifting-button"
-            title={t("generateLifting.saveButton")}
-            icon={
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={20}
-                color={Colors.white}
-              />
-            }
-            onPress={handleSaveWorkout}
-            disabled={saving}
-          />
-
-          <TouchableOpacity
-            testID="customize-generated-lifting-button"
-            accessibilityRole="button"
-            accessibilityLabel={t("generateLifting.customizeButton")}
-            style={styles.customizeButton}
-            activeOpacity={0.85}
-            onPress={handleCustomizeWorkout}
-          >
-            <MaterialCommunityIcons
-              name="pencil-outline"
-              size={18}
-              color={Colors.neutralAction.text}
-              style={styles.buttonIcon}
-            />
-            <Text style={styles.customizeButtonText}>
-              {t("generateLifting.customizeButton")}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
     );
   }
@@ -552,9 +374,6 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
   },
-  previewContent: {
-    paddingTop: Spacing.sm,
-  },
   description: {
     fontSize: FontSize.md,
     lineHeight: FontSize.lineHeight.md,
@@ -584,134 +403,10 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
   },
-  buttonIcon: {
-    marginRight: Spacing.sm,
-  },
-  summaryCard: {
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.md,
-    ...SHADOWS.card,
-  },
-  aiBadgeRow: {
-    flexDirection: "row",
-    marginBottom: Spacing.xs,
-  },
-  aiBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: RADIUS.full,
-  },
-  aiBadgeText: {
-    fontSize: FontSize.xs,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.white,
-  },
-  previewWorkoutName: {
-    fontSize: FontSize.xl,
-    lineHeight: FontSize.lineHeight.xl,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginBottom: Spacing.xs,
-  },
-  previewMeta: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.medium,
-    color: Colors.textScale.secondary,
-  },
-  exerciseCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surface.card,
-    borderRadius: RADIUS.md,
-    padding: Spacing.md,
-    marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.sm,
-    gap: Spacing.md,
-    ...SHADOWS.card,
-  },
-  exerciseIndexBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.full,
-    backgroundColor: Colors.surface.tintActive,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  exerciseIndexText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-  },
-  exerciseBody: {
-    flex: 1,
-  },
-  exerciseName: {
-    fontSize: FontSize.base,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.textScale.primary,
-    marginBottom: 2,
-  },
-  exerciseMetaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: Spacing.xs,
-  },
-  exerciseMetaText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.regular,
-    color: Colors.textScale.secondary,
-  },
-  exerciseMetaDot: {
-    fontSize: FontSize.sm,
-    color: Colors.textScale.muted,
-  },
-  exerciseWeightText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.primary,
-  },
-  bandPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-  },
-  bandSwatch: {
-    width: 10,
-    height: 10,
-    borderRadius: RADIUS.full,
-  },
   footer: {
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.sm,
     backgroundColor: Colors.surface.screen,
-  },
-  previewFooter: {
-    gap: Spacing.sm,
-  },
-  customizeButton: {
-    minHeight: TOUCH_TARGET.cta,
-    borderRadius: RADIUS.md,
-    backgroundColor: Colors.neutralAction.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.neutralAction.border,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  customizeButtonText: {
-    fontSize: FontSize.md,
-    fontFamily: FontSize.fontFamily.bold,
-    color: Colors.neutralAction.text,
-    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   loadingContainer: {
     flex: 1,
