@@ -147,4 +147,31 @@ describe("ExercisePickerModal Component", () => {
       expect(onClose).toHaveBeenCalled();
     });
   });
+
+  it("propagates pickerContext='workout' to the Exercise Detail CTA and closes on Add to Workout", async () => {
+    const onSelect = jest.fn();
+    const onClose = jest.fn();
+
+    const { getByText, queryByText } = render(
+      <ExercisePickerModal
+        visible={true}
+        onClose={onClose}
+        onSelect={onSelect}
+        pickerContext="workout"
+      />
+    );
+
+    fireEvent.press(getByText("Tibialis Raises"));
+    expect(getByText("Add to Workout")).toBeTruthy();
+    expect(queryByText("Add to Timer")).toBeNull();
+
+    fireEvent.press(getByText("Add to Workout"));
+
+    await waitFor(() => {
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "tibialis_raises", name: "Tibialis Raises" })
+      );
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
 });

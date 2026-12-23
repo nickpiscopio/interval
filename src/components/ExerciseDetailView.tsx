@@ -21,9 +21,12 @@ import {
 } from "../constants/exerciseCatalog";
 import { t } from "../i18n";
 
+export type ExercisePickerContext = "timer" | "workout";
+
 export interface ExerciseDetailViewProps {
   exercise: Exercise;
   mode?: "picker" | "library";
+  pickerContext?: ExercisePickerContext;
   onBack: () => void;
   onSelectExercise?: (exercise: Exercise) => void;
   onStartQuickRoutine?: (exercise: Exercise) => void;
@@ -34,6 +37,7 @@ export interface ExerciseDetailViewProps {
 export function ExerciseDetailView({
   exercise,
   mode = "picker",
+  pickerContext = "timer",
   onBack,
   onSelectExercise,
   onStartQuickRoutine,
@@ -227,7 +231,11 @@ export function ExerciseDetailView({
           ) : (
             <PrimaryButton
               testID="exercise-detail-add-to-timer-btn"
-              title={t("exercises.addToTimer")}
+              title={
+                pickerContext === "workout"
+                  ? t("exercises.addToWorkout")
+                  : t("exercises.addToTimer")
+              }
               icon={<Ionicons name="checkmark-circle" size={20} color={Colors.white} />}
               onPress={handleSelect}
             />
