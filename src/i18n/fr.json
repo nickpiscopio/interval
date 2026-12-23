@@ -2308,7 +2308,7 @@
     "durationSecondsShort": "%{seconds}s",
     "durationMinutesShort": "%{minutes}m",
     "durationHoursMinutesShort": "%{hours}h %{minutes}m",
-    "totalVolumeLabel": "Volume Total",
+    "totalVolumeLabel": "Volume Total (%{unit})",
     "completedSetsLabel": "Séries Terminées",
     "exercisesLoggedLabel": "Exercices",
     "newlyUnlockedTitle": "Nouveaux Succès Débloqués",
