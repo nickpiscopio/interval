@@ -91,32 +91,46 @@ describe("ExerciseDetailView Component", () => {
     expect(queryByText("Add to Workout")).toBeNull();
   });
 
-  it("renders library mode actions and invokes callbacks with back navigation", async () => {
+  it("renders library mode actions (Start Quick Timer + side-by-side Custom Timer & Custom Lifting Workout) and invokes callbacks with back navigation", async () => {
     const onQuickRoutine = jest.fn();
     const onCustomTimer = jest.fn();
+    const onCustomLiftingWorkout = jest.fn();
     const onBack = jest.fn();
 
-    const { getByText, getByTestId } = render(
+    const { getByText, getByTestId, queryByText } = render(
       <ExerciseDetailView
         exercise={mockExercise}
         mode="library"
         onBack={onBack}
         onStartQuickRoutine={onQuickRoutine}
         onCreateCustomTimer={onCustomTimer}
+        onCreateCustomLiftingWorkout={onCustomLiftingWorkout}
       />
     );
 
-    fireEvent.press(getByText("Start Quick Routine"));
+    expect(queryByText("Start Quick Routine")).toBeNull();
+    expect(queryByText("Create Custom Workout")).toBeNull();
+
+    fireEvent.press(getByText("Start Quick Timer"));
     await waitFor(() => {
       expect(onQuickRoutine).toHaveBeenCalledWith(mockExercise);
       expect(onBack).toHaveBeenCalledTimes(1);
     });
 
-    fireEvent.press(getByText("Create Custom Workout"));
+    fireEvent.press(getByText("Custom Timer"));
     await waitFor(() => {
       expect(onCustomTimer).toHaveBeenCalledWith(mockExercise);
       expect(onBack).toHaveBeenCalledTimes(2);
     });
+
+    fireEvent.press(getByText("Custom Lifting Workout"));
+    await waitFor(() => {
+      expect(onCustomLiftingWorkout).toHaveBeenCalledWith(mockExercise);
+      expect(onBack).toHaveBeenCalledTimes(3);
+    });
+
+    expect(getByTestId("icon-timer-outline")).toBeTruthy();
+    expect(getByTestId("icon-barbell-outline")).toBeTruthy();
 
     const backBtn = getByTestId("exercise-detail-back-btn");
     expect(backBtn.props.style.backgroundColor).toBe("transparent");
@@ -124,8 +138,39 @@ describe("ExerciseDetailView Component", () => {
 
     fireEvent.press(backBtn);
     await waitFor(() => {
-      expect(onBack).toHaveBeenCalledTimes(3);
+      expect(onBack).toHaveBeenCalledTimes(4);
     });
+  });
+
+  it("renders side-by-side Custom Timer and Custom Lifting Workout buttons for every exercise category", () => {
+    const categories: Exercise["category"][] = [
+      "corrective",
+      "cardio",
+      "upper",
+      "lower",
+      "abs",
+      "total",
+    ];
+
+    for (const category of categories) {
+      const { getByText, getByTestId, unmount } = render(
+        <ExerciseDetailView
+          exercise={{ ...mockExercise, category }}
+          mode="library"
+          onBack={jest.fn()}
+          onStartQuickRoutine={jest.fn()}
+          onCreateCustomTimer={jest.fn()}
+          onCreateCustomLiftingWorkout={jest.fn()}
+        />
+      );
+
+      expect(getByText("Start Quick Timer")).toBeTruthy();
+      expect(getByText("Custom Timer")).toBeTruthy();
+      expect(getByText("Custom Lifting Workout")).toBeTruthy();
+      expect(getByTestId("exercise-detail-custom-timer-btn")).toBeTruthy();
+      expect(getByTestId("exercise-detail-custom-lifting-btn")).toBeTruthy();
+      unmount();
+    }
   });
 
   it("uses flexShrink by default for dynamic sizing, applies 16px padding and flex: 1 when inSheetPadding is true, and avoids duplicate scroll bottom padding", () => {
@@ -286,13 +331,23 @@ describe("ExerciseDetailView Component", () => {
     expect(quickStartStyle.borderRadius).toBe(RADIUS.md);
     expect(quickStartStyle.borderRadius).toBe(16);
 
-    const createCustomStyle = StyleSheet.flatten(
-      getByTestId("exercise-detail-create-custom-btn").props.style
+    const customRowStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-custom-actions-row").props.style
     );
-    expect(createCustomStyle.minHeight).toBe(TOUCH_TARGET.min);
-    expect(createCustomStyle.minHeight).toBe(48);
-    expect(createCustomStyle.borderRadius).toBe(RADIUS.md);
-    expect(createCustomStyle.borderRadius).toBe(16);
+    expect(customRowStyle.flexDirection).toBe("row");
+    expect(customRowStyle.gap).toBe(Spacing.sm);
+
+    for (const testId of [
+      "exercise-detail-custom-timer-btn",
+      "exercise-detail-custom-lifting-btn",
+    ]) {
+      const btnStyle = StyleSheet.flatten(getByTestId(testId).props.style);
+      expect(btnStyle.flex).toBe(1);
+      expect(btnStyle.minHeight).toBe(TOUCH_TARGET.min);
+      expect(btnStyle.minHeight).toBe(48);
+      expect(btnStyle.borderRadius).toBe(RADIUS.md);
+      expect(btnStyle.borderRadius).toBe(16);
+    }
 
     rerender(
       <ExerciseDetailView
@@ -313,7 +368,7 @@ describe("ExerciseDetailView Component", () => {
     expect(selectBtnStyle.borderRadius).toBe(16);
   });
 
-  it("matches Start Quick Routine, Create Custom Workout, and Add to Timer CTA typography (14px bold), 48px height, 16px radius, and 8px icon gap", () => {
+  it("matches Start Quick Timer, Custom Timer, Custom Lifting Workout, and Add to Timer CTA typography (14px bold), 48px height, 16px radius, 8px icon gap, and 2-line wrapping", () => {
     const { getByTestId, getByText, rerender } = render(
       <ExerciseDetailView
         exercise={mockExercise}
@@ -321,6 +376,7 @@ describe("ExerciseDetailView Component", () => {
         onBack={jest.fn()}
         onStartQuickRoutine={jest.fn()}
         onCreateCustomTimer={jest.fn()}
+        onCreateCustomLiftingWorkout={jest.fn()}
       />
     );
 
@@ -328,10 +384,14 @@ describe("ExerciseDetailView Component", () => {
     const quickStartStyle = StyleSheet.flatten(
       getByTestId("primary-button-surface").props.style
     );
-    const createCustomBtn = getByTestId("exercise-detail-create-custom-btn");
-    const createCustomStyle = StyleSheet.flatten(createCustomBtn.props.style);
+    const customTimerStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-custom-timer-btn").props.style
+    );
+    const customLiftingStyle = StyleSheet.flatten(
+      getByTestId("exercise-detail-custom-lifting-btn").props.style
+    );
 
-    for (const btnStyle of [quickStartStyle, createCustomStyle]) {
+    for (const btnStyle of [quickStartStyle, customTimerStyle, customLiftingStyle]) {
       expect(btnStyle.minHeight).toBe(TOUCH_TARGET.cta);
       expect(btnStyle.minHeight).toBe(48);
       expect(btnStyle.borderRadius).toBe(RADIUS.md);
@@ -340,13 +400,21 @@ describe("ExerciseDetailView Component", () => {
     }
 
     const quickStartTextStyle = StyleSheet.flatten(
-      getByText("Start Quick Routine").props.style
+      getByText("Start Quick Timer").props.style
     );
-    const createCustomTextStyle = StyleSheet.flatten(
-      getByText("Create Custom Workout").props.style
-    );
+    const customTimerText = getByText("Custom Timer");
+    const customLiftingText = getByText("Custom Lifting Workout");
+    const customTimerTextStyle = StyleSheet.flatten(customTimerText.props.style);
+    const customLiftingTextStyle = StyleSheet.flatten(customLiftingText.props.style);
 
-    for (const textStyle of [quickStartTextStyle, createCustomTextStyle]) {
+    expect(customTimerText.props.numberOfLines).toBe(2);
+    expect(customLiftingText.props.numberOfLines).toBe(2);
+
+    for (const textStyle of [
+      quickStartTextStyle,
+      customTimerTextStyle,
+      customLiftingTextStyle,
+    ]) {
       expect(textStyle.fontSize).toBe(FontSize.button.title);
       expect(textStyle.fontSize).toBe(14);
       expect(textStyle.fontFamily).toBe("Poppins-Bold");

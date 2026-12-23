@@ -25,7 +25,7 @@ import ReorderableList, {
 
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
-import { LiftingWorkout } from "../model/LiftingWorkout";
+import { generateLiftingId, LiftingWorkout } from "../model/LiftingWorkout";
 import { ResolvedRoutineSlot, Routine } from "../model/Routine";
 import {
   INTERVAL_COLORS,
@@ -511,7 +511,7 @@ export default function SelectTimerScreen({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const customTimer: Timer = {
       id: `custom_${Date.now()}`,
-      name: `${exercise.name} Routine`,
+      name: t("exercises.customTimerName", { name: exercise.name }),
       rounds: 3,
       intervals: [
         {
@@ -531,6 +531,30 @@ export default function SelectTimerScreen({
       createdAt: Date.now(),
     };
     navigation.navigate("CreateTimer", { timer: customTimer });
+  }
+
+  function handleCreateCustomLiftingWorkout(exercise: Exercise) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const customWorkout: LiftingWorkout = {
+      id: generateLiftingId("custom_lift"),
+      name: t("exercises.customWorkoutName", { name: exercise.name }),
+      createdAt: 0,
+      updatedAt: 0,
+      exercises: [
+        {
+          id: generateLiftingId("lex"),
+          exerciseId: exercise.id,
+          name: exercise.name,
+          sets: Array.from({ length: 3 }, () => ({
+            id: generateLiftingId("lset"),
+            reps: 10,
+            weightLbs: 0,
+            resistanceType: "weight" as const,
+          })),
+        },
+      ],
+    };
+    navigation.navigate("CreateLiftingWorkout", { workout: customWorkout });
   }
 
   function handleLongPressWorkout(key: string) {
@@ -1206,6 +1230,7 @@ export default function SelectTimerScreen({
           <ExerciseLibraryView
             onStartQuickRoutine={handleStartQuickRoutine}
             onCreateCustomTimer={handleCreateCustomTimer}
+            onCreateCustomLiftingWorkout={handleCreateCustomLiftingWorkout}
             bottomPadding={bottomDockOffset + 20}
           />
         </View>
