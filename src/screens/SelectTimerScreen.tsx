@@ -63,7 +63,10 @@ import {
   encodeRoutineIntervalFile,
   encodeTimerIntervalFile,
 } from "../utils/timerSharing";
-import { shareIntervalFile } from "../services/intervalFileService";
+import {
+  handleShareError,
+  shareIntervalFile,
+} from "../services/intervalFileService";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -422,7 +425,7 @@ export default function SelectTimerScreen({
         void logEvent("timer_shared", { method: "file", count: 1 });
       }
     } catch (e) {
-      console.warn("Failed to share timer:", e);
+      handleShareError(e, "share.timer", showAlert);
     }
   }
 
@@ -445,7 +448,7 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      console.warn("Failed to share lifting workout:", e);
+      handleShareError(e, "share.liftingWorkout", showAlert);
     }
   }
 
@@ -468,7 +471,7 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      console.warn("Failed to share routine:", e);
+      handleShareError(e, "share.routine", showAlert);
     }
   }
 

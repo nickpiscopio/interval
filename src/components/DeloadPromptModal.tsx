@@ -26,8 +26,10 @@ import {
 import { logEvent } from "../services/analyticsService";
 import { MetadataPill } from "./MetadataPill";
 import { PrimaryButton } from "./PrimaryButton";
+import { ScrollShadow } from "./ScrollShadow";
 import { t } from "../i18n";
 import { useAnimatedAlertModal } from "../hooks/useAnimatedAlertModal";
+import { useScrollShadow } from "../hooks/useScrollShadow";
 
 export interface DeloadSelectableExercise {
   id: string;
@@ -76,6 +78,12 @@ export function DeloadPromptModal({
   const [selectedExerciseIds, setSelectedExerciseIds] = useState<string[]>(() =>
     getDefaultSelectedIds(mode, exercises)
   );
+  const {
+    showTopShadow,
+    showBottomShadow,
+    scrollProps: exerciseScrollProps,
+    reset: resetExerciseScrollShadow,
+  } = useScrollShadow();
 
   const hasExerciseSelection = Boolean(exercises && exercises.length > 0);
   const staleExerciseIds = useMemo(
@@ -87,8 +95,10 @@ export function DeloadPromptModal({
     if (visible) {
       setSelectedPercent(DEFAULT_DELOAD_PERCENT);
       setSelectedExerciseIds(getDefaultSelectedIds(mode, exercises));
+    } else {
+      resetExerciseScrollShadow();
     }
-  }, [visible, mode, exercises]);
+  }, [visible, mode, exercises, resetExerciseScrollShadow]);
 
   if (!shouldRender) {
     return null;
@@ -263,56 +273,70 @@ export function DeloadPromptModal({
                   </TouchableOpacity>
                 )}
               </View>
-              <ScrollView
-                style={styles.exerciseList}
-                contentContainerStyle={styles.exerciseListContent}
-                nestedScrollEnabled
-                showsVerticalScrollIndicator={exercises.length > 3}
-              >
-                {exercises.map((exercise) => {
-                  const isChecked = selectedExerciseIds.includes(exercise.id);
-                  return (
-                    <TouchableOpacity
-                      key={exercise.id}
-                      testID={`deload-exercise-option-${exercise.id}`}
-                      accessibilityRole="checkbox"
-                      accessibilityLabel={exercise.name}
-                      accessibilityState={{ checked: isChecked }}
-                      activeOpacity={0.75}
-                      style={[
-                        styles.exerciseRow,
-                        isChecked && styles.exerciseRowSelected,
-                      ]}
-                      onPress={() => handleToggleExercise(exercise.id)}
-                    >
-                      <Ionicons
-                        name={isChecked ? "checkbox" : "square-outline"}
-                        size={20}
-                        color={
-                          isChecked ? Colors.primary : Colors.textScale.muted
-                        }
-                      />
-                      <Text
+              <View style={styles.exerciseListContainer}>
+                <ScrollView
+                  testID="deload-exercise-scroll"
+                  style={styles.exerciseList}
+                  contentContainerStyle={styles.exerciseListContent}
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator={exercises.length > 3}
+                  {...exerciseScrollProps}
+                >
+                  {exercises.map((exercise) => {
+                    const isChecked = selectedExerciseIds.includes(exercise.id);
+                    return (
+                      <TouchableOpacity
+                        key={exercise.id}
+                        testID={`deload-exercise-option-${exercise.id}`}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={exercise.name}
+                        accessibilityState={{ checked: isChecked }}
+                        activeOpacity={0.75}
                         style={[
-                          styles.exerciseNameText,
-                          isChecked && styles.exerciseNameTextSelected,
+                          styles.exerciseRow,
+                          isChecked && styles.exerciseRowSelected,
                         ]}
-                        numberOfLines={1}
+                        onPress={() => handleToggleExercise(exercise.id)}
                       >
-                        {exercise.name}
-                      </Text>
-                      {exercise.isStale && (
-                        <MetadataPill
-                          testID={`deload-stale-pill-${exercise.id}`}
-                          label={t("deload.staleTag")}
-                          variant="primary"
-                          style={styles.stalePill}
+                        <Ionicons
+                          name={isChecked ? "checkbox" : "square-outline"}
+                          size={20}
+                          color={
+                            isChecked ? Colors.primary : Colors.textScale.muted
+                          }
                         />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                        <Text
+                          style={[
+                            styles.exerciseNameText,
+                            isChecked && styles.exerciseNameTextSelected,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {exercise.name}
+                        </Text>
+                        {exercise.isStale && (
+                          <MetadataPill
+                            testID={`deload-stale-pill-${exercise.id}`}
+                            label={t("deload.staleTag")}
+                            variant="primary"
+                            style={styles.stalePill}
+                          />
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+                <ScrollShadow
+                  testID="deload-exercise-scroll-shadow-top"
+                  edge="top"
+                  visible={showTopShadow}
+                />
+                <ScrollShadow
+                  testID="deload-exercise-scroll-shadow-bottom"
+                  edge="bottom"
+                  visible={showBottomShadow}
+                />
+              </View>
             </View>
           )}
 
@@ -331,7 +355,11 @@ export function DeloadPromptModal({
                   key={percent}
                   testID={`deload-option-${percent}`}
                   accessibilityRole="radio"
-                  accessibilityLabel={`-${percent}%`}
+                  accessibilityLabel={
+                    isDefault
+                      ? `-${percent}%, ${t("deload.recommendedBadge")}`
+                      : `-${percent}%`
+                  }
                   accessibilityState={{ selected: isSelected }}
                   style={[
                     styles.optionRow,
@@ -349,22 +377,16 @@ export function DeloadPromptModal({
                     -{percent}%
                   </Text>
                   {isDefault && (
-                    <View
-                      testID="deload-recommended-pill"
-                      style={[
-                        styles.recommendedTag,
-                        isSelected && styles.recommendedTagSelected,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.recommendedText,
-                          isSelected && styles.recommendedTextSelected,
-                        ]}
-                      >
-                        {t("deload.recommendedBadge")}
-                      </Text>
-                    </View>
+                    <Ionicons
+                      testID="deload-recommended-star"
+                      name="star"
+                      size={14}
+                      color={
+                        isSelected
+                          ? Colors.primary
+                          : Colors.textScale.primary
+                      }
+                    />
                   )}
                 </TouchableOpacity>
               );
@@ -468,6 +490,10 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
+  exerciseListContainer: {
+    position: "relative",
+    width: "100%",
+  },
   exerciseList: {
     width: "100%",
     maxHeight: 156,
@@ -510,19 +536,21 @@ const styles = StyleSheet.create({
   },
   optionsList: {
     width: "100%",
+    flexDirection: "row",
     gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
   optionRow: {
-    width: "100%",
-    minHeight: TOUCH_TARGET.cta,
+    flex: 1,
+    minHeight: TOUCH_TARGET.min,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "center",
+    gap: Spacing.xs,
     borderRadius: RADIUS.md,
     backgroundColor: Colors.surface.screen,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     borderWidth: 1.5,
     borderColor: Colors.borderDefault,
   },
@@ -530,36 +558,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface.tintActive,
     borderColor: Colors.primary,
   },
-  recommendedTag: {
-    flexShrink: 0,
-    backgroundColor: Colors.borderDefault,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  recommendedTagSelected: {
-    backgroundColor: Colors.primary,
-  },
-  recommendedText: {
-    fontSize: FontSize.xs,
-    lineHeight: FontSize.lineHeight.xs,
-    fontFamily: FONT_FAMILY.bold,
-    color: Colors.textScale.secondary,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-  },
-  recommendedTextSelected: {
-    color: Colors.textScale.inverse,
-  },
   optionPercentText: {
-    fontSize: FontSize.lg,
+    fontSize: FontSize.md,
     lineHeight: FontSize.lineHeight.md,
     fontFamily: FONT_FAMILY.bold,
+    fontWeight: "700",
     color: Colors.textScale.primary,
-    textAlignVertical: "center",
-    includeFontPadding: false,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   optionPercentTextSelected: {
     color: Colors.primary,

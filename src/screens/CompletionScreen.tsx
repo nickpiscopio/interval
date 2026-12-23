@@ -29,7 +29,10 @@ import {
   encodeLiftingIntervalFile,
   encodeTimerIntervalFile,
 } from "../utils/timerSharing";
-import { shareIntervalFile } from "../services/intervalFileService";
+import {
+  handleShareError,
+  shareIntervalFile,
+} from "../services/intervalFileService";
 import {
   recordWorkoutCompletion,
   recordShare,
@@ -50,7 +53,8 @@ import { Routine } from "../model/Routine";
 import { BADGE_CATALOG, getLocalizedBadge } from "../constants/badges";
 import { resolveSoundSource } from "../constants/Sounds";
 import { usePreferences } from "../context/PreferencesContext";
-import { formatWeight } from "../utils/weightUnits";
+import { useAlert } from "../context/AlertContext";
+import { formatWeight, fromCanonicalLbs, WeightUnit } from "../utils/weightUnits";
 import { t, getLocale } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
 import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../constants/FontSize";
@@ -93,6 +97,18 @@ function isPriorCalendarDate(
   nowMs: number = Date.now()
 ): boolean {
   return getLocalDateKey(timestampMs) < getLocalDateKey(nowMs);
+}
+
+function formatTotalVolumeValue(
+  totalVolumeLbs: number,
+  unit: WeightUnit
+): string {
+  const converted = fromCanonicalLbs(totalVolumeLbs, unit);
+  const rounded = Math.round(converted);
+  const normalized =
+    Object.is(rounded, -0) || !Number.isFinite(rounded) ? 0 : rounded;
+  const locale = getLocale() || "en-US";
+  return normalized.toLocaleString(locale, { maximumFractionDigits: 0 });
 }
 
 function formatAchievedDate(timestampMs: number): string {
@@ -164,6 +180,7 @@ export default function CompletionScreen({
   const insets = useSafeAreaInsets();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const { weightUnit } = usePreferences();
+  const { showAlert } = useAlert();
   const params = route.params;
   const isLiftingMode = params.mode === "lifting";
   const timer = isLiftingMode ? undefined : params.timer;
@@ -493,7 +510,7 @@ export default function CompletionScreen({
         }
       }
     } catch (error) {
-      console.warn("Error sharing workout:", error);
+      handleShareError(error, "share.completion", showAlert);
     }
   }
 
@@ -608,8 +625,11 @@ export default function CompletionScreen({
           },
           {
             testID: "completion-stat-tile-volume",
-            label: t("lifting.totalVolumeLabel"),
-            value: formatWeight(liftingSession.totalVolumeLbs, weightUnit, 0),
+            label: t("lifting.totalVolumeLabel", { unit: weightUnit }),
+            value: formatTotalVolumeValue(
+              liftingSession.totalVolumeLbs,
+              weightUnit
+            ),
           },
         ]
       : [

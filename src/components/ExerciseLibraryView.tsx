@@ -28,7 +28,7 @@ import {
   getExerciseEquipment,
 } from "../constants/exerciseCatalog";
 import { ExerciseDetailModal } from "./ExerciseDetailModal";
-import { ExerciseDetailView } from "./ExerciseDetailView";
+import { ExerciseDetailView, ExercisePickerContext } from "./ExerciseDetailView";
 import { EmptyState } from "./EmptyState";
 import { MetadataPill } from "./MetadataPill";
 import { SelectableChip } from "./SelectableChip";
@@ -43,6 +43,7 @@ export interface ExerciseLibraryViewProps {
   onBack?: () => void;
   onClose?: () => void;
   bottomPadding?: number;
+  pickerContext?: ExercisePickerContext;
 }
 
 const CATEGORIES = [
@@ -62,6 +63,7 @@ export function ExerciseLibraryView({
   onBack,
   onClose,
   bottomPadding = 80,
+  pickerContext = "timer",
 }: ExerciseLibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -204,6 +206,7 @@ export function ExerciseLibraryView({
         <ExerciseDetailView
           exercise={selectedExercise}
           mode={onSelect ? "picker" : "library"}
+          pickerContext={pickerContext}
           inSheetPadding={true}
           onBack={() => setSelectedExercise(null)}
           onSelectExercise={(ex) => {
@@ -531,6 +534,7 @@ export function ExerciseLibraryView({
           visible={selectedExercise !== null}
           exercise={selectedExercise}
           mode={onSelect ? "picker" : "library"}
+          pickerContext={pickerContext}
           onClose={() => setSelectedExercise(null)}
           onSelectExercise={(ex) => {
             if (onSelect) {

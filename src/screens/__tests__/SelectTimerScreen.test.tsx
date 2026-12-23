@@ -637,7 +637,7 @@ describe("SelectTimerScreen", () => {
 
     const sharePayload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(sharePayload.title).toBe("Share Timer: Morning Mobility");
-    expect(sharePayload.url).toBe("file:///mock/cache/Morning Mobility.interval");
+    expect(sharePayload.url).toBe("file:///mock/cache/Morning%20Mobility.interval");
     expect(typeof sharePayload.message).toBe("string");
 
     const message = sharePayload.message as string;
@@ -652,6 +652,42 @@ describe("SelectTimerScreen", () => {
     expect(message).not.toContain("interval://");
     expect(message).toContain(".interval");
     expect(message).not.toContain("[missing");
+  });
+
+  it("records a non-fatal Crashlytics error and displays a localized error alert when sharing a timer fails", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareError = new Error("Native share sheet failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+    try {
+      const { getByTestId, getByText } = renderWithAlert(
+        <SelectTimerScreen navigation={{} as any} route={{} as any} />
+      );
+
+      await waitFor(() => {
+        expect(getByText(DEFAULT_AI_TIMERS[0].name)).toBeTruthy();
+      }, { timeout: 3500 });
+
+      fireEvent(getByTestId(`timer-card-${DEFAULT_AI_TIMERS[0].id}`), "longPress");
+      fireEvent.press(getByTestId("btn-header-share"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while preparing the workout file. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.timer"
+      );
+    } finally {
+      (global as any).__DEV__ = originalDev;
+      shareSpy.mockRestore();
+    }
   });
 
   it("deletes selected timer via header delete action", async () => {

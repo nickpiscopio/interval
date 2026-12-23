@@ -285,6 +285,7 @@ export function ExerciseDetailsBottomSheet({
         <ExercisePickerView
           onBack={() => setViewMode("edit")}
           onSelect={handleSelectLibraryExercise}
+          pickerContext="workout"
         />
       ) : (
         <BottomSheetScrollView

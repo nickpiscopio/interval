@@ -760,4 +760,30 @@ describe("ExerciseDetailsBottomSheet", () => {
       StyleSheet.flatten(perform.getByTestId("exercise-details-done-icon").props.style).transform
     ).toEqual([{ translateY: -Spacing.xxs }]);
   });
+
+  it("displays 'Add to Workout' (not 'Add to Timer') when picking an exercise from the library", () => {
+    const onSave = jest.fn();
+    const { getByTestId, getByText, queryByText } = render(
+      <ExerciseDetailsBottomSheet
+        visible={true}
+        mode="editor"
+        exercise={sampleExercise}
+        weightUnit="lbs"
+        onSave={onSave}
+        onClose={jest.fn()}
+      />
+    );
+
+    fireEvent.press(getByTestId("exercise-details-library-btn"));
+    fireEvent.press(getByText("Tibialis Raises"));
+
+    expect(getByText("Add to Workout")).toBeTruthy();
+    expect(queryByText("Add to Timer")).toBeNull();
+
+    fireEvent.press(getByText("Add to Workout"));
+
+    expect(getByTestId("exercise-details-name-input").props.value).toBe(
+      "Tibialis Raises"
+    );
+  });
 });

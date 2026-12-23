@@ -1,12 +1,13 @@
 import React from "react";
 import { BottomSheetFrame } from "./BottomSheetFrame";
-import { ExerciseDetailView } from "./ExerciseDetailView";
+import { ExerciseDetailView, ExercisePickerContext } from "./ExerciseDetailView";
 import { Exercise } from "../model/Exercise";
 
 export interface ExerciseDetailModalProps {
   visible: boolean;
   exercise: Exercise | null;
   mode?: "picker" | "library";
+  pickerContext?: ExercisePickerContext;
   onClose: () => void;
   onSelectExercise?: (exercise: Exercise) => void;
   onStartQuickRoutine?: (exercise: Exercise) => void;
@@ -17,6 +18,7 @@ export function ExerciseDetailModal({
   visible,
   exercise,
   mode = "picker",
+  pickerContext = "timer",
   onClose,
   onSelectExercise,
   onStartQuickRoutine,
@@ -31,6 +33,7 @@ export function ExerciseDetailModal({
       <ExerciseDetailView
         exercise={exercise}
         mode={mode}
+        pickerContext={pickerContext}
         onBack={onClose}
         onSelectExercise={onSelectExercise}
         onStartQuickRoutine={onStartQuickRoutine}

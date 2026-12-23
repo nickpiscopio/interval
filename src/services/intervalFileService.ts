@@ -1,6 +1,9 @@
 import { Platform, Share } from "react-native";
 import * as Sharing from "expo-sharing";
 import ReactNativeBlobUtil from "react-native-blob-util";
+import type { AlertOptions } from "../components/CustomAlertModal";
+import { t } from "../i18n";
+import { recordNonFatalError } from "./crashlyticsService";
 import {
   INTERVAL_FILE_MIME_TYPE,
   buildIntervalFileName,
@@ -30,6 +33,17 @@ function normalizeFilePathForRead(uri: string): string {
   }
 }
 
+function buildEncodedFileUri(filePath: string): string {
+  const withoutScheme = filePath.startsWith("file://")
+    ? filePath.slice("file://".length)
+    : filePath;
+  const encodedPath = withoutScheme
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `file://${encodedPath}`;
+}
+
 export async function writeIntervalCacheFile(
   name: string,
   content: string
@@ -40,9 +54,7 @@ export async function writeIntervalCacheFile(
 
   await ReactNativeBlobUtil.fs.writeFile(filePath, content, "utf8");
 
-  const fileUri = filePath.startsWith("file://")
-    ? filePath
-    : `file://${filePath}`;
+  const fileUri = buildEncodedFileUri(filePath);
 
   return { filePath, fileUri };
 }
@@ -82,4 +94,17 @@ export async function shareIntervalFile({
       subject: title,
     }
   );
+}
+
+export function handleShareError(
+  error: unknown,
+  context: string,
+  showAlert: (options: AlertOptions) => void
+): void {
+  recordNonFatalError(error, context);
+  showAlert({
+    title: t("common.shareErrorTitle"),
+    message: t("common.shareErrorMessage"),
+    buttons: [{ text: t("common.ok"), style: "default" }],
+  });
 }

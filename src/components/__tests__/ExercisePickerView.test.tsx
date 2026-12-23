@@ -168,5 +168,26 @@ describe("ExercisePickerView", () => {
     fireEvent.press(getByTestId("equipment-filter-pill-all"));
     expect(getByText("Tibialis Raises")).toBeTruthy();
   });
+
+  it("propagates pickerContext='workout' to the Exercise Detail CTA and defaults to 'Add to Timer'", () => {
+    const onSelect = jest.fn();
+    const { getByText, queryByText, rerender } = render(
+      <ExercisePickerView onBack={jest.fn()} onSelect={onSelect} pickerContext="workout" />
+    );
+
+    fireEvent.press(getByText("Tibialis Raises"));
+    expect(getByText("Add to Workout")).toBeTruthy();
+    expect(queryByText("Add to Timer")).toBeNull();
+
+    fireEvent.press(getByText("Add to Workout"));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "tibialis_raises", name: "Tibialis Raises" })
+    );
+
+    rerender(<ExercisePickerView onBack={jest.fn()} onSelect={onSelect} />);
+    fireEvent.press(getByText("Tibialis Raises"));
+    expect(getByText("Add to Timer")).toBeTruthy();
+    expect(queryByText("Add to Workout")).toBeNull();
+  });
 });
 

@@ -254,6 +254,7 @@ export function EditIntervalModal({
         <ExercisePickerView
           onBack={() => setViewMode("edit")}
           onSelect={handleSelectExercise}
+          pickerContext="timer"
         />
       ) : (
         <ScrollView

@@ -1,14 +1,17 @@
 import React from "react";
-import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render as rtlRender, fireEvent, waitFor } from "@testing-library/react-native";
 import { Animated, Share, StyleSheet, Platform, Linking, Modal, Text } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import CompletionScreen from "../CompletionScreen";
+import { AlertProvider } from "../../context/AlertContext";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { Timer } from "../../model/Timer";
 import * as badgeService from "../../services/badgeService";
 import { saveUserStats, getUserStats, DEFAULT_USER_STATS } from "../../services/badgeService";
+import { setWeightUnitPreference } from "../../services/preferencesService";
 import { AchievementAlertProvider } from "../../context/AchievementAlertContext";
 import {
   setWorkoutSessionActive,
@@ -22,6 +25,10 @@ import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../../constants/storeLinks";
 
 const SafeAreaContext = require("react-native-safe-area-context");
+
+function render(ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) {
+  return rtlRender(<AlertProvider>{ui}</AlertProvider>, options);
+}
 
 describe("CompletionScreen", () => {
   const mockTimer: Timer = {
@@ -370,7 +377,7 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("1m 20s"),
-            url: "file:///mock/cache/Full Body Blast.interval",
+            url: "file:///mock/cache/Full%20Body%20Blast.interval",
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -447,7 +454,7 @@ describe("CompletionScreen", () => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             message: expect.stringContaining("15s"),
-            url: "file:///mock/cache/Full Body Blast.interval",
+            url: "file:///mock/cache/Full%20Body%20Blast.interval",
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -732,7 +739,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Full Body Blast");
-      expect(payload.url).toBe("file:///mock/cache/Full Body Blast.interval");
+      expect(payload.url).toBe("file:///mock/cache/Full%20Body%20Blast.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Full Body Blast");
@@ -948,7 +955,7 @@ describe("CompletionScreen", () => {
     const recordTimerSpy = jest.spyOn(badgeService, "recordWorkoutCompletion");
 
     try {
-      const { getByTestId, getByText, queryByTestId } = render(
+      const { getByTestId, getByText, queryByTestId, queryByText } = render(
         <CompletionScreen
           navigation={mockNavigation}
           route={{
@@ -978,9 +985,11 @@ describe("CompletionScreen", () => {
       expect(setAudioModeAsync).not.toHaveBeenCalled();
       expect(createAudioPlayer).not.toHaveBeenCalled();
 
-      // Lifting stats card: Total Volume, Completed Sets, Exercises Logged, Time Range; Streak pill in banner
-      expect(getByText("2240 lbs")).toBeTruthy();
-      expect(getByText("Total Volume")).toBeTruthy();
+      // Lifting stats card: Total Volume (unit in label, comma-formatted integer value), Completed Sets, Exercises Logged, Time Range; Streak pill in banner
+      expect(getByText("2,240")).toBeTruthy();
+      expect(getByText("Total Volume (lbs)")).toBeTruthy();
+      expect(queryByText("2240 lbs")).toBeNull();
+      expect(queryByText("2,240 lbs")).toBeNull();
       expect(getByText("2")).toBeTruthy();
       expect(getByText("Completed Sets")).toBeTruthy();
       expect(getByText("1")).toBeTruthy();
@@ -1103,7 +1112,7 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Upper Strength");
-      expect(payload.url).toBe("file:///mock/cache/Upper Strength.interval");
+      expect(payload.url).toBe("file:///mock/cache/Upper%20Strength.interval");
 
       const message = payload.message as string;
       expect(message).toContain("Upper Strength");
@@ -1124,6 +1133,44 @@ describe("CompletionScreen", () => {
     } finally {
       shareSpy.mockRestore();
       recordShareSpy.mockRestore();
+    }
+  });
+
+  it("records a non-fatal Crashlytics error and displays a localized error alert when sharing fails", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareError = new Error("Completion share sheet failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+    try {
+      const { getByTestId, getByText } = render(
+        <CompletionScreen
+          navigation={{} as any}
+          route={{ params: { timer: mockTimer } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-share-workout")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-workout"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while preparing the workout file. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.completion"
+      );
+    } finally {
+      (global as any).__DEV__ = originalDev;
+      shareSpy.mockRestore();
     }
   });
 
@@ -1716,10 +1763,11 @@ describe("CompletionScreen", () => {
         expect(tileStyle.paddingHorizontal).toBe(Spacing.sm);
       }
 
-      // "Total Volume" label and horizontal divider above the time summary row remain unchanged
+      // Unit-qualified "Total Volume (lbs)" label with comma-formatted value and horizontal divider above the time summary row
       const volumeTile = getByTestId("completion-stat-tile-volume");
       const volumeTexts = volumeTile.findAllByType(Text).map((n: any) => String(n.props.children));
-      expect(volumeTexts[0]).toBe("Total Volume");
+      expect(volumeTexts[0]).toBe("Total Volume (lbs)");
+      expect(volumeTexts[1]).toBe("1,480");
 
       const infoRow = getByTestId("lifting-completion-info-row");
       const infoRowStyle = StyleSheet.flatten(infoRow.props.style);
@@ -1968,5 +2016,173 @@ describe("CompletionScreen", () => {
       expect(style.includeFontPadding).toBe(false);
       expect(style.textAlignVertical).toBe("center");
     });
+  });
+
+  describe("Total Volume stat tile formatting", () => {
+    const prevLocale = getLocale();
+
+    afterEach(() => {
+      setLocale(prevLocale);
+    });
+
+    function buildLiftingParams(totalVolumeLbs: number, bandOnly = false) {
+      return {
+        mode: "lifting" as const,
+        liftingSession: {
+          id: "lsess_vol_1",
+          workoutId: "lift_vol_1",
+          workoutName: bandOnly ? "Band Mobility" : "Heavy Compound Day",
+          startedAt: new Date(2026, 11, 3, 9, 0, 0).getTime(),
+          completedAt: new Date(2026, 11, 3, 9, 45, 0).getTime(),
+          durationSeconds: 45 * 60,
+          totalVolumeLbs,
+          exercises: [
+            {
+              id: "ex_1",
+              name: bandOnly ? "Banded Pull-Aparts" : "Back Squat",
+              sets: [
+                bandOnly
+                  ? {
+                      id: "s1",
+                      reps: 15,
+                      weightLbs: 0,
+                      resistanceType: "band" as const,
+                      bandColor: "green" as const,
+                      completed: true,
+                    }
+                  : {
+                      id: "s1",
+                      reps: 10,
+                      weightLbs: 225,
+                      resistanceType: "weight" as const,
+                      completed: true,
+                    },
+              ],
+            },
+          ],
+        },
+        liftingWorkout: {
+          id: "lift_vol_1",
+          name: bandOnly ? "Band Mobility" : "Heavy Compound Day",
+          createdAt: 1700000000000,
+          updatedAt: 1700000000000,
+          exercises: [],
+        },
+        userStats: { ...DEFAULT_USER_STATS },
+      };
+    }
+
+    it("renders Total Volume (lbs) with comma-formatted integer value and no inline unit suffix for imperial preference", async () => {
+      setLocale("en");
+      await setWeightUnitPreference("lbs");
+
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{ params: buildLiftingParams(14500) } as any}
+        />
+      );
+
+      await waitFor(() => {
+        const volumeTile = getByTestId("completion-stat-tile-volume");
+        const [label, value] = volumeTile
+          .findAllByType(Text)
+          .map((n: any) => String(n.props.children));
+        expect(label).toBe("Total Volume (lbs)");
+        expect(value).toBe("14,500");
+        expect(value).not.toContain("lbs");
+      });
+    });
+
+    it("renders Total Volume (kg) with converted comma-formatted integer value and no inline unit suffix for metric preference", async () => {
+      setLocale("en");
+      await setWeightUnitPreference("kg");
+
+      const { getByTestId } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{ params: buildLiftingParams(14500) } as any}
+        />
+      );
+
+      // 14500 lbs * 0.45359237 = 6577.089... -> rounds to 6,577
+      await waitFor(() => {
+        const volumeTile = getByTestId("completion-stat-tile-volume");
+        const [label, value] = volumeTile
+          .findAllByType(Text)
+          .map((n: any) => String(n.props.children));
+        expect(label).toBe("Total Volume (kg)");
+        expect(value).toBe("6,577");
+        expect(value).not.toContain("kg");
+      });
+    });
+
+    it("renders 0 cleanly under the unit-qualified Total Volume label for zero-volume band-only workouts", async () => {
+      setLocale("en");
+      await setWeightUnitPreference("lbs");
+
+      const { getByTestId, unmount } = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{ params: buildLiftingParams(0, true) } as any}
+        />
+      );
+
+      await waitFor(() => {
+        const volumeTile = getByTestId("completion-stat-tile-volume");
+        const [label, value] = volumeTile
+          .findAllByType(Text)
+          .map((n: any) => String(n.props.children));
+        expect(label).toBe("Total Volume (lbs)");
+        expect(value).toBe("0");
+      });
+      unmount();
+
+      await setWeightUnitPreference("kg");
+      const metricRender = render(
+        <CompletionScreen
+          navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+          route={{ params: buildLiftingParams(0, true) } as any}
+        />
+      );
+
+      await waitFor(() => {
+        const volumeTile = metricRender.getByTestId("completion-stat-tile-volume");
+        const [label, value] = volumeTile
+          .findAllByType(Text)
+          .map((n: any) => String(n.props.children));
+        expect(label).toBe("Total Volume (kg)");
+        expect(value).toBe("0");
+      });
+    });
+
+    it.each([
+      { locale: "es", unit: "lbs" as const, expectedLabel: "Volumen Total (lbs)" },
+      { locale: "es", unit: "kg" as const, expectedLabel: "Volumen Total (kg)" },
+      { locale: "fr", unit: "lbs" as const, expectedLabel: "Volume Total (lbs)" },
+      { locale: "fr", unit: "kg" as const, expectedLabel: "Volume Total (kg)" },
+    ])(
+      "renders localized unit-qualified Total Volume label in $locale for $unit",
+      async ({ locale, unit, expectedLabel }) => {
+        setLocale(locale);
+        await setWeightUnitPreference(unit);
+
+        const { getByTestId } = render(
+          <CompletionScreen
+            navigation={{ navigate: jest.fn(), popToTop: jest.fn() } as any}
+            route={{ params: buildLiftingParams(14500) } as any}
+          />
+        );
+
+        await waitFor(() => {
+          const volumeTile = getByTestId("completion-stat-tile-volume");
+          const [label, value] = volumeTile
+            .findAllByType(Text)
+            .map((n: any) => String(n.props.children));
+          expect(label).toBe(expectedLabel);
+          expect(value).not.toContain(unit);
+        });
+      }
+    );
   });
 });

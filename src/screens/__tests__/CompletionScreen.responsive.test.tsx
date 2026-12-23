@@ -1,17 +1,23 @@
 import React from "react";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render as rtlRender, waitFor } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 const ReactNative = require("react-native");
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import CompletionScreen from "../CompletionScreen";
+import { AlertProvider } from "../../context/AlertContext";
 import { Timer } from "../../model/Timer";
 import { DEFAULT_USER_STATS, saveUserStats } from "../../services/badgeService";
+import { setWeightUnitPreference } from "../../services/preferencesService";
 import { BADGE_CATALOG } from "../../constants/badges";
 import { getLocale, setLocale } from "../../i18n";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+
+function render(ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) {
+  return rtlRender(<AlertProvider>{ui}</AlertProvider>, options);
+}
 
 interface ScreenSpec {
   label: string;
@@ -924,5 +930,93 @@ describe("CompletionScreen responsive & font-scale matrix", () => {
         dimSpy.mockRestore();
       }
     });
+
+    it.each([
+      {
+        caseName: "imperial (lbs)",
+        unit: "lbs" as const,
+        totalVolumeLbs: 14850,
+        expectedLabel: "Total Volume (lbs)",
+        expectedValue: "14,850",
+      },
+      {
+        caseName: "metric (kg)",
+        unit: "kg" as const,
+        totalVolumeLbs: 14850,
+        expectedLabel: "Total Volume (kg)",
+        expectedValue: "6,736",
+      },
+      {
+        caseName: "zero-volume",
+        unit: "lbs" as const,
+        totalVolumeLbs: 0,
+        expectedLabel: "Total Volume (lbs)",
+        expectedValue: "0",
+      },
+    ])(
+      "renders compact unit-qualified Total Volume tile for $caseName with balanced 3-column layout and zero overflow on narrow 320px viewport",
+      async ({ unit, totalVolumeLbs, expectedLabel, expectedValue }) => {
+        await setWeightUnitPreference(unit);
+        const dimSpy = jest
+          .spyOn(ReactNative, "useWindowDimensions")
+          .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1.0 });
+
+        try {
+          const { getByTestId } = render(
+            <CompletionScreen
+              navigation={{ navigate: jest.fn(), popToTop: jest.fn(), replace: jest.fn() } as any}
+              route={{
+                params: {
+                  mode: "lifting",
+                  liftingSession: {
+                    ...MOCK_LIFTING_SESSION,
+                    totalVolumeLbs,
+                  },
+                  liftingWorkout: MOCK_LIFTING_WORKOUT,
+                  userStats: MOCK_STATS_WITH_STREAK,
+                },
+              } as any}
+            />
+          );
+
+          await waitFor(() => {
+            const volumeTile = getByTestId("completion-stat-tile-volume");
+            const [label, value] = volumeTile
+              .findAllByType(Text)
+              .map((n: any) => String(n.props.children));
+            expect(label).toBe(expectedLabel);
+            expect(value).toBe(expectedValue);
+            expect(value).not.toContain(unit);
+          });
+
+          const statsCardStyle = StyleSheet.flatten(
+            getByTestId("completion-stats-card").props.style
+          );
+          const availableCardWidth =
+            320 -
+            (statsCardStyle.marginHorizontal as number) * 2 -
+            (statsCardStyle.padding as number) * 2;
+
+          const { boxes, rowCount } = simulateStatsGridLayout(
+            getByTestId("completion-stats-grid"),
+            availableCardWidth,
+            1.0
+          );
+
+          expect(rowCount).toBe(1);
+          for (const box of boxes) {
+            expect(box.x).toBeGreaterThanOrEqual(-0.01);
+            expect(box.x + box.width).toBeLessThanOrEqual(availableCardWidth + 0.01);
+          }
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              expect(boxesOverlap(boxes[i], boxes[j])).toBe(false);
+            }
+          }
+        } finally {
+          dimSpy.mockRestore();
+        }
+      }
+    );
   });
 });
