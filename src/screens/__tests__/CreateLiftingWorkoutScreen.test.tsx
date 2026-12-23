@@ -3264,4 +3264,49 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
     });
   });
+
+  describe("Unsaved custom exercise draft prefill", () => {
+    it("opens an unsaved draft (createdAt: 0) without import banner or edit kebab menu, and auto-saves with a fresh lift ID on Back", async () => {
+      const unsavedDraft: LiftingWorkout = {
+        id: "custom_lift_draft_1",
+        name: "Tibialis Raises Workout",
+        createdAt: 0,
+        updatedAt: 0,
+        exercises: [
+          {
+            id: "lex_draft_1",
+            exerciseId: "tibialis_raises",
+            name: "Tibialis Raises",
+            sets: [
+              { id: "lset_1", reps: 10, weightLbs: 0, resistanceType: "weight" },
+              { id: "lset_2", reps: 10, weightLbs: 0, resistanceType: "weight" },
+              { id: "lset_3", reps: 10, weightLbs: 0, resistanceType: "weight" },
+            ],
+          },
+        ],
+      };
+
+      const { getByTestId, queryByTestId, getByText } = renderScreen(unsavedDraft);
+
+      expect(getByTestId("lifting-workout-name-input").props.value).toBe(
+        "Tibialis Raises Workout"
+      );
+      expect(getByText("Tibialis Raises")).toBeTruthy();
+      expect(queryByTestId("lifting-import-banner")).toBeNull();
+      expect(queryByTestId("btn-lifting-menu")).toBeNull();
+
+      pressBackToAutoSave(getByTestId);
+
+      await waitFor(async () => {
+        const stored = await getLiftingWorkouts();
+        expect(stored).toHaveLength(1);
+        expect(stored[0].name).toBe("Tibialis Raises Workout");
+        expect(stored[0].id).toMatch(/^lift_/);
+        expect(stored[0].id).not.toBe("custom_lift_draft_1");
+        expect(stored[0].createdAt).toBeGreaterThan(0);
+        expect(stored[0].exercises[0].exerciseId).toBe("tibialis_raises");
+        expect(stored[0].exercises[0].sets).toHaveLength(3);
+      });
+    });
+  });
 });

@@ -31,6 +31,7 @@ export interface ExerciseDetailViewProps {
   onSelectExercise?: (exercise: Exercise) => void;
   onStartQuickRoutine?: (exercise: Exercise) => void;
   onCreateCustomTimer?: (exercise: Exercise) => void;
+  onCreateCustomLiftingWorkout?: (exercise: Exercise) => void;
   inSheetPadding?: boolean;
 }
 
@@ -42,6 +43,7 @@ export function ExerciseDetailView({
   onSelectExercise,
   onStartQuickRoutine,
   onCreateCustomTimer,
+  onCreateCustomLiftingWorkout,
   inSheetPadding = false,
 }: ExerciseDetailViewProps) {
   function handleBack() {
@@ -68,6 +70,14 @@ export function ExerciseDetailView({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (onCreateCustomTimer) {
       onCreateCustomTimer(exercise);
+    }
+    handleBack();
+  }
+
+  function handleCreateCustomLiftingWorkout() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (onCreateCustomLiftingWorkout) {
+      onCreateCustomLiftingWorkout(exercise);
     }
     handleBack();
   }
@@ -209,24 +219,49 @@ export function ExerciseDetailView({
             <View testID="exercise-detail-library-actions" style={styles.libraryActionsRow}>
               <PrimaryButton
                 testID="exercise-detail-quick-start-btn"
-                title={t("exercises.startQuickRoutine")}
+                title={t("exercises.startQuickTimer")}
                 icon={<Ionicons name="play" size={18} color={Colors.white} />}
                 onPress={handleStartQuickRoutine}
               />
 
-              <TouchableOpacity
-                testID="exercise-detail-create-custom-btn"
-                accessibilityRole="button"
-                accessibilityLabel={t("exercises.createCustomWorkout")}
-                style={styles.createCustomButton}
-                activeOpacity={0.85}
-                onPress={handleCreateCustomTimer}
+              <View
+                testID="exercise-detail-custom-actions-row"
+                style={styles.customActionsRow}
               >
-                <Ionicons name="add-circle-outline" size={18} color={Colors.primary} />
-                <Text style={styles.createCustomButtonText}>
-                  {t("exercises.createCustomWorkout")}
-                </Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  testID="exercise-detail-custom-timer-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("exercises.customTimer")}
+                  style={styles.createCustomButton}
+                  activeOpacity={0.85}
+                  onPress={handleCreateCustomTimer}
+                >
+                  <Ionicons name="timer-outline" size={18} color={Colors.primary} />
+                  <Text
+                    numberOfLines={2}
+                    style={styles.createCustomButtonText}
+                  >
+                    {t("exercises.customTimer")}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  testID="exercise-detail-custom-lifting-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("exercises.customLiftingWorkout")}
+                  style={styles.createCustomButton}
+                  activeOpacity={0.85}
+                  onPress={handleCreateCustomLiftingWorkout}
+                >
+                  <Ionicons name="barbell-outline" size={18} color={Colors.primary} />
+                  <Text
+                    numberOfLines={2}
+                    style={styles.createCustomButtonText}
+                  >
+                    {t("exercises.customLiftingWorkout")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           ) : (
             <PrimaryButton
@@ -339,22 +374,31 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     gap: Spacing.sm,
   },
+  customActionsRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
   createCustomButton: {
+    flex: 1,
     backgroundColor: Colors.surface.screen,
     borderWidth: 1.5,
     borderColor: Colors.borderDefault,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "stretch",
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
     gap: Spacing.sm,
   },
   createCustomButtonText: {
+    flexShrink: 1,
     color: Colors.primary,
     fontSize: FontSize.button.title,
     fontFamily: "Poppins-Bold",
+    fontWeight: "700",
+    textAlign: "center",
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });
