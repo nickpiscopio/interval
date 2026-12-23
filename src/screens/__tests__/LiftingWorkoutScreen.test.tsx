@@ -13,6 +13,7 @@ import {
   resetAchievementAlertState,
 } from "../../services/achievementAlertBus";
 import {
+  appendLiftingSession,
   getLiftingSessions,
   getLiftingWorkoutById,
   saveLiftingWorkouts,
@@ -26,6 +27,7 @@ import {
 } from "../../services/workoutCheckpointService";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
+import Colors from "../../constants/Colors";
 import Spacing from "../../constants/Spacing";
 import {
   SET_ROW_COL_ACTION_WIDTH,
@@ -1225,5 +1227,146 @@ describe("LiftingWorkoutScreen", () => {
     );
     expect(titleStyle.includeFontPadding).toBe(false);
     expect(summaryStyle.includeFontPadding).toBe(false);
+  });
+
+  it("renders the active-session Deload header button with a 1.5px primary-blue outline", () => {
+    const workout = makeSampleWorkout();
+    const { getByTestId } = renderScreen(workout);
+
+    const deloadBtnStyle = StyleSheet.flatten(
+      getByTestId("lifting-manual-deload-btn").props.style
+    );
+    expect(deloadBtnStyle.backgroundColor).toBe(Colors.surface.tintActive);
+    expect(deloadBtnStyle.borderWidth).toBe(1.5);
+    expect(deloadBtnStyle.borderColor).toBe(Colors.primary);
+  });
+
+  it("automatically prompts for stale exercises on workout start, applies partial deload strictly to selected stale exercises, and skips recently trained ones", async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    // User trained Dumbbell Bench Press 2 days ago (similar to Barbell Bench Press),
+    // but has NOT trained squats in 10 days.
+    await appendLiftingSession({
+      id: "lsess_recent_push",
+      workoutId: "lift_other",
+      workoutName: "Push Day",
+      completedAt: now - 2 * DAY_MS,
+      durationSeconds: 1800,
+      exercises: [
+        {
+          id: "ex_db_bench",
+          exerciseId: "dumbbell_bench_press",
+          name: "Dumbbell Bench Press",
+          sets: [{ id: "s1", reps: 10, weightLbs: 70, completed: true }],
+        },
+      ],
+      totalVolumeLbs: 700,
+    });
+
+    const fullBodyWorkout: LiftingWorkout = {
+      id: "lift_full_body",
+      name: "Full Body",
+      createdAt: now - 30 * DAY_MS,
+      updatedAt: now - 30 * DAY_MS,
+      exercises: [
+        {
+          id: "ex_bench",
+          exerciseId: "barbell_bench_press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 200 }],
+        },
+        {
+          id: "ex_squat",
+          exerciseId: "barbell_back_squat",
+          name: "Barbell Back Squat",
+          sets: [{ id: "s2", reps: 5, weightLbs: 300 }],
+        },
+      ],
+    };
+    await saveLiftingWorkouts([fullBodyWorkout]);
+
+    const { getByTestId, queryByTestId } = renderScreen(fullBodyWorkout);
+
+    await waitFor(() => {
+      expect(getByTestId("deload-prompt-modal")).toBeTruthy();
+    });
+
+    // Squat is stale (checked), Bench is recently trained (unchecked)
+    expect(
+      getByTestId("deload-exercise-option-ex_squat").props.accessibilityState
+        .checked
+    ).toBe(true);
+    expect(
+      getByTestId("deload-exercise-option-ex_bench").props.accessibilityState
+        .checked
+    ).toBe(false);
+
+    // Apply default 10% deload -> only Squat reduces (300 -> 270); Bench stays 200
+    fireEvent.press(getByTestId("deload-apply-btn"));
+
+    await waitFor(() => {
+      expect(queryByTestId("deload-prompt-modal") === null).toBe(true);
+    });
+
+    expect(getByTestId("deload-comeback-banner")).toBeTruthy();
+    expect(getByTestId("session-exercise-summary-0").props.children).toContain(
+      "200"
+    );
+    expect(getByTestId("session-exercise-summary-1").props.children).toContain(
+      "270"
+    );
+
+    const persisted = await getLiftingWorkoutById("lift_full_body");
+    expect(persisted?.deloadState?.baselineWeightsLbs).toEqual({
+      ex_squat: [300],
+    });
+  });
+
+  it("snoozes the automatic Deload prompt for the rest of the local calendar day when dismissed via the close button", async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    await appendLiftingSession({
+      id: "lsess_old",
+      workoutId: "lift_upper_1",
+      workoutName: "Upper Strength",
+      completedAt: now - 10 * DAY_MS,
+      durationSeconds: 1800,
+      exercises: [
+        {
+          id: "ex_bench",
+          exerciseId: "barbell_bench_press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 135, completed: true }],
+        },
+      ],
+      totalVolumeLbs: 1080,
+    });
+
+    const workout = makeSampleWorkout();
+    await saveLiftingWorkouts([workout]);
+
+    const firstRender = renderScreen(workout);
+
+    await waitFor(() => {
+      expect(firstRender.getByTestId("deload-prompt-modal")).toBeTruthy();
+    });
+
+    fireEvent.press(firstRender.getByTestId("deload-close-btn"));
+
+    await waitFor(() => {
+      expect(firstRender.queryByTestId("deload-prompt-modal") === null).toBe(
+        true
+      );
+    });
+    firstRender.unmount();
+
+    // Re-entering the same workout on the same day should NOT re-prompt
+    const secondRender = renderScreen(workout);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(secondRender.queryByTestId("deload-prompt-modal")).toBeNull();
   });
 });

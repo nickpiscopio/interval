@@ -22,7 +22,7 @@ import {
 } from "../../services/liftingService";
 import { getRoutines, upsertRoutine } from "../../services/routineService";
 import { getBodyWeightLogs } from "../../services/bodyWeightService";
-import { shouldPromptInactivityDeload } from "../../services/deloadService";
+import { evaluateWorkoutDeloadStaleness } from "../../services/deloadService";
 import { recordLiftingWorkoutCompletion } from "../../services/badgeService";
 import {
   aggregateExerciseProgressionSeries,
@@ -227,8 +227,22 @@ describe("ADR 0034 Backward-Compatible AsyncStorage Upgrade (Pre-Feature HIIT-On
     expect(await getRoutines()).toEqual([]);
     expect(await getBodyWeightLogs()).toEqual([]);
 
-    // 5. Inactivity deload check does not prompt HIIT-only users even > 7 days after last HIIT workout
-    const deloadCheck = await shouldPromptInactivityDeload(
+    // 5. Per-exercise deload staleness check does not prompt HIIT-only users with 0 lifting sessions
+    const deloadCheck = await evaluateWorkoutDeloadStaleness(
+      {
+        id: "lift_upgrade_check",
+        name: "First Lifting Workout",
+        createdAt: new Date("2026-12-01T12:00:00.000Z").getTime(),
+        updatedAt: new Date("2026-12-01T12:00:00.000Z").getTime(),
+        exercises: [
+          {
+            id: "ex_squat",
+            exerciseId: "barbell_back_squat",
+            name: "Barbell Back Squat",
+            sets: [{ id: "s1", reps: 5, weightLbs: 135 }],
+          },
+        ],
+      },
       new Date("2026-12-02T12:00:00.000Z").getTime()
     );
     expect(deloadCheck.shouldPrompt).toBe(false);

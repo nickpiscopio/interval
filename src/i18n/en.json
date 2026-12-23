@@ -2381,6 +2381,12 @@
   "deload": {
     "promptTitle": "Welcome Back! Time to Deload?",
     "promptMessage": "It's been %{days} days since your last workout. Lightening your lifting weights helps you ease back in safely.",
+    "stalenessTitle": "Time to Deload?",
+    "stalenessMessage": "Some exercises haven't been trained in 7+ days. Lightening their weights helps you ease back in safely.",
+    "exercisesSectionLabel": "Exercises to Deload",
+    "selectAllExercises": "Select All",
+    "staleOnlyButton": "Stale Only",
+    "staleTag": "7+ days",
     "manualTitle": "Deload Workout",
     "manualMessage": "Choose how much to lighten this workout's weights. Your original weights are saved so you can ramp back up.",
     "recommendedBadge": "Recommended",
