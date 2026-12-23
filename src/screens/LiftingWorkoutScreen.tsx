@@ -33,7 +33,10 @@ import {
   DeloadPercent,
   applyManualDeloadToWorkout,
   computeStepUpWorkout,
+  dismissWorkoutDeloadPromptForToday,
+  evaluateWorkoutDeloadStaleness,
   getNextStepPercent,
+  isWeightedExercise,
   keepCurrentWeightsAndClearDeload,
   resolveDeloadAfterSession,
   restoreBaselineWeights,
@@ -54,7 +57,10 @@ import {
   serializeDraftExercise,
   workoutToDraftExercises,
 } from "../utils/liftingSetHelpers";
-import { DeloadPromptModal } from "../components/DeloadPromptModal";
+import {
+  DeloadPromptModal,
+  DeloadSelectableExercise,
+} from "../components/DeloadPromptModal";
 import {
   EditableExerciseDraft,
   ExerciseDetailsBottomSheet,
@@ -96,7 +102,10 @@ export default function LiftingWorkoutScreen({
   const [activeDeloadState, setActiveDeloadState] = useState<
     DeloadState | undefined
   >(workout.deloadState);
-  const [showManualDeloadModal, setShowManualDeloadModal] = useState(false);
+  const [deloadModalMode, setDeloadModalMode] = useState<
+    "staleness" | "manual" | null
+  >(null);
+  const [staleExerciseIds, setStaleExerciseIds] = useState<string[]>([]);
   const hasSteppedUpThisSessionRef = useRef(false);
   const sessionEndedRef = useRef(false);
   const checkpointSnapshotRef = useRef({
@@ -175,6 +184,22 @@ export default function LiftingWorkoutScreen({
       from_routine: Boolean(routineId),
     });
     // Emit once per mounted session with initial workout snapshot
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void evaluateWorkoutDeloadStaleness(workout).then((result) => {
+      if (cancelled) return;
+      if (result.shouldPrompt) {
+        setStaleExerciseIds(result.staleExerciseIds);
+        setDeloadModalMode((prev) => prev ?? "staleness");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Evaluate staleness once when entering the workout session
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -284,18 +309,47 @@ export default function LiftingWorkoutScreen({
     );
   }
 
-  async function handleApplyManualDeload(percent: DeloadPercent) {
-    setShowManualDeloadModal(false);
+  const deloadModalExercises = useMemo<DeloadSelectableExercise[]>(() => {
+    const staleSet = new Set(staleExerciseIds);
+    return exercises
+      .filter((ex) =>
+        isWeightedExercise(serializeDraftExercise(ex, weightUnit), false)
+      )
+      .map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        isStale: staleSet.has(ex.id),
+      }));
+  }, [exercises, weightUnit, staleExerciseIds]);
+
+  async function handleApplyDeload(
+    percent: DeloadPercent,
+    selectedIds?: string[]
+  ) {
+    const source =
+      deloadModalMode === "staleness" ? "staleness_prompt" : "manual";
+    setDeloadModalMode(null);
     const snapshot = buildLiveWorkoutSnapshot();
     const deloaded = await applyManualDeloadToWorkout(
       snapshot,
       percent,
-      weightUnit
+      weightUnit,
+      Date.now(),
+      selectedIds,
+      source
     );
     hasSteppedUpThisSessionRef.current = false;
     setActiveDeloadState(deloaded.deloadState);
     applyUpdatedWeightsToLiveExercises(deloaded);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }
+
+  function handleDismissDeloadModal() {
+    const wasStaleness = deloadModalMode === "staleness";
+    setDeloadModalMode(null);
+    if (wasStaleness) {
+      void dismissWorkoutDeloadPromptForToday(workout.id);
+    }
   }
 
   async function handleStepUpDeload() {
@@ -479,7 +533,7 @@ export default function LiftingWorkoutScreen({
             style={styles.deloadHeaderBtn}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowManualDeloadModal(true);
+              setDeloadModalMode("manual");
             }}
           >
             <Ionicons name="trending-down" size={16} color={Colors.primary} />
@@ -665,13 +719,16 @@ export default function LiftingWorkoutScreen({
       />
 
       <DeloadPromptModal
-        visible={showManualDeloadModal}
-        mode="manual"
+        visible={deloadModalMode !== null}
+        mode={deloadModalMode ?? "manual"}
         weightUnit={weightUnit}
-        onApply={(percent) => {
-          void handleApplyManualDeload(percent);
+        exercises={
+          deloadModalExercises.length > 0 ? deloadModalExercises : undefined
+        }
+        onApply={(percent, selectedIds) => {
+          void handleApplyDeload(percent, selectedIds);
         }}
-        onDismiss={() => setShowManualDeloadModal(false)}
+        onDismiss={handleDismissDeloadModal}
       />
     </View>
   );
@@ -698,6 +755,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     borderRadius: RADIUS.full,
     backgroundColor: Colors.surface.tintActive,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
   },
   deloadHeaderBtnText: {
     fontSize: FontSize.xs,
