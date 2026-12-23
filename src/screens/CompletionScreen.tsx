@@ -50,6 +50,7 @@ import { Routine } from "../model/Routine";
 import { BADGE_CATALOG, getLocalizedBadge } from "../constants/badges";
 import { resolveSoundSource } from "../constants/Sounds";
 import { usePreferences } from "../context/PreferencesContext";
+import { useAlert } from "../context/AlertContext";
 import { formatWeight } from "../utils/weightUnits";
 import { t, getLocale } from "../i18n";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS } from "../constants/Spacing";
@@ -164,6 +165,7 @@ export default function CompletionScreen({
   const insets = useSafeAreaInsets();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const { weightUnit } = usePreferences();
+  const { showAlert } = useAlert();
   const params = route.params;
   const isLiftingMode = params.mode === "lifting";
   const timer = isLiftingMode ? undefined : params.timer;
@@ -493,7 +495,12 @@ export default function CompletionScreen({
         }
       }
     } catch (error) {
-      console.warn("Error sharing workout:", error);
+      recordNonFatalError(error, "share.completion");
+      showAlert({
+        title: t("common.shareErrorTitle"),
+        message: t("common.shareErrorMessage"),
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
     }
   }
 

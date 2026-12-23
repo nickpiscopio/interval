@@ -422,7 +422,12 @@ export default function SelectTimerScreen({
         void logEvent("timer_shared", { method: "file", count: 1 });
       }
     } catch (e) {
-      console.warn("Failed to share timer:", e);
+      recordNonFatalError(e, "share.timer");
+      showAlert({
+        title: t("common.shareErrorTitle"),
+        message: t("common.shareErrorMessage"),
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
     }
   }
 
@@ -445,7 +450,12 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      console.warn("Failed to share lifting workout:", e);
+      recordNonFatalError(e, "share.liftingWorkout");
+      showAlert({
+        title: t("common.shareErrorTitle"),
+        message: t("common.shareErrorMessage"),
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
     }
   }
 
@@ -468,7 +478,12 @@ export default function SelectTimerScreen({
         });
       }
     } catch (e) {
-      console.warn("Failed to share routine:", e);
+      recordNonFatalError(e, "share.routine");
+      showAlert({
+        title: t("common.shareErrorTitle"),
+        message: t("common.shareErrorMessage"),
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
     }
   }
 

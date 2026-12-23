@@ -30,6 +30,17 @@ function normalizeFilePathForRead(uri: string): string {
   }
 }
 
+function buildEncodedFileUri(filePath: string): string {
+  const withoutScheme = filePath.startsWith("file://")
+    ? filePath.slice("file://".length)
+    : filePath;
+  const encodedPath = withoutScheme
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `file://${encodedPath}`;
+}
+
 export async function writeIntervalCacheFile(
   name: string,
   content: string
@@ -40,9 +51,7 @@ export async function writeIntervalCacheFile(
 
   await ReactNativeBlobUtil.fs.writeFile(filePath, content, "utf8");
 
-  const fileUri = filePath.startsWith("file://")
-    ? filePath
-    : `file://${filePath}`;
+  const fileUri = buildEncodedFileUri(filePath);
 
   return { filePath, fileUri };
 }

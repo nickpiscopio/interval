@@ -35,6 +35,8 @@
     "savedToast": "%{name} enregistré.",
     "importErrorTitle": "Importation impossible",
     "importErrorMessage": "Ce fichier ou ce lien d'entraînement est invalide, corrompu ou non pris en charge.",
+    "shareErrorTitle": "Partage impossible",
+    "shareErrorMessage": "Une erreur est survenue lors de la préparation du fichier d'entraînement. Veuillez réessayer.",
     "duplicatedToast": "%{name} créé",
     "undoToast": {
       "nameChange": "Changement de nom annulé",

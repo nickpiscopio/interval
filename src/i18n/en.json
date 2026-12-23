@@ -35,6 +35,8 @@
     "savedToast": "%{name} saved.",
     "importErrorTitle": "Unable to Import",
     "importErrorMessage": "This workout file or link is invalid, corrupted, or unsupported.",
+    "shareErrorTitle": "Unable to Share",
+    "shareErrorMessage": "Something went wrong while preparing the workout file. Please try again.",
     "duplicatedToast": "%{name} created",
     "undoToast": {
       "nameChange": "Name change undone",

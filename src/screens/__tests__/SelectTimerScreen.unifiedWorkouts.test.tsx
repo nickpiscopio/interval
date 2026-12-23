@@ -13,6 +13,7 @@ import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
 import { getRoutineById, getRoutines, upsertRoutine } from "../../services/routineService";
 import { getUserStats } from "../../services/badgeService";
+import * as crashlyticsService from "../../services/crashlyticsService";
 import ReactNativeBlobUtil from "react-native-blob-util";
 import {
   decodeIntervalFile,
@@ -582,7 +583,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Push Strength");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.url).toBe("file:///mock/cache/Push Strength.interval");
+      expect(sharePayload.url).toBe("file:///mock/cache/Push%20Strength.interval");
 
       const writtenJson = await ReactNativeBlobUtil.fs.readFile(
         "/mock/cache/Push Strength.interval",
@@ -661,7 +662,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Hybrid Split");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.url).toBe("file:///mock/cache/Hybrid Split.interval");
+      expect(sharePayload.url).toBe("file:///mock/cache/Hybrid%20Split.interval");
 
       const writtenJson = await ReactNativeBlobUtil.fs.readFile(
         "/mock/cache/Hybrid Split.interval",
@@ -685,6 +686,80 @@ describe("SelectTimerScreen unified Workouts list", () => {
       });
     } finally {
       shareSpy.mockRestore();
+    }
+  });
+
+  it("records a non-fatal Crashlytics error and shows a localized alert when sharing a Weight Lifting Workout fails", async () => {
+    const shareError = new Error("Lifting share failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
+
+    try {
+      const { getByTestId, getByText } = renderSelectTimerScreen();
+
+      await waitFor(
+        () => {
+          expect(getByTestId("lifting-card-lift_push_1")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      fireEvent(getByTestId("lifting-card-lift_push_1"), "longPress");
+      fireEvent.press(getByTestId("btn-header-share"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while preparing the workout file. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.liftingWorkout");
+    } finally {
+      shareSpy.mockRestore();
+      crashlyticsSpy.mockRestore();
+    }
+  });
+
+  it("records a non-fatal Crashlytics error and shows a localized alert when sharing a Routine fails", async () => {
+    await upsertRoutine({
+      id: "routine_share_err_1",
+      name: "Hybrid Split",
+      createdAt: 1700000100000,
+      headIndex: 0,
+      slots: [
+        { slotId: "slot_s1", workoutType: "lifting", workoutId: "lift_push_1" },
+      ],
+    });
+
+    const shareError = new Error("Routine share failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+    const crashlyticsSpy = jest.spyOn(crashlyticsService, "recordNonFatalError");
+
+    try {
+      const { getByTestId, getByText } = renderSelectTimerScreen();
+
+      await waitFor(
+        () => {
+          expect(getByTestId("routine-card-routine_share_err_1")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      fireEvent(getByTestId("routine-card-routine_share_err_1"), "longPress");
+      fireEvent.press(getByTestId("btn-header-share"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while preparing the workout file. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(crashlyticsSpy).toHaveBeenCalledWith(shareError, "share.routine");
+    } finally {
+      shareSpy.mockRestore();
+      crashlyticsSpy.mockRestore();
     }
   });
 
