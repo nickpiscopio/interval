@@ -1,6 +1,10 @@
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
+import * as Sharing from "expo-sharing";
 import ReactNativeBlobUtil from "react-native-blob-util";
-import { buildIntervalFileName } from "../utils/timerSharing";
+import {
+  INTERVAL_FILE_MIME_TYPE,
+  buildIntervalFileName,
+} from "../utils/timerSharing";
 
 export interface WrittenIntervalFile {
   filePath: string;
@@ -55,6 +59,17 @@ export async function shareIntervalFile({
   fileContent,
 }: ShareIntervalFileOptions): ReturnType<typeof Share.share> {
   const { fileUri } = await writeIntervalCacheFile(fileName, fileContent);
+
+  if (Platform.OS === "android") {
+    await Sharing.shareAsync(fileUri, {
+      mimeType: INTERVAL_FILE_MIME_TYPE,
+      dialogTitle: title,
+    });
+    return {
+      action: Share.sharedAction,
+      activityType: undefined,
+    };
+  }
 
   return Share.share(
     {

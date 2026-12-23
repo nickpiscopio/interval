@@ -60,7 +60,7 @@ import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
-  navigateToEditorRoot,
+  executeEditorDonePress,
   useEditorDoneFooterMetrics,
 } from "../components/EditorDoneFooter";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -805,19 +805,12 @@ export default function CreateLiftingWorkoutScreen({
   }
 
   async function handleDonePress() {
-    Keyboard.dismiss();
-    const exitToRoot = () => {
-      allowNextExit();
-      navigateToEditorRoot(navigation);
-    };
-    if (hasUnsavedChanges) {
-      const saved = await persistWorkout({
-        silent: false,
-        onDiscard: exitToRoot,
-      });
-      if (!saved) return;
-    }
-    exitToRoot();
+    await executeEditorDonePress({
+      hasUnsavedChanges,
+      persistDraft: persistWorkout,
+      allowNextExit,
+      navigation,
+    });
   }
 
   const renderExerciseCard = useCallback(

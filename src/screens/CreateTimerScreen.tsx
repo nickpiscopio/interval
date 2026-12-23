@@ -38,7 +38,7 @@ import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
-  navigateToEditorRoot,
+  executeEditorDonePress,
   useEditorDoneFooterMetrics,
 } from "../components/EditorDoneFooter";
 import { ScrollShadow } from "../components/ScrollShadow";
@@ -820,19 +820,12 @@ export default function CreateTimerScreen({
   });
 
   async function handleDonePress() {
-    Keyboard.dismiss();
-    const exitToRoot = () => {
-      allowNextExit();
-      navigateToEditorRoot(navigation);
-    };
-    if (hasUnsavedChanges) {
-      const saved = await persistTimerDraft({
-        silent: false,
-        onDiscard: exitToRoot,
-      });
-      if (!saved) return;
-    }
-    exitToRoot();
+    await executeEditorDonePress({
+      hasUnsavedChanges,
+      persistDraft: persistTimerDraft,
+      allowNextExit,
+      navigation,
+    });
   }
 
   // Start workout directly without saving

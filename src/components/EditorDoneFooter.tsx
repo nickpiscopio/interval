@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { LayoutChangeEvent, StyleSheet, View } from "react-native";
+import { Keyboard, LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { CommonActions } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -34,6 +34,35 @@ export function navigateToEditorRoot(
   } else {
     navigation.goBack();
   }
+}
+
+export async function executeEditorDonePress({
+  hasUnsavedChanges,
+  persistDraft,
+  allowNextExit,
+  navigation,
+}: {
+  hasUnsavedChanges: boolean;
+  persistDraft: (options: {
+    silent: boolean;
+    onDiscard: () => void;
+  }) => Promise<unknown>;
+  allowNextExit: () => void;
+  navigation: EditorDoneFooterNavigationLike;
+}): Promise<void> {
+  Keyboard.dismiss();
+  const exitToRoot = () => {
+    allowNextExit();
+    navigateToEditorRoot(navigation);
+  };
+  if (hasUnsavedChanges) {
+    const saved = await persistDraft({
+      silent: false,
+      onDiscard: exitToRoot,
+    });
+    if (!saved) return;
+  }
+  exitToRoot();
 }
 
 export function useEditorDoneFooterMetrics(

@@ -5,6 +5,7 @@ import { CommonActions } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { download, createLLMChatSession } from "react-native-executorch";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import GenerateLiftingWorkoutScreen from "../GenerateLiftingWorkoutScreen";
 import { AlertProvider } from "../../context/AlertContext";
 import { PreferencesProvider } from "../../context/PreferencesContext";
@@ -288,19 +289,31 @@ describe("GenerateLiftingWorkoutScreen", () => {
     expect(mockNavigation.dispatch).not.toHaveBeenCalled();
   });
 
-  it("shows an error alert and stays on the questionnaire when auto-saving the generated workout fails", async () => {
+  it("shows an error alert, records non-fatal Crashlytics error, and stays on the questionnaire when auto-saving the generated workout fails", async () => {
     jest.useFakeTimers();
-    const { getByTestId, getByText, mockNavigation } = await renderScreen();
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
 
-    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(
-      new Error("Disk full")
-    );
+    try {
+      const { getByTestId, getByText, mockNavigation } = await renderScreen();
 
-    fireEvent.press(getByTestId("generate-lifting-button"));
-    await finishGenerationTimer();
+      (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(
+        new Error("Disk full")
+      );
 
-    expect(getByText("Save Error")).toBeTruthy();
-    expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      fireEvent.press(getByTestId("generate-lifting-button"));
+      await finishGenerationTimer();
+
+      expect(getByText("Save Error")).toBeTruthy();
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ message: "Disk full" }),
+        "storage.generateLiftingWorkout"
+      );
+    } finally {
+      (global as any).__DEV__ = originalDev;
+    }
   });
 
   it("shows a validation alert when no compatible exercises match selected equipment", async () => {

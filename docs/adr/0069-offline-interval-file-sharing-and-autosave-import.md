@@ -19,7 +19,9 @@ Sharing Routines, Weight Lifting Workouts, and HIIT Timers via raw `interval://i
   - **Android** (`app.json` + `android/app/src/main/AndroidManifest.xml`): `ACTION_VIEW` intent filters matching `file` and `content` schemes for `.*\\.interval` paths and `application/vnd.plyonest.interval+json`.
 
 ### 2. Outbound `.interval` File Sharing
-- Tapping Share on any HIIT Timer, Weight Lifting Workout, or Routine (from `SelectTimerScreen` or `CompletionScreen`) writes a sanitized `<Name>.interval` file to the app's cache directory via `react-native-blob-util` (`src/services/intervalFileService.ts`) and invokes the native OS share sheet (`Share.share`) with the `file://` URI attachment and a concise localized companion message containing the App Store and Play Store links (with no raw `interval://...` URL in the message body).
+- Tapping Share on any HIIT Timer, Weight Lifting Workout, or Routine (from `SelectTimerScreen` or `CompletionScreen`) writes a sanitized `<Name>.interval` file to the app's cache directory via `react-native-blob-util` (`src/services/intervalFileService.ts`) and invokes the platform-appropriate native share sheet:
+  - **iOS**: `Share.share({ title, message, url: fileUri }, { subject: title })`, natively sharing both the `.interval` file attachment and the concise localized companion message containing App Store and Play Store links (with no raw `interval://...` URL in the message body).
+  - **Android**: `expo-sharing`'s `Sharing.shareAsync(fileUri, { mimeType: "application/vnd.plyonest.interval+json", dialogTitle: title })`, which exposes the cached `.interval` file via Android's `FileProvider` so messaging and email clients actually receive the file attachment (React Native's `Share.share` ignores `url` on Android).
 
 ### 3. Unified Inbound Import Pipeline & Auto-Save Done Mode
 - Centralize inbound import handling in `src/services/importService.ts` and `src/navigation/index.tsx` for both `.interval` files (`file://` and Android `content://` URIs) and legacy `interval://import?...` deep links (`?timer=`, `?data=`, `?t=`, `?lifting=`, `?routine=`).

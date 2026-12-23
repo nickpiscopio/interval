@@ -177,6 +177,12 @@ jest.mock("expo-linking", () => ({
   openURL: jest.fn().mockResolvedValue(true),
 }));
 
+// Mock Expo Sharing
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  shareAsync: jest.fn().mockResolvedValue(undefined),
+}));
+
 // Mock Expo Font & Splash Screen
 jest.mock("expo-font", () => ({
   loadAsync: jest.fn().mockResolvedValue(true),

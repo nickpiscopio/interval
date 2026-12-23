@@ -18,7 +18,7 @@ import { EditorKebabMenu } from "../components/EditorKebabMenu";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
-  navigateToEditorRoot,
+  executeEditorDonePress,
   useEditorDoneFooterMetrics,
 } from "../components/EditorDoneFooter";
 import { useScrollShadow } from "../hooks/useScrollShadow";
@@ -857,19 +857,12 @@ export default function CreateRoutineScreen({
   }
 
   async function handleDonePress() {
-    Keyboard.dismiss();
-    const exitToRoot = () => {
-      allowNextExit();
-      navigateToEditorRoot(navigation);
-    };
-    if (hasUnsavedChanges) {
-      const saved = await persistRoutine({
-        silent: false,
-        onDiscard: exitToRoot,
-      });
-      if (!saved) return;
-    }
-    exitToRoot();
+    await executeEditorDonePress({
+      hasUnsavedChanges,
+      persistDraft: persistRoutine,
+      allowNextExit,
+      navigation,
+    });
   }
 
   return (

@@ -18,8 +18,11 @@ import { ToastProvider } from "../../context/ToastContext";
 import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 import { Timer } from "../../model/Timer";
 import { UNIFIED_WORKOUT_ORDER_STORAGE_KEY } from "../../services/liftingService";
-import LinkingConfiguration from "../../navigation/LinkingConfiguration";
-import { buildTimerShareDeepLink } from "../../utils/timerSharing";
+import {
+  buildTimerShareDeepLink,
+  decodeSharedTimer,
+  extractSharedTimerParam,
+} from "../../utils/timerSharing";
 import {
   EDITOR_NAME_MAX_LINES,
   HEADER_TRANSITION_LOCKOUT_MS,
@@ -1746,12 +1749,9 @@ describe("CreateTimerScreen", () => {
     };
 
     const deepLink = buildTimerShareDeepLink(sharedSource);
-    const path = deepLink.replace("interval://", "");
-    const state = LinkingConfiguration.getStateFromPath!(
-      path,
-      LinkingConfiguration.config as any
-    );
-    const parsedTimer = (state?.routes?.[0]?.params as any)?.timer as Timer;
+    const rawQuery = deepLink.split("?")[1] ?? "";
+    const rawParam = extractSharedTimerParam(rawQuery);
+    const parsedTimer = rawParam ? decodeSharedTimer(rawParam) : undefined;
     expect(parsedTimer).toBeDefined();
 
     const {
@@ -1760,7 +1760,7 @@ describe("CreateTimerScreen", () => {
       getByTestId,
       mockNavigation,
       emitBeforeRemove,
-    } = renderCreateTimerScreen({ timer: parsedTimer });
+    } = renderCreateTimerScreen({ timer: parsedTimer! });
 
     expect(getByDisplayValue("Shared Tabata +/=")).toBeTruthy();
     expect(getByText("Review & Import Shared Timer")).toBeTruthy();

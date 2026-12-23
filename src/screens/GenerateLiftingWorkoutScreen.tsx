@@ -27,6 +27,7 @@ import {
 } from "../services/liftingGenerator";
 import { upsertLiftingWorkout } from "../services/liftingService";
 import { logEvent } from "../services/analyticsService";
+import { recordNonFatalError } from "../services/crashlyticsService";
 import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { usePreferences } from "../context/PreferencesContext";
@@ -178,7 +179,8 @@ export default function GenerateLiftingWorkoutScreen({
           ],
         })
       );
-    } catch {
+    } catch (error) {
+      recordNonFatalError(error, "storage.generateLiftingWorkout");
       if (!isMountedRef.current) {
         return;
       }
