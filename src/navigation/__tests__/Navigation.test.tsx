@@ -13,12 +13,7 @@ import Navigation from "../index";
 import LinkingConfiguration from "../LinkingConfiguration";
 import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
-import { encodeBase64 } from "../../utils/base64";
 import {
-  buildLiftingWorkoutShareDeepLink,
-  buildRoutineShareDeepLink,
-  buildTimerShareDeepLink,
-  DecodedSharedRoutine,
   encodeLiftingIntervalFile,
   encodeRoutineIntervalFile,
   encodeTimerIntervalFile,
@@ -145,264 +140,53 @@ describe("Navigation Root Stack", () => {
     });
   });
 
-  it("emits timer_imported when decoding a valid shared timer link and records non-fatal on malformed payload", () => {
-    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-    const parseTimer = (LinkingConfiguration.config as any).screens.CreateTimer.parse.timer;
+  it("delegates all import URIs to importService by filtering them out of LinkingConfiguration without a duplicate getStateFromPath parser", async () => {
+    expect(LinkingConfiguration.getStateFromPath).toBeUndefined();
 
-    const encoded = encodeBase64(
-      JSON.stringify({
-        name: "Private Custom Name",
-        rounds: 3,
-        intervals: [
-          { id: "1", name: "Work", duration: 30, color: "#10B981" },
-          { id: "2", name: "Rest", duration: 15, color: "#3B82F6" },
-        ],
-      })
+    // getInitialURL filters out file://, content://, and interval://import URLs
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "file:///mock/cache/Workout.interval"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "content://com.whatsapp.provider.media/item/42"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "interval://import?timer=abc"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    // Non-import deep links are forwarded to React Navigation
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "interval://selecttimer"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBe(
+      "interval://selecttimer"
     );
 
-    const parsed = parseTimer(encoded);
-    expect(parsed).toBeDefined();
-    expect(firebaseLogEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      "timer_imported",
-      {
-        interval_count: 2,
-        rounds: 3,
-        total_seconds: 135,
+    // subscribe filters out import URIs and forwards non-import URIs
+    let capturedCallback: ((event: { url: string }) => void) | null = null;
+    (Linking.addEventListener as jest.Mock).mockImplementationOnce(
+      (_eventName, cb) => {
+        capturedCallback = cb;
+        return { remove: jest.fn() };
       }
     );
+    const navListener = jest.fn();
+    const unsubscribe = LinkingConfiguration.subscribe!(navListener);
 
-    const malformed = parseTimer("not-valid-json-base64!!!");
-    expect(malformed).toBeUndefined();
-    expect(firebaseRecordError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(Error),
-      "deepLink.parseSharedTimer"
-    );
+    capturedCallback!({ url: "file:///mock/cache/Workout.interval" });
+    capturedCallback!({ url: "interval://import?lifting=xyz" });
+    capturedCallback!({ url: "interval://import?routine=xyz" });
+    expect(navListener).not.toHaveBeenCalled();
 
-    warnSpy.mockRestore();
-  });
+    capturedCallback!({ url: "interval://selecttimer" });
+    expect(navListener).toHaveBeenCalledWith("interval://selecttimer");
 
-  it("parses canonical ?timer= and legacy ?data= and ?t= deep links with URL-encoded Base64, ai_shared_ IDs, and full interval metadata", () => {
-    const sourceTimer: Timer = {
-      id: "timer_orig_1",
-      name: "HIIT >>>???~~~+++///",
-      rounds: 4,
-      createdAt: 1700000000000,
-      isAiGenerated: true,
-      intervals: [
-        {
-          id: "int_a",
-          name: "Pushups",
-          duration: 45,
-          color: INTERVAL_COLORS.green,
-          sound: "whistle",
-          exerciseId: "pushups",
-        },
-        {
-          id: "int_b",
-          name: "Rest",
-          duration: 15,
-          color: INTERVAL_COLORS.blue,
-          sound: "none",
-        },
-      ],
-    };
-
-    const deepLink = buildTimerShareDeepLink(sourceTimer);
-    const encodedParam = deepLink.slice("interval://import?timer=".length);
-    const rawBase64 = decodeURIComponent(encodedParam);
-    expect(rawBase64).toMatch(/\+/);
-    expect(rawBase64).toMatch(/\//);
-    expect(rawBase64).toMatch(/=/);
-
-    const getStateFromPath = LinkingConfiguration.getStateFromPath;
-    expect(getStateFromPath).toBeDefined();
-
-    // 1. Canonical ?timer= with URL-encoded Base64
-    const timerState = getStateFromPath!(
-      `import?timer=${encodedParam}`,
-      LinkingConfiguration.config as any
-    );
-    const timerRoute = timerState?.routes?.[0];
-    expect(timerRoute?.name).toBe("CreateTimer");
-    const parsedFromTimer = (timerRoute?.params as any)?.timer as Timer | undefined;
-    expect(parsedFromTimer).toBeDefined();
-    expect(parsedFromTimer?.id.startsWith("ai_shared_")).toBe(true);
-    expect(parsedFromTimer?.createdAt).toBe(0);
-    expect(parsedFromTimer?.name).toBe(sourceTimer.name);
-    expect(parsedFromTimer?.rounds).toBe(4);
-    expect(parsedFromTimer?.isAiGenerated).toBe(true);
-    expect(parsedFromTimer?.intervals).toHaveLength(2);
-    expect(parsedFromTimer?.intervals[0]).toMatchObject({
-      name: "Pushups",
-      duration: 45,
-      color: INTERVAL_COLORS.green,
-      sound: "whistle",
-      exerciseId: "pushups",
-    });
-    expect(parsedFromTimer?.intervals[0].id).toBeTruthy();
-    expect(parsedFromTimer?.intervals[1]).toMatchObject({
-      name: "Rest",
-      duration: 15,
-      color: INTERVAL_COLORS.blue,
-      sound: "none",
-    });
-    expect(parsedFromTimer?.intervals[1].id).toBeTruthy();
-
-    // 2. Legacy ?data= with raw unencoded Base64 containing +, /, =
-    const dataState = getStateFromPath!(
-      `import?data=${rawBase64}`,
-      LinkingConfiguration.config as any
-    );
-    const parsedFromData = (dataState?.routes?.[0]?.params as any)?.timer as Timer | undefined;
-    expect(parsedFromData?.name).toBe(sourceTimer.name);
-    expect(parsedFromData?.id.startsWith("ai_shared_")).toBe(true);
-    expect(parsedFromData?.intervals[0].exerciseId).toBe("pushups");
-
-    // 3. Legacy ?t= with URL-encoded Base64
-    const tState = getStateFromPath!(
-      `import?t=${encodedParam}`,
-      LinkingConfiguration.config as any
-    );
-    const parsedFromT = (tState?.routes?.[0]?.params as any)?.timer as Timer | undefined;
-    expect(parsedFromT?.name).toBe(sourceTimer.name);
-    expect(parsedFromT?.id.startsWith("ai_shared_")).toBe(true);
-    expect(parsedFromT?.intervals[0].sound).toBe("whistle");
-
-    // 4. Direct parse config supports timer, data, and t
-    const parseConfig = (LinkingConfiguration.config as any).screens.CreateTimer.parse;
-    expect(parseConfig.timer(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
-    expect(parseConfig.data(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
-    expect(parseConfig.t(encodedParam)?.id.startsWith("ai_shared_")).toBe(true);
-  });
-
-  it("routes import?lifting=... to CreateLiftingWorkout in import preview mode and records non-fatal on malformed payload", () => {
-    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-    const sourceLifting: LiftingWorkout = {
-      id: "lift_orig_99",
-      name: "Leg Day Power",
-      createdAt: 1700000000000,
-      updatedAt: 1700000000000,
-      exercises: [
-        {
-          id: "lex_1",
-          name: "Back Squat",
-          sets: [
-            { id: "set_1", reps: 5, weightLbs: 225, resistanceType: "weight" },
-            { id: "set_2", reps: 5, weightLbs: 245, resistanceType: "weight" },
-          ],
-        },
-      ],
-    };
-
-    const deepLink = buildLiftingWorkoutShareDeepLink(sourceLifting);
-    const encodedParam = deepLink.slice("interval://import?lifting=".length);
-
-    const state = LinkingConfiguration.getStateFromPath!(
-      `import?lifting=${encodedParam}`,
-      LinkingConfiguration.config as any
-    );
-    const route = state?.routes?.[0];
-    expect(route?.name).toBe("CreateLiftingWorkout");
-    const params = route?.params as { workout?: LiftingWorkout; isImportPreview?: boolean };
-    expect(params.isImportPreview).toBe(true);
-    expect(params.workout).toBeDefined();
-    expect(params.workout?.name).toBe("Leg Day Power");
-    expect(params.workout?.id).not.toBe(sourceLifting.id);
-    expect(params.workout?.exercises).toHaveLength(1);
-    expect(firebaseLogEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      "lifting_workout_imported",
-      { exercise_count: 1, total_sets: 2 }
-    );
-
-    // Malformed lifting payload
-    const badState = LinkingConfiguration.getStateFromPath!(
-      "import?lifting=!!!not-valid!!!",
-      LinkingConfiguration.config as any
-    );
-    expect((badState?.routes?.[0]?.params as any)?.workout).toBeUndefined();
-    expect(firebaseRecordError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(Error),
-      "deepLink.parseSharedLiftingWorkout"
-    );
-    warnSpy.mockRestore();
-  });
-
-  it("routes import?routine=... to CreateRoutine with decoded bundled workouts and records non-fatal on malformed payload", () => {
-    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
-    const sourceTimer: Timer = {
-      id: "timer_r_1",
-      name: "Finisher HIIT",
-      rounds: 3,
-      createdAt: 1700000000000,
-      intervals: [
-        { id: "i1", name: "Work", duration: 30, color: INTERVAL_COLORS.green },
-      ],
-    };
-    const sourceLifting: LiftingWorkout = {
-      id: "lift_r_1",
-      name: "Pull Day",
-      createdAt: 1700000000000,
-      updatedAt: 1700000000000,
-      exercises: [
-        {
-          id: "e1",
-          name: "Barbell Row",
-          sets: [{ id: "s1", reps: 8, weightLbs: 155, resistanceType: "weight" }],
-        },
-      ],
-    };
-    const sourceRoutine: Routine = {
-      id: "rt_orig_1",
-      name: "Push Pull HIIT",
-      createdAt: 1700000000000,
-      headIndex: 1,
-      slots: [
-        { slotId: "sl_1", workoutType: "lifting", workoutId: "lift_r_1" },
-        { slotId: "sl_2", workoutType: "timer", workoutId: "timer_r_1" },
-      ],
-    };
-
-    const deepLink = buildRoutineShareDeepLink(
-      sourceRoutine,
-      [sourceTimer],
-      [sourceLifting]
-    );
-    const encodedParam = deepLink.slice("interval://import?routine=".length);
-
-    const state = LinkingConfiguration.getStateFromPath!(
-      `import?routine=${encodedParam}`,
-      LinkingConfiguration.config as any
-    );
-    const route = state?.routes?.[0];
-    expect(route?.name).toBe("CreateRoutine");
-    const params = route?.params as { importedRoutine?: DecodedSharedRoutine };
-    expect(params.importedRoutine).toBeDefined();
-    expect(params.importedRoutine?.name).toBe("Push Pull HIIT");
-    expect(params.importedRoutine?.slots).toHaveLength(2);
-    expect(params.importedRoutine?.bundledTimers).toHaveLength(1);
-    expect(params.importedRoutine?.bundledLiftingWorkouts).toHaveLength(1);
-    expect(firebaseLogEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      "routine_imported",
-      { slot_count: 2, timer_count: 1, lifting_count: 1 }
-    );
-
-    // Malformed routine payload
-    const badState = LinkingConfiguration.getStateFromPath!(
-      "import?routine=!!!not-valid!!!",
-      LinkingConfiguration.config as any
-    );
-    expect((badState?.routes?.[0]?.params as any)?.importedRoutine).toBeUndefined();
-    expect(firebaseRecordError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(Error),
-      "deepLink.parseSharedRoutine"
-    );
-    warnSpy.mockRestore();
+    unsubscribe?.();
   });
 
   it("auto-saves a cold-start .interval HIIT Timer file into Done mode above Root with toast and returns cleanly to Root on Done", async () => {
@@ -619,6 +403,7 @@ describe("Navigation Root Stack", () => {
       ).toBeTruthy();
     });
     expect(queryByTestId("btn-done-create-routine")).toBeNull();
+    expect(firebaseRecordError).toHaveBeenCalled();
     fireEvent.press(getByText("OK"));
 
     // 2. Valid .interval Routine file auto-saves and opens CreateRoutine in Done mode

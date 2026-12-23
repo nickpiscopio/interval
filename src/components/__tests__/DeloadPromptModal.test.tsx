@@ -418,8 +418,20 @@ describe("DeloadPromptModal", () => {
     fireEvent.press(getByTestId("deload-apply-btn"));
     expect(onApply).toHaveBeenCalledWith(10, ["ex_squat"]);
 
+    // Stale exercises render the shared MetadataPill badge and select-all meets 44px touch target
+    const stalePill = getByTestId("deload-stale-pill-ex_squat");
+    expect(within(stalePill).getByText("7+ days")).toBeTruthy();
+    expect(StyleSheet.flatten(stalePill.props.style).backgroundColor).toBe(
+      Colors.surface.tintActive
+    );
+
+    const selectAllBtn = getByTestId("deload-select-all-btn");
+    expect(StyleSheet.flatten(selectAllBtn.props.style).minHeight).toBeGreaterThanOrEqual(
+      TOUCH_TARGET.icon
+    );
+
     // Tap Select All -> all weighted exercises in the workout are selected
-    fireEvent.press(getByTestId("deload-select-all-btn"));
+    fireEvent.press(selectAllBtn);
     expect(squatCheckbox.props.accessibilityState.checked).toBe(true);
     expect(rdlCheckbox.props.accessibilityState.checked).toBe(true);
     expect(benchCheckbox.props.accessibilityState.checked).toBe(true);

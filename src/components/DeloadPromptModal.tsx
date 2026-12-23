@@ -24,6 +24,7 @@ import {
   DeloadPercent,
 } from "../services/deloadService";
 import { logEvent } from "../services/analyticsService";
+import { MetadataPill } from "./MetadataPill";
 import { PrimaryButton } from "./PrimaryButton";
 import { t } from "../i18n";
 import { useAnimatedAlertModal } from "../hooks/useAnimatedAlertModal";
@@ -245,6 +246,7 @@ export function DeloadPromptModal({
                         : t("deload.selectAllExercises")
                     }
                     activeOpacity={0.7}
+                    style={styles.selectAllButton}
                     hitSlop={{
                       top: Spacing.sm,
                       bottom: Spacing.sm,
@@ -300,11 +302,12 @@ export function DeloadPromptModal({
                         {exercise.name}
                       </Text>
                       {exercise.isStale && (
-                        <View style={styles.stalePill}>
-                          <Text style={styles.stalePillText}>
-                            {t("deload.staleTag")}
-                          </Text>
-                        </View>
+                        <MetadataPill
+                          testID={`deload-stale-pill-${exercise.id}`}
+                          label={t("deload.staleTag")}
+                          variant="primary"
+                          style={styles.stalePill}
+                        />
                       )}
                     </TouchableOpacity>
                   );
@@ -454,6 +457,10 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.bold,
     color: Colors.textScale.secondary,
   },
+  selectAllButton: {
+    minHeight: TOUCH_TARGET.icon,
+    justifyContent: "center",
+  },
   selectAllText: {
     fontSize: FontSize.xs,
     fontFamily: FONT_FAMILY.bold,
@@ -499,20 +506,7 @@ const styles = StyleSheet.create({
   },
   stalePill: {
     flexShrink: 0,
-    backgroundColor: Colors.surface.tintActive,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xxs,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stalePillText: {
-    fontSize: FontSize.xs,
-    lineHeight: FontSize.lineHeight.xs,
-    fontFamily: FONT_FAMILY.bold,
-    fontWeight: "700",
-    color: Colors.primary,
-    ...VERTICAL_CENTER_TEXT_STYLE,
+    alignSelf: "center",
   },
   optionsList: {
     width: "100%",
