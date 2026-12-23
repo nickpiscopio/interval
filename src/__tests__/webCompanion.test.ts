@@ -1,0 +1,557 @@
+import * as fs from "fs";
+import * as path from "path";
+import { SHARE_BASE_URL, SHARE_DOMAIN } from "../constants/shareLinks";
+import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
+import { LiftingWorkout } from "../model/LiftingWorkout";
+import { Routine } from "../model/Routine";
+import { Timer } from "../model/Timer";
+import {
+  buildLiftingWorkoutShareLink,
+  buildRoutineShareLink,
+  buildTimerShareLink,
+} from "../utils/timerSharing";
+
+const WEB_ROOT = path.resolve(__dirname, "../../web");
+
+describe("Static Web Companion — Universal Linking & Cloudflare Pages", () => {
+  it("provides a valid Apple App Site Association file for Team ID N2GZ9B2SHK and com.plyonest.interval", () => {
+    const aasaPath = path.join(
+      WEB_ROOT,
+      ".well-known",
+      "apple-app-site-association"
+    );
+    expect(fs.existsSync(aasaPath)).toBe(true);
+
+    const parsed = JSON.parse(fs.readFileSync(aasaPath, "utf8"));
+    expect(parsed.applinks).toBeDefined();
+    expect(Array.isArray(parsed.applinks.details)).toBe(true);
+    expect(parsed.applinks.details.length).toBeGreaterThan(0);
+
+    const detail = parsed.applinks.details[0];
+    const appIds: string[] = detail.appIDs ?? (detail.appID ? [detail.appID] : []);
+    expect(appIds).toContain("N2GZ9B2SHK.com.plyonest.interval");
+
+    // Modern iOS 13+ components
+    expect(Array.isArray(detail.components)).toBe(true);
+    const componentPaths = detail.components.map(
+      (entry: { "/": string }) => entry["/"]
+    );
+    expect(componentPaths).toEqual(
+      expect.arrayContaining(["/timer", "/workout", "/routine"])
+    );
+
+    // Legacy iOS paths compatibility
+    expect(Array.isArray(detail.paths)).toBe(true);
+    expect(detail.paths).toEqual(
+      expect.arrayContaining(["/timer", "/workout", "/routine"])
+    );
+  });
+
+  it("provides a valid Android assetlinks.json for com.plyonest.interval", () => {
+    const assetLinksPath = path.join(
+      WEB_ROOT,
+      ".well-known",
+      "assetlinks.json"
+    );
+    expect(fs.existsSync(assetLinksPath)).toBe(true);
+
+    const parsed = JSON.parse(fs.readFileSync(assetLinksPath, "utf8"));
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed.length).toBeGreaterThan(0);
+
+    const entry = parsed[0];
+    expect(entry.relation).toContain("delegate_permission/common.handle_all_urls");
+    expect(entry.target).toMatchObject({
+      namespace: "android_app",
+      package_name: "com.plyonest.interval",
+    });
+    expect(Array.isArray(entry.target.sha256_cert_fingerprints)).toBe(true);
+    expect(entry.target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
+    // Standard 32-byte colon-separated uppercase hex SHA-256 format
+    for (const fp of entry.target.sha256_cert_fingerprints) {
+      expect(fp).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    }
+  });
+
+  it("configures Cloudflare Pages _headers to serve universal-linking files as application/json", () => {
+    const headersPath = path.join(WEB_ROOT, "_headers");
+    expect(fs.existsSync(headersPath)).toBe(true);
+
+    const content = fs.readFileSync(headersPath, "utf8");
+    expect(content).toContain("/.well-known/apple-app-site-association");
+    expect(content).toContain("/.well-known/assetlinks.json");
+    expect(content).toContain("Content-Type: application/json");
+  });
+
+  it("includes a deployment and pre-release checklist README referencing SHARE_DOMAIN and SHA-256 swap", () => {
+    const readmePath = path.join(WEB_ROOT, "README.md");
+    expect(fs.existsSync(readmePath)).toBe(true);
+
+    const content = fs.readFileSync(readmePath, "utf8");
+    expect(content).toContain("Cloudflare Pages");
+    expect(content).toContain(SHARE_DOMAIN);
+    expect(content).toContain("assetlinks.json");
+    expect(content).toContain("SHA-256");
+    expect(content).toContain("N2GZ9B2SHK");
+  });
+});
+
+describe("Static Web Companion — Cross-Stack Codec Parity", () => {
+  const sampleTimer: Timer = {
+    id: "timer_1",
+    name: "Tabata Éclair 🔥",
+    rounds: 4,
+    color: "#1ACC6C",
+    isAiGenerated: true,
+    createdAt: 1700000000000,
+    intervals: [
+      {
+        id: "i1",
+        name: "Sprint",
+        duration: 40,
+        color: "#1ACC6C",
+        sound: "whistle",
+        exerciseId: "ex_sprint",
+      },
+      {
+        id: "i2",
+        name: "Rest",
+        duration: 20,
+        color: "#3B82F6",
+      },
+    ],
+  };
+
+  const sampleWorkout: LiftingWorkout = {
+    id: "lift_1",
+    name: "Push Day Fuerza",
+    color: "#3B82F6",
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+    exercises: [
+      {
+        id: "ex1",
+        exerciseId: "bench_press",
+        name: "Barbell Bench Press",
+        notes: "Pause 1s on chest",
+        sets: [
+          { id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" },
+          { id: "s2", reps: 6, weightLbs: 155, resistanceType: "weight" },
+        ],
+      },
+      {
+        id: "ex2",
+        name: "Banded Face Pull",
+        sets: [
+          {
+            id: "s3",
+            reps: 15,
+            weightLbs: 0,
+            resistanceType: "band",
+            bandColor: "red",
+            bandColors: ["red", "purple"],
+          },
+          { id: "s4", reps: 12, weightLbs: 0, resistanceType: "weight" },
+        ],
+      },
+    ],
+  };
+
+  const sampleRoutine: Routine = {
+    id: "routine_1",
+    name: "Full Body Circuit",
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+    nextSlotIndex: 0,
+    slots: [
+      { slotId: "slot_1", workoutType: "timer", workoutId: "timer_1" },
+      { slotId: "slot_2", workoutType: "lifting", workoutId: "lift_1" },
+      { slotId: "slot_3", workoutType: "timer", workoutId: "timer_1" },
+    ],
+  };
+
+  it("vendors browser-ready fflate UMD bundle in web/assets/fflate.min.js", () => {
+    const fflatePath = path.join(WEB_ROOT, "assets", "fflate.min.js");
+    expect(fs.existsSync(fflatePath)).toBe(true);
+    const fflateLib = require(fflatePath);
+    expect(typeof fflateLib.inflateSync).toBe("function");
+    expect(typeof fflateLib.strFromU8).toBe("function");
+  });
+
+  it("decodes a real HIIT Timer Share Link identically in web/assets/codec.js", () => {
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+    const shareLink = buildTimerShareLink(sampleTimer);
+    const fragment = shareLink.slice(shareLink.indexOf("#"));
+
+    const decoded = codec.decodeShareFragment("timer", fragment);
+    expect(decoded).not.toBeNull();
+    expect(decoded).toMatchObject({
+      type: "timer",
+      name: "Tabata Éclair 🔥",
+      rounds: 4,
+      totalDurationSeconds: 240,
+      color: "#1ACC6C",
+      isAiGenerated: true,
+    });
+    expect(decoded.intervals).toEqual([
+      {
+        name: "Sprint",
+        duration: 40,
+        color: "#1ACC6C",
+        sound: "whistle",
+        exerciseId: "ex_sprint",
+      },
+      {
+        name: "Rest",
+        duration: 20,
+        color: "#3B82F6",
+        sound: undefined,
+        exerciseId: undefined,
+      },
+    ]);
+  });
+
+  it("decodes a real Weight Lifting Workout Share Link identically (including weights, bands, and notes)", () => {
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+    const shareLink = buildLiftingWorkoutShareLink(sampleWorkout);
+    const fragment = shareLink.slice(shareLink.indexOf("#"));
+
+    const decoded = codec.decodeShareFragment("workout", fragment);
+    expect(decoded).not.toBeNull();
+    expect(decoded).toMatchObject({
+      type: "workout",
+      name: "Push Day Fuerza",
+      color: "#3B82F6",
+      exerciseCount: 2,
+      totalSets: 4,
+    });
+    expect(decoded.exercises[0]).toMatchObject({
+      name: "Barbell Bench Press",
+      exerciseId: "bench_press",
+      notes: "Pause 1s on chest",
+      sets: [
+        { reps: 8, weightLbs: 135, resistanceType: "weight" },
+        { reps: 6, weightLbs: 155, resistanceType: "weight" },
+      ],
+    });
+    expect(decoded.exercises[1]).toMatchObject({
+      name: "Banded Face Pull",
+      sets: [
+        {
+          reps: 15,
+          weightLbs: 0,
+          resistanceType: "band",
+          bandColors: ["red", "purple"],
+        },
+        { reps: 12, weightLbs: 0, resistanceType: "weight" },
+      ],
+    });
+    expect(codec.lbsToKg(135)).toBeCloseTo(61.2, 1);
+  });
+
+  it("decodes a real Routine Share Link with deduplicated bundled workouts and circular order", () => {
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+    const shareLink = buildRoutineShareLink(
+      sampleRoutine,
+      [sampleTimer],
+      [sampleWorkout]
+    );
+    const fragment = shareLink.slice(shareLink.indexOf("#"));
+
+    const decoded = codec.decodeShareFragment("routine", fragment);
+    expect(decoded).not.toBeNull();
+    expect(decoded).toMatchObject({
+      type: "routine",
+      name: "Full Body Circuit",
+      workoutCount: 3,
+    });
+    expect(decoded.bundledTimers).toHaveLength(1);
+    expect(decoded.bundledLiftingWorkouts).toHaveLength(1);
+    expect(decoded.slots.map((s: { workoutType: string; refIndex: number }) => [s.workoutType, s.refIndex])).toEqual([
+      ["timer", 0],
+      ["lifting", 0],
+      ["timer", 0],
+    ]);
+    expect(decoded.slots[0].workout.name).toBe("Tabata Éclair 🔥");
+    expect(decoded.slots[1].workout.name).toBe("Push Day Fuerza");
+    expect(decoded.slots[2].workout.name).toBe("Tabata Éclair 🔥");
+  });
+
+  it("returns null gracefully for truncated, corrupted, empty, or wrong-type fragments", () => {
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+    const validTimerLink = buildTimerShareLink(sampleTimer);
+    const validFragment = validTimerLink.slice(validTimerLink.indexOf("#"));
+    const truncated = validFragment.slice(0, Math.floor(validFragment.length / 2));
+
+    expect(codec.decodeShareFragment("timer", "")).toBeNull();
+    expect(codec.decodeShareFragment("timer", "#")).toBeNull();
+    expect(codec.decodeShareFragment("timer", "#v1.abc")).toBeNull();
+    expect(codec.decodeShareFragment("timer", "#v2.!!!not-base64!!!")).toBeNull();
+    expect(codec.decodeShareFragment("timer", truncated)).toBeNull();
+    expect(codec.decodeShareFragment("workout", validFragment)).toBeNull();
+    expect(codec.decodeShareFragment("routine", validFragment)).toBeNull();
+  });
+});
+
+describe("Static Web Companion — i18n & Localized Official Store Badges", () => {
+  it("provides 100% key parity across EN, ES, and FR translations with no empty strings", () => {
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+    expect(i18n.SUPPORTED_LANGUAGES).toEqual(["en", "es", "fr"]);
+
+    const enKeys = Object.keys(i18n.TRANSLATIONS.en).sort();
+    const esKeys = Object.keys(i18n.TRANSLATIONS.es).sort();
+    const frKeys = Object.keys(i18n.TRANSLATIONS.fr).sort();
+
+    expect(enKeys.length).toBeGreaterThan(25);
+    expect(esKeys).toEqual(enKeys);
+    expect(frKeys).toEqual(enKeys);
+
+    for (const lang of ["en", "es", "fr"]) {
+      for (const key of enKeys) {
+        const value = i18n.TRANSLATIONS[lang][key];
+        expect(typeof value).toBe("string");
+        expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("detects browser language into en/es/fr and interpolates template parameters", () => {
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+
+    expect(i18n.detectLanguage(["es-MX", "en-US"])).toBe("es");
+    expect(i18n.detectLanguage(["fr-CA"])).toBe("fr");
+    expect(i18n.detectLanguage(["en-GB"])).toBe("en");
+    expect(i18n.detectLanguage(["de-DE", "ja-JP"])).toBe("en");
+    expect(i18n.detectLanguage([])).toBe("en");
+
+    expect(i18n.t("en", "share.roundsPlural", { count: 4 })).toContain("4");
+    expect(i18n.t("es", "share.roundsPlural", { count: 4 })).toContain("4");
+    expect(i18n.t("fr", "share.roundsPlural", { count: 4 })).toContain("4");
+  });
+
+  it("includes all 6 localized App Store and Google Play SVG badges (EN, ES, FR)", () => {
+    const expectedBadges = [
+      { file: "app-store-en.svg", expectedText: "App Store" },
+      { file: "app-store-es.svg", expectedText: "App Store" },
+      { file: "app-store-fr.svg", expectedText: "App Store" },
+      { file: "google-play-en.svg", expectedText: "Google Play" },
+      { file: "google-play-es.svg", expectedText: "Google Play" },
+      { file: "google-play-fr.svg", expectedText: "Google Play" },
+    ];
+
+    for (const badge of expectedBadges) {
+      const badgePath = path.join(WEB_ROOT, "assets", "badges", badge.file);
+      expect(fs.existsSync(badgePath)).toBe(true);
+      const svg = fs.readFileSync(badgePath, "utf8");
+      expect(svg).toContain("<svg");
+      expect(svg).toContain("</svg>");
+      expect(svg).toContain(badge.expectedText);
+    }
+  });
+});
+
+describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
+  it("detects visitor platform, builds interval:// links, and renders safe previews in share-page.js", () => {
+    const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+
+    expect(
+      sharePage.detectPlatform(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)"
+      )
+    ).toBe("ios");
+    expect(
+      sharePage.detectPlatform(
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36"
+      )
+    ).toBe("android");
+    expect(
+      sharePage.detectPlatform(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+      )
+    ).toBe("desktop");
+
+    expect(sharePage.buildOpenInAppHref("timer", "#v2.abc")).toBe(
+      "interval://timer#v2.abc"
+    );
+    expect(sharePage.buildOpenInAppHref("workout", "v2.xyz")).toBe(
+      "interval://workout#v2.xyz"
+    );
+    expect(sharePage.buildOpenInAppHref("routine", "#v2.r123")).toBe(
+      "interval://routine#v2.r123"
+    );
+
+    // Timer preview HTML + XSS escaping
+    const xssTimer: Timer = {
+      id: "t_xss",
+      name: "<script>alert(1)</script> Sprint",
+      rounds: 3,
+      createdAt: 0,
+      intervals: [
+        { id: "i1", name: "Go!", duration: 30, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+    const timerLink = buildTimerShareLink(xssTimer);
+    const decodedTimer = codec.decodeShareFragment(
+      "timer",
+      timerLink.slice(timerLink.indexOf("#"))
+    );
+    const timerHtml = sharePage.renderPreviewHtml("timer", decodedTimer, {
+      lang: "en",
+      unit: "lbs",
+      hasFragment: true,
+    });
+    expect(timerHtml).not.toContain("<script>");
+    expect(timerHtml).toContain("&lt;script&gt;alert(1)&lt;/script&gt; Sprint");
+    expect(timerHtml).toContain("#1ACC6C");
+    expect(timerHtml).toContain("3 rounds");
+    expect(timerHtml).toContain("2m 15s");
+
+    // Workout preview HTML with lbs vs kg toggle
+    const workout: LiftingWorkout = {
+      id: "l_1",
+      name: "Upper Power",
+      createdAt: 0,
+      updatedAt: 0,
+      exercises: [
+        {
+          id: "e1",
+          name: "Bench Press",
+          notes: "Control eccentric",
+          sets: [
+            { id: "s1", reps: 5, weightLbs: 200, resistanceType: "weight" },
+            {
+              id: "s2",
+              reps: 12,
+              weightLbs: 0,
+              resistanceType: "band",
+              bandColor: "green",
+              bandColors: ["green"],
+            },
+          ],
+        },
+      ],
+    };
+    const workoutLink = buildLiftingWorkoutShareLink(workout);
+    const decodedWorkout = codec.decodeShareFragment(
+      "workout",
+      workoutLink.slice(workoutLink.indexOf("#"))
+    );
+    const workoutLbsHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
+      lang: "en",
+      unit: "lbs",
+      hasFragment: true,
+    });
+    const workoutKgHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
+      lang: "en",
+      unit: "kg",
+      hasFragment: true,
+    });
+    expect(workoutLbsHtml).toContain("200 lbs");
+    expect(workoutLbsHtml).toContain("Green");
+    expect(workoutLbsHtml).toContain("Control eccentric");
+    expect(workoutKgHtml).toContain("90.7 kg");
+
+    // Routine preview HTML
+    const routine: Routine = {
+      id: "r_1",
+      name: "Weekly Split",
+      createdAt: 0,
+      updatedAt: 0,
+      nextSlotIndex: 0,
+      slots: [
+        { slotId: "s1", workoutType: "timer", workoutId: xssTimer.id },
+        { slotId: "s2", workoutType: "lifting", workoutId: workout.id },
+      ],
+    };
+    const routineLink = buildRoutineShareLink(routine, [xssTimer], [workout]);
+    const decodedRoutine = codec.decodeShareFragment(
+      "routine",
+      routineLink.slice(routineLink.indexOf("#"))
+    );
+    const routineHtml = sharePage.renderPreviewHtml("routine", decodedRoutine, {
+      lang: "en",
+      unit: "lbs",
+      hasFragment: true,
+    });
+    expect(routineHtml).toContain("Weekly Split");
+    expect(routineHtml).toContain("2 workouts");
+    expect(routineHtml).toContain("HIIT Timer");
+    expect(routineHtml).toContain("Weight Lifting");
+    expect(routineHtml).toContain("Upper Power");
+
+    // Broken link fallback
+    const brokenHtml = sharePage.renderPreviewHtml("timer", null, {
+      lang: "fr",
+      unit: "lbs",
+      hasFragment: true,
+    });
+    expect(brokenHtml).toContain("Oups, ce lien de séance semble incomplet");
+  });
+
+  it("never performs automatic custom-scheme JS redirects in share-page.js", () => {
+    const jsSource = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "share-page.js"),
+      "utf8"
+    );
+    expect(jsSource).not.toMatch(/location\.(href|assign|replace)\s*=/);
+    expect(jsSource).not.toMatch(/window\.location\s*=/);
+    expect(jsSource).not.toMatch(/location\.replace\s*\(/);
+    expect(jsSource).not.toMatch(/location\.assign\s*\(/);
+  });
+
+  it("provides themed styles and prefers-reduced-motion support in web/assets/styles.css", () => {
+    const cssPath = path.join(WEB_ROOT, "assets", "styles.css");
+    expect(fs.existsSync(cssPath)).toBe(true);
+    const css = fs.readFileSync(cssPath, "utf8");
+    expect(css).toContain(".theme-timer");
+    expect(css).toContain(".theme-workout");
+    expect(css).toContain(".theme-routine");
+    expect(css).toContain("prefers-reduced-motion: reduce");
+  });
+
+  it("provides themed Share Pages (/timer/, /workout/, /routine/) with OG tags, store links, manual Open button, and zero auto-redirects", () => {
+    const pages = [
+      { dir: "timer", themeClass: "theme-timer", ogImage: "og-timer.png" },
+      { dir: "workout", themeClass: "theme-workout", ogImage: "og-workout.png" },
+      { dir: "routine", themeClass: "theme-routine", ogImage: "og-routine.png" },
+    ];
+
+    for (const page of pages) {
+      const htmlPath = path.join(WEB_ROOT, page.dir, "index.html");
+      expect(fs.existsSync(htmlPath)).toBe(true);
+
+      const html = fs.readFileSync(htmlPath, "utf8");
+      const normalizedHtml = html.replace(/\s+/g, " ");
+      expect(normalizedHtml).toContain(`data-share-type="${page.dir}"`);
+      expect(normalizedHtml).toContain(page.themeClass);
+      expect(normalizedHtml).toContain(
+        `property="og:url" content="${SHARE_BASE_URL}/${page.dir}"`
+      );
+      expect(normalizedHtml).toContain(
+        `property="og:image" content="${SHARE_BASE_URL}/assets/${page.ogImage}"`
+      );
+      expect(html).toContain(APP_STORE_LINK);
+      expect(html).toContain(PLAY_STORE_LINK);
+      expect(html).toContain('id="open-in-app-btn"');
+      expect(html).toContain("../assets/fflate.min.js");
+      expect(html).toContain("../assets/codec.js");
+      expect(html).toContain("../assets/i18n.js");
+      expect(html).toContain("../assets/share-page.js");
+      expect(html).not.toMatch(/http-equiv=["']refresh["']/i);
+      expect(html).not.toMatch(/window\.location\s*=/);
+    }
+  });
+
+  it("provides a playful 404.html page with store links and return link", () => {
+    const notFoundPath = path.join(WEB_ROOT, "404.html");
+    expect(fs.existsSync(notFoundPath)).toBe(true);
+
+    const html = fs.readFileSync(notFoundPath, "utf8");
+    expect(html).toContain("notFound.title");
+    expect(html).toContain('href="/"');
+    expect(html).toContain(APP_STORE_LINK);
+    expect(html).toContain(PLAY_STORE_LINK);
+  });
+});
