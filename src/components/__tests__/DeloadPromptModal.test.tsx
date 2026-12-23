@@ -380,4 +380,60 @@ describe("DeloadPromptModal", () => {
       jest.useRealTimers();
     }
   });
+
+  it("pre-selects stale exercises in staleness mode, lets users toggle individual checkboxes or select all weighted exercises, and passes selected IDs to onApply", () => {
+    const onApply = jest.fn();
+    const onDismiss = jest.fn();
+
+    const { getByTestId, getByText } = render(
+      <DeloadPromptModal
+        visible={true}
+        mode="staleness"
+        weightUnit="lbs"
+        exercises={[
+          { id: "ex_squat", name: "Barbell Back Squat", isStale: true },
+          { id: "ex_rdl", name: "Romanian Deadlift", isStale: true },
+          { id: "ex_bench", name: "Barbell Bench Press", isStale: false },
+        ]}
+        onApply={onApply}
+        onDismiss={onDismiss}
+      />
+    );
+
+    expect(getByText("Time to Deload?")).toBeTruthy();
+
+    const squatCheckbox = getByTestId("deload-exercise-option-ex_squat");
+    const rdlCheckbox = getByTestId("deload-exercise-option-ex_rdl");
+    const benchCheckbox = getByTestId("deload-exercise-option-ex_bench");
+
+    // Stale exercises pre-selected; recently trained exercise unchecked
+    expect(squatCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(benchCheckbox.props.accessibilityState.checked).toBe(false);
+
+    // Toggle off one stale exercise and apply -> only remaining stale exercise is passed
+    fireEvent.press(rdlCheckbox);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(false);
+
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).toHaveBeenCalledWith(10, ["ex_squat"]);
+
+    // Tap Select All -> all weighted exercises in the workout are selected
+    fireEvent.press(getByTestId("deload-select-all-btn"));
+    expect(squatCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(rdlCheckbox.props.accessibilityState.checked).toBe(true);
+    expect(benchCheckbox.props.accessibilityState.checked).toBe(true);
+
+    fireEvent.press(getByTestId("deload-option-15"));
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).toHaveBeenCalledWith(15, ["ex_squat", "ex_rdl", "ex_bench"]);
+
+    // Uncheck all -> apply button does not invoke onApply
+    onApply.mockClear();
+    fireEvent.press(squatCheckbox);
+    fireEvent.press(rdlCheckbox);
+    fireEvent.press(benchCheckbox);
+    fireEvent.press(getByTestId("deload-apply-btn"));
+    expect(onApply).not.toHaveBeenCalled();
+  });
 });

@@ -2379,6 +2379,12 @@
   "deload": {
     "promptTitle": "Bon Retour ! Faire une Décharge ?",
     "promptMessage": "Cela fait %{days} jours depuis votre dernier entraînement. Alléger vos charges permet de reprendre en toute sécurité.",
+    "stalenessTitle": "Besoin d'une Décharge ?",
+    "stalenessMessage": "Certains exercices n'ont pas été travaillés depuis 7 jours ou plus. Alléger leurs charges permet de reprendre en toute sécurité.",
+    "exercisesSectionLabel": "Exercices à Décharger",
+    "selectAllExercises": "Tout Sélectionner",
+    "staleOnlyButton": "Non Travaillés",
+    "staleTag": "7+ jours",
     "manualTitle": "Décharger l'Entraînement",
     "manualMessage": "Choisissez le pourcentage de réduction pour cet entraînement. Vos charges d'origine sont conservées pour remonter progressivement.",
     "recommendedBadge": "Recommandé",
