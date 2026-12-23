@@ -145,11 +145,6 @@
       '<h1 class="share-title">' +
       escapeHtml(title) +
       "</h1>" +
-      (timer.isAiGenerated
-        ? '<span class="pill pill-glass">✨ ' +
-          escapeHtml(i18n.t(lang, "share.aiTag")) +
-          "</span>"
-        : "") +
       "</div>" +
       '<div class="share-stats">' +
       '<span class="stat-chip">🔁 ' +
@@ -227,11 +222,6 @@
       '<h1 class="share-title">' +
       escapeHtml(title) +
       "</h1>" +
-      (workout.isAiGenerated
-        ? '<span class="pill pill-glass">✨ ' +
-          escapeHtml(i18n.t(lang, "share.aiTag")) +
-          "</span>"
-        : "") +
       "</div>" +
       '<div class="share-stats">' +
       '<span class="stat-chip">🏋️ ' +
