@@ -306,6 +306,9 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(esKeys).toEqual(enKeys);
     expect(frKeys).toEqual(enKeys);
     expect(enKeys).not.toContain("brand.homeLink");
+    expect(enKeys).not.toContain("landing.prevSlide");
+    expect(enKeys).not.toContain("landing.nextSlide");
+    expect(enKeys.filter((k) => k.startsWith("mockup."))).toEqual([]);
 
     for (const lang of ["en", "es", "fr"]) {
       for (const key of enKeys) {
@@ -771,7 +774,7 @@ describe("Static Web Companion — Social Preview Banners & Open Graph Metadata"
   });
 });
 
-describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mockups", () => {
+describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Feature Grid", () => {
   it("renders the playful hero with Interval logo, tagline, Free!/100% Offline pills, localized badges, and decorative accents", () => {
     const indexPath = path.join(WEB_ROOT, "index.html");
     expect(fs.existsSync(indexPath)).toBe(true);
@@ -793,62 +796,137 @@ describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mo
     expect(html).toContain("deco-confetti");
   });
 
-  it("includes all 8 rebuilt interactive HTML/CSS phone mockups in the swipeable showcase", () => {
+  it("replaces phone mockups and carousel controls with a responsive 8-card whimsical illustrated feature grid", () => {
     const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
-    const expectedMockups = [
-      'data-mockup="workouts"',
-      'data-mockup="editor"',
-      'data-mockup="live-timer"',
-      'data-mockup="analytics"',
-      'data-mockup="medals"',
-      'data-mockup="routines"',
-      'data-mockup="exercises"',
-      'data-mockup="deloads"',
+
+    // Zero fake phone frames or carousel controls
+    expect(html).not.toContain("phone-frame");
+    expect(html).not.toContain("phone-screen");
+    expect(html).not.toContain("data-mockup=");
+    expect(html).not.toContain("carousel-wrap");
+    expect(html).not.toContain("carousel-track");
+    expect(html).not.toContain("carousel-controls");
+    expect(html).not.toContain("carousel-prev");
+    expect(html).not.toContain("carousel-next");
+    expect(html).not.toContain("carousel-dot");
+    expect(html).not.toContain("mockup-slide");
+
+    expect(html).toContain('class="feature-grid"');
+
+    const expectedFeatures = [
+      "timers",
+      "lifting",
+      "routines",
+      "ai-coach",
+      "exercises",
+      "deloads",
+      "analytics-medals",
+      "share-links",
     ];
 
-    for (const marker of expectedMockups) {
-      expect(html).toContain(marker);
+    const cardMatches = Array.from(
+      html.matchAll(/<article[^>]*class="[^"]*feature-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)
+    ).map((m) => m[0]);
+    expect(cardMatches).toHaveLength(8);
+
+    for (const featureId of expectedFeatures) {
+      const card = cardMatches.find((c) => c.includes(`data-feature="${featureId}"`));
+      expect(card).toBeDefined();
+      expect(card!).toContain("<svg");
+      expect(card!).toContain("</svg>");
+      expect(card!).toContain(`data-i18n="feature.${featureId}.title"`);
+      expect(card!).toContain(`data-i18n="feature.${featureId}.desc"`);
     }
-
-    // 7 bold interval color dots in the Interval Editor mockup
-    const colorDotMatches = html.match(/data-editor-color="/g) ?? [];
-    expect(colorDotMatches.length).toBe(7);
-
-    // Tap-to-jump timeline segments in the Live HIIT Timer mockup
-    const timerSegmentMatches = html.match(/data-timer-step="/g) ?? [];
-    expect(timerSegmentMatches.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("pauses decorative animations and transitions under prefers-reduced-motion in landing.css", () => {
+  it("removes obsolete phone/carousel CSS and pauses decorative and card-artwork animations under prefers-reduced-motion", () => {
     const cssPath = path.join(WEB_ROOT, "assets", "landing.css");
     expect(fs.existsSync(cssPath)).toBe(true);
     const css = fs.readFileSync(cssPath, "utf8");
+
+    expect(css).toContain(".feature-grid");
+    expect(css).toContain(".feature-card");
+    expect(css).not.toContain(".phone-frame");
+    expect(css).not.toContain(".carousel-track");
+    expect(css).not.toContain(".carousel-controls");
+    expect(css).not.toContain(".mockup-slide");
+
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).toContain("animation: none");
+    expect(css).toContain("transition: none");
   });
 
-  it("ensures every data-i18n key used in web/index.html exists in EN, ES, and FR", () => {
+  it("ensures every data-i18n and data-i18n-aria-label key in web/index.html exists in EN, ES, and FR with glossary-aligned copy", () => {
     const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
     const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
-    const keyMatches = Array.from(html.matchAll(/data-i18n="([^"]+)"/g)).map(
+    const textKeys = Array.from(html.matchAll(/data-i18n="([^"]+)"/g)).map(
       (m) => m[1]
     );
-    expect(keyMatches.length).toBeGreaterThanOrEqual(45);
+    const ariaKeys = Array.from(
+      html.matchAll(/data-i18n-aria-label="([^"]+)"/g)
+    ).map((m) => m[1]);
 
-    const uniqueKeys = Array.from(new Set(keyMatches));
+    expect(textKeys.length).toBeGreaterThanOrEqual(24);
+    expect(ariaKeys.length).toBeGreaterThanOrEqual(2);
+
+    const uniqueKeys = Array.from(new Set([...textKeys, ...ariaKeys]));
     for (const key of uniqueKeys) {
       for (const lang of ["en", "es", "fr"]) {
         expect(typeof i18n.TRANSLATIONS[lang][key]).toBe("string");
         expect(i18n.TRANSLATIONS[lang][key].trim().length).toBeGreaterThan(0);
       }
     }
+
+    // Spot-check glossary terminology across all 8 English feature cards
+    const en = i18n.TRANSLATIONS.en;
+    expect(en["feature.timers.desc"]).toMatch(/Interval Sounds/i);
+    expect(en["feature.timers.desc"]).toMatch(/Interval Timeline/i);
+    expect(en["feature.timers.desc"]).toMatch(/Voice Control/i);
+    expect(en["feature.lifting.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["feature.lifting.desc"]).toMatch(/Fitness Band Tracking/i);
+    expect(en["feature.routines.desc"]).toMatch(/Circular Routine Order/i);
+    expect(en["feature.ai-coach.desc"]).toMatch(/Timers/i);
+    expect(en["feature.ai-coach.desc"]).toMatch(/Weight Lifting Workouts/i);
+    expect(en["feature.exercises.desc"]).toMatch(/Exercise Library/i);
+    expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
+    expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/1RM/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/SVG Achievement Medals/i);
+    expect(en["feature.share-links.title"]).toMatch(/Share Links/i);
+    expect(en["feature.share-links.desc"]).toMatch(/Share Link/i);
+
+    // Verify applyTranslations updates both textContent and aria-label
+    const textNode = {
+      textContent: "",
+      getAttribute: (name: string) =>
+        name === "data-i18n" ? "feature.timers.title" : null,
+    };
+    const ariaNode = {
+      ariaLabel: "",
+      getAttribute: (name: string) =>
+        name === "data-i18n-aria-label" ? "landing.featureGridLabel" : null,
+      setAttribute(name: string, value: string) {
+        if (name === "aria-label") this.ariaLabel = value;
+      },
+    };
+    i18n.applyTranslations("fr", {
+      querySelectorAll(selector: string) {
+        if (selector === "[data-i18n]") return [textNode];
+        if (selector === "[data-i18n-aria-label]") return [ariaNode];
+        return [];
+      },
+    });
+    expect(textNode.textContent).toBe(i18n.TRANSLATIONS.fr["feature.timers.title"]);
+    expect(ariaNode.ariaLabel).toBe(i18n.TRANSLATIONS.fr["landing.featureGridLabel"]);
   });
 
-  it("provides testable platform ordering and interactive mockup helpers in web/assets/landing.js", () => {
+  it("keeps platform ordering and language switching in web/assets/landing.js while removing obsolete mockup helpers", () => {
     const landing = require(path.join(WEB_ROOT, "assets", "landing.js"));
-    expect(landing.EDITOR_COLORS).toHaveLength(7);
-    expect(landing.LIVE_TIMER_STEPS.length).toBeGreaterThanOrEqual(4);
-    expect(landing.MEDAL_ITEMS.length).toBeGreaterThanOrEqual(6);
+    expect(landing.EDITOR_COLORS).toBeUndefined();
+    expect(landing.LIVE_TIMER_STEPS).toBeUndefined();
+    expect(landing.MEDAL_ITEMS).toBeUndefined();
+    expect(landing.getLiveTimerStep).toBeUndefined();
+    expect(landing.getMedalItem).toBeUndefined();
 
     expect(
       landing.detectPlatform(
@@ -865,12 +943,6 @@ describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mo
     expect(landing.getBadgeOrder("ios")).toEqual(["ios", "android"]);
     expect(landing.getBadgeOrder("android")).toEqual(["android", "ios"]);
     expect(landing.getBadgeOrder("desktop")).toEqual(["ios", "android"]);
-
-    const step = landing.getLiveTimerStep(1);
-    expect(step).toMatchObject({
-      index: 1,
-      time: "0:40",
-      labelKey: "mockup.liveTimer.phase2",
-    });
+    expect(typeof landing.initLanding).toBe("function");
   });
 });
