@@ -555,3 +555,188 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(html).toContain(PLAY_STORE_LINK);
   });
 });
+
+describe("Static Web Companion — Social Preview Banners & Open Graph Metadata", () => {
+  const PNG_SIGNATURE = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  ]);
+
+  function readPngDimensions(filePath: string): { width: number; height: number } {
+    const buf = fs.readFileSync(filePath);
+    expect(buf.length).toBeGreaterThanOrEqual(24);
+    expect(buf.subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true);
+    expect(buf.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    return {
+      width: buf.readUInt32BE(16),
+      height: buf.readUInt32BE(20),
+    };
+  }
+
+  it("provides all 4 crisp 1200x630 PNG social preview banners in web/assets/", () => {
+    const banners = [
+      "og-default.png",
+      "og-timer.png",
+      "og-workout.png",
+      "og-routine.png",
+    ];
+
+    for (const banner of banners) {
+      const bannerPath = path.join(WEB_ROOT, "assets", banner);
+      expect(fs.existsSync(bannerPath)).toBe(true);
+      const { width, height } = readPngDimensions(bannerPath);
+      expect({ banner, width, height }).toEqual({
+        banner,
+        width: 1200,
+        height: 630,
+      });
+    }
+  });
+
+  it("wires Open Graph and Twitter Card metadata to all 4 banners across Landing and Share Pages", () => {
+    const pages = [
+      {
+        file: "index.html",
+        url: `${SHARE_BASE_URL}/`,
+        ogImage: "og-default.png",
+      },
+      {
+        file: path.join("timer", "index.html"),
+        url: `${SHARE_BASE_URL}/timer`,
+        ogImage: "og-timer.png",
+      },
+      {
+        file: path.join("workout", "index.html"),
+        url: `${SHARE_BASE_URL}/workout`,
+        ogImage: "og-workout.png",
+      },
+      {
+        file: path.join("routine", "index.html"),
+        url: `${SHARE_BASE_URL}/routine`,
+        ogImage: "og-routine.png",
+      },
+    ];
+
+    for (const page of pages) {
+      const htmlPath = path.join(WEB_ROOT, page.file);
+      expect(fs.existsSync(htmlPath)).toBe(true);
+      const html = fs.readFileSync(htmlPath, "utf8").replace(/\s+/g, " ");
+      expect(html).toContain('property="og:type" content="website"');
+      expect(html).toContain('property="og:title"');
+      expect(html).toContain('property="og:description"');
+      expect(html).toContain(`property="og:url" content="${page.url}"`);
+      expect(html).toContain(
+        `property="og:image" content="${SHARE_BASE_URL}/assets/${page.ogImage}"`
+      );
+      expect(html).toContain('property="og:image:width" content="1200"');
+      expect(html).toContain('property="og:image:height" content="630"');
+      expect(html).toContain('name="twitter:card" content="summary_large_image"');
+      expect(html).toContain(
+        `name="twitter:image" content="${SHARE_BASE_URL}/assets/${page.ogImage}"`
+      );
+    }
+  });
+});
+
+describe("Static Web Companion — Playful Landing Page & 8 Interactive Phone Mockups", () => {
+  it("renders the playful hero with Interval logo, tagline, Free!/100% Offline pills, localized badges, and decorative accents", () => {
+    const indexPath = path.join(WEB_ROOT, "index.html");
+    expect(fs.existsSync(indexPath)).toBe(true);
+
+    const html = fs.readFileSync(indexPath, "utf8");
+    expect(html).toContain("assets/icon.png");
+    expect(html).toContain("HIIT Timer &amp; Lifting");
+    expect(html).toContain("Free!");
+    expect(html).toContain("100% Offline");
+    expect(html).toContain(APP_STORE_LINK);
+    expect(html).toContain(PLAY_STORE_LINK);
+    expect(html).toContain("assets/badges/app-store-en.svg");
+    expect(html).toContain("assets/badges/google-play-en.svg");
+    expect(html).toContain("assets/landing.css");
+    expect(html).toContain("assets/landing.js");
+    expect(html).toContain("assets/i18n.js");
+    expect(html).toContain("deco-blob");
+    expect(html).toContain("deco-sparkle");
+    expect(html).toContain("deco-confetti");
+  });
+
+  it("includes all 8 rebuilt interactive HTML/CSS phone mockups in the swipeable showcase", () => {
+    const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const expectedMockups = [
+      'data-mockup="workouts"',
+      'data-mockup="editor"',
+      'data-mockup="live-timer"',
+      'data-mockup="analytics"',
+      'data-mockup="medals"',
+      'data-mockup="routines"',
+      'data-mockup="exercises"',
+      'data-mockup="deloads"',
+    ];
+
+    for (const marker of expectedMockups) {
+      expect(html).toContain(marker);
+    }
+
+    // 7 bold interval color dots in the Interval Editor mockup
+    const colorDotMatches = html.match(/data-editor-color="/g) ?? [];
+    expect(colorDotMatches.length).toBe(7);
+
+    // Tap-to-jump timeline segments in the Live HIIT Timer mockup
+    const timerSegmentMatches = html.match(/data-timer-step="/g) ?? [];
+    expect(timerSegmentMatches.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("pauses decorative animations and transitions under prefers-reduced-motion in landing.css", () => {
+    const cssPath = path.join(WEB_ROOT, "assets", "landing.css");
+    expect(fs.existsSync(cssPath)).toBe(true);
+    const css = fs.readFileSync(cssPath, "utf8");
+    expect(css).toContain("prefers-reduced-motion: reduce");
+    expect(css).toContain("animation: none");
+  });
+
+  it("ensures every data-i18n key used in web/index.html exists in EN, ES, and FR", () => {
+    const html = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+    const keyMatches = Array.from(html.matchAll(/data-i18n="([^"]+)"/g)).map(
+      (m) => m[1]
+    );
+    expect(keyMatches.length).toBeGreaterThanOrEqual(45);
+
+    const uniqueKeys = Array.from(new Set(keyMatches));
+    for (const key of uniqueKeys) {
+      for (const lang of ["en", "es", "fr"]) {
+        expect(typeof i18n.TRANSLATIONS[lang][key]).toBe("string");
+        expect(i18n.TRANSLATIONS[lang][key].trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("provides testable platform ordering and interactive mockup helpers in web/assets/landing.js", () => {
+    const landing = require(path.join(WEB_ROOT, "assets", "landing.js"));
+    expect(landing.EDITOR_COLORS).toHaveLength(7);
+    expect(landing.LIVE_TIMER_STEPS.length).toBeGreaterThanOrEqual(4);
+    expect(landing.MEDAL_ITEMS.length).toBeGreaterThanOrEqual(6);
+
+    expect(
+      landing.detectPlatform(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
+      )
+    ).toBe("ios");
+    expect(
+      landing.detectPlatform("Mozilla/5.0 (Linux; Android 15; Pixel 9)")
+    ).toBe("android");
+    expect(
+      landing.detectPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")
+    ).toBe("desktop");
+
+    expect(landing.getBadgeOrder("ios")).toEqual(["ios", "android"]);
+    expect(landing.getBadgeOrder("android")).toEqual(["android", "ios"]);
+    expect(landing.getBadgeOrder("desktop")).toEqual(["ios", "android"]);
+
+    const step = landing.getLiveTimerStep(1);
+    expect(step).toMatchObject({
+      index: 1,
+      time: "0:40",
+      labelKey: "mockup.liveTimer.phase2",
+    });
+  });
+});
