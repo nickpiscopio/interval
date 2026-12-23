@@ -11,7 +11,6 @@ import { Timer } from "../model/Timer";
 import { logEvent } from "./analyticsService";
 import { recordRoutineCreated } from "./badgeService";
 import { recordNonFatalError } from "./crashlyticsService";
-import { readIntervalFileUri } from "./intervalFileService";
 import {
   getLiftingWorkouts,
   saveLiftingWorkouts,
@@ -22,13 +21,15 @@ import {
   DecodedIntervalImport,
   DecodedSharedRoutine,
   calculateTimerTotalSeconds,
-  decodeIntervalFile,
+  decodeShareLink,
   decodeSharedLiftingWorkout,
   decodeSharedRoutine,
   decodeSharedTimer,
   extractSharedLiftingParam,
   extractSharedRoutineParam,
   extractSharedTimerParam,
+  isHttpsShareUrl,
+  parseShareLinkParts,
 } from "../utils/timerSharing";
 
 const TIMERS_STORAGE_KEY = "@hiit_timers";
@@ -47,9 +48,10 @@ export function isImportUri(url: string | null | undefined): boolean {
   if (!trimmed) {
     return false;
   }
-  if (trimmed.startsWith("file://") || trimmed.startsWith("content://")) {
+  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
     return true;
   }
+  // TODO(2027-01-23): Remove legacy interval://import?... query-link matching after transition window.
   const [beforeQuery] = trimmed.split("?");
   const lowerPath = beforeQuery.toLowerCase();
   if (
@@ -62,6 +64,7 @@ export function isImportUri(url: string | null | undefined): boolean {
   return false;
 }
 
+// TODO(2027-01-23): Remove legacy interval://import?... query-link decoder after transition window.
 function decodeImportDeepLink(url: string): DecodedIntervalImport | null {
   const queryIndex = url.indexOf("?");
   if (queryIndex === -1) {
@@ -123,24 +126,19 @@ export async function decodeImportFromUri(
   }
 
   const trimmed = url.trim();
-  if (trimmed.startsWith("file://") || trimmed.startsWith("content://")) {
-    try {
-      const content = await readIntervalFileUri(trimmed);
-      const decoded = decodeIntervalFile(content);
-      if (!decoded) {
-        recordNonFatalError(
-          new Error("Malformed or unsupported .interval file"),
-          "import.decodeIntervalFile"
-        );
-        return null;
-      }
-      return decoded;
-    } catch (error) {
-      recordNonFatalError(error, "import.readIntervalFile");
+  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
+    const decoded = decodeShareLink(trimmed);
+    if (!decoded) {
+      recordNonFatalError(
+        new Error("Malformed or truncated share link payload"),
+        "import.decodeShareLink"
+      );
       return null;
     }
+    return decoded;
   }
 
+  // TODO(2027-01-23): Remove legacy interval://import?... fallback after transition window.
   return decodeImportDeepLink(trimmed);
 }
 

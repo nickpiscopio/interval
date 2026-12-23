@@ -25,7 +25,7 @@ import ReorderableList, {
 
 import { RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
-import { LiftingWorkout } from "../model/LiftingWorkout";
+import { generateLiftingId, LiftingWorkout } from "../model/LiftingWorkout";
 import { ResolvedRoutineSlot, Routine } from "../model/Routine";
 import {
   INTERVAL_COLORS,
@@ -59,14 +59,11 @@ import {
   buildLiftingWorkoutShareMessage,
   buildPreWorkoutShareMessage,
   buildRoutineShareMessage,
-  encodeLiftingIntervalFile,
-  encodeRoutineIntervalFile,
-  encodeTimerIntervalFile,
 } from "../utils/timerSharing";
 import {
   handleShareError,
-  shareIntervalFile,
-} from "../services/intervalFileService";
+  shareWorkoutLink,
+} from "../services/shareService";
 import Spacing, { RADIUS, TOUCH_TARGET, SHADOWS, REORDER_SPRING_CONFIG } from "../constants/Spacing";
 import FontSize from "../constants/FontSize";
 import Colors from "../constants/Colors";
@@ -412,17 +409,14 @@ export default function SelectTimerScreen({
   async function handleShareTimer(timer: Timer) {
     try {
       const message = buildPreWorkoutShareMessage(timer);
-      const fileContent = encodeTimerIntervalFile(timer);
-      const result = await shareIntervalFile({
+      const result = await shareWorkoutLink({
         title: t("selectTimer.shareTimerTitle", { name: timer.name }),
         message,
-        fileName: timer.name,
-        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
-        void logEvent("timer_shared", { method: "file", count: 1 });
+        void logEvent("timer_shared", { method: "link", count: 1 });
       }
     } catch (e) {
       handleShareError(e, "share.timer", showAlert);
@@ -432,18 +426,15 @@ export default function SelectTimerScreen({
   async function handleShareLiftingWorkout(workout: LiftingWorkout) {
     try {
       const message = buildLiftingWorkoutShareMessage(workout);
-      const fileContent = encodeLiftingIntervalFile(workout);
-      const result = await shareIntervalFile({
+      const result = await shareWorkoutLink({
         title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
         message,
-        fileName: workout.name,
-        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("lifting_workout_shared", {
-          method: "file",
+          method: "link",
           exercise_count: workout.exercises.length,
         });
       }
@@ -455,18 +446,15 @@ export default function SelectTimerScreen({
   async function handleShareRoutine(routine: Routine) {
     try {
       const message = buildRoutineShareMessage(routine, timers, liftingWorkouts);
-      const fileContent = encodeRoutineIntervalFile(routine, timers, liftingWorkouts);
-      const result = await shareIntervalFile({
+      const result = await shareWorkoutLink({
         title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
         message,
-        fileName: routine.name,
-        fileContent,
       });
 
       if (result.action === Share.sharedAction) {
         await recordShare(result.activityType);
         void logEvent("routine_shared", {
-          method: "file",
+          method: "link",
           slot_count: routine.slots.length,
         });
       }
@@ -511,7 +499,7 @@ export default function SelectTimerScreen({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const customTimer: Timer = {
       id: `custom_${Date.now()}`,
-      name: `${exercise.name} Routine`,
+      name: t("exercises.customTimerName", { name: exercise.name }),
       rounds: 3,
       intervals: [
         {
@@ -531,6 +519,30 @@ export default function SelectTimerScreen({
       createdAt: Date.now(),
     };
     navigation.navigate("CreateTimer", { timer: customTimer });
+  }
+
+  function handleCreateCustomLiftingWorkout(exercise: Exercise) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const customWorkout: LiftingWorkout = {
+      id: generateLiftingId("custom_lift"),
+      name: t("exercises.customWorkoutName", { name: exercise.name }),
+      createdAt: 0,
+      updatedAt: 0,
+      exercises: [
+        {
+          id: generateLiftingId("lex"),
+          exerciseId: exercise.id,
+          name: exercise.name,
+          sets: Array.from({ length: 3 }, () => ({
+            id: generateLiftingId("lset"),
+            reps: 10,
+            weightLbs: 0,
+            resistanceType: "weight" as const,
+          })),
+        },
+      ],
+    };
+    navigation.navigate("CreateLiftingWorkout", { workout: customWorkout });
   }
 
   function handleLongPressWorkout(key: string) {
@@ -1206,6 +1218,7 @@ export default function SelectTimerScreen({
           <ExerciseLibraryView
             onStartQuickRoutine={handleStartQuickRoutine}
             onCreateCustomTimer={handleCreateCustomTimer}
+            onCreateCustomLiftingWorkout={handleCreateCustomLiftingWorkout}
             bottomPadding={bottomDockOffset + 20}
           />
         </View>

@@ -12,6 +12,7 @@ export interface ExerciseDetailModalProps {
   onSelectExercise?: (exercise: Exercise) => void;
   onStartQuickRoutine?: (exercise: Exercise) => void;
   onCreateCustomTimer?: (exercise: Exercise) => void;
+  onCreateCustomLiftingWorkout?: (exercise: Exercise) => void;
 }
 
 export function ExerciseDetailModal({
@@ -23,6 +24,7 @@ export function ExerciseDetailModal({
   onSelectExercise,
   onStartQuickRoutine,
   onCreateCustomTimer,
+  onCreateCustomLiftingWorkout,
 }: ExerciseDetailModalProps) {
   if (!visible || !exercise) {
     return null;
@@ -38,6 +40,7 @@ export function ExerciseDetailModal({
         onSelectExercise={onSelectExercise}
         onStartQuickRoutine={onStartQuickRoutine}
         onCreateCustomTimer={onCreateCustomTimer}
+        onCreateCustomLiftingWorkout={onCreateCustomLiftingWorkout}
       />
     </BottomSheetFrame>
   );

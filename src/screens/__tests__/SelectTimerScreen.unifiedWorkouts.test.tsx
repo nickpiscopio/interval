@@ -14,10 +14,8 @@ import { PreferencesProvider } from "../../context/PreferencesContext";
 import { saveLiftingWorkouts, getLiftingWorkouts } from "../../services/liftingService";
 import { getRoutineById, getRoutines, upsertRoutine } from "../../services/routineService";
 import { getUserStats } from "../../services/badgeService";
-import ReactNativeBlobUtil from "react-native-blob-util";
-import {
-  decodeIntervalFile,
-} from "../../utils/timerSharing";
+import { SHARE_BASE_URL } from "../../constants/shareLinks";
+import { decodeShareLink } from "../../utils/timerSharing";
 import * as Haptics from "expo-haptics";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Timer } from "../../model/Timer";
@@ -547,7 +545,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(remainingRoutines.map((r) => r.name)).toEqual(["Weekly Split (Copy)"]);
   });
 
-  it("shares a single selected Weight Lifting Workout via native share sheet with a .interval file attachment and companion store-link message, crediting recordShare()", async () => {
+  it("shares a single selected Weight Lifting Workout via native share sheet with a compressed HTTPS Share Link, crediting recordShare()", async () => {
     const shareSpy = jest
       .spyOn(Share, "share")
       .mockResolvedValue({ action: Share.sharedAction, activityType: "com.apple.UIKit.activity.CopyToPasteboard" });
@@ -583,13 +581,12 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Push Strength");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.url).toBe("file:///mock/cache/Push%20Strength.interval");
+      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/workout#v2.`);
+      expect(sharePayload.url).toBeUndefined();
 
-      const writtenJson = await ReactNativeBlobUtil.fs.readFile(
-        "/mock/cache/Push Strength.interval",
-        "utf8"
-      );
-      const decoded = decodeIntervalFile(writtenJson);
+      const linkMatch = sharePayload.message.match(/https:\/\/[^\s]+/);
+      expect(linkMatch).not.toBeNull();
+      const decoded = decodeShareLink(linkMatch![0]);
       expect(decoded?.type).toBe("lifting");
       if (decoded?.type === "lifting") {
         expect(decoded.workout.name).toBe("Push Strength");
@@ -606,7 +603,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
     }
   });
 
-  it("shares a single selected Routine via native share sheet with a self-contained .interval file attachment and companion message, crediting recordShare()", async () => {
+  it("shares a single selected Routine via native share sheet with a compressed HTTPS Share Link, crediting recordShare()", async () => {
     await upsertRoutine({
       id: "routine_share_1",
       name: "Hybrid Split",
@@ -662,13 +659,12 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Hybrid Split");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.url).toBe("file:///mock/cache/Hybrid%20Split.interval");
+      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/routine#v2.`);
+      expect(sharePayload.url).toBeUndefined();
 
-      const writtenJson = await ReactNativeBlobUtil.fs.readFile(
-        "/mock/cache/Hybrid Split.interval",
-        "utf8"
-      );
-      const decoded = decodeIntervalFile(writtenJson);
+      const linkMatch = sharePayload.message.match(/https:\/\/[^\s]+/);
+      expect(linkMatch).not.toBeNull();
+      const decoded = decodeShareLink(linkMatch![0]);
       expect(decoded?.type).toBe("routine");
       if (decoded?.type === "routine") {
         expect(decoded.routine.name).toBe("Hybrid Split");
@@ -711,7 +707,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
       await waitFor(() => {
         expect(getByText("Unable to Share")).toBeTruthy();
         expect(
-          getByText("Something went wrong while preparing the workout file. Please try again.")
+          getByText("Something went wrong while sharing. Please try again.")
         ).toBeTruthy();
       });
 
@@ -758,7 +754,7 @@ describe("SelectTimerScreen unified Workouts list", () => {
       await waitFor(() => {
         expect(getByText("Unable to Share")).toBeTruthy();
         expect(
-          getByText("Something went wrong while preparing the workout file. Please try again.")
+          getByText("Something went wrong while sharing. Please try again.")
         ).toBeTruthy();
       });
 

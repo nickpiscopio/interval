@@ -93,25 +93,34 @@ describe("ExerciseLibraryView Component", () => {
     expect(getByText("No Exercises Found")).toBeTruthy();
   });
 
-  it("opens exercise detail sheet when an exercise card is pressed", async () => {
+  it("opens exercise detail sheet when an exercise card is pressed and forwards all library actions", async () => {
     const onQuickRoutine = jest.fn();
     const onCustomTimer = jest.fn();
+    const onCustomLiftingWorkout = jest.fn();
 
     const { getByText } = render(
       <ExerciseLibraryView
         onStartQuickRoutine={onQuickRoutine}
         onCreateCustomTimer={onCustomTimer}
+        onCreateCustomLiftingWorkout={onCustomLiftingWorkout}
       />
     );
 
     const tibialisCard = getByText("Tibialis Raises");
     fireEvent.press(tibialisCard);
 
-    expect(getByText("Start Quick Routine")).toBeTruthy();
-    const quickRoutineBtn = getByText("Start Quick Routine");
-    fireEvent.press(quickRoutineBtn);
+    expect(getByText("Start Quick Timer")).toBeTruthy();
+    fireEvent.press(getByText("Start Quick Timer"));
     await waitFor(() => {
       expect(onQuickRoutine).toHaveBeenCalled();
+    });
+
+    fireEvent.press(tibialisCard);
+    fireEvent.press(getByText("Custom Lifting Workout"));
+    await waitFor(() => {
+      expect(onCustomLiftingWorkout).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "tibialis_raises" })
+      );
     });
   });
 
@@ -411,12 +420,13 @@ describe("ExerciseLibraryView Component", () => {
     // Card should NOT have + Add button
     expect(queryByTestId("btn-quick-add-tibialis_raises")).toBeNull();
 
-    // Tap card opens detail modal with Start Quick Routine & Create Custom Workout
+    // Tap card opens detail modal with Start Quick Timer, Custom Timer & Custom Lifting Workout
     const card = getByTestId("exercise-card-tibialis_raises");
     fireEvent.press(card);
 
-    expect(getByText("Start Quick Routine")).toBeTruthy();
-    expect(getByText("Create Custom Workout")).toBeTruthy();
+    expect(getByText("Start Quick Timer")).toBeTruthy();
+    expect(getByText("Custom Timer")).toBeTruthy();
+    expect(getByText("Custom Lifting Workout")).toBeTruthy();
     expect(queryByText("Add to Timer")).toBeNull();
   });
 

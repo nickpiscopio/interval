@@ -371,13 +371,12 @@ describe("CompletionScreen", () => {
       expect(stats.totalWorkouts).toBe(1);
       expect(stats.totalSeconds).toBe(80);
 
-      // Share text uses actual performed time (1m 20s)
+      // Share text uses actual performed time (1m 20s) and includes HTTPS Share Link
       fireEvent.press(getByTestId("btn-share-workout"));
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringContaining("1m 20s"),
-            url: "file:///mock/cache/Full%20Body%20Blast.interval",
+            message: expect.stringMatching(/1m 20s[\s\S]*https:\/\/interval-app\.pages\.dev\/timer#v2\./),
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -448,13 +447,12 @@ describe("CompletionScreen", () => {
       expect(statsAfter.currentStreak).toBe(3);
       expect(statsAfter.unlockedBadgeIds).toEqual(["first_step_hero"]);
 
-      // Share text uses actual performed time (15s)
+      // Share text uses actual performed time (15s) and includes HTTPS Share Link
       fireEvent.press(getByTestId("btn-share-workout"));
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringContaining("15s"),
-            url: "file:///mock/cache/Full%20Body%20Blast.interval",
+            message: expect.stringMatching(/15s[\s\S]*https:\/\/interval-app\.pages\.dev\/timer#v2\./),
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -739,19 +737,17 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Full Body Blast");
-      expect(payload.url).toBe("file:///mock/cache/Full%20Body%20Blast.interval");
+      expect(payload.url).toBeUndefined();
 
       const message = payload.message as string;
       expect(message).toContain("Full Body Blast");
       expect(message).toContain("2 rounds");
       expect(message).toContain("1m 30s");
-      expect(message).toContain(APP_STORE_LINK);
-      expect(message).toContain(PLAY_STORE_LINK);
-      expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
-        message.indexOf(PLAY_STORE_LINK)
-      );
+      expect(message).not.toContain(APP_STORE_LINK);
+      expect(message).not.toContain(PLAY_STORE_LINK);
       expect(message).not.toContain("interval://");
-      expect(message).toContain(".interval");
+      expect(message).not.toContain(".interval");
+      expect(message).toContain("https://interval-app.pages.dev/timer#v2.");
       expect(message).not.toContain("[missing");
     } finally {
       shareSpy.mockRestore();
@@ -1112,19 +1108,17 @@ describe("CompletionScreen", () => {
 
       const payload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
       expect(payload.title).toBe("Share Workout: Upper Strength");
-      expect(payload.url).toBe("file:///mock/cache/Upper%20Strength.interval");
+      expect(payload.url).toBeUndefined();
 
       const message = payload.message as string;
       expect(message).toContain("Upper Strength");
       expect(message).toContain("2 sets");
       expect(message).toContain("2240 lbs");
       expect(message).not.toContain("interval://");
-      expect(message).toContain(".interval");
-      expect(message).toContain(APP_STORE_LINK);
-      expect(message).toContain(PLAY_STORE_LINK);
-      expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
-        message.indexOf(PLAY_STORE_LINK)
-      );
+      expect(message).not.toContain(".interval");
+      expect(message).not.toContain(APP_STORE_LINK);
+      expect(message).not.toContain(PLAY_STORE_LINK);
+      expect(message).toContain("https://interval-app.pages.dev/workout#v2.");
       expect(message).not.toContain("[missing");
 
       const statsAfter = await getUserStats();
@@ -1159,7 +1153,7 @@ describe("CompletionScreen", () => {
       await waitFor(() => {
         expect(getByText("Unable to Share")).toBeTruthy();
         expect(
-          getByText("Something went wrong while preparing the workout file. Please try again.")
+          getByText("Something went wrong while sharing. Please try again.")
         ).toBeTruthy();
       });
 

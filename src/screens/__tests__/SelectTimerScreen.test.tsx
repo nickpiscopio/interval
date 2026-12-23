@@ -290,9 +290,9 @@ describe("SelectTimerScreen", () => {
     const tibialisCard = getByText("Tibialis Raises");
     fireEvent.press(tibialisCard);
 
-    // Start Quick Routine
-    expect(getByText("Start Quick Routine")).toBeTruthy();
-    const quickRoutineBtn = getByText("Start Quick Routine");
+    // Start Quick Timer
+    expect(getByText("Start Quick Timer")).toBeTruthy();
+    const quickRoutineBtn = getByText("Start Quick Timer");
     fireEvent.press(quickRoutineBtn);
 
     await waitFor(() => {
@@ -308,9 +308,9 @@ describe("SelectTimerScreen", () => {
       );
     }, { timeout: 3500 });
 
-    // Repeat Quick Routine for the same exercise to verify deterministic ID
+    // Repeat Quick Timer for the same exercise to verify deterministic ID
     fireEvent.press(tibialisCard);
-    fireEvent.press(getByText("Start Quick Routine"));
+    fireEvent.press(getByText("Start Quick Timer"));
 
     await waitFor(() => {
       const timerCalls = mockNavigation.navigate.mock.calls.filter(
@@ -329,17 +329,17 @@ describe("SelectTimerScreen", () => {
       ]);
     }, { timeout: 3500 });
 
-    // Open another exercise and Create Custom Timer
+    // Open exercise and tap Custom Timer
     fireEvent.press(tibialisCard);
-    const createCustomBtn = getByText("Create Custom Workout");
-    fireEvent.press(createCustomBtn);
+    const customTimerBtn = getByText("Custom Timer");
+    fireEvent.press(customTimerBtn);
 
     await waitFor(() => {
       expect(mockNavigation.navigate).toHaveBeenCalledWith(
         "CreateTimer",
         expect.objectContaining({
           timer: expect.objectContaining({
-            name: "Tibialis Raises Routine",
+            name: "Tibialis Raises Timer",
           }),
         })
       );
@@ -353,6 +353,47 @@ describe("SelectTimerScreen", () => {
         "#10B981",
         "#3B82F6",
       ]);
+    }, { timeout: 3500 });
+
+    // Open exercise and tap Custom Lifting Workout
+    fireEvent.press(tibialisCard);
+    const customLiftingBtn = getByText("Custom Lifting Workout");
+    fireEvent.press(customLiftingBtn);
+
+    await waitFor(() => {
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        "CreateLiftingWorkout",
+        expect.objectContaining({
+          workout: expect.objectContaining({
+            name: "Tibialis Raises Workout",
+            createdAt: 0,
+            updatedAt: 0,
+            exercises: [
+              expect.objectContaining({
+                exerciseId: "tibialis_raises",
+                name: "Tibialis Raises",
+                sets: [
+                  expect.objectContaining({
+                    reps: 10,
+                    weightLbs: 0,
+                    resistanceType: "weight",
+                  }),
+                  expect.objectContaining({
+                    reps: 10,
+                    weightLbs: 0,
+                    resistanceType: "weight",
+                  }),
+                  expect.objectContaining({
+                    reps: 10,
+                    weightLbs: 0,
+                    resistanceType: "weight",
+                  }),
+                ],
+              }),
+            ],
+          }),
+        })
+      );
     }, { timeout: 3500 });
 
     // Switch back to Workouts tab
@@ -637,20 +678,18 @@ describe("SelectTimerScreen", () => {
 
     const sharePayload = shareSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(sharePayload.title).toBe("Share Timer: Morning Mobility");
-    expect(sharePayload.url).toBe("file:///mock/cache/Morning%20Mobility.interval");
+    expect(sharePayload.url).toBeUndefined();
     expect(typeof sharePayload.message).toBe("string");
 
     const message = sharePayload.message as string;
     expect(message).toContain("Morning Mobility");
     expect(message).toContain("1 round");
     expect(message).toContain("1m");
-    expect(message).toContain(APP_STORE_LINK);
-    expect(message).toContain(PLAY_STORE_LINK);
-    expect(message.indexOf(APP_STORE_LINK)).toBeLessThan(
-      message.indexOf(PLAY_STORE_LINK)
-    );
+    expect(message).not.toContain(APP_STORE_LINK);
+    expect(message).not.toContain(PLAY_STORE_LINK);
     expect(message).not.toContain("interval://");
-    expect(message).toContain(".interval");
+    expect(message).not.toContain(".interval");
+    expect(message).toContain("https://interval-app.pages.dev/timer#v2.");
     expect(message).not.toContain("[missing");
   });
 
@@ -675,7 +714,7 @@ describe("SelectTimerScreen", () => {
       await waitFor(() => {
         expect(getByText("Unable to Share")).toBeTruthy();
         expect(
-          getByText("Something went wrong while preparing the workout file. Please try again.")
+          getByText("Something went wrong while sharing. Please try again.")
         ).toBeTruthy();
       });
 
@@ -763,7 +802,7 @@ describe("SelectTimerScreen", () => {
         expect(firebaseLogEvent).toHaveBeenCalledWith(
           expect.anything(),
           "timer_shared",
-          { method: "file", count: 1 }
+          { method: "link", count: 1 }
         );
       });
 

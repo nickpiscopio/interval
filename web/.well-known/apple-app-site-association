@@ -1,0 +1,27 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "N2GZ9B2SHK.com.plyonest.interval",
+        "appIDs": ["N2GZ9B2SHK.com.plyonest.interval"],
+        "components": [
+          { "/": "/timer", "comment": "Shared HIIT Timer universal link" },
+          { "/": "/timer/", "comment": "Shared HIIT Timer universal link (trailing slash)" },
+          { "/": "/workout", "comment": "Shared Weight Lifting Workout universal link" },
+          { "/": "/workout/", "comment": "Shared Weight Lifting Workout universal link (trailing slash)" },
+          { "/": "/routine", "comment": "Shared Routine universal link" },
+          { "/": "/routine/", "comment": "Shared Routine universal link (trailing slash)" }
+        ],
+        "paths": [
+          "/timer",
+          "/timer/",
+          "/workout",
+          "/workout/",
+          "/routine",
+          "/routine/"
+        ]
+      }
+    ]
+  }
+}
