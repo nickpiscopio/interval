@@ -63,7 +63,7 @@ const MAX_MODAL_WIDTH = 340;
 const DEFAULT_ACTIONS_BAR_HEIGHT = TOUCH_TARGET.cta + Spacing.xl + Spacing.md;
 const MIN_THREE_COLUMN_STAT_WIDTH = 64;
 const MIN_TWO_COLUMN_STAT_WIDTH = 72;
-const STAT_DIVIDER_TOTAL_WIDTH = 1 + Spacing.xxs * 2;
+const STAT_DIVIDER_TOTAL_WIDTH = 1 + Spacing.sm * 2;
 
 interface StatTileItem {
   testID: string;
@@ -739,7 +739,7 @@ export default function CompletionScreen({
             <>
               {statsGridContent}
 
-              <View style={styles.infoRow}>
+              <View testID="lifting-completion-info-row" style={styles.infoRow}>
                 <Ionicons
                   name="time-outline"
                   size={18}
@@ -792,7 +792,7 @@ export default function CompletionScreen({
             <>
               {statsGridContent}
 
-              <View style={styles.infoRow}>
+              <View testID="hiit-completion-info-row" style={styles.infoRow}>
                 <Ionicons name="fitness-outline" size={18} color={Colors.neutralAction.text} />
                 <Text
                   testID="hiit-completion-intervals-summary"
@@ -1138,7 +1138,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexShrink: 1,
     maxWidth: "100%",
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
   },
   statDivider: {
@@ -1146,7 +1146,7 @@ const styles = StyleSheet.create({
     height: Spacing.xl,
     alignSelf: "center",
     backgroundColor: Colors.borderDefault,
-    marginHorizontal: Spacing.xxs,
+    marginHorizontal: Spacing.sm,
   },
   statLabel: {
     fontSize: FontSize.xs,
