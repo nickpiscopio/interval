@@ -85,8 +85,11 @@ describe("importService", () => {
       expect(isImportUri(`${SHARE_BASE_URL}/workout#v2.abc`)).toBe(true);
       expect(isImportUri(`${SHARE_BASE_URL}/routine#v2.abc`)).toBe(true);
       expect(isImportUri(`${SHARE_BASE_URL}/timer/#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer?fbclid=123#v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/workout/?utm_source=ig#v2.abc`)).toBe(true);
       expect(isImportUri(`${SHARE_BASE_URL}/timer`)).toBe(true);
       expect(isImportUri("interval://timer#v2.abc")).toBe(true);
+      expect(isImportUri("interval://timer?fbclid=123#v2.abc")).toBe(true);
       expect(isImportUri("interval://workout#v2.abc")).toBe(true);
       expect(isImportUri("interval://routine#v2.abc")).toBe(true);
       expect(isImportUri("interval://import?timer=abc")).toBe(true);
@@ -129,6 +132,28 @@ describe("importService", () => {
         "timer_imported",
         { interval_count: 2, rounds: 4, total_seconds: 120 }
       );
+    });
+
+    it("imports HTTPS Share Links and interval:// links cleanly when tracking query params appear before #", async () => {
+      const timerShareLink = buildTimerShareLink(sampleTimer);
+      const timerFragment = timerShareLink.split("#")[1];
+      const httpsWithQuery = `${SHARE_BASE_URL}/timer?fbclid=123&utm_source=fb#${timerFragment}`;
+
+      const httpsResult = await importFromUri(httpsWithQuery);
+      expect(httpsResult.ok).toBe(true);
+      if (httpsResult.ok && httpsResult.type === "timer") {
+        expect(httpsResult.timer.name).toBe("Tabata Blast");
+      }
+
+      const liftingShareLink = buildLiftingWorkoutShareLink(sampleLifting);
+      const liftingFragment = liftingShareLink.split("#")[1];
+      const schemeWithQuery = `interval://workout?fbclid=123#${liftingFragment}`;
+
+      const schemeResult = await importFromUri(schemeWithQuery);
+      expect(schemeResult.ok).toBe(true);
+      if (schemeResult.ok && schemeResult.type === "lifting") {
+        expect(schemeResult.workout.name).toBe("Push Power");
+      }
     });
 
     it("auto-saves a Weight Lifting Workout from an interval://workout#v2 link and logs lifting_workout_imported", async () => {

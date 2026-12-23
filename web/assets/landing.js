@@ -43,30 +43,11 @@
   ];
 
   function detectPlatform(userAgent) {
-    var ua =
-      typeof userAgent === "string"
-        ? userAgent
-        : typeof navigator !== "undefined" && navigator.userAgent
-        ? navigator.userAgent
-        : "";
-    if (/android/i.test(ua)) {
-      return "android";
-    }
-    if (/iPad|iPhone|iPod/i.test(ua)) {
-      return "ios";
-    }
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.platform === "MacIntel" &&
-      navigator.maxTouchPoints > 1
-    ) {
-      return "ios";
-    }
-    return "desktop";
+    return i18n.detectPlatform(userAgent);
   }
 
   function getBadgeOrder(platform) {
-    return platform === "android" ? ["android", "ios"] : ["ios", "android"];
+    return i18n.getBadgeOrder(platform);
   }
 
   function getLiveTimerStep(index) {
@@ -86,34 +67,7 @@
   }
 
   function updateStoreBadges(lang, platform) {
-    var groups = document.querySelectorAll("[data-store-badges]");
-    var order = getBadgeOrder(platform);
-    for (var g = 0; g < groups.length; g += 1) {
-      var container = groups[g];
-      var iosLink = container.querySelector('[data-badge-platform="ios"]');
-      var androidLink = container.querySelector('[data-badge-platform="android"]');
-      var iosImg = iosLink ? iosLink.querySelector("img") : null;
-      var androidImg = androidLink ? androidLink.querySelector("img") : null;
-
-      if (iosImg) {
-        iosImg.src = "assets/badges/app-store-" + lang + ".svg";
-        iosImg.alt = i18n.t(lang, "store.appStoreAlt");
-      }
-      if (androidImg) {
-        androidImg.src = "assets/badges/google-play-" + lang + ".svg";
-        androidImg.alt = i18n.t(lang, "store.googlePlayAlt");
-      }
-
-      if (iosLink && androidLink) {
-        iosLink.classList.toggle("is-primary", platform === "ios");
-        androidLink.classList.toggle("is-primary", platform === "android");
-        if (order[0] === "android") {
-          container.insertBefore(androidLink, iosLink);
-        } else {
-          container.insertBefore(iosLink, androidLink);
-        }
-      }
-    }
+    i18n.configureStoreBadges(lang, platform, "assets/badges/");
   }
 
   function initLanding() {

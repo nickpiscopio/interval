@@ -32,6 +32,8 @@ import {
   formatBadgeShareStreakSuffix,
   formatShareDuration,
   formatShareRounds,
+  isHttpsShareUrl,
+  parseShareLinkParts,
   parseSharedLiftingWorkoutDeepLink,
   parseSharedRoutineDeepLink,
   parseSharedTimerDeepLink,
@@ -874,6 +876,45 @@ describe("timerSharing utility", () => {
 
       const trailingSlashLink = `https://${SHARE_DOMAIN}/timer/#v2.${fragmentPayload}`;
       expect(decodeShareLink(trailingSlashLink)?.type).toBe("timer");
+
+      // Tracking query params appended before # (e.g., Facebook/Messenger ?fbclid=123)
+      const httpsQueryLink = `https://${SHARE_DOMAIN}/timer?fbclid=123&utm_source=share#v2.${fragmentPayload}`;
+      const httpsTrailingSlashQueryLink = `https://${SHARE_DOMAIN}/timer/?fbclid=123#v2.${fragmentPayload}`;
+      const schemeQueryLink = `interval://timer?fbclid=123#v2.${fragmentPayload}`;
+      const schemeTrailingSlashQueryLink = `interval://timer/?utm_medium=sms#v2.${fragmentPayload}`;
+
+      expect(parseShareLinkParts(httpsQueryLink)).toEqual({
+        linkType: "timer",
+        fragment: `v2.${fragmentPayload}`,
+      });
+      expect(parseShareLinkParts(httpsTrailingSlashQueryLink)).toEqual({
+        linkType: "timer",
+        fragment: `v2.${fragmentPayload}`,
+      });
+      expect(parseShareLinkParts(schemeQueryLink)).toEqual({
+        linkType: "timer",
+        fragment: `v2.${fragmentPayload}`,
+      });
+      expect(parseShareLinkParts(schemeTrailingSlashQueryLink)).toEqual({
+        linkType: "timer",
+        fragment: `v2.${fragmentPayload}`,
+      });
+
+      expect(decodeShareLink(httpsQueryLink)?.type).toBe("timer");
+      expect(decodeShareLink(httpsTrailingSlashQueryLink)?.type).toBe("timer");
+      expect(decodeShareLink(schemeQueryLink)?.type).toBe("timer");
+      expect(decodeShareLink(schemeTrailingSlashQueryLink)?.type).toBe("timer");
+    });
+
+    it("recognizes valid HTTPS Share URLs via isHttpsShareUrl (with or without query params, trailing slash, or fragment)", () => {
+      expect(isHttpsShareUrl(`https://${SHARE_DOMAIN}/timer#v2.abc`)).toBe(true);
+      expect(isHttpsShareUrl(`https://${SHARE_DOMAIN}/workout/?fbclid=123#v2.abc`)).toBe(true);
+      expect(isHttpsShareUrl(`https://${SHARE_DOMAIN}/routine?utm_source=ig`)).toBe(true);
+      expect(isHttpsShareUrl(`https://${SHARE_DOMAIN}/timer`)).toBe(true);
+      expect(isHttpsShareUrl(`https://${SHARE_DOMAIN}/unknown#v2.abc`)).toBe(false);
+      expect(isHttpsShareUrl("https://evil.example.com/timer#v2.abc")).toBe(false);
+      expect(isHttpsShareUrl("interval://timer#v2.abc")).toBe(false);
+      expect(isHttpsShareUrl("")).toBe(false);
     });
 
     it("encodes and decodes a Weight Lifting Workout Share Link preserving Workout Color, weight sets, zero-weight sets, and band sets", () => {

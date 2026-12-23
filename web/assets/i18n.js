@@ -563,10 +563,127 @@
     }
   }
 
+  function detectPlatform(userAgent) {
+    var ua =
+      typeof userAgent === "string"
+        ? userAgent
+        : typeof navigator !== "undefined" && navigator.userAgent
+        ? navigator.userAgent
+        : "";
+    if (/android/i.test(ua)) {
+      return "android";
+    }
+    if (/iPad|iPhone|iPod/i.test(ua)) {
+      return "ios";
+    }
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.platform === "MacIntel" &&
+      navigator.maxTouchPoints > 1
+    ) {
+      return "ios";
+    }
+    return "desktop";
+  }
+
+  function getBadgeOrder(platform) {
+    return platform === "android" ? ["android", "ios"] : ["ios", "android"];
+  }
+
+  function updateBadgeGroup(
+    container,
+    iosLink,
+    androidLink,
+    iosImg,
+    androidImg,
+    lang,
+    platform,
+    prefix
+  ) {
+    if (iosImg) {
+      iosImg.src = prefix + "app-store-" + lang + ".svg";
+      iosImg.alt = t(lang, "store.appStoreAlt");
+    }
+    if (androidImg) {
+      androidImg.src = prefix + "google-play-" + lang + ".svg";
+      androidImg.alt = t(lang, "store.googlePlayAlt");
+    }
+
+    if (container && iosLink && androidLink) {
+      var order = getBadgeOrder(platform);
+      iosLink.classList.toggle("is-primary", platform === "ios");
+      androidLink.classList.toggle("is-primary", platform === "android");
+      if (order[0] === "android") {
+        container.insertBefore(androidLink, iosLink);
+      } else {
+        container.insertBefore(iosLink, androidLink);
+      }
+    }
+  }
+
+  function configureStoreBadges(lang, platform, assetPrefix, rootEl) {
+    var containerRoot =
+      rootEl || (typeof document !== "undefined" ? document : null);
+    if (!containerRoot) return;
+
+    var prefix = assetPrefix || "../assets/badges/";
+    var handled = false;
+
+    if (typeof containerRoot.querySelectorAll === "function") {
+      var groups = containerRoot.querySelectorAll("[data-store-badges]");
+      for (var g = 0; g < groups.length; g += 1) {
+        var group = groups[g];
+        var iosLink = group.querySelector('[data-badge-platform="ios"]');
+        var androidLink = group.querySelector('[data-badge-platform="android"]');
+        var iosImg = iosLink ? iosLink.querySelector("img") : null;
+        var androidImg = androidLink ? androidLink.querySelector("img") : null;
+        updateBadgeGroup(
+          group,
+          iosLink,
+          androidLink,
+          iosImg,
+          androidImg,
+          lang,
+          platform,
+          prefix
+        );
+        handled = true;
+      }
+    }
+
+    if (!handled && typeof containerRoot.getElementById === "function") {
+      var badgesWrap = containerRoot.getElementById("store-badges");
+      var singleIosLink = containerRoot.getElementById("badge-ios");
+      var singleAndroidLink = containerRoot.getElementById("badge-android");
+      var singleIosImg = containerRoot.getElementById("badge-ios-img");
+      var singleAndroidImg = containerRoot.getElementById("badge-android-img");
+      updateBadgeGroup(
+        badgesWrap,
+        singleIosLink,
+        singleAndroidLink,
+        singleIosImg,
+        singleAndroidImg,
+        lang,
+        platform,
+        prefix
+      );
+    }
+
+    if (typeof containerRoot.getElementById === "function") {
+      var desktopHint = containerRoot.getElementById("desktop-hint");
+      if (desktopHint) {
+        desktopHint.hidden = platform !== "desktop";
+      }
+    }
+  }
+
   return {
     SUPPORTED_LANGUAGES: SUPPORTED_LANGUAGES,
     TRANSLATIONS: TRANSLATIONS,
     detectLanguage: detectLanguage,
+    detectPlatform: detectPlatform,
+    getBadgeOrder: getBadgeOrder,
+    configureStoreBadges: configureStoreBadges,
     t: t,
     applyTranslations: applyTranslations,
   };

@@ -2,6 +2,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import {
   SHARE_BASE_URL,
   SHARE_DOMAIN,
+  SHARE_LINK_TYPES,
   SHARE_PAYLOAD_VERSION_PREFIX,
   ShareLinkType,
 } from "../constants/shareLinks";
@@ -1274,6 +1275,28 @@ export function buildRoutineShareLink(
   return `${SHARE_BASE_URL}/routine#${fragment}`;
 }
 
+function isShareLinkType(value: string): value is ShareLinkType {
+  return (SHARE_LINK_TYPES as readonly string[]).includes(value);
+}
+
+export function isHttpsShareUrl(url: string): boolean {
+  if (!url || typeof url !== "string") {
+    return false;
+  }
+  const withoutHashAndQuery = url
+    .trim()
+    .split("#")[0]
+    .split("?")[0]
+    .replace(/\/+$/, "");
+  const lower = withoutHashAndQuery.toLowerCase();
+  const httpsPrefix = `https://${SHARE_DOMAIN.toLowerCase()}/`;
+  if (!lower.startsWith(httpsPrefix)) {
+    return false;
+  }
+  const slug = lower.slice(httpsPrefix.length);
+  return isShareLinkType(slug);
+}
+
 export function parseShareLinkParts(
   url: string
 ): { linkType: ShareLinkType; fragment: string } | undefined {
@@ -1285,7 +1308,10 @@ export function parseShareLinkParts(
   if (hashIndex === -1) {
     return undefined;
   }
-  const beforeHash = trimmed.slice(0, hashIndex).replace(/\/+$/, "");
+  const beforeHash = trimmed
+    .slice(0, hashIndex)
+    .split("?")[0]
+    .replace(/\/+$/, "");
   const fragment = trimmed.slice(hashIndex + 1);
   if (!fragment) {
     return undefined;
@@ -1301,11 +1327,7 @@ export function parseShareLinkParts(
     candidateType = lowerBeforeHash.slice("interval://".length);
   }
 
-  if (
-    candidateType === "timer" ||
-    candidateType === "workout" ||
-    candidateType === "routine"
-  ) {
+  if (candidateType !== undefined && isShareLinkType(candidateType)) {
     return { linkType: candidateType, fragment };
   }
 

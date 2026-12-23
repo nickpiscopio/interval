@@ -8,7 +8,6 @@ import {
   generateSlotId,
 } from "../model/Routine";
 import { Timer } from "../model/Timer";
-import { SHARE_DOMAIN } from "../constants/shareLinks";
 import { logEvent } from "./analyticsService";
 import { recordRoutineCreated } from "./badgeService";
 import { recordNonFatalError } from "./crashlyticsService";
@@ -29,6 +28,7 @@ import {
   extractSharedLiftingParam,
   extractSharedRoutineParam,
   extractSharedTimerParam,
+  isHttpsShareUrl,
   parseShareLinkParts,
 } from "../utils/timerSharing";
 
@@ -40,17 +40,6 @@ export type ImportedEntityResult =
   | { ok: true; type: "routine"; routine: Routine; displayName: string }
   | { ok: false; error: Error };
 
-function isHttpsSharePath(trimmed: string): boolean {
-  const withoutHash = trimmed.split("#")[0].split("?")[0].replace(/\/+$/, "");
-  const lower = withoutHash.toLowerCase();
-  const prefix = `https://${SHARE_DOMAIN.toLowerCase()}/`;
-  if (!lower.startsWith(prefix)) {
-    return false;
-  }
-  const slug = lower.slice(prefix.length);
-  return slug === "timer" || slug === "workout" || slug === "routine";
-}
-
 export function isImportUri(url: string | null | undefined): boolean {
   if (!url || typeof url !== "string") {
     return false;
@@ -59,7 +48,7 @@ export function isImportUri(url: string | null | undefined): boolean {
   if (!trimmed) {
     return false;
   }
-  if (parseShareLinkParts(trimmed) || isHttpsSharePath(trimmed)) {
+  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
     return true;
   }
   // TODO(2027-01-23): Remove legacy interval://import?... query-link matching after transition window.
@@ -137,7 +126,7 @@ export async function decodeImportFromUri(
   }
 
   const trimmed = url.trim();
-  if (parseShareLinkParts(trimmed) || isHttpsSharePath(trimmed)) {
+  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
     const decoded = decodeShareLink(trimmed);
     if (!decoded) {
       recordNonFatalError(

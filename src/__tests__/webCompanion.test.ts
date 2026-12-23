@@ -329,6 +329,27 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(i18n.t("fr", "share.roundsPlural", { count: 4 })).toContain("4");
   });
 
+  it("exports shared detectPlatform, getBadgeOrder, and configureStoreBadges from web/assets/i18n.js", () => {
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+    expect(typeof i18n.detectPlatform).toBe("function");
+    expect(typeof i18n.getBadgeOrder).toBe("function");
+    expect(typeof i18n.configureStoreBadges).toBe("function");
+
+    expect(
+      i18n.detectPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")
+    ).toBe("ios");
+    expect(
+      i18n.detectPlatform("Mozilla/5.0 (Linux; Android 15; Pixel 9)")
+    ).toBe("android");
+    expect(
+      i18n.detectPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")
+    ).toBe("desktop");
+
+    expect(i18n.getBadgeOrder("ios")).toEqual(["ios", "android"]);
+    expect(i18n.getBadgeOrder("android")).toEqual(["android", "ios"]);
+    expect(i18n.getBadgeOrder("desktop")).toEqual(["ios", "android"]);
+  });
+
   it("includes all 6 localized App Store and Google Play SVG badges (EN, ES, FR)", () => {
     const expectedBadges = [
       { file: "app-store-en.svg", expectedText: "App Store" },

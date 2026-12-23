@@ -29,26 +29,7 @@
   }
 
   function detectPlatform(userAgent) {
-    var ua =
-      typeof userAgent === "string"
-        ? userAgent
-        : typeof navigator !== "undefined" && navigator.userAgent
-        ? navigator.userAgent
-        : "";
-    if (/android/i.test(ua)) {
-      return "android";
-    }
-    if (/iPad|iPhone|iPod/i.test(ua)) {
-      return "ios";
-    }
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.platform === "MacIntel" &&
-      navigator.maxTouchPoints > 1
-    ) {
-      return "ios";
-    }
-    return "desktop";
+    return i18n.detectPlatform(userAgent);
   }
 
   function buildOpenInAppHref(shareType, rawFragment) {
@@ -431,39 +412,7 @@
   }
 
   function configureStoreBadges(lang, platform, assetPrefix) {
-    if (typeof document === "undefined") return;
-    var prefix = assetPrefix || "../assets/badges/";
-    var badgesWrap = document.getElementById("store-badges");
-    var iosLink = document.getElementById("badge-ios");
-    var androidLink = document.getElementById("badge-android");
-    var iosImg = document.getElementById("badge-ios-img");
-    var androidImg = document.getElementById("badge-android-img");
-
-    if (iosImg) {
-      iosImg.src = prefix + "app-store-" + lang + ".svg";
-      iosImg.alt = i18n.t(lang, "store.appStoreAlt");
-    }
-    if (androidImg) {
-      androidImg.src = prefix + "google-play-" + lang + ".svg";
-      androidImg.alt = i18n.t(lang, "store.googlePlayAlt");
-    }
-
-    if (badgesWrap && iosLink && androidLink) {
-      iosLink.classList.remove("is-primary");
-      androidLink.classList.remove("is-primary");
-      if (platform === "android") {
-        badgesWrap.insertBefore(androidLink, iosLink);
-        androidLink.classList.add("is-primary");
-      } else if (platform === "ios") {
-        badgesWrap.insertBefore(iosLink, androidLink);
-        iosLink.classList.add("is-primary");
-      }
-    }
-
-    var desktopHint = document.getElementById("desktop-hint");
-    if (desktopHint) {
-      desktopHint.hidden = platform !== "desktop";
-    }
+    i18n.configureStoreBadges(lang, platform, assetPrefix || "../assets/badges/");
   }
 
   function initPage() {
