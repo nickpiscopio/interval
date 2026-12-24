@@ -44,6 +44,7 @@ interface UseUnsavedChangesGuardOptions {
   hasUnsavedChanges: boolean;
   onSave: (context?: SaveOnBackContext) => Promise<boolean> | boolean;
   autoSaveOnBack?: boolean;
+  onBackExit?: () => Promise<void> | void;
 }
 
 export function useUnsavedChangesGuard({
@@ -51,6 +52,7 @@ export function useUnsavedChangesGuard({
   hasUnsavedChanges,
   onSave,
   autoSaveOnBack = false,
+  onBackExit,
 }: UseUnsavedChangesGuardOptions) {
   const { showAlert } = useAlert();
   const allowNextExitRef = useRef(false);
@@ -61,6 +63,8 @@ export function useUnsavedChangesGuard({
   hasUnsavedChangesRef.current = hasUnsavedChanges;
   const autoSaveOnBackRef = useRef(autoSaveOnBack);
   autoSaveOnBackRef.current = autoSaveOnBack;
+  const onBackExitRef = useRef(onBackExit);
+  onBackExitRef.current = onBackExit;
 
   const allowNextExit = useCallback(() => {
     allowNextExitRef.current = true;
@@ -72,8 +76,28 @@ export function useUnsavedChangesGuard({
     }
 
     const unsubscribe = navigation.addListener("beforeRemove", (e) => {
-      if (allowNextExitRef.current || !hasUnsavedChangesRef.current) {
+      if (allowNextExitRef.current) {
         allowNextExitRef.current = false;
+        return;
+      }
+
+      const actionType = e.data?.action?.type;
+      const isBackAction =
+        !actionType || actionType === "GO_BACK" || actionType === "POP";
+
+      if (onBackExitRef.current && isBackAction) {
+        e.preventDefault();
+        if (isAutoSavingRef.current) {
+          return;
+        }
+        isAutoSavingRef.current = true;
+        void Promise.resolve(onBackExitRef.current()).finally(() => {
+          isAutoSavingRef.current = false;
+        });
+        return;
+      }
+
+      if (!hasUnsavedChangesRef.current) {
         return;
       }
 

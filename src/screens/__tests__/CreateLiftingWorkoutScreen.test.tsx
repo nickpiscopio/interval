@@ -3219,7 +3219,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       });
       fireEvent.press(unchanged.getByTestId("btn-done-create-lifting"));
       await waitFor(() => {
-        expect(unchanged.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(unchanged.mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedWorkout.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       unchanged.unmount();
 
@@ -3236,7 +3243,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       await waitFor(async () => {
         const stored = await getLiftingWorkouts();
         expect(stored[0].name).toBe("AI Upper Blast Edited");
-        expect(edited.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(edited.mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedWorkout.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       expect(edited.getByText("AI Upper Blast Edited saved.")).toBeTruthy();
     });
@@ -3244,7 +3258,7 @@ describe("CreateLiftingWorkoutScreen", () => {
     it("hardware back in Done mode flushes further edits and exits cleanly", async () => {
       await saveLiftingWorkouts([generatedWorkout]);
 
-      const { getByTestId, emitBeforeRemove, executedActions } = renderScreen(
+      const { getByTestId, emitBeforeRemove, mockNavigation } = renderScreen(
         generatedWorkout,
         undefined,
         { doneMode: true }
@@ -3260,7 +3274,14 @@ describe("CreateLiftingWorkoutScreen", () => {
       await waitFor(async () => {
         const stored = await getLiftingWorkouts();
         expect(stored[0].name).toBe("Hardware Back Saved");
-        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedWorkout.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
     });
   });

@@ -1,11 +1,12 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { RoutinesTabView } from "../RoutinesTabView";
 import { Routine } from "../../model/Routine";
 import { Timer } from "../../model/Timer";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import Colors from "../../constants/Colors";
+import Spacing from "../../constants/Spacing";
 
 const SAMPLE_TIMER: Timer = {
   id: "timer_1",
@@ -182,5 +183,87 @@ describe("RoutinesTabView", () => {
     expect(
       StyleSheet.flatten(getByTestId("btn-play-routine-rt_b").props.style)
     ).toMatchObject({ backgroundColor: Colors.primary });
+  });
+  it("scrolls to a targeted routine card using its measured layout offset, re-triggers on new tokens, and renders/clears the highlight overlay", () => {
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+
+    try {
+      const { getByTestId, queryByTestId, rerender } = render(
+        <RoutinesTabView
+          routines={[ROUTINE_A, ROUTINE_B]}
+          timers={[SAMPLE_TIMER]}
+          liftingWorkouts={[SAMPLE_LIFTING]}
+          headerHeight={100}
+          bottomDockOffset={80}
+          onPressRoutine={jest.fn()}
+          onStartNextSlot={jest.fn()}
+          scrollToRoutineId="rt_b"
+          scrollToRoutineToken={1}
+          highlightedRoutineId="rt_b"
+          highlightToken={1}
+        />
+      );
+
+      // Highlight overlay is shown only on targeted routine
+      expect(getByTestId("routine-card-highlight-rt_b")).toBeTruthy();
+      expect(queryByTestId("routine-card-highlight-rt_a")).toBeNull();
+
+      // Layout arrives after request -> scrolls to y - (headerHeight + Spacing.sm)
+      fireEvent(getByTestId("routine-card-rt_b"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 420, width: 358, height: 112 } },
+      });
+
+      expect(scrollToSpy).toHaveBeenCalledTimes(1);
+      expect(scrollToSpy).toHaveBeenCalledWith({
+        y: 420 - (100 + Spacing.sm),
+        animated: true,
+      });
+
+      // Repeated return to the same routine with a new token re-scrolls immediately using cached layout
+      rerender(
+        <RoutinesTabView
+          routines={[ROUTINE_A, ROUTINE_B]}
+          timers={[SAMPLE_TIMER]}
+          liftingWorkouts={[SAMPLE_LIFTING]}
+          headerHeight={100}
+          bottomDockOffset={80}
+          onPressRoutine={jest.fn()}
+          onStartNextSlot={jest.fn()}
+          scrollToRoutineId="rt_b"
+          scrollToRoutineToken={2}
+          highlightedRoutineId="rt_b"
+          highlightToken={2}
+        />
+      );
+
+      expect(scrollToSpy).toHaveBeenCalledTimes(2);
+      expect(scrollToSpy).toHaveBeenLastCalledWith({
+        y: 420 - (100 + Spacing.sm),
+        animated: true,
+      });
+
+      // Clearing highlightedRoutineId removes the highlight overlay
+      rerender(
+        <RoutinesTabView
+          routines={[ROUTINE_A, ROUTINE_B]}
+          timers={[SAMPLE_TIMER]}
+          liftingWorkouts={[SAMPLE_LIFTING]}
+          headerHeight={100}
+          bottomDockOffset={80}
+          onPressRoutine={jest.fn()}
+          onStartNextSlot={jest.fn()}
+          scrollToRoutineId="rt_b"
+          scrollToRoutineToken={2}
+          highlightedRoutineId={null}
+          highlightToken={2}
+        />
+      );
+
+      expect(queryByTestId("routine-card-highlight-rt_b")).toBeNull();
+    } finally {
+      scrollToSpy.mockRestore();
+    }
   });
 });

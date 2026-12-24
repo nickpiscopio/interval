@@ -2891,7 +2891,14 @@ describe("CreateRoutineScreen", () => {
       });
       fireEvent.press(unchanged.getByTestId("btn-done-create-routine"));
       await waitFor(() => {
-        expect(navUnchanged.navigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(navUnchanged.navigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "routines",
+            highlightItemId: savedRoutine.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       unchanged.unmount();
 
@@ -2913,14 +2920,21 @@ describe("CreateRoutineScreen", () => {
       await waitFor(async () => {
         const stored = await getRoutines();
         expect(stored[0].name).toBe("Shared Split Edited");
-        expect(navEdited.navigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(navEdited.navigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "routines",
+            highlightItemId: savedRoutine.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       expect(edited.getByText("Shared Split Edited saved.")).toBeTruthy();
     });
 
     it("hardware back in Done mode flushes further edits and exits cleanly", async () => {
       await upsertRoutine(savedRoutine);
-      const { navigation, emitBeforeRemove, executedActions } = createGuardNav();
+      const { navigation, emitBeforeRemove } = createGuardNav();
 
       const { getByTestId } = renderScreen({
         navigation,
@@ -2941,7 +2955,14 @@ describe("CreateRoutineScreen", () => {
       await waitFor(async () => {
         const stored = await getRoutines();
         expect(stored[0].name).toBe("Routine Back Saved");
-        expect(executedActions).toContainEqual({ type: "GO_BACK" });
+        expect(navigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "routines",
+            highlightItemId: savedRoutine.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
     });
   });

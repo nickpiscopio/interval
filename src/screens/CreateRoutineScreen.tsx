@@ -558,6 +558,7 @@ export default function CreateRoutineScreen({
     onSave: (context) =>
       persistRoutine({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
+    onBackExit: isDoneMode ? handleDonePress : undefined,
   });
 
   useEditorAutoSaveOnBackground({
@@ -862,6 +863,12 @@ export default function CreateRoutineScreen({
       persistDraft: persistRoutine,
       allowNextExit,
       navigation,
+      getReturnFocus: () => ({
+        targetTab: "routines",
+        highlightItemId:
+          persistedRoutineIdRef.current ??
+          (isEditing ? existingRoutine?.id : undefined),
+      }),
     });
   }
 

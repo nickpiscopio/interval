@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -14,6 +14,7 @@ import { Timer } from "../model/Timer";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { resolveRoutineSlots, sortRoutines } from "../services/routineService";
 import { EmptyState } from "./EmptyState";
+import { CardHighlightOverlay } from "./CardHighlightOverlay";
 import { t } from "../i18n";
 import Colors from "../constants/Colors";
 import FontSize from "../constants/FontSize";
@@ -32,6 +33,10 @@ export interface RoutinesTabViewProps {
   selectedRoutineIds?: string[];
   onLongPressRoutine?: (routineId: string) => void;
   onToggleSelectRoutine?: (routineId: string) => void;
+  highlightedRoutineId?: string | null;
+  highlightToken?: number;
+  scrollToRoutineId?: string | null;
+  scrollToRoutineToken?: number;
 }
 
 function formatLastPerformed(timestamp?: number): string {
@@ -58,8 +63,57 @@ export function RoutinesTabView({
   selectedRoutineIds = [],
   onLongPressRoutine,
   onToggleSelectRoutine,
+  highlightedRoutineId = null,
+  highlightToken = 0,
+  scrollToRoutineId = null,
+  scrollToRoutineToken = 0,
 }: RoutinesTabViewProps) {
   const sortedRoutines = useMemo(() => sortRoutines(routines), [routines]);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const cardLayoutsRef = useRef<Record<string, { y: number; height: number }>>({});
+  const lastScrolledRequestKeyRef = useRef<string | null>(null);
+  const pendingScrollRequestRef = useRef<{ routineId: string; key: string } | null>(null);
+
+  const scrollToRoutineIfMeasured = useCallback(
+    (routineId: string, requestKey: string) => {
+      const layout = cardLayoutsRef.current[routineId];
+      if (!layout) {
+        return false;
+      }
+      const targetY = Math.max(0, layout.y - (headerHeight + Spacing.sm));
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      lastScrolledRequestKeyRef.current = requestKey;
+      pendingScrollRequestRef.current = null;
+      return true;
+    },
+    [headerHeight]
+  );
+
+  useEffect(() => {
+    if (!scrollToRoutineId) {
+      pendingScrollRequestRef.current = null;
+      return;
+    }
+    const exists = sortedRoutines.some((r) => r.id === scrollToRoutineId);
+    if (!exists) {
+      return;
+    }
+    const requestKey = `${scrollToRoutineId}:${scrollToRoutineToken}`;
+    if (lastScrolledRequestKeyRef.current === requestKey) {
+      return;
+    }
+    if (!scrollToRoutineIfMeasured(scrollToRoutineId, requestKey)) {
+      pendingScrollRequestRef.current = {
+        routineId: scrollToRoutineId,
+        key: requestKey,
+      };
+    }
+  }, [
+    scrollToRoutineId,
+    scrollToRoutineToken,
+    sortedRoutines,
+    scrollToRoutineIfMeasured,
+  ]);
 
   if (sortedRoutines.length === 0) {
     return (
@@ -75,6 +129,7 @@ export function RoutinesTabView({
 
   return (
     <ScrollView
+      ref={scrollViewRef}
       testID="routines-list"
       style={styles.scrollView}
       contentContainerStyle={[
@@ -114,6 +169,14 @@ export function RoutinesTabView({
           <TouchableOpacity
             key={routine.id}
             testID={`routine-card-${routine.id}`}
+            onLayout={(event) => {
+              const { y, height } = event.nativeEvent.layout;
+              cardLayoutsRef.current[routine.id] = { y, height };
+              const pending = pendingScrollRequestRef.current;
+              if (pending && pending.routineId === routine.id) {
+                scrollToRoutineIfMeasured(pending.routineId, pending.key);
+              }
+            }}
             accessibilityRole="button"
             accessibilityLabel={routine.name}
             accessibilityState={
@@ -146,6 +209,12 @@ export function RoutinesTabView({
                 testID="card-selected-border"
                 style={styles.cardSelectedBorder}
                 pointerEvents="none"
+              />
+            )}
+            {highlightedRoutineId === routine.id && (
+              <CardHighlightOverlay
+                testID={`routine-card-highlight-${routine.id}`}
+                token={highlightToken}
               />
             )}
             <View style={styles.cardRow}>

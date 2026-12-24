@@ -1,6 +1,6 @@
 import React from "react";
-import { Share, StyleSheet } from "react-native";
-import { render, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { ScrollView, Share, StyleSheet } from "react-native";
+import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -19,6 +19,7 @@ import { decodeShareLink } from "../../utils/timerSharing";
 import * as Haptics from "expo-haptics";
 import { LiftingWorkout } from "../../model/LiftingWorkout";
 import { Timer } from "../../model/Timer";
+import { RETURN_HIGHLIGHT_DURATION_MS } from "../../components/CardHighlightOverlay";
 
 const SAMPLE_TIMER: Timer = {
   id: "timer_hiit_1",
@@ -1031,5 +1032,230 @@ describe("SelectTimerScreen unified Workouts list", () => {
     expect(
       StyleSheet.flatten(within(durationBadge).getByText("1m 20s").props.style).color
     ).toBe(Colors.primary);
+  });
+  it("switches to Workouts tab, scrolls to the targeted workout card, pulses highlight, clears it, and re-triggers on a new highlightToken", async () => {
+    await upsertRoutine({
+      id: "rt_existing_1",
+      name: "Existing Routine",
+      createdAt: 1700000100000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_1", workoutType: "timer", workoutId: "timer_hiit_1" },
+      ],
+    });
+
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+    const scrollToEndSpy = jest
+      .spyOn(ScrollView.prototype, "scrollToEnd")
+      .mockImplementation(() => {});
+
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      setParams: jest.fn(),
+    };
+
+    try {
+      const { getByTestId, queryByTestId, rerender, unmount } = render(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PreferencesProvider>
+            <AlertProvider>
+              <SelectTimerScreen
+                navigation={mockNavigation}
+                route={{ key: "Root", name: "Root" } as any}
+              />
+            </AlertProvider>
+          </PreferencesProvider>
+        </GestureHandlerRootView>
+      );
+
+      // Initial load with a Routine defaults to Routines tab
+      await waitFor(
+        () => {
+          expect(getByTestId("tab-routines").props.accessibilityState.selected).toBe(
+            true
+          );
+        },
+        { timeout: 3500 }
+      );
+
+      // Simulate Done return targeting lift_push_1 on Workouts tab
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PreferencesProvider>
+            <AlertProvider>
+              <SelectTimerScreen
+                navigation={mockNavigation}
+                route={
+                  {
+                    key: "Root",
+                    name: "Root",
+                    params: {
+                      targetTab: "workouts",
+                      highlightItemId: "lift_push_1",
+                      highlightToken: 101,
+                    },
+                  } as any
+                }
+              />
+            </AlertProvider>
+          </PreferencesProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(
+        () => {
+          expect(getByTestId("tab-workouts").props.accessibilityState.selected).toBe(
+            true
+          );
+          expect(getByTestId("workout-card-highlight-lift_push_1")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      expect(
+        scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
+      ).toBeGreaterThanOrEqual(1);
+
+      // Highlight clears automatically after RETURN_HIGHLIGHT_DURATION_MS
+      await act(async () => {
+        await new Promise((resolve) =>
+          setTimeout(resolve, RETURN_HIGHLIGHT_DURATION_MS + 100)
+        );
+      });
+      expect(queryByTestId("workout-card-highlight-lift_push_1")).toBeNull();
+
+      const priorScrollCount =
+        scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length;
+
+      // Repeated Done return to the same item with a new token re-triggers highlight & scroll
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PreferencesProvider>
+            <AlertProvider>
+              <SelectTimerScreen
+                navigation={mockNavigation}
+                route={
+                  {
+                    key: "Root",
+                    name: "Root",
+                    params: {
+                      targetTab: "workouts",
+                      highlightItemId: "lift_push_1",
+                      highlightToken: 102,
+                    },
+                  } as any
+                }
+              />
+            </AlertProvider>
+          </PreferencesProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("workout-card-highlight-lift_push_1")).toBeTruthy();
+      });
+      expect(
+        scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
+      ).toBeGreaterThan(priorScrollCount);
+      unmount();
+    } finally {
+      scrollToSpy.mockRestore();
+      scrollToEndSpy.mockRestore();
+    }
+  });
+
+  it("switches to Routines tab, scrolls to the targeted routine card, and pulses highlight when returning from Routine Done mode", async () => {
+    await upsertRoutine({
+      id: "rt_target_1",
+      name: "Imported Split",
+      createdAt: 1700000200000,
+      headIndex: 0,
+      slots: [
+        { slotId: "s_t1", workoutType: "lifting", workoutId: "lift_push_1" },
+      ],
+    });
+
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+
+    const mockNavigation: any = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      setParams: jest.fn(),
+    };
+
+    try {
+      const { getByTestId, rerender, unmount } = render(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PreferencesProvider>
+            <AlertProvider>
+              <SelectTimerScreen
+                navigation={mockNavigation}
+                route={{ key: "Root", name: "Root" } as any}
+              />
+            </AlertProvider>
+          </PreferencesProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(
+        () => {
+          expect(getByTestId("routine-card-rt_target_1")).toBeTruthy();
+        },
+        { timeout: 3500 }
+      );
+
+      // Switch user manually to Workouts tab first
+      fireEvent.press(getByTestId("tab-workouts"));
+      expect(getByTestId("tab-workouts").props.accessibilityState.selected).toBe(
+        true
+      );
+
+      // Simulate Done return targeting rt_target_1 on Routines tab
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <PreferencesProvider>
+            <AlertProvider>
+              <SelectTimerScreen
+                navigation={mockNavigation}
+                route={
+                  {
+                    key: "Root",
+                    name: "Root",
+                    params: {
+                      targetTab: "routines",
+                      highlightItemId: "rt_target_1",
+                      highlightToken: 201,
+                    },
+                  } as any
+                }
+              />
+            </AlertProvider>
+          </PreferencesProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("tab-routines").props.accessibilityState.selected).toBe(
+          true
+        );
+        expect(getByTestId("routine-card-highlight-rt_target_1")).toBeTruthy();
+      });
+
+      fireEvent(getByTestId("routine-card-rt_target_1"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 360, width: 358, height: 112 } },
+      });
+
+      expect(scrollToSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ animated: true })
+      );
+      unmount();
+    } finally {
+      scrollToSpy.mockRestore();
+    }
   });
 });

@@ -2813,7 +2813,14 @@ describe("CreateTimerScreen", () => {
       });
       fireEvent.press(unchanged.getByTestId("btn-done-create-timer"));
       await waitFor(() => {
-        expect(unchanged.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(unchanged.mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedTimer.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       unchanged.unmount();
 
@@ -2833,7 +2840,14 @@ describe("CreateTimerScreen", () => {
           (await AsyncStorage.getItem("@hiit_timers")) || "[]"
         );
         expect(stored[0].name).toBe("Spaghetti Leg Edited");
-        expect(edited.mockNavigation.popToTop).toHaveBeenCalledTimes(1);
+        expect(edited.mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedTimer.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
       expect(edited.getByText("Spaghetti Leg Edited saved.")).toBeTruthy();
     });
@@ -2862,9 +2876,14 @@ describe("CreateTimerScreen", () => {
           (await AsyncStorage.getItem("@hiit_timers")) || "[]"
         );
         expect(stored[0].name).toBe("Timer Back Saved");
-        expect(mockNavigation.dispatch).toHaveBeenCalledWith({
-          type: "GO_BACK",
-        });
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          "Root",
+          expect.objectContaining({
+            targetTab: "workouts",
+            highlightItemId: generatedTimer.id,
+            highlightToken: expect.any(Number),
+          })
+        );
       });
     });
   });
