@@ -92,6 +92,17 @@ describe("importService", () => {
       expect(isImportUri("interval://timer?fbclid=123#v2.abc")).toBe(true);
       expect(isImportUri("interval://workout#v2.abc")).toBe(true);
       expect(isImportUri("interval://routine#v2.abc")).toBe(true);
+      expect(isImportUri("interval://timer?d=v2.abc")).toBe(true);
+      expect(isImportUri("interval://workout/?utm_source=chrome&d=v2.abc")).toBe(true);
+      expect(isImportUri("interval://routine?d=v2.abc&fbclid=123")).toBe(true);
+      expect(isImportUri("interval://timer%23v2.abc")).toBe(true);
+      expect(isImportUri("interval://workout/%23v2.abc")).toBe(true);
+      expect(isImportUri("interval://routine?fbclid=1%23v2.abc")).toBe(true);
+      expect(isImportUri("interval://timer")).toBe(true);
+      expect(isImportUri("interval://workout/")).toBe(true);
+      expect(isImportUri("interval://routine?utm_source=ig")).toBe(true);
+      expect(isImportUri("interval://timer%23")).toBe(true);
+      expect(isImportUri("INTERVAL://WORKOUT/")).toBe(true);
       expect(isImportUri("interval://import?timer=abc")).toBe(true);
       expect(isImportUri("interval://import?lifting=abc")).toBe(true);
       expect(isImportUri("interval://import?routine=abc")).toBe(true);
@@ -100,12 +111,13 @@ describe("importService", () => {
       expect(isImportUri("file:///tmp/Workout.interval")).toBe(false);
       expect(isImportUri("content://com.android.providers.downloads/document/42")).toBe(false);
       expect(isImportUri("https://evil.example.com/timer#v2.abc")).toBe(false);
-      expect(isImportUri("interval://timer")).toBe(false);
       expect(isImportUri(null)).toBe(false);
       expect(isImportUri(undefined)).toBe(false);
       expect(isImportUri("")).toBe(false);
       expect(isImportUri("interval://")).toBe(false);
       expect(isImportUri("interval://selecttimer")).toBe(false);
+      expect(isImportUri("interval://unknown")).toBe(false);
+      expect(isImportUri("interval://timer/extra")).toBe(false);
       expect(isImportUri("exp://127.0.0.1:8081")).toBe(false);
     });
   });
@@ -213,6 +225,73 @@ describe("importService", () => {
       );
     });
 
+    it("auto-saves Timer, Weight Lifting Workout, and Routine from interval://<type>?d=v2.<payload> links (including trailing slashes and tracking params)", async () => {
+      const timerPayload = buildTimerShareLink(sampleTimer).split("#")[1];
+      const timerResult = await importFromUri(
+        `interval://timer?d=${timerPayload}`
+      );
+      expect(timerResult.ok).toBe(true);
+      if (timerResult.ok && timerResult.type === "timer") {
+        expect(timerResult.timer.name).toBe("Tabata Blast");
+      }
+
+      const liftingPayload = buildLiftingWorkoutShareLink(sampleLifting).split("#")[1];
+      const liftingResult = await importFromUri(
+        `interval://workout/?utm_source=chrome&d=${encodeURIComponent(liftingPayload)}&fbclid=999`
+      );
+      expect(liftingResult.ok).toBe(true);
+      if (liftingResult.ok && liftingResult.type === "lifting") {
+        expect(liftingResult.workout.name).toBe("Push Power");
+      }
+
+      const routinePayload = buildRoutineShareLink(
+        sampleRoutine,
+        [sampleTimer],
+        [sampleLifting]
+      ).split("#")[1];
+      const routineResult = await importFromUri(
+        `interval://routine?d=${routinePayload}&utm_medium=share`
+      );
+      expect(routineResult.ok).toBe(true);
+      if (routineResult.ok && routineResult.type === "routine") {
+        expect(routineResult.routine.name).toBe("Weekly Split");
+        expect(routineResult.routine.slots).toHaveLength(3);
+      }
+    });
+
+    it("auto-saves Timer, Weight Lifting Workout, and Routine from percent-encoded interval://<type>%23v2.<payload> links", async () => {
+      const timerPayload = buildTimerShareLink(sampleTimer).split("#")[1];
+      const timerResult = await importFromUri(
+        `INTERVAL://Timer%23${timerPayload}`
+      );
+      expect(timerResult.ok).toBe(true);
+      if (timerResult.ok && timerResult.type === "timer") {
+        expect(timerResult.timer.name).toBe("Tabata Blast");
+      }
+
+      const liftingPayload = buildLiftingWorkoutShareLink(sampleLifting).split("#")[1];
+      const liftingResult = await importFromUri(
+        `interval://workout/%23${liftingPayload}`
+      );
+      expect(liftingResult.ok).toBe(true);
+      if (liftingResult.ok && liftingResult.type === "lifting") {
+        expect(liftingResult.workout.name).toBe("Push Power");
+      }
+
+      const routinePayload = buildRoutineShareLink(
+        sampleRoutine,
+        [sampleTimer],
+        [sampleLifting]
+      ).split("#")[1];
+      const routineResult = await importFromUri(
+        `interval://routine?fbclid=1%23${routinePayload}`
+      );
+      expect(routineResult.ok).toBe(true);
+      if (routineResult.ok && routineResult.type === "routine") {
+        expect(routineResult.routine.name).toBe("Weekly Split");
+      }
+    });
+
     it("supports legacy interval://import?timer=, ?lifting=, and ?routine= deep links", async () => {
       const timerResult = await importFromUri(buildTimerShareDeepLink(sampleTimer));
       expect(timerResult.ok).toBe(true);
@@ -240,6 +319,24 @@ describe("importService", () => {
 
       const missingFragment = await importFromUri(`${SHARE_BASE_URL}/timer`);
       expect(missingFragment.ok).toBe(false);
+
+      jest.clearAllMocks();
+      const emptySchemeTimer = await importFromUri("interval://timer");
+      expect(emptySchemeTimer.ok).toBe(false);
+      expect(firebaseRecordError).toHaveBeenCalledTimes(1);
+
+      const emptySchemeQuery = await importFromUri("interval://routine?d=");
+      expect(emptySchemeQuery.ok).toBe(false);
+
+      const corruptSchemeQuery = await importFromUri(
+        "interval://timer?d=v2.!!!corrupt!!!"
+      );
+      expect(corruptSchemeQuery.ok).toBe(false);
+
+      const corruptSchemeEncoded = await importFromUri(
+        "interval://workout%23v2.truncated"
+      );
+      expect(corruptSchemeEncoded.ok).toBe(false);
 
       const badLink = await importFromUri("interval://import?timer=!!!corrupt!!!");
       expect(badLink.ok).toBe(false);

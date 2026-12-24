@@ -37,10 +37,8 @@ const linking: LinkingOptions<RootStackParamList> = {
   config: {
     screens: {
       Root: "selecttimer",
-      Timer: "timer",
       GenerateTimer: "generatetimer",
       Completion: "completion",
-      Modal: "modal",
       NotFound: "*",
     },
   },

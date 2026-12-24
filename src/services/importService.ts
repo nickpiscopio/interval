@@ -28,6 +28,7 @@ import {
   extractSharedLiftingParam,
   extractSharedRoutineParam,
   extractSharedTimerParam,
+  isCustomSchemeShareUrl,
   isHttpsShareUrl,
   parseShareLinkParts,
 } from "../utils/timerSharing";
@@ -48,7 +49,11 @@ export function isImportUri(url: string | null | undefined): boolean {
   if (!trimmed) {
     return false;
   }
-  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
+  if (
+    parseShareLinkParts(trimmed) ||
+    isHttpsShareUrl(trimmed) ||
+    isCustomSchemeShareUrl(trimmed)
+  ) {
     return true;
   }
   // TODO(2027-01-23): Remove legacy interval://import?... query-link matching after transition window.
@@ -126,7 +131,11 @@ export async function decodeImportFromUri(
   }
 
   const trimmed = url.trim();
-  if (parseShareLinkParts(trimmed) || isHttpsShareUrl(trimmed)) {
+  if (
+    parseShareLinkParts(trimmed) ||
+    isHttpsShareUrl(trimmed) ||
+    isCustomSchemeShareUrl(trimmed)
+  ) {
     const decoded = decodeShareLink(trimmed);
     if (!decoded) {
       recordNonFatalError(

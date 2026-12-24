@@ -139,10 +139,13 @@ describe("Navigation Root Stack", () => {
     });
   });
 
-  it("delegates all import URIs to importService by filtering them out of LinkingConfiguration without a duplicate getStateFromPath parser", async () => {
+  it("delegates all import URIs to importService by filtering them out of LinkingConfiguration without a duplicate getStateFromPath parser and excludes stale non-deep-linkable routes", async () => {
     expect(LinkingConfiguration.getStateFromPath).toBeUndefined();
+    const screens = LinkingConfiguration.config?.screens as Record<string, unknown>;
+    expect(screens.Timer).toBeUndefined();
+    expect(screens.Modal).toBeUndefined();
 
-    // getInitialURL filters out HTTPS Share Links, interval://<type>#v2, and legacy interval://import URLs
+    // getInitialURL filters out HTTPS Share Links, interval://<type> (?d=, #, %23, and empty), and legacy interval://import URLs
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
       `${SHARE_BASE_URL}/timer#v2.abc`
     );
@@ -150,6 +153,21 @@ describe("Navigation Root Stack", () => {
 
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
       "interval://workout#v2.abc"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "interval://timer?d=v2.abc"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "interval://workout%23v2.abc"
+    );
+    expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
+      "interval://timer"
     );
     expect(await LinkingConfiguration.getInitialURL!()).toBeNull();
 
@@ -180,6 +198,11 @@ describe("Navigation Root Stack", () => {
     capturedCallback!({ url: `${SHARE_BASE_URL}/routine#v2.xyz` });
     capturedCallback!({ url: "interval://import?lifting=xyz" });
     capturedCallback!({ url: "interval://routine#v2.xyz" });
+    capturedCallback!({ url: "interval://timer?d=v2.xyz" });
+    capturedCallback!({ url: "interval://workout%23v2.xyz" });
+    capturedCallback!({ url: "interval://timer" });
+    capturedCallback!({ url: "interval://workout/" });
+    capturedCallback!({ url: "interval://routine?utm_source=ig" });
     expect(navListener).not.toHaveBeenCalled();
 
     capturedCallback!({ url: "interval://selecttimer" });
@@ -401,5 +424,157 @@ describe("Navigation Root Stack", () => {
 
     const savedRoutines = await getRoutines();
     expect(savedRoutines.some((r) => r.name === "Weekend Split")).toBe(true);
+  });
+
+  it("auto-saves cold-start and warm-start interval://<type>?d=v2 and %23v2 handoff URLs into Done mode without landing on NotFound", async () => {
+    let urlListener: ((event: { url: string }) => void) | null = null;
+    (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
+      if (eventName === "url") {
+        urlListener = cb;
+      }
+      return { remove: jest.fn() };
+    });
+
+    const incomingTimer: Timer = {
+      id: "q_timer_1",
+      name: "Query HIIT",
+      rounds: 2,
+      createdAt: 1700000000000,
+      color: INTERVAL_COLORS.orange,
+      intervals: [
+        { id: "qi1", name: "Work", duration: 20, color: INTERVAL_COLORS.green },
+      ],
+    };
+    const incomingWorkout: LiftingWorkout = {
+      id: "q_lift_1",
+      name: "Query Legs",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "qe1",
+          name: "Back Squat",
+          sets: [{ id: "qs1", reps: 5, weightLbs: 225, resistanceType: "weight" }],
+        },
+      ],
+    };
+    const incomingRoutine: Routine = {
+      id: "q_rt_1",
+      name: "Encoded Split",
+      createdAt: 1700000000000,
+      headIndex: 0,
+      slots: [{ slotId: "qsl_1", workoutType: "timer", workoutId: "q_timer_1" }],
+    };
+
+    const timerPayload = buildTimerShareLink(incomingTimer).split("#")[1];
+    const workoutPayload = buildLiftingWorkoutShareLink(incomingWorkout).split("#")[1];
+    const routinePayload = buildRoutineShareLink(
+      incomingRoutine,
+      [incomingTimer],
+      []
+    ).split("#")[1];
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue(
+      `interval://timer/?utm_source=chrome&d=${timerPayload}`
+    );
+
+    const { getByTestId, getByText, queryByText } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <ToastProvider>
+            <Navigation />
+          </ToastProvider>
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    // 1. Cold-start interval://timer/?utm_source=chrome&d=v2.<payload>
+    await waitFor(
+      () => {
+        expect(getByTestId("btn-done-create-timer")).toBeTruthy();
+        expect(getByText("Query HIIT saved.")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+
+    // 2. Warm-start interval://workout?d=v2.<payload>&fbclid=123
+    expect(urlListener).not.toBeNull();
+    await act(async () => {
+      urlListener!({ url: `interval://workout?d=${workoutPayload}&fbclid=123` });
+    });
+
+    await waitFor(
+      () => {
+        expect(getByTestId("btn-done-create-lifting")).toBeTruthy();
+        expect(getByText("Back Squat")).toBeTruthy();
+        expect(getByText("Query Legs saved.")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+
+    // 3. Warm-start percent-encoded interval://routine%23v2.<payload>
+    await act(async () => {
+      urlListener!({ url: `interval://routine%23${routinePayload}` });
+    });
+
+    await waitFor(
+      () => {
+        expect(getByTestId("btn-done-create-routine")).toBeTruthy();
+        expect(getByText("Encoded Split saved.")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+  });
+
+  it("intercepts empty and malformed interval://<type> URLs on cold and warm start, staying on Root with Unable to Import alert instead of NotFound", async () => {
+    let urlListener: ((event: { url: string }) => void) | null = null;
+    (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
+      if (eventName === "url") {
+        urlListener = cb;
+      }
+      return { remove: jest.fn() };
+    });
+
+    // Cold start with payload-less interval://timer (the Android Chrome stripped-# failure mode)
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue("interval://timer");
+
+    const { getByText, queryByText } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <ToastProvider>
+            <Navigation />
+          </ToastProvider>
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    await waitFor(
+      () => {
+        expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+        expect(getByText("Unable to Import")).toBeTruthy();
+        expect(
+          getByText("This workout link is invalid, truncated, or unsupported.")
+        ).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+    expect(firebaseRecordError).toHaveBeenCalled();
+    fireEvent.press(getByText("OK"));
+
+    // Warm start with malformed interval://workout?d=v2.!!!corrupt!!!
+    jest.clearAllMocks();
+    await act(async () => {
+      urlListener!({ url: "interval://workout?d=v2.!!!corrupt!!!" });
+    });
+
+    await waitFor(() => {
+      expect(getByText("Unable to Import")).toBeTruthy();
+    });
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+    expect(firebaseRecordError).toHaveBeenCalled();
   });
 });
