@@ -1,5 +1,7 @@
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
+import { spawnSync } from "child_process";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SHARE_BASE_URL, SHARE_DOMAIN } from "../constants/shareLinks";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
@@ -2055,4 +2057,198 @@ describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
     expect(designRule).toMatch(/Landing Page/i);
     expect(designRule).toMatch(/Timer.*Weight Lifting Workout.*Routine/i);
   });
+});
+
+
+describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () => {
+  const SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "stage-and-validate-web.js");
+  const tempDirs: string[] = [];
+
+  function makeTempDir(prefix: string): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tempDirs.push(dir);
+    return dir;
+  }
+
+  function runCli(args: string[]) {
+    return spawnSync(process.execPath, [SCRIPT_PATH, ...args], {
+      encoding: "utf8",
+    });
+  }
+
+  function createValidWebFixture(): string {
+    const dir = makeTempDir("interval-web-fixture-");
+    fs.cpSync(WEB_ROOT, dir, { recursive: true });
+    return dir;
+  }
+
+  afterEach(() => {
+    while (tempDirs.length > 0) {
+      const dir = tempDirs.pop()!;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stages the real Static Web Companion into a clean directory, excludes README.md and stray dotfiles, preserves .well-known, and passes validation", () => {
+    const outDir = path.join(makeTempDir("interval-web-stage-"), "staged");
+    const result = runCli(["--source", WEB_ROOT, "--out", outDir]);
+
+    expect(result.status).toBe(0);
+    expect(fs.existsSync(path.join(outDir, "index.html"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "404.html"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "_headers"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "timer", "index.html"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "workout", "index.html"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "routine", "index.html"))).toBe(true);
+    expect(
+      fs.existsSync(path.join(outDir, ".well-known", "apple-app-site-association"))
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(outDir, ".well-known", "assetlinks.json"))
+    ).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "assets", "codec.js"))).toBe(true);
+    expect(fs.existsSync(path.join(outDir, "README.md"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, ".DS_Store"))).toBe(false);
+  });
+
+  it("strips nested stray dotfiles and cleans pre-existing stale files in the output directory", () => {
+    const fixtureDir = createValidWebFixture();
+    fs.writeFileSync(path.join(fixtureDir, "README.md"), "# Internal doc\n");
+    fs.writeFileSync(path.join(fixtureDir, ".DS_Store"), "finder");
+    fs.writeFileSync(path.join(fixtureDir, ".env"), "SECRET=1");
+    fs.writeFileSync(path.join(fixtureDir, "assets", ".DS_Store"), "finder");
+    fs.writeFileSync(path.join(fixtureDir, ".well-known", ".DS_Store"), "finder");
+
+    const outDir = path.join(makeTempDir("interval-web-out-"), "staged");
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, "stale-file.txt"), "old");
+
+    const result = runCli(["--source", fixtureDir, "--out", outDir]);
+
+    expect(result.status).toBe(0);
+    expect(fs.existsSync(path.join(outDir, "stale-file.txt"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, "README.md"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, ".DS_Store"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, ".env"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, "assets", ".DS_Store"))).toBe(false);
+    expect(fs.existsSync(path.join(outDir, ".well-known", ".DS_Store"))).toBe(false);
+    expect(
+      fs.existsSync(path.join(outDir, ".well-known", "apple-app-site-association"))
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(outDir, ".well-known", "assetlinks.json"))
+    ).toBe(true);
+  });
+
+  it.each([
+    "index.html",
+    "404.html",
+    "_headers",
+    "timer/index.html",
+    "workout/index.html",
+    "routine/index.html",
+    ".well-known/apple-app-site-association",
+    ".well-known/assetlinks.json",
+  ])(
+    "fails with a non-zero exit code and diagnostic when required entry point %s is missing",
+    (missingRelPath) => {
+      const fixtureDir = createValidWebFixture();
+      fs.rmSync(path.join(fixtureDir, missingRelPath));
+      const outDir = path.join(makeTempDir("interval-web-missing-"), "staged");
+
+      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+
+      expect(result.status).not.toBe(0);
+      expect(result.stderr + result.stdout).toContain(missingRelPath);
+    }
+  );
+
+  it("fails validation when internal README.md is present in the staged directory", () => {
+    const outDir = path.join(makeTempDir("interval-web-readme-leak-"), "staged");
+    const stageResult = runCli(["--source", WEB_ROOT, "--out", outDir]);
+    expect(stageResult.status).toBe(0);
+
+    fs.writeFileSync(path.join(outDir, "README.md"), "# Leaked internal docs\n");
+    const validateResult = runCli(["--validate-only", outDir]);
+
+    expect(validateResult.status).not.toBe(0);
+    expect(validateResult.stderr + validateResult.stdout).toMatch(/README\.md/i);
+  });
+
+  it.each([
+    ".well-known/apple-app-site-association",
+    ".well-known/assetlinks.json",
+  ])("fails validation when %s contains invalid JSON", (manifestRelPath) => {
+    const fixtureDir = createValidWebFixture();
+    fs.writeFileSync(path.join(fixtureDir, manifestRelPath), "{ not valid json");
+    const outDir = path.join(makeTempDir("interval-web-bad-json-"), "staged");
+
+    const result = runCli(["--source", fixtureDir, "--out", outDir]);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr + result.stdout).toContain(manifestRelPath);
+  });
+
+  it.each([
+    [
+      "all-zeros placeholder",
+      ["00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"],
+    ],
+    [
+      "lowercase hex fingerprint",
+      ["11:6a:70:28:08:f5:8f:3b:c9:ef:6c:ff:08:b5:33:7a:98:3c:97:3e:3c:71:e6:19:97:44:6c:f3:72:b6:61:a5"],
+    ],
+    ["truncated fingerprint", ["11:6A:70:28"]],
+    ["empty fingerprints array", []],
+  ])(
+    "fails validation when assetlinks.json has invalid SHA-256 fingerprints (%s)",
+    (_label, fingerprints) => {
+      const fixtureDir = createValidWebFixture();
+      const assetLinksPath = path.join(fixtureDir, ".well-known", "assetlinks.json");
+      const manifest = JSON.parse(fs.readFileSync(assetLinksPath, "utf8"));
+      manifest[0].target.sha256_cert_fingerprints = fingerprints;
+      fs.writeFileSync(assetLinksPath, JSON.stringify(manifest, null, 2));
+
+      const outDir = path.join(makeTempDir("interval-web-bad-sha-"), "staged");
+      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+
+      expect(result.status).not.toBe(0);
+      expect(result.stderr + result.stdout).toMatch(/SHA-256|sha256_cert_fingerprints/i);
+    }
+  );
+
+  it.each([
+    [
+      "missing apple-app-site-association rule",
+      "/.well-known/assetlinks.json\n  Content-Type: application/json\n",
+      "/.well-known/apple-app-site-association",
+    ],
+    [
+      "missing assetlinks.json rule",
+      "/.well-known/apple-app-site-association\n  Content-Type: application/json\n",
+      "/.well-known/assetlinks.json",
+    ],
+    [
+      "assetlinks.json block missing Content-Type: application/json",
+      "/.well-known/apple-app-site-association\n  Content-Type: application/json\n\n/.well-known/assetlinks.json\n  Cache-Control: public, max-age=3600\n",
+      "/.well-known/assetlinks.json",
+    ],
+    [
+      "apple-app-site-association block using wrong Content-Type",
+      "/.well-known/apple-app-site-association\n  Content-Type: text/plain\n\n/.well-known/assetlinks.json\n  Content-Type: application/json\n",
+      "/.well-known/apple-app-site-association",
+    ],
+  ])(
+    "fails validation when _headers omits JSON Content-Type (%s)",
+    (_label, headersContent, expectedMention) => {
+      const fixtureDir = createValidWebFixture();
+      fs.writeFileSync(path.join(fixtureDir, "_headers"), headersContent);
+      const outDir = path.join(makeTempDir("interval-web-bad-headers-"), "staged");
+
+      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+
+      expect(result.status).not.toBe(0);
+      expect(result.stderr + result.stdout).toContain(expectedMention);
+    }
+  );
 });
