@@ -194,3 +194,7 @@ _Avoid_: Deep Link (for the web form), .interval File, Share URL, Short Link
 **Share Page**:
 The playful public web page a Share Link opens when Interval isn't installed, previewing the shared workout and offering the iOS and Android downloads plus an "open in Interval" shortcut.
 _Avoid_: Landing Page (reserved for the site's root page with no shared workout), Web Preview, Fallback Page
+
+**Estimated 1RM**:
+An estimate of the maximum weight a lifter could lift for a single repetition on a given exercise, derived from completed weighted sets of up to 15 repetitions and tracked alongside daily max weight as a rolling strength trend.
+_Avoid_: True 1RM, Rep Max Score, Predicted PR

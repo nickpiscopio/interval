@@ -4,6 +4,7 @@ import {
   aggregateBodyWeightSeries,
   aggregateExerciseProgressionSeries,
   aggregateTotalVolumeSeries,
+  calculateEpleyEst1RM,
   getLoggedExerciseOptions,
   getTimeRangeCutoffTimestamp,
 } from "../analyticsAggregation";
@@ -293,5 +294,131 @@ describe("analyticsAggregation", () => {
       NOW
     );
     expect(progression.map((p) => p.value)).toEqual([120]);
+  });
+
+  it("computes Epley Estimated 1RM with 1-rep exact weight and 15-rep cap", () => {
+    // 1-rep set returns exact lifted weight
+    expect(calculateEpleyEst1RM(225, 1)).toBe(225);
+    // Standard weighted set: 200 * (1 + 5/30) = 233.3333...
+    expect(calculateEpleyEst1RM(200, 5)).toBeCloseTo(233.3333, 3);
+    // 15-rep cap is inclusive: 150 * (1 + 15/30) = 225
+    expect(calculateEpleyEst1RM(150, 15)).toBeCloseTo(225, 3);
+    // Sets over 15 reps are excluded
+    expect(calculateEpleyEst1RM(150, 16)).toBeNull();
+    expect(calculateEpleyEst1RM(100, 25)).toBeNull();
+    // Invalid weight or reps return null
+    expect(calculateEpleyEst1RM(0, 5)).toBeNull();
+    expect(calculateEpleyEst1RM(-10, 5)).toBeNull();
+    expect(calculateEpleyEst1RM(135, 0)).toBeNull();
+    expect(calculateEpleyEst1RM(Number.NaN, 5)).toBeNull();
+  });
+
+  it("computes daily Estimated 1RM and 3-session trailing rolling average in lbs and kg", () => {
+    const progSessions: LiftingSessionLog[] = [
+      // Day 1 (40 days ago): 135x10 (180), 155x8 (196.333...), 205x5 incomplete (ignored), 250x5 band (ignored)
+      makeSession("p1", 40, [
+        {
+          id: "ex-p1",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          sets: [
+            { id: "s1", reps: 10, weightLbs: 135, completed: true },
+            { id: "s2", reps: 8, weightLbs: 155, completed: true },
+            { id: "s3", reps: 5, weightLbs: 205, completed: false },
+            {
+              id: "s4",
+              reps: 5,
+              weightLbs: 250,
+              resistanceType: "band",
+              bandColor: "red",
+              completed: true,
+            },
+          ],
+        },
+      ]),
+      // Day 2 (30 days ago): 185x5 (215.833...)
+      makeSession("p2", 30, [
+        {
+          id: "ex-p2",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s5", reps: 5, weightLbs: 185, completed: true }],
+        },
+      ]),
+      // Day 3 (20 days ago): 225x1 (225 exact)
+      makeSession("p3", 20, [
+        {
+          id: "ex-p3",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s6", reps: 1, weightLbs: 225, completed: true }],
+        },
+      ]),
+      // Day 4 (10 days ago): 100x20 (>15 reps only -> maxWeight 100, Est. 1RM null)
+      makeSession("p4", 10, [
+        {
+          id: "ex-p4",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s7", reps: 20, weightLbs: 100, completed: true }],
+        },
+      ]),
+      // Day 5 (5 days ago): 210x5 (245)
+      makeSession("p5", 5, [
+        {
+          id: "ex-p5",
+          exerciseId: "barbell-bench-press",
+          name: "Barbell Bench Press",
+          sets: [{ id: "s8", reps: 5, weightLbs: 210, completed: true }],
+        },
+      ]),
+    ];
+
+    const lbsSeries = aggregateExerciseProgressionSeries(
+      progSessions,
+      "id:barbell-bench-press",
+      "lbs",
+      "ALL",
+      NOW
+    );
+
+    expect(lbsSeries).toHaveLength(5);
+    expect(lbsSeries.map((p) => p.maxWeight)).toEqual([155, 185, 225, 100, 210]);
+    expect(lbsSeries.map((p) => p.dailyEst1RM)).toEqual([
+      196.3,
+      215.8,
+      225,
+      null,
+      245,
+    ]);
+
+    // Trailing 3-session rolling averages (in canonical lbs):
+    // Day 1: 196.333 -> 196.3
+    // Day 2: (196.333 + 215.833) / 2 = 206.083 -> 206.1
+    // Day 3: (196.333 + 215.833 + 225) / 3 = 212.389 -> 212.4
+    // Day 4: >15 reps only -> null
+    // Day 5: (215.833 + 225 + 245) / 3 = 228.611 -> 228.6
+    expect(lbsSeries.map((p) => p.rollingAvgEst1RM)).toEqual([
+      196.3,
+      206.1,
+      212.4,
+      null,
+      228.6,
+    ]);
+
+    // Verify canonical lbs -> kg conversion at display boundary
+    const kgSeries = aggregateExerciseProgressionSeries(
+      progSessions,
+      "id:barbell-bench-press",
+      "kg",
+      "ALL",
+      NOW
+    );
+    // 225 lbs * 0.45359237 = 102.058 -> 102.1 kg
+    expect(kgSeries[2].dailyEst1RM).toBeCloseTo(102.1, 1);
+    // 228.611 lbs * 0.45359237 = 103.696 -> 103.7 kg
+    expect(kgSeries[4].rollingAvgEst1RM).toBeCloseTo(103.7, 1);
+    expect(kgSeries[3].dailyEst1RM).toBeNull();
+    expect(kgSeries[3].rollingAvgEst1RM).toBeNull();
   });
 });

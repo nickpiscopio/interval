@@ -215,4 +215,92 @@ describe("AnalyticsBarChart", () => {
     );
     expect(queryByTestId("empty-bar-chart")).toBeNull();
   });
+
+  it("renders combo bar + smooth trend line overlay with unified Y-axis scaling and data dots", () => {
+    const maxWeightPoints: ChartDataPoint[] = [
+      {
+        id: "e1",
+        dateKey: "2026-05-01",
+        timestamp: new Date(2026, 4, 1, 12).getTime(),
+        label: "5/1",
+        value: 180,
+      },
+      {
+        id: "e2",
+        dateKey: "2026-05-10",
+        timestamp: new Date(2026, 4, 10, 12).getTime(),
+        label: "5/10",
+        value: 200,
+      },
+      {
+        id: "e3",
+        dateKey: "2026-05-20",
+        timestamp: new Date(2026, 4, 20, 12).getTime(),
+        label: "5/20",
+        value: 210,
+      },
+    ];
+    // Est. 1RM values exceed bar values, so unified Y-axis must scale above 260
+    const lineSeries = [210, 235, 260];
+
+    const { getByTestId } = render(
+      <AnalyticsBarChart
+        testID="combo-chart"
+        data={maxWeightPoints}
+        lineSeries={lineSeries}
+        unitLabel="lbs"
+      />
+    );
+
+    fireEvent(getByTestId("combo-chart"), "layout", {
+      nativeEvent: { layout: { width: 320, height: 180 } },
+    });
+
+    // Both bars and trend line + dots render
+    expect(getByTestId("combo-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("combo-chart-bar-1")).toBeTruthy();
+    expect(getByTestId("combo-chart-bar-2")).toBeTruthy();
+
+    const linePath = getByTestId("combo-chart-line");
+    expect(String(linePath.props.d)).toMatch(/^M\s+[\d.]+\s+[\d.]+.*C\s+/);
+    expect(String(linePath.props.d)).not.toContain("NaN");
+
+    const dot0 = getByTestId("combo-chart-point-0");
+    const dot2 = getByTestId("combo-chart-point-2");
+    expect(Number(dot2.props.cy)).toBeLessThan(Number(dot0.props.cy));
+
+    // Top Y-axis tick scales to fit the lineSeries max (260 * 1.12 = 291.2)
+    const topTickText = extractSvgTextContent(getByTestId("combo-chart-ytick-0"));
+    expect(Number(topTickText)).toBeGreaterThanOrEqual(260);
+  });
+
+  it("handles null gaps and single-point overlay line series gracefully", () => {
+    const { getByTestId, queryByTestId, rerender } = render(
+      <AnalyticsBarChart
+        testID="gap-combo-chart"
+        data={samplePoints}
+        lineSeries={[1800, null, 2700]}
+        unitLabel="lbs"
+      />
+    );
+
+    expect(getByTestId("gap-combo-chart-point-0")).toBeTruthy();
+    expect(queryByTestId("gap-combo-chart-point-1")).toBeNull();
+    expect(getByTestId("gap-combo-chart-point-2")).toBeTruthy();
+    // Isolated points separated by null produce no broken line path
+    expect(queryByTestId("gap-combo-chart-line")).toBeNull();
+
+    // Single data point with single line value renders bar + dot without line path
+    rerender(
+      <AnalyticsBarChart
+        testID="gap-combo-chart"
+        data={[samplePoints[0]]}
+        lineSeries={[1800]}
+        unitLabel="lbs"
+      />
+    );
+    expect(getByTestId("gap-combo-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("gap-combo-chart-point-0")).toBeTruthy();
+    expect(queryByTestId("gap-combo-chart-line")).toBeNull();
+  });
 });

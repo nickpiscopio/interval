@@ -740,12 +740,13 @@
       ]
     },
     "bench_dips": {
-      "name": "Dips pour Triceps",
+      "name": "Dips sur Banc",
+      "description": "Exercice accessible au poids du corps ciblant les triceps à l'aide d'un banc stable.",
       "instructions": [
-        "Assis au bord d'une chaise, mains de chaque côté des hanches.",
-        "Avancez le bassin dans le vide, en appui sur les mains.",
-        "Pliez les coudes à 90 degrés en descendant le bassin.",
-        "Poussez sur la paume des mains pour tendre les bras."
+        "Placez les mains à largeur d'épaules sur le bord d'un banc, jambes tendues devant vous.",
+        "Descendez le corps en fléchissant les coudes vers l'arrière jusqu'à environ 90 degrés.",
+        "Gardez les hanches proches du banc et les épaules basses.",
+        "Poussez dans les paumes pour revenir en haut."
       ]
     },
     "shoulder_taps": {
@@ -1851,16 +1852,6 @@
         "Descendez en squat complet en gardant les genoux alignés sur les orteils.",
         "Remontez en poussant contre la tension croissante de la bande."
       ]
-    },
-    "bench_dips": {
-      "name": "Dips sur Banc",
-      "description": "Exercice accessible au poids du corps ciblant les triceps à l'aide d'un banc stable.",
-      "instructions": [
-        "Placez les mains à largeur d'épaules sur le bord d'un banc, jambes tendues devant vous.",
-        "Descendez le corps en fléchissant les coudes vers l'arrière jusqu'à environ 90 degrés.",
-        "Gardez les hanches proches du banc et les épaules basses.",
-        "Poussez dans les paumes pour revenir en haut."
-      ]
     }
   },
   "exercisePicker": {
@@ -2330,7 +2321,7 @@
     "latestValue": "Dernier : %{value}",
     "peakValue": "Record : %{value}",
     "exerciseProgressionTitle": "Progression par Exercice",
-    "exerciseProgressionSubtitle": "Poids maximal de travail par séance",
+    "exerciseProgressionSubtitle": "Poids maximal et tendance 1RM estimé",
     "selectExerciseLabel": "Exercice",
     "bodyWeightTitle": "Poids Corporel",
     "bodyWeightSubtitle": "Suivez votre poids physique dans le temps",
@@ -2381,7 +2372,14 @@
     "emptyBodyWeightSubtitle": "Ajoutez votre première pesée pour comparer l'évolution de votre poids et de vos séances.",
     "startLiftingCta": "Démarrer la Musculation",
     "noDataInRange": "Aucune donnée sur cette période.",
-    "showAll": "Tout Afficher"
+    "showAll": "Tout Afficher",
+    "peakEst1RM": "1RM Est. Max : %{value}",
+    "legendMaxWeight": "Poids Max",
+    "legendEst1RMAvg": "Moy. 1RM Est.",
+    "tooltipMaxWeight": "Poids Max : %{value}",
+    "tooltipDailyEst1RM": "1RM Est. du Jour : %{value}",
+    "tooltipRollingAvgEst1RM": "Moy. 3 Séances : %{value}",
+    "tooltipNotAvailable": "N/D"
   },
   "deload": {
     "promptTitle": "Bon Retour ! Faire une Décharge ?",

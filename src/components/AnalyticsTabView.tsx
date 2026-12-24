@@ -173,10 +173,23 @@ export function AnalyticsTabView({
       ? totalVolumeSeries[totalVolumeSeries.length - 1]
       : null;
 
-  const peakExerciseValue = useMemo(() => {
-    if (exerciseProgressionSeries.length === 0) return null;
-    return Math.max(...exerciseProgressionSeries.map((pt) => pt.value));
+  const peakExerciseEst1RM = useMemo(() => {
+    const valid = exerciseProgressionSeries
+      .map((pt) => pt.dailyEst1RM)
+      .filter((v): v is number => v !== null);
+    if (valid.length === 0) return null;
+    return Math.max(...valid);
   }, [exerciseProgressionSeries]);
+
+  const peakExerciseMaxWeight = useMemo(() => {
+    if (exerciseProgressionSeries.length === 0) return null;
+    return Math.max(...exerciseProgressionSeries.map((pt) => pt.maxWeight));
+  }, [exerciseProgressionSeries]);
+
+  const exerciseRollingEst1RMSeries = useMemo(
+    () => exerciseProgressionSeries.map((pt) => pt.rollingAvgEst1RM),
+    [exerciseProgressionSeries]
+  );
 
   const latestBodyWeightLog =
     bodyWeightLogs.length > 0
@@ -456,12 +469,19 @@ export function AnalyticsTabView({
               {t("analytics.exerciseProgressionSubtitle")}
             </Text>
           </View>
-          {peakExerciseValue !== null && (
+          {(peakExerciseEst1RM !== null || peakExerciseMaxWeight !== null) && (
             <View style={[styles.metricBadge, styles.metricBadgeAccent]}>
-              <Text style={[styles.metricBadgeText, styles.metricBadgeTextAccent]}>
-                {t("analytics.peakValue", {
-                  value: `${formatDisplayNumber(peakExerciseValue)} ${weightUnit}`,
-                })}
+              <Text
+                testID="analytics-exercise-peak-badge"
+                style={[styles.metricBadgeText, styles.metricBadgeTextAccent]}
+              >
+                {peakExerciseEst1RM !== null
+                  ? t("analytics.peakEst1RM", {
+                      value: `${formatDisplayNumber(peakExerciseEst1RM)} ${weightUnit}`,
+                    })
+                  : t("analytics.peakValue", {
+                      value: `${formatDisplayNumber(peakExerciseMaxWeight!)} ${weightUnit}`,
+                    })}
               </Text>
             </View>
           )}
@@ -553,12 +573,72 @@ export function AnalyticsTabView({
                 </TouchableOpacity>
               </View>
             ) : (
-              <AnalyticsLineChart
-                testID="analytics-exercise-chart"
-                data={exerciseProgressionSeries}
-                unitLabel={weightUnit}
-                lineColor={Colors.accentDark}
-              />
+              <>
+                <View testID="analytics-exercise-legend" style={styles.legendRow}>
+                  <View style={styles.legendItem}>
+                    <View style={styles.legendBarSwatch} />
+                    <Text style={styles.legendText}>
+                      {t("analytics.legendMaxWeight")}
+                    </Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={styles.legendLineSwatch}>
+                      <View style={styles.legendLineDot} />
+                    </View>
+                    <Text style={styles.legendText}>
+                      {t("analytics.legendEst1RMAvg")}
+                    </Text>
+                  </View>
+                </View>
+                <AnalyticsBarChart
+                  testID="analytics-exercise-chart"
+                  data={exerciseProgressionSeries}
+                  lineSeries={exerciseRollingEst1RMSeries}
+                  unitLabel={weightUnit}
+                  barColor={Colors.primary}
+                  selectedBarColor={Colors.primaryDark}
+                  lineColor={Colors.accentDark}
+                  formatDate={formatDisplayDate}
+                  renderTooltip={(_point, index) => {
+                    const item = exerciseProgressionSeries[index];
+                    if (!item) return null;
+                    const na = t("analytics.tooltipNotAvailable");
+                    return (
+                      <View
+                        testID="analytics-exercise-chart-tooltip"
+                        style={styles.comboTooltip}
+                      >
+                        <Text style={styles.comboTooltipDate}>
+                          {formatDisplayDate(item.dateKey)}
+                        </Text>
+                        <View style={styles.comboTooltipMetrics}>
+                          <Text style={styles.comboTooltipMetricPrimary}>
+                            {t("analytics.tooltipMaxWeight", {
+                              value: `${formatDisplayNumber(item.maxWeight)} ${weightUnit}`,
+                            })}
+                          </Text>
+                          <Text style={styles.comboTooltipMetricAccent}>
+                            {t("analytics.tooltipDailyEst1RM", {
+                              value:
+                                item.dailyEst1RM !== null
+                                  ? `${formatDisplayNumber(item.dailyEst1RM)} ${weightUnit}`
+                                  : na,
+                            })}
+                          </Text>
+                          <Text style={styles.comboTooltipMetricAccent}>
+                            {t("analytics.tooltipRollingAvgEst1RM", {
+                              value:
+                                item.rollingAvgEst1RM !== null
+                                  ? `${formatDisplayNumber(item.rollingAvgEst1RM)} ${weightUnit}`
+                                  : na,
+                            })}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  }}
+                />
+              </>
             )}
           </>
         )}
@@ -1011,5 +1091,76 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET.icon,
     justifyContent: "center",
     alignItems: "center",
+  },
+  legendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  legendBarSwatch: {
+    width: Spacing.sm,
+    height: Spacing.sm,
+    borderRadius: Spacing.xxs,
+    backgroundColor: Colors.primary,
+  },
+  legendLineSwatch: {
+    width: Spacing.md,
+    height: Spacing.xxs,
+    backgroundColor: Colors.accentDark,
+    borderRadius: RADIUS.full,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  legendLineDot: {
+    width: Spacing.xs + Spacing.xxs,
+    height: Spacing.xs + Spacing.xxs,
+    borderRadius: RADIUS.full,
+    backgroundColor: Colors.white,
+    borderWidth: 1.5,
+    borderColor: Colors.accentDark,
+  },
+  legendText: {
+    fontFamily: FontSize.fontFamily.medium,
+    fontSize: FontSize.xs,
+    color: Colors.textScale.secondary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
+  },
+  comboTooltip: {
+    flex: 1,
+    backgroundColor: Colors.surface.screen,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    gap: Spacing.xxs,
+  },
+  comboTooltipDate: {
+    fontFamily: FontSize.fontFamily.bold,
+    fontSize: FontSize.xs,
+    color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
+  },
+  comboTooltipMetrics: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: Spacing.sm,
+    rowGap: Spacing.xxs,
+  },
+  comboTooltipMetricPrimary: {
+    fontFamily: FontSize.fontFamily.bold,
+    fontSize: FontSize.xs,
+    color: Colors.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
+  },
+  comboTooltipMetricAccent: {
+    fontFamily: FontSize.fontFamily.bold,
+    fontSize: FontSize.xs,
+    color: Colors.accentDark,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });
