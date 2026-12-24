@@ -8,7 +8,7 @@ import { LinkingOptions } from "@react-navigation/native";
 import * as Linking from "expo-linking";
 
 import { RootStackParamList } from "../types";
-import { SHARE_BASE_URL } from "../constants/shareLinks";
+import { CUSTOM_SCHEME_PREFIX, SHARE_BASE_URL } from "../constants/shareLinks";
 import { isImportUri } from "../services/importService";
 
 export type DeepLinkKind =
@@ -28,7 +28,6 @@ const KNOWN_ROUTE_PATHS = new Set<string>(
   Object.values(LINKED_SCREENS).map((p) => p.toLowerCase())
 );
 
-const CUSTOM_SCHEME_PREFIX = "interval://";
 const EXPO_PREFIX = Linking.createURL("/");
 
 function matchPrefixWithBoundary(
@@ -96,7 +95,7 @@ export function classifyDeepLinkUrl(
 
   const remainder = stripRecognizedPrefix(trimmed);
   if (remainder === undefined) {
-    return "unrecognized";
+    return "none";
   }
 
   const pathOnly = remainder.split("#")[0].split("?")[0];

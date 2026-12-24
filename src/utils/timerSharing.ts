@@ -1,5 +1,6 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import {
+  CUSTOM_SCHEME_PREFIX,
   SHARE_BASE_URL,
   SHARE_DOMAIN,
   SHARE_LINK_TYPES,
@@ -270,7 +271,7 @@ export function buildRoutineShareMessage(
   return t("selectTimer.shareRoutineMessage", {
     name: routine.name,
     workoutCountLabel,
-    shareLink: `${SHARE_BASE_URL}/routine/?d=${compressV2Payload(compact)}`,
+    shareLink: formatShareLink("routine", compressV2Payload(compact)),
   });
 }
 
@@ -653,14 +654,18 @@ function hydrateRoutineV2(parsed: unknown): DecodedSharedRoutine | undefined {
   };
 }
 
+function formatShareLink(type: ShareLinkType, payload: string): string {
+  return `${SHARE_BASE_URL}/${type}/?d=${payload}`;
+}
+
 export function buildTimerShareLink(timer: Timer): string {
   const payload = compressV2Payload(serializeTimerV2(timer));
-  return `${SHARE_BASE_URL}/timer/?d=${payload}`;
+  return formatShareLink("timer", payload);
 }
 
 export function buildLiftingWorkoutShareLink(workout: LiftingWorkout): string {
   const payload = compressV2Payload(serializeLiftingV2(workout));
-  return `${SHARE_BASE_URL}/workout/?d=${payload}`;
+  return formatShareLink("workout", payload);
 }
 
 export function buildRoutineShareLink(
@@ -671,14 +676,12 @@ export function buildRoutineShareLink(
   const payload = compressV2Payload(
     serializeRoutineV2(routine, timers, liftingWorkouts)
   );
-  return `${SHARE_BASE_URL}/routine/?d=${payload}`;
+  return formatShareLink("routine", payload);
 }
 
 function isShareLinkType(value: string): value is ShareLinkType {
   return (SHARE_LINK_TYPES as readonly string[]).includes(value);
 }
-
-const CUSTOM_SCHEME_PREFIX = "interval://";
 
 function extractHttpsShareType(prefix: string): ShareLinkType | null {
   const lower = prefix.replace(/\/+$/, "").toLowerCase();

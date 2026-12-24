@@ -59,12 +59,24 @@ export default function Navigation() {
   const processDeepLinkUrl = React.useCallback(
     async (url: string) => {
       const kind = classifyDeepLinkUrl(url);
-      if (kind !== "import" && kind !== "unrecognized") {
+      if (kind !== "import" && kind !== "unrecognized" && kind !== "root") {
         return;
       }
 
       if (!navigationRef.isReady()) {
         pendingDeepLinkUrlRef.current = url;
+        return;
+      }
+
+      if (kind === "root") {
+        if (navigationRef.getCurrentRoute()?.name !== "Root") {
+          navigationRef.dispatch(
+            CommonActions.reset({
+              index: 0,
+              routes: [{ name: "Root" }],
+            })
+          );
+        }
         return;
       }
 
@@ -151,10 +163,7 @@ export default function Navigation() {
         if (!active || !initialUrl) {
           return;
         }
-        const kind = classifyDeepLinkUrl(initialUrl);
-        if (kind === "import" || kind === "unrecognized") {
-          void processDeepLinkUrl(initialUrl);
-        }
+        void processDeepLinkUrl(initialUrl);
       })
       .catch(() => {
         // Swallow Linking.getInitialURL errors safely
@@ -164,10 +173,7 @@ export default function Navigation() {
       if (!url) {
         return;
       }
-      const kind = classifyDeepLinkUrl(url);
-      if (kind === "import" || kind === "unrecognized") {
-        void processDeepLinkUrl(url);
-      }
+      void processDeepLinkUrl(url);
     });
 
     return () => {

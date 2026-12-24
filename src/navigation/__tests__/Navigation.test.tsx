@@ -9,7 +9,9 @@ import {
   setAttribute as firebaseSetAttribute,
 } from "@react-native-firebase/crashlytics";
 import Navigation from "../index";
-import LinkingConfiguration from "../LinkingConfiguration";
+import LinkingConfiguration, {
+  classifyDeepLinkUrl,
+} from "../LinkingConfiguration";
 import { SHARE_BASE_URL } from "../../constants/shareLinks";
 import { AlertProvider } from "../../context/AlertContext";
 import { ToastProvider } from "../../context/ToastContext";
@@ -617,7 +619,7 @@ describe("Navigation Root Stack", () => {
     }
   });
 
-  it("opens Root silently without showing any alert for bare root URLs on cold and warm start", async () => {
+  it("opens Root silently without showing any alert for bare root URLs on cold and warm start, and resets to Root when warm-started from another screen", async () => {
     let urlListener: ((event: { url: string }) => void) | null = null;
     (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
       if (eventName === "url") {
@@ -628,7 +630,7 @@ describe("Navigation Root Stack", () => {
 
     (Linking.getInitialURL as jest.Mock).mockResolvedValue("interval:///");
 
-    const { getByText, queryByText } = render(
+    const { getByTestId, getByText, queryByText } = render(
       <GestureHandlerRootView style={{ flex: 1 }}>
         <AlertProvider>
           <ToastProvider>
@@ -654,6 +656,106 @@ describe("Navigation Root Stack", () => {
     ];
 
     for (const url of bareRootUrls) {
+      await act(async () => {
+        urlListener!({ url });
+      });
+      expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+      expect(queryByText("Page Not Found")).toBeNull();
+      expect(queryByText("Unable to Import")).toBeNull();
+    }
+
+    // Navigate away from Root to Awards, then warm-start with interval://
+    fireEvent.press(getByTestId("btn-achievements"));
+    await waitFor(() => {
+      expect(firebaseSetAttribute).toHaveBeenCalledWith(
+        expect.anything(),
+        "current_screen",
+        "Awards"
+      );
+    });
+
+    await act(async () => {
+      urlListener!({ url: "interval://" });
+    });
+
+    await waitFor(() => {
+      expect(firebaseSetAttribute).toHaveBeenLastCalledWith(
+        expect.anything(),
+        "current_screen",
+        "Workouts"
+      );
+    });
+    expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+    expect(queryByText("Page Not Found")).toBeNull();
+    expect(queryByText("Unable to Import")).toBeNull();
+
+    // Navigate away from Root to AddWorkoutChooser, then warm-start with HTTPS bare root URL
+    fireEvent.press(getByTestId("btn-add-workout"));
+    await waitFor(() => {
+      expect(firebaseSetAttribute).toHaveBeenLastCalledWith(
+        expect.anything(),
+        "current_screen",
+        "AddWorkoutChooser"
+      );
+    });
+
+    await act(async () => {
+      urlListener!({ url: `${SHARE_BASE_URL}/` });
+    });
+
+    await waitFor(() => {
+      expect(firebaseSetAttribute).toHaveBeenLastCalledWith(
+        expect.anything(),
+        "current_screen",
+        "Workouts"
+      );
+    });
+    expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+    expect(queryByText("Page Not Found")).toBeNull();
+    expect(queryByText("Unable to Import")).toBeNull();
+  });
+
+  it("classifies non-app URLs as none and never shows Page Not Found alert on cold or warm start", async () => {
+    const nonAppUrls = [
+      "https://example.com/foo",
+      "otherapp://foo",
+      "exp://127.0.0.1:8081",
+    ];
+
+    for (const url of nonAppUrls) {
+      expect(classifyDeepLinkUrl(url)).toBe("none");
+    }
+
+    let urlListener: ((event: { url: string }) => void) | null = null;
+    (Linking.addEventListener as jest.Mock).mockImplementation((eventName, cb) => {
+      if (eventName === "url") {
+        urlListener = cb;
+      }
+      return { remove: jest.fn() };
+    });
+
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue("https://example.com/foo");
+
+    const { getByText, queryByText } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <ToastProvider>
+            <Navigation />
+          </ToastProvider>
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    await waitFor(
+      () => {
+        expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("Page Not Found")).toBeNull();
+    expect(queryByText("Unable to Import")).toBeNull();
+
+    for (const url of nonAppUrls) {
       await act(async () => {
         urlListener!({ url });
       });
