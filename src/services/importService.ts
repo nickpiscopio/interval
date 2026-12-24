@@ -41,6 +41,14 @@ export type ImportedEntityResult =
   | { ok: true; type: "routine"; routine: Routine; displayName: string }
   | { ok: false; error: Error };
 
+function isShareLinkCandidate(trimmed: string): boolean {
+  return (
+    parseShareLinkParts(trimmed) !== undefined ||
+    isHttpsShareUrl(trimmed) ||
+    isCustomSchemeShareUrl(trimmed)
+  );
+}
+
 export function isImportUri(url: string | null | undefined): boolean {
   if (!url || typeof url !== "string") {
     return false;
@@ -49,11 +57,7 @@ export function isImportUri(url: string | null | undefined): boolean {
   if (!trimmed) {
     return false;
   }
-  if (
-    parseShareLinkParts(trimmed) ||
-    isHttpsShareUrl(trimmed) ||
-    isCustomSchemeShareUrl(trimmed)
-  ) {
+  if (isShareLinkCandidate(trimmed)) {
     return true;
   }
   // TODO(2027-01-23): Remove legacy interval://import?... query-link matching after transition window.
@@ -131,11 +135,7 @@ export async function decodeImportFromUri(
   }
 
   const trimmed = url.trim();
-  if (
-    parseShareLinkParts(trimmed) ||
-    isHttpsShareUrl(trimmed) ||
-    isCustomSchemeShareUrl(trimmed)
-  ) {
+  if (isShareLinkCandidate(trimmed)) {
     const decoded = decodeShareLink(trimmed);
     if (!decoded) {
       recordNonFatalError(

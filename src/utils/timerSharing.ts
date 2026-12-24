@@ -1279,6 +1279,17 @@ function isShareLinkType(value: string): value is ShareLinkType {
   return (SHARE_LINK_TYPES as readonly string[]).includes(value);
 }
 
+const CUSTOM_SCHEME_PREFIX = "interval://";
+
+function extractCustomSchemeType(prefix: string): ShareLinkType | null {
+  const lower = prefix.replace(/\/+$/, "").toLowerCase();
+  if (!lower.startsWith(CUSTOM_SCHEME_PREFIX)) {
+    return null;
+  }
+  const candidateType = lower.slice(CUSTOM_SCHEME_PREFIX.length);
+  return isShareLinkType(candidateType) ? candidateType : null;
+}
+
 export function isHttpsShareUrl(url: string): boolean {
   if (!url || typeof url !== "string") {
     return false;
@@ -1305,15 +1316,8 @@ export function isCustomSchemeShareUrl(url: string): boolean {
     .trim()
     .split("#")[0]
     .split("%23")[0]
-    .split("?")[0]
-    .replace(/\/+$/, "");
-  const lower = withoutPayload.toLowerCase();
-  const schemePrefix = "interval://";
-  if (!lower.startsWith(schemePrefix)) {
-    return false;
-  }
-  const slug = lower.slice(schemePrefix.length);
-  return isShareLinkType(slug);
+    .split("?")[0];
+  return extractCustomSchemeType(withoutPayload) !== null;
 }
 
 export function parseShareLinkParts(
@@ -1327,22 +1331,22 @@ export function parseShareLinkParts(
   const hashIndex = trimmed.indexOf("#");
 
   if (hashIndex !== -1) {
-    const beforeHash = trimmed
-      .slice(0, hashIndex)
-      .split("?")[0]
-      .replace(/\/+$/, "");
+    const beforeHash = trimmed.slice(0, hashIndex).split("?")[0];
     const fragment = trimmed.slice(hashIndex + 1);
     if (fragment) {
-      const lowerBeforeHash = beforeHash.toLowerCase();
-      let candidateType: string | undefined;
+      const lowerBeforeHash = beforeHash.replace(/\/+$/, "").toLowerCase();
+      let linkType: ShareLinkType | null = null;
       if (lowerBeforeHash.startsWith(httpsPrefix)) {
-        candidateType = lowerBeforeHash.slice(httpsPrefix.length);
-      } else if (lowerBeforeHash.startsWith("interval://")) {
-        candidateType = lowerBeforeHash.slice("interval://".length);
+        const candidateType = lowerBeforeHash.slice(httpsPrefix.length);
+        if (isShareLinkType(candidateType)) {
+          linkType = candidateType;
+        }
+      } else {
+        linkType = extractCustomSchemeType(beforeHash);
       }
 
-      if (candidateType !== undefined && isShareLinkType(candidateType)) {
-        return { linkType: candidateType, fragment };
+      if (linkType !== null) {
+        return { linkType, fragment };
       }
     }
   }
@@ -1350,24 +1354,18 @@ export function parseShareLinkParts(
   // Support interval://<type>?d=<payload> query-parameter handoff
   const queryIndex = trimmed.indexOf("?");
   if (queryIndex !== -1) {
-    const beforeQuery = trimmed
-      .slice(0, queryIndex)
-      .replace(/\/+$/, "")
-      .toLowerCase();
-    if (beforeQuery.startsWith("interval://")) {
-      const candidateType = beforeQuery.slice("interval://".length);
-      if (isShareLinkType(candidateType)) {
-        const rawData = extractQueryParam(trimmed.slice(queryIndex + 1), "d");
-        if (rawData) {
-          let decodedData = rawData;
-          try {
-            decodedData = decodeURIComponent(rawData);
-          } catch {
-            decodedData = rawData;
-          }
-          if (decodedData) {
-            return { linkType: candidateType, fragment: decodedData };
-          }
+    const linkType = extractCustomSchemeType(trimmed.slice(0, queryIndex));
+    if (linkType !== null) {
+      const rawData = extractQueryParam(trimmed.slice(queryIndex + 1), "d");
+      if (rawData) {
+        let decodedData = rawData;
+        try {
+          decodedData = decodeURIComponent(rawData);
+        } catch {
+          decodedData = rawData;
+        }
+        if (decodedData) {
+          return { linkType, fragment: decodedData };
         }
       }
     }
@@ -1376,16 +1374,12 @@ export function parseShareLinkParts(
   // Support percent-encoded fragment interval://<type>%23<payload>
   const encodedHashIndex = trimmed.indexOf("%23");
   if (encodedHashIndex !== -1) {
-    const beforeEncodedHash = trimmed
-      .slice(0, encodedHashIndex)
-      .split("?")[0]
-      .replace(/\/+$/, "")
-      .toLowerCase();
+    const beforeEncodedHash = trimmed.slice(0, encodedHashIndex).split("?")[0];
     const fragment = trimmed.slice(encodedHashIndex + 3);
-    if (fragment && beforeEncodedHash.startsWith("interval://")) {
-      const candidateType = beforeEncodedHash.slice("interval://".length);
-      if (isShareLinkType(candidateType)) {
-        return { linkType: candidateType, fragment };
+    if (fragment) {
+      const linkType = extractCustomSchemeType(beforeEncodedHash);
+      if (linkType !== null) {
+        return { linkType, fragment };
       }
     }
   }

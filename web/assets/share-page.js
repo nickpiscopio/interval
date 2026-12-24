@@ -441,14 +441,7 @@
         openBtn.setAttribute("href", buildOpenInAppHref(shareType, hash));
       }
 
-      var openWrap =
-        document.getElementById("open-app-wrap") ||
-        (openBtn && typeof openBtn.closest === "function"
-          ? openBtn.closest(".open-app-wrap")
-          : null) ||
-        (typeof document.querySelector === "function"
-          ? document.querySelector(".open-app-wrap")
-          : null);
+      var openWrap = document.getElementById("open-app-wrap");
       if (openWrap) {
         openWrap.hidden = !decoded;
       }

@@ -465,11 +465,23 @@ describe("Navigation Root Stack", () => {
       headIndex: 0,
       slots: [{ slotId: "qsl_1", workoutType: "timer", workoutId: "q_timer_1" }],
     };
+    const queryRoutine: Routine = {
+      id: "q_rt_2",
+      name: "Query Split",
+      createdAt: 1700000000000,
+      headIndex: 0,
+      slots: [{ slotId: "qsl_2", workoutType: "timer", workoutId: "q_timer_1" }],
+    };
 
     const timerPayload = buildTimerShareLink(incomingTimer).split("#")[1];
     const workoutPayload = buildLiftingWorkoutShareLink(incomingWorkout).split("#")[1];
     const routinePayload = buildRoutineShareLink(
       incomingRoutine,
+      [incomingTimer],
+      []
+    ).split("#")[1];
+    const queryRoutinePayload = buildRoutineShareLink(
+      queryRoutine,
       [incomingTimer],
       []
     ).split("#")[1];
@@ -527,6 +539,22 @@ describe("Navigation Root Stack", () => {
       { timeout: 3500 }
     );
     expect(queryByText("This screen doesn't exist.")).toBeNull();
+
+    // 4. Warm-start query handoff interval://routine?d=v2.<payload>
+    await act(async () => {
+      urlListener!({ url: `interval://routine?d=${queryRoutinePayload}` });
+    });
+
+    await waitFor(
+      () => {
+        expect(getByTestId("btn-done-create-routine")).toBeTruthy();
+        expect(getByText("Query Split saved.")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+    const savedRoutines = await getRoutines();
+    expect(savedRoutines.some((r) => r.name === "Query Split")).toBe(true);
   });
 
   it("intercepts empty and malformed interval://<type> URLs on cold and warm start, staying on Root with Unable to Import alert instead of NotFound", async () => {
@@ -572,6 +600,34 @@ describe("Navigation Root Stack", () => {
     });
 
     await waitFor(() => {
+      expect(getByText("Unable to Import")).toBeTruthy();
+    });
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+    expect(firebaseRecordError).toHaveBeenCalled();
+    fireEvent.press(getByText("OK"));
+
+    // Warm start with empty interval://routine
+    jest.clearAllMocks();
+    await act(async () => {
+      urlListener!({ url: "interval://routine" });
+    });
+
+    await waitFor(() => {
+      expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+      expect(getByText("Unable to Import")).toBeTruthy();
+    });
+    expect(queryByText("This screen doesn't exist.")).toBeNull();
+    expect(firebaseRecordError).toHaveBeenCalled();
+    fireEvent.press(getByText("OK"));
+
+    // Warm start with malformed interval://routine?d=v2.!!!corrupt!!!
+    jest.clearAllMocks();
+    await act(async () => {
+      urlListener!({ url: "interval://routine?d=v2.!!!corrupt!!!" });
+    });
+
+    await waitFor(() => {
+      expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
       expect(getByText("Unable to Import")).toBeTruthy();
     });
     expect(queryByText("This screen doesn't exist.")).toBeNull();
