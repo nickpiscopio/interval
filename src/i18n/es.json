@@ -338,9 +338,8 @@
     "shareAppMessage": "🔥 ¡Únete a mí en Interval, el temporizador HIIT más limpio y potente para tus entrenamientos!\n\nDescárgalo gratis:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}"
   },
   "notFound": {
-    "title": "¡Ups!",
-    "message": "Esta pantalla no existe.",
-    "link": "¡Ir a la pantalla de inicio!"
+    "title": "Página No Encontrada",
+    "message": "El enlace que abriste no corresponde a ninguna pantalla en Interval."
   },
   "exercises": {
     "categories": {

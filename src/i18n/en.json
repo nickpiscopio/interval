@@ -338,9 +338,8 @@
     "shareAppMessage": "🔥 Join me on Interval — the cleanest, most powerful HIIT timer for workouts and training!\n\nDownload for free:\nApp Store: %{appStoreLink}\nPlay Store: %{playStoreLink}"
   },
   "notFound": {
-    "title": "Oops!",
-    "message": "This screen doesn't exist.",
-    "link": "Go to home screen!"
+    "title": "Page Not Found",
+    "message": "The link you opened doesn't match any screen in Interval."
   },
   "exercises": {
     "categories": {

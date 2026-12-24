@@ -4,7 +4,6 @@ import { render, fireEvent, within } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import AddWorkoutChooserScreen from "../screens/AddWorkoutChooserScreen";
-import NotFoundScreen from "../screens/NotFoundScreen";
 import { CustomAlertModal } from "../components/CustomAlertModal";
 import { DeloadPromptModal } from "../components/DeloadPromptModal";
 import { LegalDisclaimerModal } from "../components/LegalDisclaimerModal";
@@ -53,18 +52,6 @@ describe("App-Wide Accessibility Baseline Compliance", () => {
     expect(getByTestId("chooser-create-timer").props.accessibilityRole).toBe(
       "button"
     );
-  });
-
-  it("NotFoundScreen exposes header and home navigation button role", () => {
-    const { getByRole } = renderWithSafeArea(
-      <NotFoundScreen
-        navigation={{ replace: jest.fn() } as any}
-        route={{} as any}
-      />
-    );
-
-    expect(getByRole("header")).toBeTruthy();
-    expect(getByRole("button")).toBeTruthy();
   });
 
   it("CustomAlertModal exposes header role and button roles for actions", () => {

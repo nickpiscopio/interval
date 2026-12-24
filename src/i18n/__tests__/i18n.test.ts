@@ -457,4 +457,19 @@ describe("i18n Localization Test Suite", () => {
     expect(fr.completion.streakPillSingular).toBe("🔥 Série de 1 Jour");
     expect(fr.completion.streakPillPlural).toBe("🔥 Série de %{count} Jours");
   });
+
+  it("provides localized Page Not Found alert copy and removes unused NotFoundScreen link key across EN, ES, and FR", () => {
+    expect(en.notFound.title).toBe("Page Not Found");
+    expect(en.notFound.message).toBeTruthy();
+
+    expect(es.notFound.title).toBe("Página No Encontrada");
+    expect(es.notFound.message).toBeTruthy();
+
+    expect(fr.notFound.title).toBe("Page Introuvable");
+    expect(fr.notFound.message).toBeTruthy();
+
+    for (const dict of [en, es, fr]) {
+      expect(dict.notFound.link).toBeUndefined();
+    }
+  });
 });

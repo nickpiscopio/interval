@@ -42,8 +42,7 @@ export type ScreenName =
   | "GenerateTimer"
   | "GenerateLiftingWorkout"
   | "Completion"
-  | "Awards"
-  | "NotFound";
+  | "Awards";
 
 export interface AnalyticsEventMap {
   timer_started: {
