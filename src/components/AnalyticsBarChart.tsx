@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import Svg, {
+  Circle,
   Line,
   Path,
   Rect,
@@ -16,6 +17,8 @@ export interface AnalyticsBarChartProps {
   unitLabel: string;
   barColor?: string;
   selectedBarColor?: string;
+  lineSeries?: Array<number | null>;
+  lineColor?: string;
   height?: number;
   testID?: string;
   formatValue?: (value: number) => string;
@@ -88,11 +91,49 @@ function buildRoundedTopBarPath(
   ].join(" ");
 }
 
+function buildSmoothLinePath(
+  points: Array<{ x: number; y: number } | null>
+): string {
+  const segments: Array<Array<{ x: number; y: number }>> = [];
+  let current: Array<{ x: number; y: number }> = [];
+
+  for (const pt of points) {
+    if (pt === null) {
+      if (current.length >= 2) {
+        segments.push(current);
+      }
+      current = [];
+    } else {
+      current.push(pt);
+    }
+  }
+  if (current.length >= 2) {
+    segments.push(current);
+  }
+
+  return segments
+    .map((segment) => {
+      const commands = [`M ${segment[0].x.toFixed(1)} ${segment[0].y.toFixed(1)}`];
+      for (let i = 1; i < segment.length; i++) {
+        const prev = segment[i - 1];
+        const curr = segment[i];
+        const midX = (prev.x + curr.x) / 2;
+        commands.push(
+          `C ${midX.toFixed(1)} ${prev.y.toFixed(1)}, ${midX.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`
+        );
+      }
+      return commands.join(" ");
+    })
+    .join(" ");
+}
+
 export function AnalyticsBarChart({
   data,
   unitLabel,
   barColor = Colors.primary,
   selectedBarColor = Colors.primaryDark,
+  lineSeries,
+  lineColor = Colors.accentDark,
   height = DEFAULT_HEIGHT,
   testID = "analytics-bar-chart",
   formatValue = defaultFormatValue,
@@ -122,7 +163,17 @@ export function AnalyticsBarChart({
     const plotHeight = Math.max(40, height - PAD_TOP - PAD_BOTTOM);
     const baselineY = PAD_TOP + plotHeight;
 
-    const rawMax = Math.max(...data.map((d) => (Number.isFinite(d.value) ? d.value : 0)));
+    const barMax = Math.max(
+      ...data.map((d) => (Number.isFinite(d.value) ? d.value : 0))
+    );
+    const lineMax =
+      lineSeries && lineSeries.length > 0
+        ? Math.max(
+            0,
+            ...lineSeries.map((v) => (v !== null && Number.isFinite(v) ? v : 0))
+          )
+        : 0;
+    const rawMax = Math.max(barMax, lineMax);
     const yMin = 0;
     const yMax = rawMax > 0 ? rawMax * 1.12 : 10;
     const yRange = Math.max(0.0001, yMax - yMin);
@@ -166,6 +217,25 @@ export function AnalyticsBarChart({
       };
     });
 
+    const lineSlots: Array<{ index: number; x: number; y: number; value: number } | null> =
+      lineSeries
+        ? bars.map((bar, index) => {
+            const rawVal = lineSeries[index];
+            if (rawVal === null || rawVal === undefined || !Number.isFinite(rawVal)) {
+              return null;
+            }
+            const safeVal = Math.max(0, rawVal);
+            const ratio = (safeVal - yMin) / yRange;
+            const y = baselineY - ratio * plotHeight;
+            return { index, x: bar.centerX, y, value: safeVal };
+          })
+        : [];
+    const linePath = buildSmoothLinePath(lineSlots);
+    const linePoints = lineSlots.filter(
+      (pt): pt is { index: number; x: number; y: number; value: number } =>
+        pt !== null
+    );
+
     const yTicks = Array.from({ length: Y_TICK_COUNT }, (_, idx) => {
       const frac = idx / (Y_TICK_COUNT - 1);
       const value = yMax - frac * (yMax - yMin);
@@ -177,6 +247,8 @@ export function AnalyticsBarChart({
 
     return {
       bars,
+      linePath,
+      linePoints,
       yTicks,
       xLabelIndices,
       baselineY,
@@ -184,7 +256,7 @@ export function AnalyticsBarChart({
       plotHeight,
       barWidth,
     };
-  }, [data, containerWidth, height]);
+  }, [data, lineSeries, containerWidth, height]);
 
   if (!geometry) {
     return null;
@@ -264,18 +336,51 @@ export function AnalyticsBarChart({
                   onPress={() => handleToggleBar(bar.index)}
                 />
               )}
-              <Rect
-                testID={`${testID}-bar-hit-${bar.index}`}
-                x={bar.slotLeft}
-                y={PAD_TOP}
-                width={bar.slotWidth}
-                height={geometry.plotHeight}
-                fill={Colors.transparent}
-                onPress={() => handleToggleBar(bar.index)}
-              />
             </React.Fragment>
           );
         })}
+
+        {geometry.linePath.length > 0 && (
+          <Path
+            testID={`${testID}-line`}
+            d={geometry.linePath}
+            fill="none"
+            stroke={lineColor}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+
+        {geometry.linePoints.map((pt) => {
+          const isSelected = selectedIndex === pt.index;
+          return (
+            <Circle
+              key={`line-pt-${pt.index}`}
+              testID={`${testID}-point-${pt.index}`}
+              cx={pt.x}
+              cy={pt.y}
+              r={isSelected ? 5 : 3.5}
+              fill={isSelected ? lineColor : Colors.white}
+              stroke={lineColor}
+              strokeWidth={2}
+              onPress={() => handleToggleBar(pt.index)}
+            />
+          );
+        })}
+
+        {geometry.bars.map((bar) => (
+          <Rect
+            key={`hit-${bar.point.id}`}
+            testID={`${testID}-bar-hit-${bar.index}`}
+            x={bar.slotLeft}
+            y={PAD_TOP}
+            width={bar.slotWidth}
+            height={geometry.plotHeight}
+            fill={Colors.transparent}
+            onPress={() => handleToggleBar(bar.index)}
+          />
+        ))}
 
         {geometry.xLabelIndices.map((barIndex) => {
           const bar = geometry.bars[barIndex];

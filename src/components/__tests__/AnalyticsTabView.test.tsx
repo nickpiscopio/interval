@@ -660,4 +660,152 @@ describe("AnalyticsTabView", () => {
     expect(oldBadgeText).toContain("1,000");
     expect(oldBadgeText).toContain("kg");
   });
+
+  it("renders Exercise Progression as a combo bar + Est. 1RM line chart with legend, Peak Est. 1RM badge, unit conversion, and combined tooltip", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const d1Ts = now - 20 * DAY_MS;
+    const d2Ts = now - 10 * DAY_MS;
+    const d3Ts = now - 2 * DAY_MS;
+    const d3Key = formatLocalDateKey(new Date(d3Ts));
+
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-prog-1",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d1Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 1800,
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 180 x 5 -> Est. 1RM = 210
+            sets: [{ id: "st1", reps: 5, weightLbs: 180, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-prog-2",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d2Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2000,
+        exercises: [
+          {
+            id: "e2",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 200 x 5 -> Est. 1RM = 233.3
+            sets: [{ id: "st2", reps: 5, weightLbs: 200, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-prog-3",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d3Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2100,
+        exercises: [
+          {
+            id: "e3",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 210 x 5 -> Est. 1RM = 245; 3-session avg = (210 + 233.333 + 245) / 3 = 229.4
+            sets: [{ id: "st3", reps: 5, weightLbs: 210, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId, queryByTestId } = renderAnalytics();
+
+    // Combo chart renders bars, overlaid trend line, and dots
+    expect(await findByTestId("analytics-exercise-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-bar-2")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-line")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-point-2")).toBeTruthy();
+
+    // Compact legend distinguishes Max Weight and Est. 1RM Avg
+    const legend = getByTestId("analytics-exercise-legend");
+    expect(within(legend).getByText("Max Weight")).toBeTruthy();
+    expect(within(legend).getByText("Est. 1RM Avg")).toBeTruthy();
+
+    // Top-right badge highlights Peak Est. 1RM in lbs
+    const peakBadge = getByTestId("analytics-exercise-peak-badge");
+    expect(peakBadge.props.children).toContain("Peak Est. 1RM:");
+    expect(peakBadge.props.children).toContain("245 lbs");
+
+    // Tap day 3 -> combined tooltip shows Date, Max Weight, Daily Est. 1RM, and Rolling Avg Est. 1RM
+    fireEvent.press(getByTestId("analytics-exercise-chart-bar-2"));
+    const tooltip = getByTestId("analytics-exercise-chart-tooltip");
+    expect(within(tooltip).getByText(formatDisplayDate(d3Key))).toBeTruthy();
+    expect(within(tooltip).getByText("Max Weight: 210 lbs")).toBeTruthy();
+    expect(within(tooltip).getByText("Daily Est. 1RM: 245 lbs")).toBeTruthy();
+    expect(within(tooltip).getByText("3-Session Avg: 229.4 lbs")).toBeTruthy();
+
+    // Re-tap dismisses tooltip
+    fireEvent.press(getByTestId("analytics-exercise-chart-bar-2"));
+    expect(queryByTestId("analytics-exercise-chart-tooltip")).toBeNull();
+  });
+
+  it("converts Peak Est. 1RM badge and tooltip to kg and falls back cleanly when all sets exceed 15 reps", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const d1Ts = now - 5 * DAY_MS;
+
+    await setWeightUnitPreference("kg");
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-high-rep",
+        workoutId: "w1",
+        workoutName: "Endurance",
+        completedAt: d1Ts,
+        durationSeconds: 1200,
+        totalVolumeLbs: 2204.62,
+        exercises: [
+          {
+            id: "e-endure",
+            exerciseId: "dumbbell-curl",
+            name: "Dumbbell Curl",
+            usedBand: false,
+            // 20 reps (>15 cap) -> maxWeight ~50 kg, Est. 1RM null
+            sets: [{ id: "st-hr", reps: 20, weightLbs: 110.231, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const bar0 = await findByTestId("analytics-exercise-chart-bar-0");
+    expect(bar0).toBeTruthy();
+
+    // Badge falls back to Peak max weight in kg when no valid <=15-rep sets exist
+    const peakBadge = getByTestId("analytics-exercise-peak-badge");
+    expect(peakBadge.props.children).toBe("Peak: 50 kg");
+
+    // Tooltip shows converted kg Max Weight and N/A for Est. 1RM fields
+    fireEvent.press(bar0);
+    const tooltip = getByTestId("analytics-exercise-chart-tooltip");
+    expect(within(tooltip).getByText("Max Weight: 50 kg")).toBeTruthy();
+    expect(within(tooltip).getByText("Daily Est. 1RM: N/A")).toBeTruthy();
+    expect(within(tooltip).getByText("3-Session Avg: N/A")).toBeTruthy();
+  });
 });

@@ -740,12 +740,13 @@
       ]
     },
     "bench_dips": {
-      "name": "Fondos de Tríceps",
+      "name": "Fondos en Banco",
+      "description": "Empuje accesible con peso corporal enfocado en los tríceps usando un banco firme.",
       "instructions": [
-        "Siéntate en el borde de una silla con las manos junto a las caderas.",
-        "Desliza las caderas al frente apoyándote en las manos.",
-        "Dobla los codos a 90 grados bajando las caderas.",
-        "Empuja con las palmas para extender los brazos."
+        "Apoya las manos al ancho de hombros en el borde de un banco con las piernas extendidas al frente.",
+        "Baja el cuerpo flexionando los codos hacia atrás hasta unos 90 grados.",
+        "Mantén las caderas cerca del banco y los hombros lejos de las orejas.",
+        "Empuja con las palmas para volver a la posición superior."
       ]
     },
     "shoulder_taps": {
@@ -1851,16 +1852,6 @@
         "Baja en sentadilla completa con las rodillas alineadas sobre los dedos.",
         "Empuja hacia arriba venciendo la tensión creciente de la banda."
       ]
-    },
-    "bench_dips": {
-      "name": "Fondos en Banco",
-      "description": "Empuje accesible con peso corporal enfocado en los tríceps usando un banco firme.",
-      "instructions": [
-        "Apoya las manos al ancho de hombros en el borde de un banco con las piernas extendidas al frente.",
-        "Baja el cuerpo flexionando los codos hacia atrás hasta unos 90 grados.",
-        "Mantén las caderas cerca del banco y los hombros lejos de las orejas.",
-        "Empuja con las palmas para volver a la posición superior."
-      ]
     }
   },
   "exercisePicker": {
@@ -2330,7 +2321,7 @@
     "latestValue": "Último: %{value}",
     "peakValue": "Máximo: %{value}",
     "exerciseProgressionTitle": "Progresión por Ejercicio",
-    "exerciseProgressionSubtitle": "Peso máximo de trabajo por sesión",
+    "exerciseProgressionSubtitle": "Peso máximo y tendencia de 1RM estimado",
     "selectExerciseLabel": "Ejercicio",
     "bodyWeightTitle": "Peso Corporal",
     "bodyWeightSubtitle": "Registra tu peso físico a lo largo del tiempo",
@@ -2381,7 +2372,14 @@
     "emptyBodyWeightSubtitle": "Guarda tu primer pesaje para relacionar tu peso corporal con tu entrenamiento.",
     "startLiftingCta": "Iniciar Entrenamiento de Pesas",
     "noDataInRange": "No hay registros en este periodo.",
-    "showAll": "Ver Todo"
+    "showAll": "Ver Todo",
+    "peakEst1RM": "1RM Est. Máx.: %{value}",
+    "legendMaxWeight": "Peso Máx.",
+    "legendEst1RMAvg": "Prom. 1RM Est.",
+    "tooltipMaxWeight": "Peso Máx.: %{value}",
+    "tooltipDailyEst1RM": "1RM Est. del Día: %{value}",
+    "tooltipRollingAvgEst1RM": "Prom. 3 Sesiones: %{value}",
+    "tooltipNotAvailable": "N/D"
   },
   "deload": {
     "promptTitle": "¡Bienvenido de Nuevo! ¿Hacer Descarga?",
