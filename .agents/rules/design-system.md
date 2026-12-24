@@ -117,3 +117,9 @@ Before introducing or modifying **any** UI element, layout, button, chip, header
 - **Multiline 1–2 Line Header Inputs**: Never set `minHeight` directly on a `multiline` `TextInput` intended to stay vertically centered (such as `editorHeaderStyles.headerTextInput`); let it size naturally inside a vertically-centered `minHeight` container (`justifyContent: "center"`) so iOS `UITextView` does not pin text to the top, while applying `VERTICAL_CENTER_TEXT_STYLE` for Android.
 - **Allowlisted Notes Opt-Out Only**: Tall multiline notes inputs (e.g., `ExerciseDetailsBottomSheet` `notesInput`) may explicitly set `textAlignVertical: "top"` while keeping `includeFontPadding: false`.
 - **Automated Enforcement**: Enforced by `src/__tests__/VerticalAlignmentCompliance.test.tsx` (see ADR 0016).
+
+---
+
+## 9. Website & In-App Card UI Parity (ADR 0071)
+- **Lockstep Updates Required**: Whenever the visual styling, layout, badges, icons, Workout Color left accent bar, or displayed fields of the in-app **Timer**, **Weight Lifting Workout**, or **Routine** cards change (`src/screens/SelectTimerScreen.tsx`, `src/components/RoutinesTabView.tsx`, `src/components/WorkoutColorDropdown.tsx`), you MUST update the matching website cards on **both** the **Share Pages** (`web/assets/share-page.js`, `web/assets/styles.css`) and the **Landing Page** (`web/index.html`, `web/assets/landing.css`, `web/assets/i18n.js`) in the same change.
+- **Preservation & Localization**: Keep the Landing Page's playful SVG illustrations intact above the 3 showcase cards, maintain EN/ES/FR localization parity with zero em-dashes, and keep `src/__tests__/webCompanion.test.ts` passing. See [ADR 0071](../../docs/adr/0071-website-and-in-app-card-ui-parity.md).

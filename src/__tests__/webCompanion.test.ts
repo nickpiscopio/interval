@@ -1013,7 +1013,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(sharePageSource).not.toContain("location.hash");
   });
 
-  it("renders generated Timer and Weight Lifting Workout Share Page previews cleanly without any AI badge while keeping codec decoding backward-compatible", () => {
+  it("renders generated Timer and Weight Lifting Workout Share Page previews with the in-app sparkles badge and no AI text label while keeping codec decoding backward-compatible", () => {
     const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
 
@@ -1084,7 +1084,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       "utf8"
     );
     expect(sharePageSource).not.toContain("share.aiTag");
-    expect(sharePageSource).not.toContain("isAiGenerated");
+    expect(sharePageSource).toContain("app-card-badge-generated");
   });
 
   it("never performs automatic custom-scheme JS redirects in share-page.js", () => {
@@ -1741,5 +1741,318 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       expect(source).not.toMatch(/\bAI\b/);
       expect(source).not.toMatch(/\bIA\b/);
     }
+  });
+});
+
+describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
+  it("defines exact in-app card design tokens in web/assets/styles.css", () => {
+    const css = fs.readFileSync(path.join(WEB_ROOT, "assets", "styles.css"), "utf8");
+
+    expect(css).toContain(".app-card");
+    expect(css).toMatch(/\.app-card\s*\{[\s\S]*?background:\s*#ffffff/i);
+    expect(css).toMatch(/\.app-card\s*\{[\s\S]*?border-radius:\s*16px/i);
+    expect(css).toMatch(/\.app-card\s*\{[\s\S]*?border:\s*0/i);
+    expect(css).toMatch(/2px\s+2px\s+4px\s+rgba\(\s*0,\s*0,\s*0,\s*0\.05\s*\)/);
+    expect(css).toMatch(/\.app-card\.has-accent[\s\S]*?border-left:\s*6px\s+solid/i);
+    expect(css).toMatch(/\.app-card-play\s*\{[\s\S]*?width:\s*44px[\s\S]*?height:\s*44px[\s\S]*?border-radius:\s*16px[\s\S]*?background:\s*#1a6ccc/i);
+    expect(css).toMatch(/\.app-card-next-up-dot\s*\{[\s\S]*?width:\s*8px[\s\S]*?height:\s*8px/i);
+  });
+
+  it("renders in-app parity Timer, Weight Lifting Workout, and Routine cards on Share Pages", () => {
+    const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
+    const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
+
+    // 1. Timer card with Workout Color + generated sparkles badge
+    const coloredAiTimer: Timer = {
+      id: "t_parity_1",
+      name: "Morning Tabata",
+      rounds: 8,
+      color: "#1ACC6C",
+      isAiGenerated: true,
+      createdAt: 0,
+      intervals: [
+        { id: "i1", name: "Work", duration: 20, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 10, color: "#3B82F6" },
+      ],
+    };
+    const decodedTimer = codec.decodeSharePayload(
+      "timer",
+      new URL(buildTimerShareLink(coloredAiTimer)).searchParams.get("d")
+    );
+    const timerHtml = sharePage.renderPreviewHtml("timer", decodedTimer, {
+      lang: "en",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    expect(timerHtml).toContain("app-card app-card-timer has-accent");
+    expect(timerHtml).toContain("--workout-accent-color:#1ACC6C");
+    expect(timerHtml).toContain("app-card-title");
+    expect(timerHtml).toContain("Morning Tabata");
+    expect(timerHtml).toContain("app-card-badge-generated");
+    expect(timerHtml).toContain('data-icon="sparkles"');
+    expect(timerHtml).toContain('data-icon="repeat"');
+    expect(timerHtml).toContain("8 rounds");
+    expect(timerHtml).toContain("app-card-badge-duration");
+    expect(timerHtml).toContain('data-icon="time-outline"');
+    expect(timerHtml).toContain("4m");
+    expect(timerHtml).toContain("app-card-play");
+    expect(timerHtml).toContain('data-icon="play"');
+    // Card appears above the interval breakdown
+    expect(timerHtml.indexOf("app-card-timer")).toBeLessThan(
+      timerHtml.indexOf("interval-list")
+    );
+
+    // Timer without color or generated flag omits accent class and sparkles badge
+    const plainTimer: Timer = {
+      id: "t_parity_2",
+      name: "Plain Timer",
+      rounds: 1,
+      createdAt: 0,
+      intervals: [{ id: "i1", name: "Work", duration: 30, color: "#1ACC6C" }],
+    };
+    const decodedPlainTimer = codec.decodeSharePayload(
+      "timer",
+      new URL(buildTimerShareLink(plainTimer)).searchParams.get("d")
+    );
+    const plainTimerHtml = sharePage.renderPreviewHtml("timer", decodedPlainTimer, {
+      lang: "en",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    expect(plainTimerHtml).not.toContain("has-accent");
+    expect(plainTimerHtml).not.toContain("app-card-badge-generated");
+
+    // 2. Weight Lifting Workout card with Workout Color + generated sparkles badge
+    const coloredAiWorkout: LiftingWorkout = {
+      id: "w_parity_1",
+      name: "Upper Body Power",
+      color: "#3B82F6",
+      isAiGenerated: true,
+      createdAt: 0,
+      updatedAt: 0,
+      exercises: [
+        {
+          id: "e1",
+          name: "Bench Press",
+          sets: [
+            { id: "s1", reps: 5, weightLbs: 185, resistanceType: "weight" },
+            { id: "s2", reps: 5, weightLbs: 185, resistanceType: "weight" },
+          ],
+        },
+      ],
+    };
+    const decodedWorkout = codec.decodeSharePayload(
+      "workout",
+      new URL(buildLiftingWorkoutShareLink(coloredAiWorkout)).searchParams.get("d")
+    );
+    const workoutHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
+      lang: "en",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    expect(workoutHtml).toContain("app-card app-card-lifting has-accent");
+    expect(workoutHtml).toContain("--workout-accent-color:#3B82F6");
+    expect(workoutHtml).toContain("Upper Body Power");
+    expect(workoutHtml).toContain("app-card-badge-generated");
+    expect(workoutHtml).toContain('data-icon="sparkles"');
+    expect(workoutHtml).toContain("app-card-badge-lifting");
+    expect(workoutHtml).toContain('data-icon="barbell"');
+    expect(workoutHtml).toContain("Weight Lifting");
+    expect(workoutHtml).toContain("1 exercise");
+    expect(workoutHtml).toContain("2 sets");
+    expect(workoutHtml).toContain("app-card-play");
+    expect(workoutHtml).toContain('data-icon="play"');
+    expect(workoutHtml.indexOf("app-card-lifting")).toBeLessThan(
+      workoutHtml.indexOf("exercise-list")
+    );
+
+    // 3. Routine card (borderless, NO left accent bar, Next up row with colored dot, workout count + last performed)
+    const routine: Routine = {
+      id: "r_parity_1",
+      name: "Push / Pull / HIIT",
+      createdAt: 0,
+      updatedAt: 0,
+      nextSlotIndex: 0,
+      slots: [
+        { slotId: "s1", workoutType: "lifting", workoutId: coloredAiWorkout.id },
+        { slotId: "s2", workoutType: "timer", workoutId: coloredAiTimer.id },
+      ],
+    };
+    const decodedRoutine = codec.decodeSharePayload(
+      "routine",
+      new URL(buildRoutineShareLink(routine, [coloredAiTimer], [coloredAiWorkout])).searchParams.get("d")
+    );
+    const routineHtmlEn = sharePage.renderPreviewHtml("routine", decodedRoutine, {
+      lang: "en",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    expect(routineHtmlEn).toContain("app-card app-card-routine");
+    expect(routineHtmlEn).not.toContain("has-accent");
+    expect(routineHtmlEn).toContain("Push / Pull / HIIT");
+    expect(routineHtmlEn).toContain("app-card-next-up-dot");
+    expect(routineHtmlEn).toContain("--next-up-color:#3B82F6");
+    expect(routineHtmlEn).toContain("Next: Upper Body Power");
+    expect(routineHtmlEn).toContain('data-icon="repeat"');
+    expect(routineHtmlEn).toContain("2 workouts");
+    expect(routineHtmlEn).toContain('data-icon="calendar-outline"');
+    expect(routineHtmlEn).toContain("Not started yet");
+    expect(routineHtmlEn).toContain("app-card-play");
+    expect(routineHtmlEn).toContain('data-icon="play"');
+    expect(routineHtmlEn.indexOf("app-card-routine")).toBeLessThan(
+      routineHtmlEn.indexOf("routine-list")
+    );
+
+    // Routine next-up dot falls back to #1A6CCC when next workout has no color, and localizes in ES & FR
+    const uncoloredRoutine: Routine = {
+      id: "r_parity_2",
+      name: "Simple Routine",
+      createdAt: 0,
+      updatedAt: 0,
+      nextSlotIndex: 0,
+      slots: [{ slotId: "s1", workoutType: "timer", workoutId: plainTimer.id }],
+    };
+    const decodedUncoloredRoutine = codec.decodeSharePayload(
+      "routine",
+      new URL(buildRoutineShareLink(uncoloredRoutine, [plainTimer], [])).searchParams.get("d")
+    );
+    const routineHtmlEs = sharePage.renderPreviewHtml("routine", decodedUncoloredRoutine, {
+      lang: "es",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    const routineHtmlFr = sharePage.renderPreviewHtml("routine", decodedUncoloredRoutine, {
+      lang: "fr",
+      unit: "lbs",
+      hasPayload: true,
+    });
+    expect(routineHtmlEs).toContain("--next-up-color:#1A6CCC");
+    expect(routineHtmlEs).toContain("Siguiente: Plain Timer");
+    expect(routineHtmlEs).toContain("Sin iniciar aún");
+    expect(routineHtmlFr).toContain("Suivant : Plain Timer");
+    expect(routineHtmlFr).toContain("Pas encore commencé");
+  });
+
+  it("renders exact in-app parity Timer, Weight Lifting Workout, and Routine cards inside the 3 Landing Page showcase cards while keeping SVG illustrations and the other 5 cards intact", () => {
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+
+    const getCardBlock = (feature: string) => {
+      const startMarker = `data-feature="${feature}"`;
+      const start = indexHtml.indexOf(startMarker);
+      expect(start).toBeGreaterThan(-1);
+      const end = indexHtml.indexOf("</article>", start);
+      expect(end).toBeGreaterThan(start);
+      return indexHtml.slice(start, end);
+    };
+
+    // 1. Timers showcase card
+    const timersCard = getCardBlock("timers");
+    expect(timersCard).toContain("feature-art");
+    expect(timersCard).toContain("feature-svg");
+    expect(timersCard).toContain("app-card app-card-timer has-accent");
+    expect(timersCard).toContain("--workout-accent-color:");
+    expect(timersCard.indexOf("feature-art")).toBeLessThan(
+      timersCard.indexOf("app-card-timer")
+    );
+    expect(timersCard).toContain('data-i18n="showcase.timer.title"');
+    expect(timersCard).toContain("app-card-badge-generated");
+    expect(timersCard).toContain('data-icon="sparkles"');
+    expect(timersCard).toContain('data-icon="repeat"');
+    expect(timersCard).toContain('data-i18n="showcase.timer.rounds"');
+    expect(timersCard).toContain("app-card-badge-duration");
+    expect(timersCard).toContain('data-icon="time-outline"');
+    expect(timersCard).toContain('data-i18n="showcase.timer.duration"');
+    expect(timersCard).toContain("app-card-play");
+    expect(timersCard).toContain('data-icon="play"');
+
+    // 2. Weight Lifting showcase card
+    const liftingCard = getCardBlock("lifting");
+    expect(liftingCard).toContain("feature-art");
+    expect(liftingCard).toContain("feature-svg");
+    expect(liftingCard).toContain("app-card app-card-lifting has-accent");
+    expect(liftingCard).toContain("--workout-accent-color:");
+    expect(liftingCard.indexOf("feature-art")).toBeLessThan(
+      liftingCard.indexOf("app-card-lifting")
+    );
+    expect(liftingCard).toContain('data-i18n="showcase.lifting.title"');
+    expect(liftingCard).toContain("app-card-badge-generated");
+    expect(liftingCard).toContain('data-icon="sparkles"');
+    expect(liftingCard).toContain("app-card-badge-lifting");
+    expect(liftingCard).toContain('data-icon="barbell"');
+    expect(liftingCard).toContain('data-i18n="showcase.lifting.type"');
+    expect(liftingCard).toContain('data-i18n="showcase.lifting.exercises"');
+    expect(liftingCard).toContain('data-i18n="showcase.lifting.sets"');
+    expect(liftingCard).toContain("app-card-play");
+    expect(liftingCard).toContain('data-icon="play"');
+
+    // 3. Routines showcase card
+    const routinesCard = getCardBlock("routines");
+    expect(routinesCard).toContain("feature-art");
+    expect(routinesCard).toContain("feature-svg");
+    expect(routinesCard).toContain("app-card app-card-routine");
+    expect(routinesCard).not.toContain("has-accent");
+    expect(routinesCard.indexOf("feature-art")).toBeLessThan(
+      routinesCard.indexOf("app-card-routine")
+    );
+    expect(routinesCard).toContain('data-i18n="showcase.routine.title"');
+    expect(routinesCard).toContain("app-card-next-up-dot");
+    expect(routinesCard).toContain('data-i18n="showcase.routine.nextUp"');
+    expect(routinesCard).toContain('data-icon="repeat"');
+    expect(routinesCard).toContain('data-i18n="showcase.routine.workouts"');
+    expect(routinesCard).toContain('data-icon="calendar-outline"');
+    expect(routinesCard).toContain('data-i18n="showcase.routine.lastPerformed"');
+    expect(routinesCard).toContain("app-card-play");
+    expect(routinesCard).toContain('data-icon="play"');
+
+    // Other 5 feature cards remain intact without app-card previews
+    for (const feature of [
+      "workout-generator",
+      "exercises",
+      "deloads",
+      "analytics-medals",
+      "share-links",
+    ]) {
+      const card = getCardBlock(feature);
+      expect(card).toContain("feature-art");
+      expect(card).toContain("feature-body");
+      expect(card).not.toContain("app-card");
+    }
+
+    // Landing CSS styles the preview tray
+    expect(landingCss).toContain(".feature-card-preview");
+  });
+
+  it("records ADR 0071 and updates .agents/rules/design-system.md to require lockstep website and in-app card UI parity", () => {
+    const adrPath = path.join(
+      REPO_ROOT,
+      "docs",
+      "adr",
+      "0071-website-and-in-app-card-ui-parity.md"
+    );
+    expect(fs.existsSync(adrPath)).toBe(true);
+    const adr = fs.readFileSync(adrPath, "utf8");
+    expect(adr).toContain("# 71.");
+    expect(adr).toContain("**Status:** Accepted");
+    expect(adr).toMatch(/Timer/i);
+    expect(adr).toMatch(/Weight Lifting Workout/i);
+    expect(adr).toMatch(/Routine/i);
+    expect(adr).toMatch(/Share Page/i);
+    expect(adr).toMatch(/Landing Page/i);
+
+    const designRulePath = path.join(
+      REPO_ROOT,
+      ".agents",
+      "rules",
+      "design-system.md"
+    );
+    const designRule = fs.readFileSync(designRulePath, "utf8");
+    expect(designRule).toContain("0071");
+    expect(designRule).toMatch(/Share Page/i);
+    expect(designRule).toMatch(/Landing Page/i);
+    expect(designRule).toMatch(/Timer.*Weight Lifting Workout.*Routine/i);
   });
 });

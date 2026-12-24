@@ -283,6 +283,162 @@ body {
   font-weight: 700;
 }
 
+
+/* In-App Card UI Parity (ADR 0071) */
+.app-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 0;
+  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.app-card.has-accent {
+  border-left: 6px solid var(--workout-accent-color, #1acc6c);
+}
+
+.app-card-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+}
+
+.app-card-meta {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+
+.app-card-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #1f2937;
+  word-break: break-word;
+}
+
+.app-card-routine .app-card-title {
+  margin: 0;
+}
+
+.app-card-next-up {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.app-card-next-up-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background: var(--next-up-color, #1a6ccc);
+}
+
+.app-card-next-up-text {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #1a6ccc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-card-routine .app-card-badges {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.app-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f3f4f6;
+  color: #6b7280;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.app-card-routine .app-card-badge {
+  background: #f9fafb;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app-card-badge-generated {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #10b981;
+  align-self: stretch;
+  justify-content: center;
+}
+
+.app-card-badge-duration {
+  background: #eff6ff;
+  color: #1a6ccc;
+  font-weight: 600;
+}
+
+.app-card-badge-lifting {
+  background: #eff6ff;
+  color: #1a6ccc;
+  font-weight: 700;
+}
+
+.app-card-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.app-card-badge-rounds .app-card-icon {
+  color: #4b5563;
+}
+
+.app-card-play {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: #1a6ccc;
+  color: #ffffff;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-card-play-icon {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.share-card-hero .app-card {
+  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.05), 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+
 /* Card Body & Lists */
 .share-card-body {
   padding: 22px 24px 24px;
