@@ -2252,3 +2252,143 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
     }
   );
 });
+
+describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", () => {
+  const WORKFLOW_REL_PATH = ".github/workflows/deploy-web.yml";
+  const WORKFLOW_PATH = path.join(REPO_ROOT, WORKFLOW_REL_PATH);
+
+  interface WorkflowStep {
+    name?: string;
+    uses?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+  }
+
+  interface WorkflowJob {
+    "runs-on"?: string;
+    steps?: WorkflowStep[];
+  }
+
+  interface ParsedWorkflow {
+    name?: string;
+    on?: Record<string, unknown>;
+    concurrency?: {
+      group?: string;
+      "cancel-in-progress"?: boolean;
+    };
+    permissions?: Record<string, string>;
+    jobs?: Record<string, WorkflowJob>;
+  }
+
+  function loadWorkflow(): ParsedWorkflow {
+    expect(fs.existsSync(WORKFLOW_PATH)).toBe(true);
+    const yaml = require("js-yaml");
+    return yaml.load(fs.readFileSync(WORKFLOW_PATH, "utf8")) as ParsedWorkflow;
+  }
+
+  it("triggers only on pushes to master touching web/** or the workflow itself plus manual dispatch, with serialized concurrency and minimal permissions", () => {
+    const workflow = loadWorkflow();
+    const on = workflow.on ?? {};
+
+    expect(on).not.toHaveProperty("pull_request");
+    expect(on).not.toHaveProperty("pull_request_target");
+    expect(Object.keys(on).sort()).toEqual(["push", "workflow_dispatch"]);
+
+    const push = on.push as { branches?: string[]; paths?: string[] };
+    expect(push.branches).toEqual(["master"]);
+    expect(push.paths).toEqual(
+      expect.arrayContaining(["web/**", WORKFLOW_REL_PATH])
+    );
+
+    expect(typeof workflow.concurrency?.group).toBe("string");
+    expect(workflow.concurrency?.group?.trim().length).toBeGreaterThan(0);
+    expect(workflow.concurrency?.["cancel-in-progress"]).toBe(false);
+
+    expect(workflow.permissions).toEqual({
+      contents: "read",
+      deployments: "write",
+    });
+  });
+
+  it("stages and validates without installing npm dependencies, then deploys the staged directory via cloudflare/wrangler-action@v3 to master", () => {
+    const workflow = loadWorkflow();
+    const jobs = Object.values(workflow.jobs ?? {});
+    expect(jobs.length).toBeGreaterThan(0);
+
+    const steps = jobs.flatMap((job) => job.steps ?? []);
+    const allRunScripts = steps.map((step) => step.run ?? "").join("\n");
+
+    expect(allRunScripts).not.toMatch(
+      /\b(npm\s+(ci|install)|yarn(\s+install)?|pnpm\s+install|bun\s+install)\b/i
+    );
+
+    const stageStepIndex = steps.findIndex(
+      (step) =>
+        typeof step.run === "string" &&
+        /node\s+scripts\/stage-and-validate-web\.js\s+--out\s+\S+/.test(step.run)
+    );
+    expect(stageStepIndex).toBeGreaterThanOrEqual(0);
+
+    const stageMatch = steps[stageStepIndex].run!.match(
+      /node\s+scripts\/stage-and-validate-web\.js\s+--out\s+([^\s'"]+)/
+    );
+    expect(stageMatch).not.toBeNull();
+    const stagedDir = stageMatch![1];
+
+    const deployStepIndex = steps.findIndex(
+      (step) => step.uses === "cloudflare/wrangler-action@v3"
+    );
+    expect(deployStepIndex).toBeGreaterThan(stageStepIndex);
+
+    const deployWith = steps[deployStepIndex].with ?? {};
+    expect(deployWith.apiToken).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
+    expect(deployWith.accountId).toBe("${{ secrets.CLOUDFLARE_ACCOUNT_ID }}");
+
+    const command = String(deployWith.command ?? "");
+    expect(command).toContain(`pages deploy ${stagedDir}`);
+    expect(command).toMatch(
+      /--project-name=["']?\$\{\{\s*vars\.CLOUDFLARE_PAGES_PROJECT_NAME\s*\|\|\s*'interval'\s*\}\}["']?/
+    );
+    expect(command).toMatch(/--branch=master\b/);
+  });
+
+  it("runs a post-deploy non-redirecting retry smoke check verifying HTTP 200 and application/json for both well-known manifests", () => {
+    const workflow = loadWorkflow();
+    const steps = Object.values(workflow.jobs ?? {}).flatMap(
+      (job) => job.steps ?? []
+    );
+
+    const deployStepIndex = steps.findIndex(
+      (step) => step.uses === "cloudflare/wrangler-action@v3"
+    );
+    expect(deployStepIndex).toBeGreaterThanOrEqual(0);
+
+    const postDeploySteps = steps.slice(deployStepIndex + 1);
+    const smokeStep = postDeploySteps.find(
+      (step) =>
+        typeof step.run === "string" &&
+        step.run.includes("apple-app-site-association") &&
+        step.run.includes("assetlinks.json")
+    );
+    expect(smokeStep).toBeDefined();
+
+    const script = smokeStep!.run!;
+    expect(script).toContain(
+      `${SHARE_BASE_URL}/.well-known/apple-app-site-association`
+    );
+    expect(script).toContain(`${SHARE_BASE_URL}/.well-known/assetlinks.json`);
+
+    // Must not follow redirects via curl -L or --location (including combined short flags like -sSL)
+    expect(script).not.toMatch(/curl[^\n]*(?:\s-[a-zA-Z]*L\b|\s--location\b)/);
+
+    // Retry loop: 5 attempts, 5 seconds apart
+    expect(script).toMatch(/(?:max_attempts=5|seq\s+1\s+5|\{1\.\.5\})/);
+    expect(script).toMatch(/\bsleep\s+5\b/);
+
+    // Must enforce HTTP 200 and JSON Content-Type
+    expect(script).toMatch(/\b200\b/);
+    expect(script).toMatch(/content-type/i);
+    expect(script).toContain("application/json");
+    expect(script).toMatch(/\bexit\s+1\b/);
+  });
+});
