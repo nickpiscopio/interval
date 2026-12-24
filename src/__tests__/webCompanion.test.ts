@@ -1306,6 +1306,86 @@ describe("Static Web Companion — Social Preview Banners & Open Graph Metadata"
     }
   });
 
+  it("embeds the Interval app icon in the landing banner center and in the upper-left of all 3 share banners", () => {
+    const zlib = require("zlib");
+    function decodePngRgb(filePath: string): { width: number; height: number; data: Buffer; bpp: number } {
+      const buf = fs.readFileSync(filePath);
+      const width = buf.readUInt32BE(16);
+      const height = buf.readUInt32BE(20);
+      const colorType = buf[25];
+      const bpp = colorType === 6 ? 4 : 3;
+      const idatParts: Buffer[] = [];
+      let offset = 8;
+      while (offset < buf.length) {
+        const len = buf.readUInt32BE(offset);
+        const type = buf.subarray(offset + 4, offset + 8).toString("ascii");
+        if (type === "IDAT") idatParts.push(buf.subarray(offset + 8, offset + 8 + len));
+        offset += 12 + len;
+      }
+      const raw = zlib.inflateSync(Buffer.concat(idatParts));
+      const stride = width * bpp;
+      const out = Buffer.alloc(height * stride);
+      for (let y = 0; y < height; y++) {
+        const filter = raw[y * (stride + 1)];
+        const rowIn = y * (stride + 1) + 1;
+        const rowOut = y * stride;
+        for (let i = 0; i < stride; i++) {
+          const x = raw[rowIn + i];
+          const a = i >= bpp ? out[rowOut + i - bpp] : 0;
+          const b = y > 0 ? out[rowOut - stride + i] : 0;
+          const c = i >= bpp && y > 0 ? out[rowOut - stride + i - bpp] : 0;
+          let val = x;
+          if (filter === 1) val = (x + a) & 0xff;
+          else if (filter === 2) val = (x + b) & 0xff;
+          else if (filter === 3) val = (x + ((a + b) >> 1)) & 0xff;
+          else if (filter === 4) {
+            const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+            val = (x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xff;
+          }
+          out[rowOut + i] = val;
+        }
+      }
+      return { width, height, data: out, bpp };
+    }
+
+    function hasIntervalIconInRegion(
+      filePath: string,
+      rx: number,
+      ry: number,
+      rw: number,
+      rh: number
+    ): { whiteCount: number; darkBlueCount: number; brightBlueCount: number } {
+      const { width, data, bpp } = decodePngRgb(filePath);
+      let whiteCount = 0;
+      let darkBlueCount = 0;
+      let brightBlueCount = 0;
+      for (let y = ry; y < ry + rh; y++) {
+        for (let x = rx; x < rx + rw; x++) {
+          const idx = (y * width + x) * bpp;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          if (r > 240 && g > 240 && b > 240) whiteCount++;
+          else if (r < 35 && g > 40 && g < 90 && b > 100 && b < 165) darkBlueCount++;
+          else if (r < 50 && g > 85 && g < 145 && b > 175) brightBlueCount++;
+        }
+      }
+      return { whiteCount, darkBlueCount, brightBlueCount };
+    }
+
+    const checks = [
+      { file: "og-default.png", x: 490, y: 88, w: 220, h: 220, minWhite: 4000, minDark: 1500, minBright: 1500 },
+      { file: "og-timer.png", x: 70, y: 35, w: 140, h: 145, minWhite: 1200, minDark: 400, minBright: 400 },
+      { file: "og-workout.png", x: 65, y: 45, w: 140, h: 145, minWhite: 1200, minDark: 400, minBright: 400 },
+      { file: "og-routine.png", x: 70, y: 30, w: 140, h: 130, minWhite: 1200, minDark: 400, minBright: 400 },
+    ];
+
+    for (const c of checks) {
+      const stats = hasIntervalIconInRegion(path.join(WEB_ROOT, "assets", c.file), c.x, c.y, c.w, c.h);
+      expect({ file: c.file, ok: stats.whiteCount >= c.minWhite && stats.darkBlueCount >= c.minDark && stats.brightBlueCount >= c.minBright, stats }).toEqual(
+        expect.objectContaining({ file: c.file, ok: true })
+      );
+    }
+  });
+
   it("wires Open Graph and Twitter Card metadata to all 4 banners across Landing and Share Pages", () => {
     const pages = [
       {
@@ -1348,6 +1428,60 @@ describe("Static Web Companion — Social Preview Banners & Open Graph Metadata"
         `name="twitter:image" content="${SHARE_BASE_URL}/assets/${page.ogImage}"`
       );
       expect(html).not.toContain("interval-app.pages.dev");
+    }
+  });
+
+  it("standardizes Landing Page <title>, og:title, twitter:title, and og:image:alt to Interval: HIIT Timer & Lifting", () => {
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    expect(indexHtml).toContain("<title>Interval: HIIT Timer &amp; Lifting</title>");
+    expect(indexHtml).toContain('<meta property="og:title" content="Interval: HIIT Timer & Lifting" />');
+    expect(indexHtml).toContain('<meta name="twitter:title" content="Interval: HIIT Timer & Lifting" />');
+    expect(indexHtml).toContain('<meta property="og:image:alt" content="Interval: HIIT Timer & Lifting" />');
+  });
+
+  it("enforces uniform store badge dimensions without platform-specific scale distortion across all pages", () => {
+    const stylesCss = fs.readFileSync(path.join(WEB_ROOT, "assets", "styles.css"), "utf8");
+    const landingCss = fs.readFileSync(path.join(WEB_ROOT, "assets", "landing.css"), "utf8");
+
+    const primaryRule = stylesCss.match(/\.store-badge-link\.is-primary\s*\{[^}]*\}/);
+    if (primaryRule) {
+      expect(primaryRule[0]).not.toMatch(/transform\s*:\s*scale\(/i);
+    }
+    expect(stylesCss).not.toMatch(/\.store-badge-link\.is-primary[^{]*\{[^}]*scale\(/i);
+    expect(landingCss).not.toMatch(/\.store-badge-link\.is-primary[^{]*\{[^}]*scale\(/i);
+
+    const badgeImgRule = stylesCss.match(/\.store-badge-link\s+img\s*\{[^}]*\}/);
+    expect(badgeImgRule).not.toBeNull();
+    expect(badgeImgRule![0]).toMatch(/width\s*:\s*160px\s*;/);
+    expect(badgeImgRule![0]).toMatch(/height\s*:\s*48px\s*;/);
+
+    const heroBadgeImgRule = landingCss.match(/\.hero-badges\s+\.store-badge-link\s+img\s*\{[^}]*\}/);
+    expect(heroBadgeImgRule).not.toBeNull();
+    expect(heroBadgeImgRule![0]).toMatch(/width\s*:\s*173px\s*;/);
+    expect(heroBadgeImgRule![0]).toMatch(/height\s*:\s*52px\s*;/);
+
+    const badgePages = [
+      "index.html",
+      "404.html",
+      path.join("timer", "index.html"),
+      path.join("workout", "index.html"),
+      path.join("routine", "index.html"),
+    ];
+    for (const relPath of badgePages) {
+      const html = fs.readFileSync(path.join(WEB_ROOT, relPath), "utf8");
+      const imgTags = html.match(/<img\b[^>]*assets\/badges\/(app-store|google-play)-[^>]*>/g) || [];
+      expect(imgTags.length).toBeGreaterThanOrEqual(2);
+      for (let i = 0; i < imgTags.length; i += 2) {
+        const iosTag = imgTags[i];
+        const androidTag = imgTags[i + 1];
+        const iosW = iosTag.match(/width="(\d+)"/)?.[1];
+        const iosH = iosTag.match(/height="(\d+)"/)?.[1];
+        const androidW = androidTag.match(/width="(\d+)"/)?.[1];
+        const androidH = androidTag.match(/height="(\d+)"/)?.[1];
+        expect({ relPath, iosW, iosH }).toEqual({ relPath, iosW: androidW, iosH: androidH });
+        expect(Number(iosW)).toBeGreaterThan(0);
+        expect(Number(iosH)).toBeGreaterThan(0);
+      }
     }
   });
 });
@@ -1485,7 +1619,7 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
     expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
     expect(en["feature.analytics-medals.desc"]).toMatch(/1RM/i);
-    expect(en["feature.analytics-medals.desc"]).toMatch(/SVG Achievement Medals/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/66 Achievement Medals/i);
     expect(en["feature.share-links.title"]).toMatch(/Share Links/i);
     expect(en["feature.share-links.desc"]).toMatch(/Share Link/i);
 
@@ -1512,6 +1646,49 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     });
     expect(textNode.textContent).toBe(i18n.TRANSLATIONS.fr["feature.timers.title"]);
     expect(ariaNode.ariaLabel).toBe(i18n.TRANSLATIONS.fr["landing.featureGridLabel"]);
+  });
+
+  it("removes zero-tracking claims and user-facing SVG jargon across EN, ES, and FR while keeping free and 100% offline copy", () => {
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+
+    // Strip HTML comments and tags to inspect user-facing visible text
+    const visibleHtmlText = indexHtml
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ");
+
+    expect(visibleHtmlText).not.toMatch(/zero tracking/i);
+    expect(visibleHtmlText).not.toMatch(/\bSVG\b/i);
+    expect(visibleHtmlText).toMatch(/66 Achievement Medals/);
+    expect(visibleHtmlText).toMatch(/Free forever and 100% offline/i);
+
+    // Keep underlying SVG illustrations and badge files intact
+    expect((indexHtml.match(/<svg\b/g) || []).length).toBeGreaterThanOrEqual(8);
+    expect(indexHtml).toContain("assets/badges/app-store-en.svg");
+
+    for (const lang of ["en", "es", "fr"] as const) {
+      const dict = i18n.TRANSLATIONS[lang] as Record<string, string>;
+      for (const [key, value] of Object.entries(dict)) {
+        expect({ lang, key, value }).not.toEqual(
+          expect.objectContaining({
+            value: expect.stringMatching(/zero tracking|sin rastreo|zéro suivi|\bSVG\b/i),
+          })
+        );
+      }
+    }
+
+    expect(i18n.TRANSLATIONS.en["landing.footerCtaSubtitle"]).toMatch(/free/i);
+    expect(i18n.TRANSLATIONS.en["landing.footerCtaSubtitle"]).toMatch(/100% offline/i);
+    expect(i18n.TRANSLATIONS.es["landing.footerCtaSubtitle"]).toMatch(/gratis/i);
+    expect(i18n.TRANSLATIONS.es["landing.footerCtaSubtitle"]).toMatch(/100% sin conexión/i);
+    expect(i18n.TRANSLATIONS.fr["landing.footerCtaSubtitle"]).toMatch(/gratuit/i);
+    expect(i18n.TRANSLATIONS.fr["landing.footerCtaSubtitle"]).toMatch(/100 % hors ligne/i);
+
+    expect(i18n.TRANSLATIONS.en["feature.analytics-medals.desc"]).toContain("66 Achievement Medals");
+    expect(i18n.TRANSLATIONS.es["feature.analytics-medals.desc"]).toContain("66 Medallas de Logros");
+    expect(i18n.TRANSLATIONS.fr["feature.analytics-medals.desc"]).toContain("66 Médailles de Réussite");
   });
 
   it("keeps platform ordering and language switching in web/assets/landing.js while removing obsolete mockup helpers", () => {

@@ -591,14 +591,13 @@ body {
 }
 
 .store-badge-link.is-primary {
-  transform: scale(1.06);
   box-shadow: 0 10px 24px rgba(26, 108, 204, 0.25);
 }
 
 .store-badge-link img {
   display: block;
+  width: 160px;
   height: 48px;
-  width: auto;
 }
 
 .desktop-hint {
