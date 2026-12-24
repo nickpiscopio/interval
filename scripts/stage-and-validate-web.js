@@ -114,9 +114,13 @@ function findLeakedReadmes(dir, baseDir) {
   return found;
 }
 
+function isExistingFile(filePath) {
+  return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+}
+
 function parseJsonFile(resolvedDir, relPath, errors) {
   const fullPath = path.join(resolvedDir, relPath);
-  if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+  if (!isExistingFile(fullPath)) {
     return null;
   }
   try {
@@ -193,7 +197,7 @@ function parseHeadersFile(content) {
 
 function validateHeadersFile(resolvedDir, errors) {
   const fullPath = path.join(resolvedDir, HEADERS_REL_PATH);
-  if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+  if (!isExistingFile(fullPath)) {
     return;
   }
 
@@ -223,7 +227,7 @@ function validateStagedWeb(stagedDir) {
 
   for (const relPath of REQUIRED_FILES) {
     const fullPath = path.join(resolvedDir, relPath);
-    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+    if (!isExistingFile(fullPath)) {
       errors.push(`Missing required file: ${relPath}`);
     }
   }
@@ -273,12 +277,3 @@ if (require.main === module) {
     process.exit(1);
   }
 }
-
-module.exports = {
-  REQUIRED_FILES,
-  REQUIRED_JSON_HEADER_PATHS,
-  parseArgs,
-  stageWeb,
-  validateStagedWeb,
-  main,
-};
