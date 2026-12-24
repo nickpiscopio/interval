@@ -271,12 +271,12 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-chart")).toBeTruthy();
 
     // Default range is 3M, so only s-recent (3 days ago) is in range for volume
-    expect(getByTestId("analytics-volume-chart-point-0")).toBeTruthy();
-    expect(queryByTestId("analytics-volume-chart-point-1")).toBeNull();
+    expect(getByTestId("analytics-volume-chart-bar-0")).toBeTruthy();
+    expect(queryByTestId("analytics-volume-chart-bar-1")).toBeNull();
 
-    // Switch to ALL range -> both sessions appear
+    // Switch to ALL range -> both sessions appear as bars
     fireEvent.press(getByTestId("analytics-range-ALL"));
-    expect(getByTestId("analytics-volume-chart-point-1")).toBeTruthy();
+    expect(getByTestId("analytics-volume-chart-bar-1")).toBeTruthy();
 
     // Switch exercise to Barbell Back Squat
     fireEvent.press(
@@ -573,5 +573,91 @@ describe("AnalyticsTabView", () => {
     );
     expect(showAllTextStyle.textAlignVertical).toBe("center");
     expect(showAllTextStyle.includeFontPadding).toBe(false);
+  });
+
+  it("renders Total Lifting Volume as a bar chart with tap-to-inspect tooltips, unit conversion, and Show All recovery", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const oldTs = now - 120 * DAY_MS;
+    const recentTs = now - 45 * DAY_MS;
+    const oldDateKey = formatLocalDateKey(new Date(oldTs));
+    const recentDateKey = formatLocalDateKey(new Date(recentTs));
+
+    await setWeightUnitPreference("kg");
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-vol-1",
+        workoutId: "w1",
+        workoutName: "Pull Day",
+        completedAt: oldTs,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2204.62, // ~1000 kg
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-deadlift",
+            name: "Barbell Deadlift",
+            usedBand: false,
+            sets: [{ id: "st1", reps: 5, weightLbs: 225, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-vol-2",
+        workoutId: "w1",
+        workoutName: "Pull Day",
+        completedAt: recentTs,
+        durationSeconds: 1800,
+        totalVolumeLbs: 4409.25, // ~2000 kg
+        exercises: [
+          {
+            id: "e2",
+            exerciseId: "barbell-deadlift",
+            name: "Barbell Deadlift",
+            usedBand: false,
+            sets: [{ id: "st2", reps: 5, weightLbs: 245, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId, queryByTestId } = renderAnalytics();
+
+    // Default 3M range includes only recentTs (45 days ago)
+    const bar0 = await findByTestId("analytics-volume-chart-bar-0");
+    expect(String(bar0.props.d)).toMatch(/Q\s+[\d.]+\s+[\d.]+/);
+    expect(queryByTestId("analytics-volume-chart-bar-1")).toBeNull();
+
+    // Tap bar to inspect formatted date and converted kg volume
+    fireEvent.press(bar0);
+    const badge = getByTestId("analytics-volume-chart-selected-badge");
+    const badgeText = badge.props.children.join("");
+    expect(badgeText).toContain(formatDisplayDate(recentDateKey));
+    expect(badgeText).toContain("2,000");
+    expect(badgeText).toContain("kg");
+
+    // Re-tap dismisses tooltip
+    fireEvent.press(bar0);
+    expect(queryByTestId("analytics-volume-chart-selected-badge")).toBeNull();
+
+    // Switch to 1M -> no sessions in range -> shows range-empty state with Show All
+    fireEvent.press(getByTestId("analytics-range-1M"));
+    expect(getByTestId("analytics-volume-range-empty")).toBeTruthy();
+
+    // Tap Show All -> restores ALL range with both bars
+    fireEvent.press(getByTestId("btn-volume-show-all"));
+    expect(getByTestId("analytics-volume-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("analytics-volume-chart-bar-1")).toBeTruthy();
+
+    // Inspect older bar
+    fireEvent.press(getByTestId("analytics-volume-chart-bar-0"));
+    const oldBadgeText = getByTestId("analytics-volume-chart-selected-badge").props.children.join("");
+    expect(oldBadgeText).toContain(formatDisplayDate(oldDateKey));
+    expect(oldBadgeText).toContain("1,000");
+    expect(oldBadgeText).toContain("kg");
   });
 });
