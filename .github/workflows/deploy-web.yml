@@ -55,7 +55,8 @@ jobs:
             all_ok=true
             for url in "${urls[@]}"; do
               headers_file=$(mktemp)
-              status=$(curl -sS -D "$headers_file" -o /dev/null -w '%{http_code}' "$url" || echo "000")
+              status=$(curl -sS -D "$headers_file" -o /dev/null -w '%{http_code}' "$url" || true)
+              status="${status:-000}"
               content_type=$(tr -d '\r' < "$headers_file" | grep -iE '^content-type:' | tail -n 1 || true)
               rm -f "$headers_file"
 
