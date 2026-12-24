@@ -3,6 +3,7 @@ import {
   LoggedLiftingExercise,
   calculateSessionVolumeLbs,
 } from "../model/LiftingWorkout";
+import { BodyFatLog } from "../services/bodyFatService";
 import {
   BodyWeightLog,
   formatLocalDateKey,
@@ -267,5 +268,36 @@ export function aggregateBodyWeightSeries(
       timestamp: log.timestamp,
       label: formatShortDateLabel(log.timestamp),
       value: roundToOneDecimal(fromCanonicalLbs(log.weightLbs, unit)),
+    }));
+}
+
+export function aggregateBodyFatSeries(
+  logs: BodyFatLog[],
+  range: AnalyticsTimeRange,
+  now: number = Date.now()
+): ChartDataPoint[] {
+  const withTimestamp = logs.map((log) => ({
+    ...log,
+    timestamp:
+      Number.isFinite(log.timestamp) && log.timestamp > 0
+        ? log.timestamp
+        : parseDateKeyToTimestamp(log.date),
+  }));
+
+  const filtered = filterByTimeRange(withTimestamp, range, now);
+
+  return [...filtered]
+    .sort((a, b) => {
+      if (a.date !== b.date) {
+        return a.date < b.date ? -1 : 1;
+      }
+      return a.timestamp - b.timestamp;
+    })
+    .map((log) => ({
+      id: log.id,
+      dateKey: log.date,
+      timestamp: log.timestamp,
+      label: formatShortDateLabel(log.timestamp),
+      value: roundToOneDecimal(log.bodyFatPercent),
     }));
 }

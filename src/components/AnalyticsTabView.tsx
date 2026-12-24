@@ -35,10 +35,26 @@ import {
   parseDisplayDateToDateKey,
   updateBodyWeightLog,
 } from "../services/bodyWeightService";
+import {
+  BodyFatLog,
+  BodyFatSex,
+  BodyFatValidationErrorCode,
+  addBodyFatLog,
+  calculateNavyBodyFat,
+  cmToFeetAndInches,
+  deleteBodyFatLog,
+  feetAndInchesToCm,
+  formatBodyFatPercent,
+  formatMeasurementValue,
+  getBodyFatLogs,
+  inchesToCm,
+  updateBodyFatLog,
+} from "../services/bodyFatService";
 import { getLiftingSessions } from "../services/liftingService";
 import {
   ANALYTICS_TIME_RANGES,
   AnalyticsTimeRange,
+  aggregateBodyFatSeries,
   aggregateBodyWeightSeries,
   aggregateExerciseProgressionSeries,
   aggregateTotalVolumeSeries,
@@ -51,6 +67,7 @@ import {
   toCanonicalLbs,
 } from "../utils/weightUnits";
 import { AnalyticsLineChart } from "./AnalyticsLineChart";
+import { BodyFatModal } from "./BodyFatModal";
 import { BodyWeightModal } from "./BodyWeightModal";
 import { PrimaryButton } from "./PrimaryButton";
 
@@ -69,6 +86,23 @@ const RANGE_LABEL_KEY: Record<AnalyticsTimeRange, string> = {
   ALL: "analytics.rangeAll",
 };
 
+const BODY_FAT_ERROR_KEY: Record<BodyFatValidationErrorCode, string> = {
+  invalid_height: "analytics.bodyFatErrors.invalidHeight",
+  invalid_neck: "analytics.bodyFatErrors.invalidNeck",
+  invalid_waist: "analytics.bodyFatErrors.invalidWaist",
+  invalid_hip: "analytics.bodyFatErrors.invalidHip",
+  waist_must_exceed_neck: "analytics.bodyFatErrors.waistMustExceedNeck",
+  waist_hip_must_exceed_neck: "analytics.bodyFatErrors.waistHipMustExceedNeck",
+  out_of_range: "analytics.bodyFatErrors.outOfRange",
+};
+
+function parsePositiveDecimal(raw: string): number | null {
+  const trimmed = raw.replace(",", ".").trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 function formatDisplayNumber(value: number): string {
   if (Math.abs(value) >= 1000) {
     return value.toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -83,12 +117,13 @@ export function AnalyticsTabView({
   onScrollOffsetChange,
 }: AnalyticsTabViewProps) {
   const isFocused = useIsFocused();
-  const { weightUnit } = usePreferences();
+  const { weightUnit, bodyFatSex, heightCm, setBodyFatProfile } = usePreferences();
   const { showAlert } = useAlert();
 
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<LiftingSessionLog[]>([]);
   const [bodyWeightLogs, setBodyWeightLogs] = useState<BodyWeightLog[]>([]);
+  const [bodyFatLogs, setBodyFatLogs] = useState<BodyFatLog[]>([]);
   const [selectedRange, setSelectedRange] = useState<AnalyticsTimeRange>("3M");
   const [selectedExerciseKey, setSelectedExerciseKey] = useState<string>("");
 
@@ -102,14 +137,32 @@ export function AnalyticsTabView({
   const [formError, setFormError] = useState<string | null>(null);
   const [isSavingEntry, setIsSavingEntry] = useState(false);
 
+  // Body Fat modal state
+  const [isBodyFatModalOpen, setIsBodyFatModalOpen] = useState(false);
+  const [editingBodyFatId, setEditingBodyFatId] = useState<string | null>(null);
+  const [bfSex, setBfSex] = useState<BodyFatSex | undefined>(undefined);
+  const [bfHeightFeetInput, setBfHeightFeetInput] = useState("");
+  const [bfHeightInchesInput, setBfHeightInchesInput] = useState("");
+  const [bfHeightCmInput, setBfHeightCmInput] = useState("");
+  const [bfNeckInput, setBfNeckInput] = useState("");
+  const [bfWaistInput, setBfWaistInput] = useState("");
+  const [bfHipInput, setBfHipInput] = useState("");
+  const [bfDateInput, setBfDateInput] = useState(() =>
+    formatLocalDateKey(new Date())
+  );
+  const [bfFormError, setBfFormError] = useState<string | null>(null);
+  const [isSavingBodyFat, setIsSavingBodyFat] = useState(false);
+
   const loadAnalyticsData = useCallback(async () => {
     try {
-      const [loadedSessions, loadedBodyWeight] = await Promise.all([
+      const [loadedSessions, loadedBodyWeight, loadedBodyFat] = await Promise.all([
         getLiftingSessions(),
         getBodyWeightLogs(),
+        getBodyFatLogs(),
       ]);
       setSessions(loadedSessions);
       setBodyWeightLogs(loadedBodyWeight);
+      setBodyFatLogs(loadedBodyFat);
     } finally {
       setLoading(false);
     }
@@ -181,6 +234,248 @@ export function AnalyticsTabView({
     bodyWeightLogs.length > 0
       ? bodyWeightLogs[bodyWeightLogs.length - 1]
       : null;
+
+  const bodyFatSeries = useMemo(
+    () => aggregateBodyFatSeries(bodyFatLogs, selectedRange),
+    [bodyFatLogs, selectedRange]
+  );
+
+  const recentBodyFatEntries = useMemo(
+    () => [...bodyFatLogs].reverse().slice(0, 10),
+    [bodyFatLogs]
+  );
+
+  const latestBodyFatLog =
+    bodyFatLogs.length > 0 ? bodyFatLogs[bodyFatLogs.length - 1] : null;
+
+  const hasSavedBodyFatProfile = Boolean(
+    bodyFatSex && heightCm && Number.isFinite(heightCm) && heightCm > 0
+  );
+
+  const populateHeightInputs = (cm?: number) => {
+    if (cm && Number.isFinite(cm) && cm > 0) {
+      const { feet, inches } = cmToFeetAndInches(cm);
+      setBfHeightFeetInput(String(feet));
+      setBfHeightInchesInput(
+        Number.isInteger(inches) ? String(inches) : inches.toFixed(1)
+      );
+      const roundedCm = Math.round(cm * 10) / 10;
+      setBfHeightCmInput(
+        Number.isInteger(roundedCm) ? String(roundedCm) : roundedCm.toFixed(1)
+      );
+    } else {
+      setBfHeightFeetInput("");
+      setBfHeightInchesInput("");
+      setBfHeightCmInput("");
+    }
+  };
+
+  const openCreateBodyFatForm = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setEditingBodyFatId(null);
+    setBfSex(bodyFatSex);
+    populateHeightInputs(heightCm);
+    setBfNeckInput(
+      latestBodyFatLog
+        ? formatMeasurementValue(latestBodyFatLog.neckCm, weightUnit, 1)
+        : ""
+    );
+    setBfWaistInput(
+      latestBodyFatLog
+        ? formatMeasurementValue(latestBodyFatLog.waistCm, weightUnit, 1)
+        : ""
+    );
+    setBfHipInput(
+      latestBodyFatLog?.hipCm
+        ? formatMeasurementValue(latestBodyFatLog.hipCm, weightUnit, 1)
+        : ""
+    );
+    setBfDateInput(formatLocalDateKey(new Date()));
+    setBfFormError(null);
+    setIsBodyFatModalOpen(true);
+  };
+
+  const openEditBodyFatForm = (entry: BodyFatLog) => {
+    Haptics.selectionAsync().catch(() => {});
+    setEditingBodyFatId(entry.id);
+    setBfSex(entry.sex);
+    populateHeightInputs(entry.heightCm);
+    setBfNeckInput(formatMeasurementValue(entry.neckCm, weightUnit, 1));
+    setBfWaistInput(formatMeasurementValue(entry.waistCm, weightUnit, 1));
+    setBfHipInput(
+      entry.hipCm ? formatMeasurementValue(entry.hipCm, weightUnit, 1) : ""
+    );
+    setBfDateInput(entry.date);
+    setBfFormError(null);
+    setIsBodyFatModalOpen(true);
+  };
+
+  const closeBodyFatForm = () => {
+    setIsBodyFatModalOpen(false);
+    setEditingBodyFatId(null);
+    setBfFormError(null);
+  };
+
+  const handleSaveBodyFat = async () => {
+    if (!bfSex) {
+      setBfFormError(t("analytics.bodyFatErrors.selectSex"));
+      return;
+    }
+
+    let resolvedHeightCm: number | null = null;
+    if (weightUnit === "lbs") {
+      const feetRaw = bfHeightFeetInput.replace(",", ".").trim();
+      const inchesRaw = bfHeightInchesInput.replace(",", ".").trim();
+      const feet = feetRaw ? Number(feetRaw) : 0;
+      const inches = inchesRaw ? Number(inchesRaw) : 0;
+      if (
+        (!feetRaw && !inchesRaw) ||
+        !Number.isFinite(feet) ||
+        !Number.isFinite(inches) ||
+        feet < 0 ||
+        inches < 0 ||
+        inches >= 12
+      ) {
+        setBfFormError(t("analytics.bodyFatErrors.invalidHeight"));
+        return;
+      }
+      const cm = feetAndInchesToCm(feet, inches);
+      resolvedHeightCm = cm > 0 ? cm : null;
+    } else {
+      resolvedHeightCm = parsePositiveDecimal(bfHeightCmInput);
+    }
+
+    if (!resolvedHeightCm) {
+      setBfFormError(t("analytics.bodyFatErrors.invalidHeight"));
+      return;
+    }
+
+    const parsedNeck = parsePositiveDecimal(bfNeckInput);
+    if (!parsedNeck) {
+      setBfFormError(t("analytics.bodyFatErrors.invalidNeck"));
+      return;
+    }
+
+    const parsedWaist = parsePositiveDecimal(bfWaistInput);
+    if (!parsedWaist) {
+      setBfFormError(t("analytics.bodyFatErrors.invalidWaist"));
+      return;
+    }
+
+    let parsedHipCm: number | undefined;
+    if (bfSex === "female") {
+      const parsedHip = parsePositiveDecimal(bfHipInput);
+      if (!parsedHip) {
+        setBfFormError(t("analytics.bodyFatErrors.invalidHip"));
+        return;
+      }
+      parsedHipCm = weightUnit === "lbs" ? inchesToCm(parsedHip) : parsedHip;
+    }
+
+    const neckCm = weightUnit === "lbs" ? inchesToCm(parsedNeck) : parsedNeck;
+    const waistCm =
+      weightUnit === "lbs" ? inchesToCm(parsedWaist) : parsedWaist;
+
+    const calc = calculateNavyBodyFat({
+      sex: bfSex,
+      heightCm: resolvedHeightCm,
+      neckCm,
+      waistCm,
+      hipCm: parsedHipCm,
+    });
+    if (!calc.ok) {
+      setBfFormError(t(BODY_FAT_ERROR_KEY[calc.error]));
+      return;
+    }
+
+    const trimmedDate = bfDateInput.trim();
+    const canonicalDate = isValidDateKey(trimmedDate)
+      ? trimmedDate
+      : parseDisplayDateToDateKey(trimmedDate);
+    if (!canonicalDate || canonicalDate > formatLocalDateKey(new Date())) {
+      setBfFormError(t("analytics.invalidDateError"));
+      return;
+    }
+
+    setBfFormError(null);
+    setIsSavingBodyFat(true);
+    try {
+      await setBodyFatProfile({
+        bodyFatSex: bfSex,
+        heightCm: resolvedHeightCm,
+      });
+
+      const mode: "create" | "edit" = editingBodyFatId ? "edit" : "create";
+      if (editingBodyFatId) {
+        await updateBodyFatLog(editingBodyFatId, {
+          date: canonicalDate,
+          sex: bfSex,
+          heightCm: resolvedHeightCm,
+          neckCm,
+          waistCm,
+          hipCm: parsedHipCm,
+        });
+      } else {
+        await addBodyFatLog({
+          date: canonicalDate,
+          sex: bfSex,
+          heightCm: resolvedHeightCm,
+          neckCm,
+          waistCm,
+          hipCm: parsedHipCm,
+        });
+      }
+
+      void logEvent("body_fat_logged", {
+        mode,
+        sex: bfSex,
+        unit: weightUnit,
+      });
+
+      const entryTs = parseDateKeyToTimestamp(canonicalDate);
+      const cutoff = getTimeRangeCutoffTimestamp(selectedRange);
+      if (cutoff !== null && entryTs < cutoff) {
+        setSelectedRange("ALL");
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {}
+      );
+      closeBodyFatForm();
+      await loadAnalyticsData();
+    } finally {
+      setIsSavingBodyFat(false);
+    }
+  };
+
+  const handleDeleteBodyFat = (entry: BodyFatLog) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    showAlert({
+      title: t("analytics.deleteEntryTitle"),
+      message: t("analytics.deleteBodyFatMessage", {
+        date: formatDisplayDate(entry.date),
+      }),
+      icon: "trash",
+      buttons: [
+        {
+          text: t("common.cancel"),
+          style: "cancel",
+        },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: async () => {
+            await deleteBodyFatLog(entry.id);
+            void logEvent("body_fat_deleted", { unit: weightUnit });
+            if (editingBodyFatId === entry.id) {
+              closeBodyFatForm();
+            }
+            await loadAnalyticsData();
+          },
+        },
+      ],
+    });
+  };
 
   const openCreateBodyWeightForm = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -717,6 +1012,178 @@ export function AnalyticsTabView({
           </>
         )}
       </View>
+      {/* Card 4: Body Fat % Estimate (U.S. Navy Method) */}
+      <View
+        testID="analytics-body-fat-card"
+        style={[styles.card, bodyFatLogs.length > 0 && styles.cardWithEntries]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleGroup}>
+            <Text style={styles.cardTitle}>
+              {t("analytics.bodyFatTitle")}
+            </Text>
+            <Text style={styles.cardSubtitle}>
+              {t("analytics.bodyFatSubtitle")}
+            </Text>
+          </View>
+
+          <View style={styles.bodyFatHeaderActions}>
+            {latestBodyFatLog && (
+              <View
+                testID="analytics-body-fat-latest-badge"
+                style={[styles.metricBadge, styles.metricBadgeAccent]}
+              >
+                <Text
+                  style={[
+                    styles.metricBadgeText,
+                    styles.metricBadgeTextAccent,
+                  ]}
+                >
+                  {t("analytics.latestValue", {
+                    value: formatBodyFatPercent(
+                      latestBodyFatLog.bodyFatPercent
+                    ),
+                  })}
+                </Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              testID="btn-open-log-body-fat"
+              accessibilityRole="button"
+              accessibilityLabel={t("analytics.logBodyFat")}
+              hitSlop={COMPACT_CONTROL.chip.hitSlop}
+              style={styles.inlineLogButton}
+              activeOpacity={0.8}
+              onPress={openCreateBodyFatForm}
+            >
+              <Ionicons name="add" size={18} color={Colors.white} />
+              <Text style={styles.inlineLogButtonText}>
+                {t("analytics.logBodyFatShort")}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {bodyFatLogs.length === 0 ? (
+          <View testID="analytics-body-fat-empty" style={styles.emptyCardBody}>
+            <View style={styles.emptyIconCircleAccent}>
+              <Ionicons
+                name="body-outline"
+                size={28}
+                color={Colors.accentDark}
+              />
+            </View>
+            <Text style={styles.emptyTitle}>
+              {t("analytics.emptyBodyFatTitle")}
+            </Text>
+            <Text style={styles.emptySubtitle}>
+              {t("analytics.emptyBodyFatSubtitle")}
+            </Text>
+            <PrimaryButton
+              testID="btn-empty-log-body-fat"
+              title={t("analytics.logBodyFat")}
+              size="compact"
+              accessibilityLabel={t("analytics.logBodyFat")}
+              icon={
+                <Ionicons name="add-circle" size={18} color={Colors.white} />
+              }
+              style={styles.emptyPrimaryCta}
+              onPress={openCreateBodyFatForm}
+            />
+          </View>
+        ) : (
+          <>
+            {bodyFatSeries.length === 0 ? (
+              <View
+                testID="analytics-body-fat-range-empty"
+                style={styles.rangeEmptyBox}
+              >
+                <Text style={styles.rangeEmptyText}>
+                  {t("analytics.noDataInRange")}
+                </Text>
+                <TouchableOpacity
+                  testID="btn-body-fat-show-all"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("analytics.showAll")}
+                  hitSlop={COMPACT_CONTROL.chip.hitSlop}
+                  style={styles.showAllButton}
+                  onPress={() => handleSelectRange("ALL")}
+                >
+                  <Text style={styles.showAllText}>
+                    {t("analytics.showAll")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <AnalyticsLineChart
+                testID="analytics-body-fat-chart"
+                data={bodyFatSeries}
+                unitLabel="%"
+                lineColor={Colors.accentDark}
+                formatDate={formatDisplayDate}
+              />
+            )}
+
+            <View style={styles.entriesSection}>
+              <Text style={styles.entriesHeading}>
+                {t("analytics.recentEntries")}
+              </Text>
+              {recentBodyFatEntries.map((entry, index) => (
+                <View
+                  key={entry.id}
+                  testID={`body-fat-entry-${entry.id}`}
+                  style={[
+                    styles.entryRow,
+                    index === recentBodyFatEntries.length - 1 &&
+                      styles.entryRowLast,
+                  ]}
+                >
+                  <View style={styles.entryInfo}>
+                    <Text style={styles.entryWeight}>
+                      {formatBodyFatPercent(entry.bodyFatPercent)}
+                    </Text>
+                    <Text style={styles.entryDate}>
+                      {formatDisplayDate(entry.date)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.entryActions}>
+                    <TouchableOpacity
+                      testID={`btn-edit-body-fat-${entry.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("common.edit")}
+                      style={styles.entryIconButton}
+                      onPress={() => openEditBodyFatForm(entry)}
+                    >
+                      <MaterialCommunityIcons
+                        testID={`icon-edit-body-fat-${entry.id}`}
+                        name="pencil-outline"
+                        size={20}
+                        color={Colors.textScale.secondary}
+                      />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      testID={`btn-delete-body-fat-${entry.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("common.delete")}
+                      style={styles.entryIconButton}
+                      onPress={() => handleDeleteBodyFat(entry)}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={20}
+                        color={Colors.destructive}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+      </View>
     </ScrollView>
 
     <BodyWeightModal
@@ -741,6 +1208,60 @@ export function AnalyticsTabView({
       }}
       onSave={handleSaveBodyWeight}
       onClose={closeBodyWeightForm}
+    />
+    <BodyFatModal
+      visible={isBodyFatModalOpen}
+      mode={editingBodyFatId ? "edit" : "create"}
+      weightUnit={weightUnit}
+      hasSavedProfile={hasSavedBodyFatProfile}
+      sex={bfSex}
+      heightFeetInput={bfHeightFeetInput}
+      heightInchesInput={bfHeightInchesInput}
+      heightCmInput={bfHeightCmInput}
+      neckInput={bfNeckInput}
+      waistInput={bfWaistInput}
+      hipInput={bfHipInput}
+      dateInput={bfDateInput}
+      error={bfFormError}
+      isSaving={isSavingBodyFat}
+      onChangeSex={(nextSex) => {
+        setBfSex(nextSex);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeHeightFeet={(text) => {
+        setBfHeightFeetInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeHeightInches={(text) => {
+        setBfHeightInchesInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeHeightCm={(text) => {
+        setBfHeightCmInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeNeck={(text) => {
+        setBfNeckInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeWaist={(text) => {
+        setBfWaistInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeHip={(text) => {
+        setBfHipInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onChangeDate={(text) => {
+        setBfDateInput(text);
+        if (bfFormError) setBfFormError(null);
+      }}
+      onPressToday={() => {
+        setBfDateInput(formatLocalDateKey(new Date()));
+        if (bfFormError) setBfFormError(null);
+      }}
+      onSave={handleSaveBodyFat}
+      onClose={closeBodyFatForm}
     />
     </>
   );
@@ -814,6 +1335,11 @@ const styles = StyleSheet.create({
   },
   cardTitleGroup: {
     flex: 1,
+  },
+  bodyFatHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
   },
   cardTitle: {
     fontFamily: FontSize.fontFamily.bold,

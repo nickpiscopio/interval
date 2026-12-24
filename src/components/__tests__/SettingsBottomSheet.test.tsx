@@ -219,4 +219,67 @@ describe("SettingsBottomSheet", () => {
       (global as any).__DEV__ = originalDev;
     }
   });
+
+  it("renders biological sex toggle and imperial ft/in height inputs when weightUnit is lbs", () => {
+    const onChangeBodyFatSex = jest.fn();
+    const onChangeHeightCm = jest.fn();
+
+    const { getByTestId, queryByTestId } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        bodyFatSex="male"
+        heightCm={177.8}
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onChangeBodyFatSex={onChangeBodyFatSex}
+        onChangeHeightCm={onChangeHeightCm}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByTestId("settings-sex-male").props.accessibilityState).toEqual({
+      selected: true,
+    });
+    expect(getByTestId("settings-sex-female").props.accessibilityState).toEqual({
+      selected: false,
+    });
+
+    fireEvent.press(getByTestId("settings-sex-female"));
+    expect(onChangeBodyFatSex).toHaveBeenCalledWith("female");
+
+    expect(getByTestId("settings-height-feet").props.value).toBe("5");
+    expect(getByTestId("settings-height-inches").props.value).toBe("10");
+    expect(queryByTestId("settings-height-cm")).toBeNull();
+
+    fireEvent.changeText(getByTestId("settings-height-feet"), "6");
+    fireEvent.changeText(getByTestId("settings-height-inches"), "0");
+    expect(onChangeHeightCm).toHaveBeenLastCalledWith(182.88);
+  });
+
+  it("renders metric cm height input when weightUnit is kg", () => {
+    const onChangeHeightCm = jest.fn();
+
+    const { getByTestId, queryByTestId } = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="kg"
+        bodyFatSex="female"
+        heightCm={165}
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onChangeBodyFatSex={jest.fn()}
+        onChangeHeightCm={onChangeHeightCm}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    expect(getByTestId("settings-height-cm").props.value).toBe("165");
+    expect(queryByTestId("settings-height-feet")).toBeNull();
+
+    fireEvent.changeText(getByTestId("settings-height-cm"), "170");
+    expect(onChangeHeightCm).toHaveBeenCalledWith(170);
+  });
 });

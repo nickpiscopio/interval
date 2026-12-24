@@ -194,3 +194,7 @@ _Avoid_: Deep Link (for the web form), .interval File, Share URL, Short Link
 **Share Page**:
 The playful public web page a Share Link opens when Interval isn't installed, previewing the shared workout and offering the iOS and Android downloads plus an "open in Interval" shortcut.
 _Avoid_: Landing Page (reserved for the site's root page with no shared workout), Web Preview, Fallback Page
+
+**Body Fat Percentage Estimate**:
+An offline body composition percentage calculated from biological sex, height, and body circumference measurements (neck, waist, and hip for female) using the U.S. Navy Circumference Method, tracked over time in Analytics alongside Body Weight.
+_Avoid_: Body Composition Scan, Smart Scale Reading, BMI Estimate

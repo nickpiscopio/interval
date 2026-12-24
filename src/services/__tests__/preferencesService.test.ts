@@ -6,6 +6,9 @@ import {
   getUserPreferences,
   saveUserPreferences,
   setSelectedEquipmentPreference,
+  setBodyFatProfilePreference,
+  setBodyFatSexPreference,
+  setHeightCmPreference,
   setWeightUnitPreference,
 } from "../preferencesService";
 
@@ -113,6 +116,45 @@ describe("preferencesService", () => {
     expect(await getUserPreferences()).toEqual(DEFAULT_USER_PREFERENCES);
   });
 
+  it("persists and reloads bodyFatSex and heightCm while preserving other preferences", async () => {
+    await setWeightUnitPreference("kg");
+    const withSex = await setBodyFatSexPreference("female");
+    expect(withSex.bodyFatSex).toBe("female");
+    expect(withSex.weightUnit).toBe("kg");
+
+    const withHeight = await setHeightCmPreference(168.5);
+    expect(withHeight.bodyFatSex).toBe("female");
+    expect(withHeight.heightCm).toBe(168.5);
+
+    const updatedBoth = await setBodyFatProfilePreference({
+      bodyFatSex: "male",
+      heightCm: 177.8,
+    });
+    expect(updatedBoth.bodyFatSex).toBe("male");
+    expect(updatedBoth.heightCm).toBe(177.8);
+    expect(updatedBoth.weightUnit).toBe("kg");
+
+    const reloaded = await getUserPreferences();
+    expect(reloaded.bodyFatSex).toBe("male");
+    expect(reloaded.heightCm).toBe(177.8);
+  });
+
+  it("ignores invalid bodyFatSex and non-positive heightCm values on load", async () => {
+    await AsyncStorage.setItem(
+      USER_PREFERENCES_KEY,
+      JSON.stringify({
+        weightUnit: "lbs",
+        selectedEquipment: ["bodyweight"],
+        bodyFatSex: "other",
+        heightCm: -5,
+      })
+    );
+
+    const loaded = await getUserPreferences();
+    expect(loaded.bodyFatSex).toBeUndefined();
+    expect(loaded.heightCm).toBeUndefined();
+  });
+
   it("handles AsyncStorage write failures gracefully without crashing", async () => {
     const setItemSpy = jest
       .spyOn(AsyncStorage, "setItem")
@@ -130,4 +172,5 @@ describe("preferencesService", () => {
 
     setItemSpy.mockRestore();
   });
+
 });
