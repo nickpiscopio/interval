@@ -37,14 +37,12 @@
       shareType === "timer" || shareType === "workout" || shareType === "routine"
         ? shareType
         : "timer";
-    var frag = typeof rawFragment === "string" ? rawFragment.trim() : "";
-    if (!frag) {
+    var raw = typeof rawFragment === "string" ? rawFragment.trim() : "";
+    var payload = raw.charAt(0) === "#" ? raw.slice(1).trim() : raw;
+    if (!payload) {
       return "interval://" + cleanType;
     }
-    if (frag.charAt(0) !== "#") {
-      frag = "#" + frag;
-    }
-    return "interval://" + cleanType + frag;
+    return "interval://" + cleanType + "?d=" + encodeURIComponent(payload);
   }
 
   function pluralLabel(lang, count, singularKey, pluralKey) {
@@ -441,6 +439,18 @@
       var openBtn = document.getElementById("open-in-app-btn");
       if (openBtn) {
         openBtn.setAttribute("href", buildOpenInAppHref(shareType, hash));
+      }
+
+      var openWrap =
+        document.getElementById("open-app-wrap") ||
+        (openBtn && typeof openBtn.closest === "function"
+          ? openBtn.closest(".open-app-wrap")
+          : null) ||
+        (typeof document.querySelector === "function"
+          ? document.querySelector(".open-app-wrap")
+          : null);
+      if (openWrap) {
+        openWrap.hidden = !decoded;
       }
 
       var toggleButtons = previewEl.querySelectorAll(".unit-toggle-btn");

@@ -622,6 +622,10 @@ body {
   border-top: 1px solid var(--border-subtle);
 }
 
+.open-app-wrap[hidden] {
+  display: none;
+}
+
 .open-app-btn {
   display: inline-flex;
   align-items: center;

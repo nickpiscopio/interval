@@ -1,10 +1,14 @@
 import * as fs from "fs";
 import * as path from "path";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SHARE_BASE_URL, SHARE_DOMAIN } from "../constants/shareLinks";
 import { APP_STORE_LINK, PLAY_STORE_LINK } from "../constants/storeLinks";
 import { LiftingWorkout } from "../model/LiftingWorkout";
 import { Routine } from "../model/Routine";
 import { Timer } from "../model/Timer";
+import { importFromUri } from "../services/importService";
+import { getLiftingWorkouts } from "../services/liftingService";
+import { getRoutines } from "../services/routineService";
 import {
   buildLiftingWorkoutShareLink,
   buildRoutineShareLink,
@@ -459,13 +463,20 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     ).toBe("desktop");
 
     expect(sharePage.buildOpenInAppHref("timer", "#v2.abc")).toBe(
-      "interval://timer#v2.abc"
+      "interval://timer?d=v2.abc"
     );
     expect(sharePage.buildOpenInAppHref("workout", "v2.xyz")).toBe(
-      "interval://workout#v2.xyz"
+      "interval://workout?d=v2.xyz"
     );
     expect(sharePage.buildOpenInAppHref("routine", "#v2.r123")).toBe(
-      "interval://routine#v2.r123"
+      "interval://routine?d=v2.r123"
+    );
+    expect(sharePage.buildOpenInAppHref("timer", "")).toBe("interval://timer");
+    expect(sharePage.buildOpenInAppHref("workout", "#")).toBe(
+      "interval://workout"
+    );
+    expect(sharePage.buildOpenInAppHref("routine", "  #  ")).toBe(
+      "interval://routine"
     );
 
     // Timer preview HTML + XSS escaping
@@ -577,6 +588,342 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(brokenHtml).toContain("Oups, ce lien de séance semble incomplet");
   });
 
+  it("generates interval://<type>?d=v2.<payload> handoff URLs from HTTPS Share Links that decode and auto-save cleanly through importService", async () => {
+    await AsyncStorage.clear();
+    const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
+
+    const timer: Timer = {
+      id: "cross_t1",
+      name: "Cross-Stack Sprint",
+      rounds: 3,
+      color: "#1ACC6C",
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "i1", name: "Work", duration: 30, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 15, color: "#3B82F6" },
+      ],
+    };
+    const workout: LiftingWorkout = {
+      id: "cross_w1",
+      name: "Cross-Stack Push",
+      color: "#3B82F6",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex1",
+          name: "Incline Press",
+          sets: [{ id: "s1", reps: 8, weightLbs: 135, resistanceType: "weight" }],
+        },
+      ],
+    };
+    const routine: Routine = {
+      id: "cross_r1",
+      name: "Cross-Stack Circuit",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      headIndex: 0,
+      slots: [
+        { slotId: "sl1", workoutType: "timer", workoutId: timer.id },
+        { slotId: "sl2", workoutType: "lifting", workoutId: workout.id },
+      ],
+    };
+
+    // Public HTTPS Share Links must remain #-fragment-based
+    const timerHttps = buildTimerShareLink(timer);
+    const workoutHttps = buildLiftingWorkoutShareLink(workout);
+    const routineHttps = buildRoutineShareLink(routine, [timer], [workout]);
+    expect(timerHttps).toMatch(
+      new RegExp(`^${SHARE_BASE_URL}/timer#v2\\.[A-Za-z0-9_-]+$`)
+    );
+    expect(workoutHttps).toMatch(
+      new RegExp(`^${SHARE_BASE_URL}/workout#v2\\.[A-Za-z0-9_-]+$`)
+    );
+    expect(routineHttps).toMatch(
+      new RegExp(`^${SHARE_BASE_URL}/routine#v2\\.[A-Za-z0-9_-]+$`)
+    );
+
+    const timerHref = sharePage.buildOpenInAppHref(
+      "timer",
+      timerHttps.slice(timerHttps.indexOf("#"))
+    );
+    const workoutHref = sharePage.buildOpenInAppHref(
+      "workout",
+      workoutHttps.slice(workoutHttps.indexOf("#"))
+    );
+    const routineHref = sharePage.buildOpenInAppHref(
+      "routine",
+      routineHttps.slice(routineHttps.indexOf("#"))
+    );
+
+    expect(timerHref).toMatch(/^interval:\/\/timer\?d=v2\.[A-Za-z0-9_-]+$/);
+    expect(workoutHref).toMatch(/^interval:\/\/workout\?d=v2\.[A-Za-z0-9_-]+$/);
+    expect(routineHref).toMatch(/^interval:\/\/routine\?d=v2\.[A-Za-z0-9_-]+$/);
+
+    const timerImport = await importFromUri(timerHref);
+    expect(timerImport.ok).toBe(true);
+    if (timerImport.ok && timerImport.type === "timer") {
+      expect(timerImport.timer.name).toBe("Cross-Stack Sprint");
+      expect(timerImport.timer.rounds).toBe(3);
+      expect(timerImport.timer.intervals).toHaveLength(2);
+    }
+
+    const workoutImport = await importFromUri(workoutHref);
+    expect(workoutImport.ok).toBe(true);
+    if (workoutImport.ok && workoutImport.type === "lifting") {
+      expect(workoutImport.workout.name).toBe("Cross-Stack Push");
+      expect(workoutImport.workout.exercises[0].name).toBe("Incline Press");
+    }
+
+    const routineImport = await importFromUri(routineHref);
+    expect(routineImport.ok).toBe(true);
+    if (routineImport.ok && routineImport.type === "routine") {
+      expect(routineImport.routine.name).toBe("Cross-Stack Circuit");
+      expect(routineImport.routine.slots).toHaveLength(2);
+    }
+
+    const storedTimers = JSON.parse(
+      (await AsyncStorage.getItem("@hiit_timers")) ?? "[]"
+    );
+    const storedWorkouts = await getLiftingWorkouts();
+    const storedRoutines = await getRoutines();
+    expect(storedTimers.some((t: Timer) => t.name === "Cross-Stack Sprint")).toBe(
+      true
+    );
+    expect(
+      storedWorkouts.some((w) => w.name === "Cross-Stack Push")
+    ).toBe(true);
+    expect(
+      storedRoutines.some((r) => r.name === "Cross-Stack Circuit")
+    ).toBe(true);
+  });
+
+  it("shows the Open in Interval wrapper on valid hashes, hides it on missing/corrupted hashes while keeping store badges visible, and syncs across hashchange", async () => {
+    const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
+
+    const timer: Timer = {
+      id: "dom_t1",
+      name: "DOM Sprint",
+      rounds: 2,
+      color: "#1ACC6C",
+      createdAt: 1700000000000,
+      intervals: [
+        { id: "i1", name: "Go", duration: 20, color: "#1ACC6C" },
+        { id: "i2", name: "Rest", duration: 10, color: "#3B82F6" },
+      ],
+    };
+    const workout: LiftingWorkout = {
+      id: "dom_w1",
+      name: "DOM Pull Day",
+      color: "#3B82F6",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      exercises: [
+        {
+          id: "ex1",
+          name: "Pull Up",
+          sets: [{ id: "s1", reps: 10, weightLbs: 0, resistanceType: "weight" }],
+        },
+      ],
+    };
+    const routine: Routine = {
+      id: "dom_r1",
+      name: "DOM Circuit",
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+      headIndex: 0,
+      slots: [
+        { slotId: "sl1", workoutType: "timer", workoutId: timer.id },
+        { slotId: "sl2", workoutType: "lifting", workoutId: workout.id },
+      ],
+    };
+
+    const cases: Array<{
+      shareType: "timer" | "workout" | "routine";
+      validHash: string;
+      expectedName: string;
+    }> = [
+      {
+        shareType: "timer",
+        validHash: buildTimerShareLink(timer).slice(
+          buildTimerShareLink(timer).indexOf("#")
+        ),
+        expectedName: "DOM Sprint",
+      },
+      {
+        shareType: "workout",
+        validHash: buildLiftingWorkoutShareLink(workout).slice(
+          buildLiftingWorkoutShareLink(workout).indexOf("#")
+        ),
+        expectedName: "DOM Pull Day",
+      },
+      {
+        shareType: "routine",
+        validHash: buildRoutineShareLink(routine, [timer], [workout]).slice(
+          buildRoutineShareLink(routine, [timer], [workout]).indexOf("#")
+        ),
+        expectedName: "DOM Circuit",
+      },
+    ];
+
+    function mountSharePageDom(
+      shareType: "timer" | "workout" | "routine",
+      initialHash: string
+    ) {
+      const listeners: Record<string, Array<() => void>> = {};
+      const storeBadgesEl = { hidden: false, insertBefore: jest.fn() };
+      const openWrapEl = { hidden: false };
+      const openBtnAttrs: Record<string, string> = {
+        href: `interval://${shareType}`,
+      };
+      const openBtnEl = {
+        setAttribute(name: string, value: string) {
+          openBtnAttrs[name] = value;
+        },
+        getAttribute(name: string) {
+          return openBtnAttrs[name] ?? null;
+        },
+        closest(selector: string) {
+          return selector === ".open-app-wrap" ? openWrapEl : null;
+        },
+      };
+      const previewEl = {
+        innerHTML: "",
+        querySelectorAll: () => [],
+      };
+      const bodyEl = {
+        getAttribute(name: string) {
+          if (name === "data-share-type") return shareType;
+          if (name === "data-badges-prefix") return "../assets/badges/";
+          return null;
+        },
+      };
+      const mockWindow = {
+        location: { hash: initialHash },
+        addEventListener(event: string, cb: () => void) {
+          listeners[event] = listeners[event] || [];
+          listeners[event].push(cb);
+        },
+      };
+      const mockDocument = {
+        body: bodyEl,
+        documentElement: { lang: "en" },
+        getElementById(id: string) {
+          if (id === "share-preview") return previewEl;
+          if (id === "open-in-app-btn") return openBtnEl;
+          if (id === "open-app-wrap") return openWrapEl;
+          if (id === "store-badges") return storeBadgesEl;
+          return null;
+        },
+        querySelector(selector: string) {
+          if (selector === ".open-app-wrap") return openWrapEl;
+          return null;
+        },
+        querySelectorAll: () => [],
+      };
+
+      const g = global as unknown as Record<string, unknown>;
+      const prevWindow = g.window;
+      const prevDocument = g.document;
+      const prevNavigator = g.navigator;
+      g.window = mockWindow;
+      g.document = mockDocument;
+      g.navigator = {
+        languages: ["en-US"],
+        language: "en-US",
+        userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 10)",
+      };
+
+      const cleanup = () => {
+        if (prevWindow === undefined) delete g.window;
+        else g.window = prevWindow;
+        if (prevDocument === undefined) delete g.document;
+        else g.document = prevDocument;
+        if (prevNavigator === undefined) delete g.navigator;
+        else g.navigator = prevNavigator;
+      };
+
+      return {
+        mockWindow,
+        previewEl,
+        openBtnEl,
+        openWrapEl,
+        storeBadgesEl,
+        triggerHashChange: () => {
+          for (const cb of listeners.hashchange || []) {
+            cb();
+          }
+        },
+        cleanup,
+      };
+    }
+
+    for (const c of cases) {
+      await AsyncStorage.clear();
+
+      // 1. Valid initial hash -> visible button with ?d= URL that imports cleanly
+      const validDom = mountSharePageDom(c.shareType, c.validHash);
+      try {
+        sharePage.initPage();
+        expect(validDom.previewEl.innerHTML).toContain(c.expectedName);
+        expect(validDom.openWrapEl.hidden).toBe(false);
+        expect(validDom.storeBadgesEl.hidden).toBe(false);
+        const generatedHref = validDom.openBtnEl.getAttribute("href");
+        expect(generatedHref).toBe(
+          `interval://${c.shareType}?d=${c.validHash.slice(1)}`
+        );
+        const imported = await importFromUri(generatedHref!);
+        expect(imported.ok).toBe(true);
+      } finally {
+        validDom.cleanup();
+      }
+
+      // 2. Missing initial hash -> hidden button, empty state + store badges visible, then hashchange to valid & corrupted
+      const dynamicDom = mountSharePageDom(c.shareType, "");
+      try {
+        sharePage.initPage();
+        expect(dynamicDom.previewEl.innerHTML).toContain("empty-state");
+        expect(dynamicDom.openWrapEl.hidden).toBe(true);
+        expect(dynamicDom.storeBadgesEl.hidden).toBe(false);
+
+        // Navigate to valid hash via hashchange -> button appears with ?d= href
+        dynamicDom.mockWindow.location.hash = c.validHash;
+        dynamicDom.triggerHashChange();
+        expect(dynamicDom.previewEl.innerHTML).toContain(c.expectedName);
+        expect(dynamicDom.openWrapEl.hidden).toBe(false);
+        expect(dynamicDom.openBtnEl.getAttribute("href")).toBe(
+          `interval://${c.shareType}?d=${c.validHash.slice(1)}`
+        );
+
+        // Navigate to truncated/corrupted hash via hashchange -> button hides again, error state + badges remain visible
+        dynamicDom.mockWindow.location.hash = c.validHash.slice(
+          0,
+          Math.floor(c.validHash.length / 2)
+        );
+        dynamicDom.triggerHashChange();
+        expect(dynamicDom.previewEl.innerHTML).toContain("empty-state");
+        expect(dynamicDom.openWrapEl.hidden).toBe(true);
+        expect(dynamicDom.storeBadgesEl.hidden).toBe(false);
+      } finally {
+        dynamicDom.cleanup();
+      }
+
+      // 3. Corrupted initial hash -> hidden button, error state + store badges visible
+      const corruptedDom = mountSharePageDom(
+        c.shareType,
+        "#v2.!!!corrupted!!!"
+      );
+      try {
+        sharePage.initPage();
+        expect(corruptedDom.previewEl.innerHTML).toContain("empty-state");
+        expect(corruptedDom.openWrapEl.hidden).toBe(true);
+        expect(corruptedDom.storeBadgesEl.hidden).toBe(false);
+      } finally {
+        corruptedDom.cleanup();
+      }
+    }
+  });
+
   it("renders generated Timer and Weight Lifting Workout Share Page previews cleanly without any AI badge while keeping codec decoding backward-compatible", () => {
     const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
@@ -670,6 +1017,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(css).toContain(".theme-workout");
     expect(css).toContain(".theme-routine");
     expect(css).toContain("prefers-reduced-motion: reduce");
+    expect(css).toMatch(/\.open-app-wrap\[hidden\]\s*\{[^}]*display:\s*none\s*;/);
 
     const brandLinkRule = css.match(/\.brand-link\s*\{[^}]*\}/);
     expect(brandLinkRule).not.toBeNull();
@@ -709,6 +1057,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       );
       expect(html).toContain(APP_STORE_LINK);
       expect(html).toContain(PLAY_STORE_LINK);
+      expect(html).toContain('id="open-app-wrap"');
       expect(html).toContain('id="open-in-app-btn"');
       expect(html).toContain("../assets/fflate.min.js");
       expect(html).toContain("../assets/codec.js");
