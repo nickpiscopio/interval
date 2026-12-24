@@ -84,6 +84,7 @@ export interface ReorderableListProps<T> {
 const DEFAULT_ACTIVE_SCALE = 1.03;
 const SCROLL_TOP_THRESHOLD = 1;
 const SCROLL_BOTTOM_THRESHOLD = 4;
+const PENDING_SCROLL_FALLBACK_MS = 250;
 
 export function clampIndex(index: number, count: number): number {
   "worklet";
@@ -386,6 +387,14 @@ function ReorderableListInner<T>(
   onDragEndRef.current = onDragEnd;
   const pendingCommitRef = useRef(false);
   const fallbackResetFrameRef = useRef<number | null>(null);
+  const pendingScrollToIndexRef = useRef<{
+    index: number;
+    animated: boolean;
+    viewOffset: number;
+  } | null>(null);
+  const pendingScrollFallbackTimerRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
   const [activeDrag, setActiveDrag] = useState<{
     key: string;
@@ -440,11 +449,20 @@ function ReorderableListInner<T>(
     }
   }, []);
 
+  const clearPendingScrollToIndex = useCallback(() => {
+    pendingScrollToIndexRef.current = null;
+    if (pendingScrollFallbackTimerRef.current !== null) {
+      clearTimeout(pendingScrollFallbackTimerRef.current);
+      pendingScrollFallbackTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       clearFallbackReset();
+      clearPendingScrollToIndex();
     };
-  }, [clearFallbackReset]);
+  }, [clearFallbackReset, clearPendingScrollToIndex]);
 
   const orderSignature = useMemo(
     () => data.map((item, idx) => keyExtractor(item, idx)).join("\u0000"),
@@ -508,21 +526,33 @@ function ReorderableListInner<T>(
       next[index] = layout;
       itemLayoutsRef.current = next;
       itemLayoutsSV.value = next;
+
+      const pending = pendingScrollToIndexRef.current;
+      if (pending && pending.index === index) {
+        clearPendingScrollToIndex();
+        scrollViewRef.current?.scrollTo({
+          y: Math.max(0, layout.y - pending.viewOffset),
+          animated: pending.animated,
+        });
+      }
     },
-    [itemLayoutsSV]
+    [itemLayoutsSV, clearPendingScrollToIndex]
   );
 
   useImperativeHandle(
     ref,
     () => ({
       scrollToEnd: (options) => {
+        clearPendingScrollToIndex();
         scrollViewRef.current?.scrollToEnd(options);
       },
       scrollToOffset: ({ offset, animated = true }) => {
+        clearPendingScrollToIndex();
         scrollViewRef.current?.scrollTo({ y: Math.max(0, offset), animated });
       },
       getScrollOffset: () => scrollOffsetRef.current,
       scrollToIndex: ({ index, animated = true, viewOffset = 0 }) => {
+        clearPendingScrollToIndex();
         const layout = itemLayoutsRef.current[index];
         if (layout) {
           scrollViewRef.current?.scrollTo({
@@ -531,12 +561,32 @@ function ReorderableListInner<T>(
           });
         } else if (index <= 0) {
           scrollViewRef.current?.scrollTo({ y: 0, animated });
-        } else {
+        } else if (index >= dataRef.current.length) {
           scrollViewRef.current?.scrollToEnd({ animated });
+        } else {
+          pendingScrollToIndexRef.current = { index, animated, viewOffset };
+          pendingScrollFallbackTimerRef.current = setTimeout(() => {
+            const currentPending = pendingScrollToIndexRef.current;
+            if (!currentPending || currentPending.index !== index) {
+              return;
+            }
+            clearPendingScrollToIndex();
+            const measured = itemLayoutsRef.current[index];
+            if (measured) {
+              scrollViewRef.current?.scrollTo({
+                y: Math.max(0, measured.y - currentPending.viewOffset),
+                animated: currentPending.animated,
+              });
+            } else {
+              scrollViewRef.current?.scrollToEnd({
+                animated: currentPending.animated,
+              });
+            }
+          }, PENDING_SCROLL_FALLBACK_MS);
         }
       },
     }),
-    []
+    [clearPendingScrollToIndex]
   );
 
   const handleDropSettled = useCallback(

@@ -1,6 +1,9 @@
 import React from "react";
+import { StyleSheet } from "react-native";
 import { render, fireEvent } from "@testing-library/react-native";
 import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
+import Colors from "../../constants/Colors";
+import Spacing, { TOUCH_TARGET } from "../../constants/Spacing";
 
 function buildProps(overrides?: Partial<BodyFatModalProps>): BodyFatModalProps {
   return {
@@ -120,5 +123,42 @@ describe("BodyFatModal", () => {
 
     fireEvent.press(getByTestId("body-fat-modal-close-btn"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces design-system tokens, interactive pill border, and 44px calendar day touch targets", () => {
+    const { getByTestId, getByText } = render(
+      <BodyFatModal
+        {...buildProps({
+          weightUnit: "lbs",
+          hasSavedProfile: true,
+          sex: "male",
+          heightFeetInput: "5",
+          heightInchesInput: "10",
+          dateInput: "2026-04-15",
+        })}
+      />
+    );
+
+    const closeBtnStyle = StyleSheet.flatten(
+      getByTestId("body-fat-modal-close-btn").props.style
+    );
+    expect(closeBtnStyle.marginRight).toBe(-Spacing.sm);
+
+    const summaryValueStyle = StyleSheet.flatten(
+      getByText("Male · 5'10\"").props.style
+    );
+    expect(summaryValueStyle.marginTop).toBe(Spacing.xxs);
+
+    const profileToggleStyle = StyleSheet.flatten(
+      getByTestId("btn-toggle-body-fat-profile").props.style
+    );
+    expect(profileToggleStyle.borderWidth).toBe(1.5);
+    expect(profileToggleStyle.borderColor).toBe(Colors.primary);
+
+    fireEvent.press(getByTestId("input-body-fat-date"));
+    const dayCellStyle = StyleSheet.flatten(
+      getByTestId("body-fat-calendar-day-2026-04-15").props.style
+    );
+    expect(dayCellStyle.minHeight).toBe(TOUCH_TARGET.icon);
   });
 });

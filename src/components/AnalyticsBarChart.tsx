@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, {
   Circle,
   Line,
   Path,
-  Rect,
   Text as SvgText,
 } from "react-native-svg";
 import Colors from "../constants/Colors";
@@ -21,6 +20,7 @@ export interface AnalyticsBarChartProps {
   lineColor?: string;
   height?: number;
   testID?: string;
+  accessibilityLabel?: string;
   formatValue?: (value: number) => string;
   formatDate?: (dateKey: string) => string;
   renderTooltip?: (point: ChartDataPoint, index: number) => React.ReactNode;
@@ -136,6 +136,7 @@ export function AnalyticsBarChart({
   lineColor = Colors.accentDark,
   height = DEFAULT_HEIGHT,
   testID = "analytics-bar-chart",
+  accessibilityLabel,
   formatValue = defaultFormatValue,
   formatDate = (dateKey) => dateKey,
   renderTooltip,
@@ -271,6 +272,10 @@ export function AnalyticsBarChart({
     setSelectedIndex((prev) => (prev === index ? null : index));
   };
 
+  const resolvedAccessibilityLabel =
+    accessibilityLabel ??
+    `Bar chart showing ${data.length} data ${data.length === 1 ? "point" : "points"} in ${unitLabel}`;
+
   return (
     <View testID={testID} style={styles.container} onLayout={handleLayout}>
       {activePoint !== null && selectedIndex !== null && (
@@ -291,12 +296,14 @@ export function AnalyticsBarChart({
         </View>
       )}
 
-      <Svg
-        testID={`${testID}-svg`}
-        width={containerWidth}
-        height={height}
-        accessibilityRole="image"
-      >
+      <View style={styles.chartWrap}>
+        <Svg
+          testID={`${testID}-svg`}
+          width={containerWidth}
+          height={height}
+          accessibilityRole="image"
+          accessibilityLabel={resolvedAccessibilityLabel}
+        >
         {geometry.yTicks.map((tick, idx) => (
           <React.Fragment key={`ytick-${idx}`}>
             <Line
@@ -369,19 +376,6 @@ export function AnalyticsBarChart({
           );
         })}
 
-        {geometry.bars.map((bar) => (
-          <Rect
-            key={`hit-${bar.point.id}`}
-            testID={`${testID}-bar-hit-${bar.index}`}
-            x={bar.slotLeft}
-            y={PAD_TOP}
-            width={bar.slotWidth}
-            height={geometry.plotHeight}
-            fill={Colors.transparent}
-            onPress={() => handleToggleBar(bar.index)}
-          />
-        ))}
-
         {geometry.xLabelIndices.map((barIndex) => {
           const bar = geometry.bars[barIndex];
           const isFirst = barIndex === 0 && geometry.bars.length > 1;
@@ -408,7 +402,28 @@ export function AnalyticsBarChart({
             </SvgText>
           );
         })}
-      </Svg>
+        </Svg>
+
+        {geometry.bars.map((bar) => (
+          <Pressable
+            key={`hit-${bar.point.id}`}
+            testID={`${testID}-bar-hit-${bar.index}`}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={`${formatDate(bar.point.dateKey)}: ${formatValue(bar.point.value)} ${unitLabel}`}
+            style={[
+              styles.barHitTarget,
+              {
+                left: bar.slotLeft,
+                top: PAD_TOP,
+                width: bar.slotWidth,
+                height: geometry.plotHeight,
+              },
+            ]}
+            onPress={() => handleToggleBar(bar.index)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -416,6 +431,12 @@ export function AnalyticsBarChart({
 const styles = StyleSheet.create({
   container: {
     width: "100%",
+  },
+  chartWrap: {
+    position: "relative",
+  },
+  barHitTarget: {
+    position: "absolute",
   },
   selectedBadgeRow: {
     flexDirection: "row",

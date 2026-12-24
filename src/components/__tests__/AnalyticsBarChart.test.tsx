@@ -303,4 +303,46 @@ describe("AnalyticsBarChart", () => {
     expect(getByTestId("gap-combo-chart-point-0")).toBeTruthy();
     expect(queryByTestId("gap-combo-chart-line")).toBeNull();
   });
+
+  it("exposes accessible labels on the chart SVG and each tappable bar hit target", () => {
+    const { getByTestId, rerender } = render(
+      <AnalyticsBarChart
+        testID="a11y-chart"
+        data={samplePoints}
+        unitLabel="lbs"
+        formatDate={(dateKey) => {
+          const [y, m, d] = dateKey.split("-");
+          return `${m}/${d}/${y}`;
+        }}
+      />
+    );
+
+    const svg = getByTestId("a11y-chart-svg");
+    expect(svg.props.accessibilityRole).toBe("image");
+    expect(svg.props.accessibilityLabel).toBe(
+      "Bar chart showing 3 data points in lbs"
+    );
+
+    const hit0 = getByTestId("a11y-chart-bar-hit-0");
+    expect(hit0.props.accessible).toBe(true);
+    expect(hit0.props.accessibilityRole).toBe("button");
+    expect(hit0.props.accessibilityLabel).toBe("05/01/2026: 1,500 lbs");
+
+    const hit2 = getByTestId("a11y-chart-bar-hit-2");
+    expect(hit2.props.accessible).toBe(true);
+    expect(hit2.props.accessibilityRole).toBe("button");
+    expect(hit2.props.accessibilityLabel).toBe("05/20/2026: 2,450 lbs");
+
+    rerender(
+      <AnalyticsBarChart
+        testID="a11y-chart"
+        data={samplePoints}
+        unitLabel="lbs"
+        accessibilityLabel="Total volume bar chart"
+      />
+    );
+    expect(getByTestId("a11y-chart-svg").props.accessibilityLabel).toBe(
+      "Total volume bar chart"
+    );
+  });
 });

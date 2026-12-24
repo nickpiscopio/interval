@@ -352,6 +352,112 @@ describe("ReorderableList component", () => {
     expect(listRef.current?.getScrollOffset()).toBe(84);
   });
 
+  it("defers scrollToIndex until an unmeasured in-bounds target reports onLayout and scrolls to its exact y offset", () => {
+    jest.useFakeTimers();
+    const scrollToEndSpy = jest
+      .spyOn(ScrollView.prototype, "scrollToEnd")
+      .mockImplementation(() => {});
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+    scrollToEndSpy.mockClear();
+    scrollToSpy.mockClear();
+
+    try {
+      const listRef = React.createRef<ReorderableListRef>();
+
+      const { getByTestId } = renderWithRoot(
+        <ReorderableList
+          ref={listRef}
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragEnd={jest.fn()}
+          renderItem={({ item }) => <Text>{item.label}</Text>}
+        />
+      );
+
+      // Item 2 has not measured yet
+      listRef.current?.scrollToIndex({ index: 2, animated: true, viewOffset: 16 });
+      expect(scrollToSpy).not.toHaveBeenCalled();
+      expect(scrollToEndSpy).not.toHaveBeenCalled();
+
+      // Measuring an unrelated item does not trigger the scroll
+      fireEvent(getByTestId("reorderable-item-0"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 60 } },
+      });
+      expect(scrollToSpy).not.toHaveBeenCalled();
+      expect(scrollToEndSpy).not.toHaveBeenCalled();
+
+      // Measuring item 2 immediately scrolls to its exact y offset minus viewOffset
+      fireEvent(getByTestId("reorderable-item-2"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 220, width: 343, height: 60 } },
+      });
+      expect(scrollToSpy).toHaveBeenCalledTimes(1);
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 204, animated: true });
+      expect(scrollToEndSpy).not.toHaveBeenCalled();
+
+      // Advancing timers does not trigger a spurious fallback scrollToEnd
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(scrollToEndSpy).not.toHaveBeenCalled();
+    } finally {
+      scrollToEndSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("supersedes stale pending scrollToIndex requests and falls back to scrollToEnd if layout never arrives", () => {
+    jest.useFakeTimers();
+    const scrollToEndSpy = jest
+      .spyOn(ScrollView.prototype, "scrollToEnd")
+      .mockImplementation(() => {});
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(() => {});
+    scrollToEndSpy.mockClear();
+    scrollToSpy.mockClear();
+
+    try {
+      const listRef = React.createRef<ReorderableListRef>();
+
+      const { getByTestId } = renderWithRoot(
+        <ReorderableList
+          ref={listRef}
+          testID="reorder-list"
+          data={sampleItems}
+          keyExtractor={(item) => item.id}
+          onDragEnd={jest.fn()}
+          renderItem={({ item }) => <Text>{item.label}</Text>}
+        />
+      );
+
+      // Queue index 1, then supersede with index 2
+      listRef.current?.scrollToIndex({ index: 1, animated: false });
+      listRef.current?.scrollToIndex({ index: 2, animated: true });
+
+      // Layout for stale index 1 must NOT trigger scroll
+      fireEvent(getByTestId("reorderable-item-1"), "layout", {
+        nativeEvent: { layout: { x: 0, y: 68, width: 343, height: 60 } },
+      });
+      expect(scrollToSpy).not.toHaveBeenCalled();
+      expect(scrollToEndSpy).not.toHaveBeenCalled();
+
+      // If index 2 never measures, safe fallback timer triggers scrollToEnd
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(scrollToEndSpy).toHaveBeenCalledTimes(1);
+      expect(scrollToEndSpy).toHaveBeenCalledWith({ animated: true });
+    } finally {
+      scrollToEndSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it("bounds the inner ScrollView to its container height with flex: 1", () => {
     const { getByTestId } = renderWithRoot(
       <ReorderableList

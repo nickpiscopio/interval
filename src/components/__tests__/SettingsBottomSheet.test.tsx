@@ -282,4 +282,58 @@ describe("SettingsBottomSheet", () => {
     fireEvent.changeText(getByTestId("settings-height-cm"), "170");
     expect(onChangeHeightCm).toHaveBeenCalledWith(170);
   });
+
+  it("preserves trailing decimal point when typing metric height despite parent echoing heightCm prop", () => {
+    function StatefulMetricSheet() {
+      const [heightCm, setHeightCm] = React.useState<number | undefined>(165);
+      return (
+        <SettingsBottomSheet
+          visible={true}
+          weightUnit="kg"
+          heightCm={heightCm}
+          acceptedDate={null}
+          onChangeWeightUnit={jest.fn()}
+          onChangeHeightCm={setHeightCm}
+          onOpenLegalReview={jest.fn()}
+          onClose={jest.fn()}
+        />
+      );
+    }
+
+    const { getByTestId } = render(<StatefulMetricSheet />);
+    const cmInput = getByTestId("settings-height-cm");
+    expect(cmInput.props.value).toBe("165");
+
+    fireEvent.changeText(cmInput, "175.");
+    expect(getByTestId("settings-height-cm").props.value).toBe("175.");
+
+    fireEvent.changeText(getByTestId("settings-height-cm"), "175.5");
+    expect(getByTestId("settings-height-cm").props.value).toBe("175.5");
+  });
+
+  it("does not refill '0' when clearing inches while feet is set in imperial mode", () => {
+    function StatefulImperialSheet() {
+      const [heightCm, setHeightCm] = React.useState<number | undefined>(177.8);
+      return (
+        <SettingsBottomSheet
+          visible={true}
+          weightUnit="lbs"
+          heightCm={heightCm}
+          acceptedDate={null}
+          onChangeWeightUnit={jest.fn()}
+          onChangeHeightCm={setHeightCm}
+          onOpenLegalReview={jest.fn()}
+          onClose={jest.fn()}
+        />
+      );
+    }
+
+    const { getByTestId } = render(<StatefulImperialSheet />);
+    expect(getByTestId("settings-height-feet").props.value).toBe("5");
+    expect(getByTestId("settings-height-inches").props.value).toBe("10");
+
+    fireEvent.changeText(getByTestId("settings-height-inches"), "");
+    expect(getByTestId("settings-height-feet").props.value).toBe("5");
+    expect(getByTestId("settings-height-inches").props.value).toBe("");
+  });
 });

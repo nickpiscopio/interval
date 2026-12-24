@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -67,8 +67,34 @@ export function SettingsBottomSheet({
   const [inchesInput, setInchesInput] = useState("");
   const [cmInput, setCmInput] = useState("");
 
+  const lastEmittedHeightCmRef = useRef<number | undefined>(undefined);
+  const hasEmittedHeightRef = useRef(false);
+  const prevVisibleRef = useRef(false);
+  const prevWeightUnitRef = useRef(weightUnit);
+
   useEffect(() => {
-    if (!visible) return;
+    const justOpened = visible && !prevVisibleRef.current;
+    const unitChanged = weightUnit !== prevWeightUnitRef.current;
+    prevVisibleRef.current = visible;
+    prevWeightUnitRef.current = weightUnit;
+
+    if (!visible) {
+      hasEmittedHeightRef.current = false;
+      return;
+    }
+
+    const isSelfEcho =
+      !justOpened &&
+      !unitChanged &&
+      hasEmittedHeightRef.current &&
+      heightCm === lastEmittedHeightCmRef.current;
+
+    if (isSelfEcho) {
+      return;
+    }
+
+    hasEmittedHeightRef.current = false;
+
     if (heightCm && Number.isFinite(heightCm) && heightCm > 0) {
       const { feet, inches } = cmToFeetAndInches(heightCm);
       setFeetInput(String(feet));
@@ -82,6 +108,12 @@ export function SettingsBottomSheet({
       setCmInput("");
     }
   }, [visible, weightUnit, heightCm]);
+
+  function emitHeightCm(nextHeightCm: number | undefined) {
+    hasEmittedHeightRef.current = true;
+    lastEmittedHeightCmRef.current = nextHeightCm;
+    onChangeHeightCm?.(nextHeightCm);
+  }
 
   function handleSelectUnit(nextUnit: WeightUnit) {
     if (nextUnit === weightUnit) return;
@@ -100,7 +132,7 @@ export function SettingsBottomSheet({
     const trimmedFeet = nextFeet.trim();
     const trimmedInches = nextInches.trim();
     if (!trimmedFeet && !trimmedInches) {
-      onChangeHeightCm?.(undefined);
+      emitHeightCm(undefined);
       return;
     }
     const parsedFeet = trimmedFeet ? Number(trimmedFeet.replace(",", ".")) : 0;
@@ -118,7 +150,7 @@ export function SettingsBottomSheet({
     }
     const totalCm = feetAndInchesToCm(parsedFeet, parsedInches);
     if (totalCm > 0) {
-      onChangeHeightCm?.(totalCm);
+      emitHeightCm(totalCm);
     }
   }
 
@@ -136,12 +168,12 @@ export function SettingsBottomSheet({
     setCmInput(text);
     const trimmed = text.trim();
     if (!trimmed) {
-      onChangeHeightCm?.(undefined);
+      emitHeightCm(undefined);
       return;
     }
     const parsed = Number(trimmed.replace(",", "."));
     if (Number.isFinite(parsed) && parsed > 0) {
-      onChangeHeightCm?.(Math.round(parsed * 100) / 100);
+      emitHeightCm(Math.round(parsed * 100) / 100);
     }
   }
 
