@@ -17,7 +17,14 @@ import {
   formatLocalDateKey,
   getBodyWeightLogs,
 } from "../../services/bodyWeightService";
-import { setWeightUnitPreference } from "../../services/preferencesService";
+import {
+  getUserPreferences,
+  setWeightUnitPreference,
+} from "../../services/preferencesService";
+import {
+  addBodyFatLog,
+  getBodyFatLogs,
+} from "../../services/bodyFatService";
 import { LiftingSessionLog } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 
@@ -573,6 +580,109 @@ describe("AnalyticsTabView", () => {
     );
     expect(showAllTextStyle.textAlignVertical).toBe("center");
     expect(showAllTextStyle.includeFontPadding).toBe(false);
+  });
+
+  it("supports Body Fat % Card 4 first-log profile persistence, geometric validation, subsequent pre-fill, edit, and delete", async () => {
+    const { getByTestId, findByTestId, queryByTestId, getByText } =
+      renderAnalytics();
+
+    expect(await findByTestId("analytics-body-fat-empty")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-open-log-body-fat"));
+    expect(getByTestId("body-fat-modal")).toBeTruthy();
+
+    // First log expands sex and imperial height inputs
+    fireEvent.press(getByTestId("body-fat-sex-male"));
+    fireEvent.changeText(getByTestId("input-body-fat-height-feet"), "5");
+    fireEvent.changeText(getByTestId("input-body-fat-height-inches"), "10");
+
+    // Geometric violation: waist <= neck
+    fireEvent.changeText(getByTestId("input-body-fat-neck"), "16");
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "15");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+    expect(getByTestId("body-fat-form-error")).toBeTruthy();
+    expect(
+      getByText("Waist measurement must be larger than neck measurement.")
+    ).toBeTruthy();
+
+    // Valid imperial male measurements (5'10" = 177.8cm, neck 15in = 38.1cm, waist 33.5in = 85.09cm)
+    fireEvent.changeText(getByTestId("input-body-fat-neck"), "15");
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "33.5");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+
+    await waitFor(() => {
+      expect(getByTestId("analytics-body-fat-chart")).toBeTruthy();
+      expect(getByTestId("analytics-body-fat-latest-badge")).toBeTruthy();
+    });
+
+    const savedLogs = await getBodyFatLogs();
+    expect(savedLogs).toHaveLength(1);
+    expect(savedLogs[0].sex).toBe("male");
+    expect(savedLogs[0].bodyFatPercent).toBeGreaterThan(15);
+    expect(savedLogs[0].bodyFatPercent).toBeLessThan(18);
+
+    const prefs = await getUserPreferences();
+    expect(prefs.bodyFatSex).toBe("male");
+    expect(prefs.heightCm).toBeCloseTo(177.8, 1);
+
+    // Subsequent log collapses saved profile and pre-fills neck & waist from latest entry
+    fireEvent.press(getByTestId("btn-open-log-body-fat"));
+    expect(getByTestId("body-fat-profile-summary")).toBeTruthy();
+    expect(getByTestId("input-body-fat-neck").props.value).toBe("15");
+    expect(getByTestId("input-body-fat-waist").props.value).toBe("33.5");
+    fireEvent.press(getByTestId("body-fat-modal-close-btn"));
+
+    // Edit entry
+    const entryId = savedLogs[0].id;
+    const editIcon = getByTestId(`icon-edit-body-fat-${entryId}`);
+    expect(editIcon.props.iconLibrary).toBe("MaterialCommunityIcons");
+    expect(editIcon.props.children).toBe("pencil-outline");
+    expect(editIcon.props.size).toBe(20);
+
+    fireEvent.press(getByTestId(`btn-edit-body-fat-${entryId}`));
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "32");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+
+    await waitFor(async () => {
+      const updated = await getBodyFatLogs();
+      expect(updated[0].bodyFatPercent).toBeLessThan(savedLogs[0].bodyFatPercent);
+    });
+
+    // Delete entry with confirmation alert
+    fireEvent.press(getByTestId(`btn-delete-body-fat-${entryId}`));
+    await waitFor(() => {
+      expect(getByText("Delete Entry")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Delete"));
+
+    await waitFor(async () => {
+      expect(await getBodyFatLogs()).toHaveLength(0);
+      expect(getByTestId("analytics-body-fat-empty")).toBeTruthy();
+    });
+    expect(queryByTestId("analytics-body-fat-chart")).toBeNull();
+  });
+
+  it("supports metric (kg) female body fat logging and shared time-range filtering", async () => {
+    await setWeightUnitPreference("kg");
+    await addBodyFatLog({
+      date: "2024-01-10",
+      sex: "female",
+      heightCm: 165,
+      neckCm: 33,
+      waistCm: 72,
+      hipCm: 96,
+    });
+
+    const { getByTestId, findByTestId, getByText } = renderAnalytics();
+
+    // Old entry outside default 3M range shows range-empty box until Show All
+    expect(await findByTestId("analytics-body-fat-range-empty")).toBeTruthy();
+    expect(getByText("Latest: 25.9%")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-body-fat-show-all"));
+    await waitFor(() => {
+      expect(getByTestId("analytics-body-fat-chart")).toBeTruthy();
+    });
   });
 
   it("renders Total Lifting Volume as a bar chart with tap-to-inspect tooltips, unit conversion, and Show All recovery", async () => {

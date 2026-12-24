@@ -253,7 +253,7 @@ export default function SelectTimerScreen({
     });
   }, []);
 
-  const { weightUnit, setWeightUnit } = usePreferences();
+  const { weightUnit, setWeightUnit, bodyFatSex, heightCm, setBodyFatSex, setHeightCm } = usePreferences();
 
   async function refreshHomeData() {
     const startTime = Date.now();
@@ -1599,9 +1599,17 @@ export default function SelectTimerScreen({
       <SettingsBottomSheet
         visible={showSettings}
         weightUnit={weightUnit}
+        bodyFatSex={bodyFatSex}
+        heightCm={heightCm}
         acceptedDate={legalAcceptedDate}
         onChangeWeightUnit={(unit) => {
           void setWeightUnit(unit);
+        }}
+        onChangeBodyFatSex={(sex) => {
+          void setBodyFatSex(sex);
+        }}
+        onChangeHeightCm={(nextHeightCm) => {
+          void setHeightCm(nextHeightCm);
         }}
         onOpenLegalReview={() => {
           setShowSettings(false);

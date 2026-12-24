@@ -2224,7 +2224,16 @@
     "unitKg": "kg",
     "legalSectionLabel": "À Propos et Mentions Légales",
     "legalDisclaimerRow": "Avis Légal et Médical",
-    "legalDisclaimerSubtitle": "Consulter les conditions et l'avis médical"
+    "legalDisclaimerSubtitle": "Consulter les conditions et l'avis médical",
+    "bodyMeasurementsLabel": "Mensurations",
+    "bodyMeasurementsDescription": "Utilisé pour estimer votre pourcentage de masse grasse hors ligne (méthode de l'US Navy).",
+    "biologicalSexLabel": "Sexe biologique",
+    "sexMale": "Homme",
+    "sexFemale": "Femme",
+    "heightLabel": "Taille",
+    "heightFeetPlaceholder": "pi",
+    "heightInchesPlaceholder": "po",
+    "heightCmPlaceholder": "cm"
   },
   "addWorkoutChooser": {
     "title": "Ajouter un Entraînement",
@@ -2379,7 +2388,33 @@
     "tooltipMaxWeight": "Poids Max : %{value}",
     "tooltipDailyEst1RM": "1RM Est. du Jour : %{value}",
     "tooltipRollingAvgEst1RM": "Moy. 3 Séances : %{value}",
-    "tooltipNotAvailable": "N/D"
+    "tooltipNotAvailable": "N/D",
+    "bodyFatTitle": "Masse grasse estimée (%)",
+    "bodyFatSubtitle": "Méthode des mensurations US Navy",
+    "logBodyFatShort": "Ajouter",
+    "logBodyFat": "Enregistrer la masse grasse",
+    "editBodyFatTitle": "Modifier la masse grasse",
+    "emptyBodyFatTitle": "Estimez votre masse grasse",
+    "emptyBodyFatSubtitle": "Enregistrez vos mensurations hors ligne avec la méthode US Navy pour suivre votre composition corporelle.",
+    "bodyFatProfileLabel": "Profil",
+    "bodyFatProfileEdit": "Modifier",
+    "bodyFatProfileDone": "Terminé",
+    "neckInputLabel": "Cou (%{unit})",
+    "waistInputLabel": "Tour de taille (%{unit})",
+    "hipInputLabel": "Hanches (%{unit})",
+    "bodyFatSaveEntry": "Enregistrer l'estimation",
+    "bodyFatUpdateEntry": "Mettre à jour l'estimation",
+    "deleteBodyFatMessage": "Supprimer l'entrée de masse grasse du %{date} ?",
+    "bodyFatErrors": {
+      "selectSex": "Sélectionnez le sexe biologique.",
+      "invalidHeight": "Entrez une taille valide supérieure à 0.",
+      "invalidNeck": "Entrez un tour de cou supérieur à 0.",
+      "invalidWaist": "Entrez un tour de taille supérieur à 0.",
+      "invalidHip": "Entrez un tour de hanches supérieur à 0.",
+      "waistMustExceedNeck": "Le tour de taille doit être supérieur au tour de cou.",
+      "waistHipMustExceedNeck": "La somme taille plus hanches doit être supérieure au tour de cou.",
+      "outOfRange": "Ces mensurations donnent une estimation irréaliste. Vérifiez vos valeurs."
+    }
   },
   "deload": {
     "promptTitle": "Bon Retour ! Faire une Décharge ?",
