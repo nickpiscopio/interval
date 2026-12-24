@@ -32,13 +32,44 @@
     return i18n.detectPlatform(userAgent);
   }
 
-  function buildOpenInAppHref(shareType, rawFragment) {
+  function extractPayloadFromSearch(search) {
+    if (typeof search !== "string" || !search) {
+      return "";
+    }
+    if (typeof URLSearchParams === "function") {
+      try {
+        var params = new URLSearchParams(search);
+        var val = params.get("d");
+        return typeof val === "string" ? val.trim() : "";
+      } catch (_err) {
+        // Fall through to manual parser
+      }
+    }
+    var query = search.charAt(0) === "?" ? search.slice(1) : search;
+    var pairs = query.split("&");
+    for (var i = 0; i < pairs.length; i += 1) {
+      var pair = pairs[i];
+      if (!pair) continue;
+      var eqIndex = pair.indexOf("=");
+      var key = eqIndex === -1 ? pair : pair.slice(0, eqIndex);
+      if (key === "d") {
+        var rawValue = eqIndex === -1 ? "" : pair.slice(eqIndex + 1);
+        try {
+          return decodeURIComponent(rawValue.replace(/\+/g, " ")).trim();
+        } catch (_decodeErr) {
+          return rawValue.trim();
+        }
+      }
+    }
+    return "";
+  }
+
+  function buildOpenInAppHref(shareType, rawPayload) {
     var cleanType =
       shareType === "timer" || shareType === "workout" || shareType === "routine"
         ? shareType
         : "timer";
-    var raw = typeof rawFragment === "string" ? rawFragment.trim() : "";
-    var payload = raw.charAt(0) === "#" ? raw.slice(1).trim() : raw;
+    var payload = typeof rawPayload === "string" ? rawPayload.trim() : "";
     if (!payload) {
       return "interval://" + cleanType;
     }
@@ -350,11 +381,11 @@
     );
   }
 
-  function renderEmptyOrError(shareType, lang, hasFragment) {
+  function renderEmptyOrError(shareType, lang, hasPayload) {
     var badgeKey = "share.badge." + (shareType || "timer");
-    var titleKey = hasFragment ? "share.errorTitle" : "share.missingTitle";
-    var bodyKey = hasFragment ? "share.errorBody" : "share.missingBody";
-    var icon = hasFragment ? "🧩" : "✨";
+    var titleKey = hasPayload ? "share.errorTitle" : "share.missingTitle";
+    var bodyKey = hasPayload ? "share.errorBody" : "share.missingBody";
+    var icon = hasPayload ? "🧩" : "✨";
 
     return (
       '<div class="share-card-hero">' +
@@ -382,10 +413,10 @@
     var opts = options || {};
     var lang = opts.lang || "en";
     var unit = opts.unit === "kg" ? "kg" : "lbs";
-    var hasFragment = Boolean(opts.hasFragment);
+    var hasPayload = Boolean(opts.hasPayload);
 
     if (!decoded) {
-      return renderEmptyOrError(shareType, lang, hasFragment);
+      return renderEmptyOrError(shareType, lang, hasPayload);
     }
     if (shareType === "timer") {
       return renderTimerPreview(decoded, lang);
@@ -396,7 +427,7 @@
     if (shareType === "routine") {
       return renderRoutinePreview(decoded, lang);
     }
-    return renderEmptyOrError(shareType, lang, hasFragment);
+    return renderEmptyOrError(shareType, lang, hasPayload);
   }
 
   function configureStoreBadges(lang, platform, assetPrefix) {
@@ -423,22 +454,29 @@
 
     var currentUnit = "lbs";
 
-    function renderFromHash() {
-      var hash = typeof window !== "undefined" ? window.location.hash || "" : "";
-      var hasFragment = hash.length > 1;
-      var decoded = hasFragment
-        ? codec.decodeShareFragment(shareType, hash)
+    function renderFromSearch() {
+      var search =
+        typeof window !== "undefined" && window.location
+          ? window.location.search || ""
+          : "";
+      var payload = extractPayloadFromSearch(search);
+      var hasPayload = payload.length > 0;
+      var decoded = hasPayload
+        ? codec.decodeSharePayload(shareType, payload)
         : null;
 
       previewEl.innerHTML = renderPreviewHtml(shareType, decoded, {
         lang: lang,
         unit: currentUnit,
-        hasFragment: hasFragment,
+        hasPayload: hasPayload,
       });
 
       var openBtn = document.getElementById("open-in-app-btn");
       if (openBtn) {
-        openBtn.setAttribute("href", buildOpenInAppHref(shareType, hash));
+        openBtn.setAttribute(
+          "href",
+          buildOpenInAppHref(shareType, decoded ? payload : "")
+        );
       }
 
       var openWrap = document.getElementById("open-app-wrap");
@@ -452,16 +490,13 @@
           var nextUnit = event.currentTarget.getAttribute("data-unit");
           if (nextUnit === "lbs" || nextUnit === "kg") {
             currentUnit = nextUnit;
-            renderFromHash();
+            renderFromSearch();
           }
         });
       }
     }
 
-    renderFromHash();
-    if (typeof window !== "undefined" && window.addEventListener) {
-      window.addEventListener("hashchange", renderFromHash);
-    }
+    renderFromSearch();
   }
 
   return {

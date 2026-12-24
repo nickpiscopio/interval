@@ -158,6 +158,11 @@ describe("Static Web Companion — Universal Linking & Cloudflare Pages", () => 
     expect(content).toContain("assetlinks.json");
     expect(content).toContain("SHA-256");
     expect(content).toContain("N2GZ9B2SHK");
+    expect(content).toContain("?d=v2.<payload>");
+    expect(content).toMatch(/decoded.*in the browser/i);
+    expect(content).toMatch(/no server-side workout storage/i);
+    expect(content).not.toContain("#v2.");
+    expect(content).not.toMatch(/zero workout data sent to any server/i);
   });
 });
 
@@ -243,12 +248,13 @@ describe("Static Web Companion — Cross-Stack Codec Parity", () => {
     expect(typeof fflateLib.strFromU8).toBe("function");
   });
 
-  it("decodes a real HIIT Timer Share Link identically in web/assets/codec.js", () => {
+  it("decodes a real HIIT Timer Share Link (?d=v2.) identically in web/assets/codec.js", () => {
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
     const shareLink = buildTimerShareLink(sampleTimer);
-    const fragment = shareLink.slice(shareLink.indexOf("#"));
+    const payload = new URL(shareLink).searchParams.get("d");
+    expect(payload).toMatch(/^v2\./);
 
-    const decoded = codec.decodeShareFragment("timer", fragment);
+    const decoded = codec.decodeSharePayload("timer", payload);
     expect(decoded).not.toBeNull();
     expect(decoded).toMatchObject({
       type: "timer",
@@ -276,12 +282,13 @@ describe("Static Web Companion — Cross-Stack Codec Parity", () => {
     ]);
   });
 
-  it("decodes a real Weight Lifting Workout Share Link identically (including weights, bands, and notes)", () => {
+  it("decodes a real Weight Lifting Workout Share Link (?d=v2.) identically (including weights, bands, and notes)", () => {
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
     const shareLink = buildLiftingWorkoutShareLink(sampleWorkout);
-    const fragment = shareLink.slice(shareLink.indexOf("#"));
+    const payload = new URL(shareLink).searchParams.get("d");
+    expect(payload).toMatch(/^v2\./);
 
-    const decoded = codec.decodeShareFragment("workout", fragment);
+    const decoded = codec.decodeSharePayload("workout", payload);
     expect(decoded).not.toBeNull();
     expect(decoded).toMatchObject({
       type: "workout",
@@ -314,16 +321,17 @@ describe("Static Web Companion — Cross-Stack Codec Parity", () => {
     expect(codec.lbsToKg(135)).toBeCloseTo(61.2, 1);
   });
 
-  it("decodes a real Routine Share Link with deduplicated bundled workouts and circular order", () => {
+  it("decodes a real Routine Share Link (?d=v2.) with deduplicated bundled workouts and circular order", () => {
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
     const shareLink = buildRoutineShareLink(
       sampleRoutine,
       [sampleTimer],
       [sampleWorkout]
     );
-    const fragment = shareLink.slice(shareLink.indexOf("#"));
+    const payload = new URL(shareLink).searchParams.get("d");
+    expect(payload).toMatch(/^v2\./);
 
-    const decoded = codec.decodeShareFragment("routine", fragment);
+    const decoded = codec.decodeSharePayload("routine", payload);
     expect(decoded).not.toBeNull();
     expect(decoded).toMatchObject({
       type: "routine",
@@ -342,19 +350,20 @@ describe("Static Web Companion — Cross-Stack Codec Parity", () => {
     expect(decoded.slots[2].workout.name).toBe("Tabata Éclair 🔥");
   });
 
-  it("returns null gracefully for truncated, corrupted, empty, or wrong-type fragments", () => {
+  it("returns null gracefully for truncated, corrupted, empty, hash-prefixed, or wrong-type payloads", () => {
     const codec = require(path.join(WEB_ROOT, "assets", "codec.js"));
     const validTimerLink = buildTimerShareLink(sampleTimer);
-    const validFragment = validTimerLink.slice(validTimerLink.indexOf("#"));
-    const truncated = validFragment.slice(0, Math.floor(validFragment.length / 2));
+    const validPayload = new URL(validTimerLink).searchParams.get("d")!;
+    const truncated = validPayload.slice(0, Math.floor(validPayload.length / 2));
 
-    expect(codec.decodeShareFragment("timer", "")).toBeNull();
-    expect(codec.decodeShareFragment("timer", "#")).toBeNull();
-    expect(codec.decodeShareFragment("timer", "#v1.abc")).toBeNull();
-    expect(codec.decodeShareFragment("timer", "#v2.!!!not-base64!!!")).toBeNull();
-    expect(codec.decodeShareFragment("timer", truncated)).toBeNull();
-    expect(codec.decodeShareFragment("workout", validFragment)).toBeNull();
-    expect(codec.decodeShareFragment("routine", validFragment)).toBeNull();
+    expect(codec.decodeSharePayload("timer", "")).toBeNull();
+    expect(codec.decodeSharePayload("timer", "#")).toBeNull();
+    expect(codec.decodeSharePayload("timer", `#${validPayload}`)).toBeNull();
+    expect(codec.decodeSharePayload("timer", "v1.abc")).toBeNull();
+    expect(codec.decodeSharePayload("timer", "v2.!!!not-base64!!!")).toBeNull();
+    expect(codec.decodeSharePayload("timer", truncated)).toBeNull();
+    expect(codec.decodeSharePayload("workout", validPayload)).toBeNull();
+    expect(codec.decodeSharePayload("routine", validPayload)).toBeNull();
   });
 });
 
@@ -397,6 +406,28 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
     expect(i18n.t("en", "share.roundsPlural", { count: 4 })).toContain("4");
     expect(i18n.t("es", "share.roundsPlural", { count: 4 })).toContain("4");
     expect(i18n.t("fr", "share.roundsPlural", { count: 4 })).toContain("4");
+  });
+
+  it("provides accurate browser-decoding and zero-server-storage privacy copy across EN, ES, and FR", () => {
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+    const enPrivacy = i18n.TRANSLATIONS.en["share.privacyNote"];
+    const esPrivacy = i18n.TRANSLATIONS.es["share.privacyNote"];
+    const frPrivacy = i18n.TRANSLATIONS.fr["share.privacyNote"];
+
+    expect(enPrivacy).toMatch(/decoded.*browser/i);
+    expect(enPrivacy).toMatch(/no account/i);
+    expect(enPrivacy).toMatch(/no workouts stored on any server/i);
+    expect(enPrivacy).not.toMatch(/never sent to a server/i);
+
+    expect(esPrivacy).toMatch(/decodifica.*navegador/i);
+    expect(esPrivacy).toMatch(/sin crear cuenta/i);
+    expect(esPrivacy).toMatch(/sin guardar entrenamientos en ningún servidor/i);
+    expect(esPrivacy).not.toMatch(/nunca se envía a un servidor/i);
+
+    expect(frPrivacy).toMatch(/décodée.*navigateur/i);
+    expect(frPrivacy).toMatch(/sans compte/i);
+    expect(frPrivacy).toMatch(/sans stockage sur aucun serveur/i);
+    expect(frPrivacy).not.toMatch(/jamais envoyée à un serveur/i);
   });
 
   it("exports shared detectPlatform, getBadgeOrder, and configureStoreBadges from web/assets/i18n.js", () => {
@@ -462,20 +493,17 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       )
     ).toBe("desktop");
 
-    expect(sharePage.buildOpenInAppHref("timer", "#v2.abc")).toBe(
+    expect(sharePage.buildOpenInAppHref("timer", "v2.abc")).toBe(
       "interval://timer?d=v2.abc"
     );
     expect(sharePage.buildOpenInAppHref("workout", "v2.xyz")).toBe(
       "interval://workout?d=v2.xyz"
     );
-    expect(sharePage.buildOpenInAppHref("routine", "#v2.r123")).toBe(
+    expect(sharePage.buildOpenInAppHref("routine", "v2.r123")).toBe(
       "interval://routine?d=v2.r123"
     );
     expect(sharePage.buildOpenInAppHref("timer", "")).toBe("interval://timer");
-    expect(sharePage.buildOpenInAppHref("workout", "#")).toBe(
-      "interval://workout"
-    );
-    expect(sharePage.buildOpenInAppHref("routine", "  #  ")).toBe(
+    expect(sharePage.buildOpenInAppHref("routine", "   ")).toBe(
       "interval://routine"
     );
 
@@ -491,14 +519,14 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       ],
     };
     const timerLink = buildTimerShareLink(xssTimer);
-    const decodedTimer = codec.decodeShareFragment(
+    const decodedTimer = codec.decodeSharePayload(
       "timer",
-      timerLink.slice(timerLink.indexOf("#"))
+      new URL(timerLink).searchParams.get("d")
     );
     const timerHtml = sharePage.renderPreviewHtml("timer", decodedTimer, {
       lang: "en",
       unit: "lbs",
-      hasFragment: true,
+      hasPayload: true,
     });
     expect(timerHtml).not.toContain("<script>");
     expect(timerHtml).toContain("&lt;script&gt;alert(1)&lt;/script&gt; Sprint");
@@ -532,19 +560,19 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       ],
     };
     const workoutLink = buildLiftingWorkoutShareLink(workout);
-    const decodedWorkout = codec.decodeShareFragment(
+    const decodedWorkout = codec.decodeSharePayload(
       "workout",
-      workoutLink.slice(workoutLink.indexOf("#"))
+      new URL(workoutLink).searchParams.get("d")
     );
     const workoutLbsHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
       lang: "en",
       unit: "lbs",
-      hasFragment: true,
+      hasPayload: true,
     });
     const workoutKgHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
       lang: "en",
       unit: "kg",
-      hasFragment: true,
+      hasPayload: true,
     });
     expect(workoutLbsHtml).toContain("200 lbs");
     expect(workoutLbsHtml).toContain("Green");
@@ -564,14 +592,14 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       ],
     };
     const routineLink = buildRoutineShareLink(routine, [xssTimer], [workout]);
-    const decodedRoutine = codec.decodeShareFragment(
+    const decodedRoutine = codec.decodeSharePayload(
       "routine",
-      routineLink.slice(routineLink.indexOf("#"))
+      new URL(routineLink).searchParams.get("d")
     );
     const routineHtml = sharePage.renderPreviewHtml("routine", decodedRoutine, {
       lang: "en",
       unit: "lbs",
-      hasFragment: true,
+      hasPayload: true,
     });
     expect(routineHtml).toContain("Weekly Split");
     expect(routineHtml).toContain("2 workouts");
@@ -583,7 +611,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     const brokenHtml = sharePage.renderPreviewHtml("timer", null, {
       lang: "fr",
       unit: "lbs",
-      hasFragment: true,
+      hasPayload: true,
     });
     expect(brokenHtml).toContain("Oups, ce lien de séance semble incomplet");
   });
@@ -629,31 +657,31 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       ],
     };
 
-    // Public HTTPS Share Links must remain #-fragment-based
+    // Public HTTPS Share Links must use canonical trailing-slash ?d=v2. with zero #
     const timerHttps = buildTimerShareLink(timer);
     const workoutHttps = buildLiftingWorkoutShareLink(workout);
     const routineHttps = buildRoutineShareLink(routine, [timer], [workout]);
     expect(timerHttps).toMatch(
-      new RegExp(`^${SHARE_BASE_URL}/timer#v2\\.[A-Za-z0-9_-]+$`)
+      new RegExp(`^${SHARE_BASE_URL}/timer/\\?d=v2\\.[A-Za-z0-9_-]+$`)
     );
     expect(workoutHttps).toMatch(
-      new RegExp(`^${SHARE_BASE_URL}/workout#v2\\.[A-Za-z0-9_-]+$`)
+      new RegExp(`^${SHARE_BASE_URL}/workout/\\?d=v2\\.[A-Za-z0-9_-]+$`)
     );
     expect(routineHttps).toMatch(
-      new RegExp(`^${SHARE_BASE_URL}/routine#v2\\.[A-Za-z0-9_-]+$`)
+      new RegExp(`^${SHARE_BASE_URL}/routine/\\?d=v2\\.[A-Za-z0-9_-]+$`)
     );
 
     const timerHref = sharePage.buildOpenInAppHref(
       "timer",
-      timerHttps.slice(timerHttps.indexOf("#"))
+      new URL(timerHttps).searchParams.get("d")
     );
     const workoutHref = sharePage.buildOpenInAppHref(
       "workout",
-      workoutHttps.slice(workoutHttps.indexOf("#"))
+      new URL(workoutHttps).searchParams.get("d")
     );
     const routineHref = sharePage.buildOpenInAppHref(
       "routine",
-      routineHttps.slice(routineHttps.indexOf("#"))
+      new URL(routineHttps).searchParams.get("d")
     );
 
     expect(timerHref).toMatch(/^interval:\/\/timer\?d=v2\.[A-Za-z0-9_-]+$/);
@@ -698,7 +726,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     ).toBe(true);
   });
 
-  it("shows the Open in Interval wrapper on valid hashes, hides it on missing/corrupted hashes while keeping store badges visible, and syncs across hashchange", async () => {
+  it("reads ?d= from window.location.search, toggles lbs/kg, hides Open in Interval on missing/truncated/corrupted/hash-only URLs, and removes hashchange handling", async () => {
     const sharePage = require(path.join(WEB_ROOT, "assets", "share-page.js"));
 
     const timer: Timer = {
@@ -721,8 +749,8 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       exercises: [
         {
           id: "ex1",
-          name: "Pull Up",
-          sets: [{ id: "s1", reps: 10, weightLbs: 0, resistanceType: "weight" }],
+          name: "Weighted Pull Up",
+          sets: [{ id: "s1", reps: 10, weightLbs: 200, resistanceType: "weight" }],
         },
       ],
     };
@@ -740,35 +768,32 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
 
     const cases: Array<{
       shareType: "timer" | "workout" | "routine";
-      validHash: string;
+      validPayload: string;
       expectedName: string;
     }> = [
       {
         shareType: "timer",
-        validHash: buildTimerShareLink(timer).slice(
-          buildTimerShareLink(timer).indexOf("#")
-        ),
+        validPayload: new URL(buildTimerShareLink(timer)).searchParams.get("d")!,
         expectedName: "DOM Sprint",
       },
       {
         shareType: "workout",
-        validHash: buildLiftingWorkoutShareLink(workout).slice(
-          buildLiftingWorkoutShareLink(workout).indexOf("#")
-        ),
+        validPayload: new URL(buildLiftingWorkoutShareLink(workout)).searchParams.get("d")!,
         expectedName: "DOM Pull Day",
       },
       {
         shareType: "routine",
-        validHash: buildRoutineShareLink(routine, [timer], [workout]).slice(
-          buildRoutineShareLink(routine, [timer], [workout]).indexOf("#")
-        ),
+        validPayload: new URL(
+          buildRoutineShareLink(routine, [timer], [workout])
+        ).searchParams.get("d")!,
         expectedName: "DOM Circuit",
       },
     ];
 
     function mountSharePageDom(
       shareType: "timer" | "workout" | "routine",
-      initialHash: string
+      initialSearch: string,
+      initialHash = ""
     ) {
       const listeners: Record<string, Array<() => void>> = {};
       const storeBadgesEl = { hidden: false, insertBefore: jest.fn() };
@@ -787,9 +812,40 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
           return selector === ".open-app-wrap" ? openWrapEl : null;
         },
       };
+      const unitButtons: Record<
+        string,
+        {
+          getAttribute: (name: string) => string | null;
+          addEventListener: (event: string, cb: (e: { currentTarget: { getAttribute: (n: string) => string | null } }) => void) => void;
+          click: () => void;
+        }
+      > = {};
+      const makeUnitButton = (unit: "lbs" | "kg") => {
+        let onClick: ((e: { currentTarget: { getAttribute: (n: string) => string | null } }) => void) | null = null;
+        const btn = {
+          getAttribute: (name: string) => (name === "data-unit" ? unit : null),
+          addEventListener: (
+            event: string,
+            cb: (e: { currentTarget: { getAttribute: (n: string) => string | null } }) => void
+          ) => {
+            if (event === "click") onClick = cb;
+          },
+          click: () => {
+            if (onClick) onClick({ currentTarget: btn });
+          },
+        };
+        return btn;
+      };
       const previewEl = {
         innerHTML: "",
-        querySelectorAll: () => [],
+        querySelectorAll(selector: string) {
+          if (selector === ".unit-toggle-btn" && this.innerHTML.includes("unit-toggle-btn")) {
+            unitButtons.lbs = makeUnitButton("lbs");
+            unitButtons.kg = makeUnitButton("kg");
+            return [unitButtons.lbs, unitButtons.kg];
+          }
+          return [];
+        },
       };
       const bodyEl = {
         getAttribute(name: string) {
@@ -799,7 +855,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
         },
       };
       const mockWindow = {
-        location: { hash: initialHash },
+        location: { search: initialSearch, hash: initialHash },
         addEventListener(event: string, cb: () => void) {
           listeners[event] = listeners[event] || [];
           listeners[event].push(cb);
@@ -845,15 +901,12 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
 
       return {
         mockWindow,
+        listeners,
         previewEl,
         openBtnEl,
         openWrapEl,
         storeBadgesEl,
-        triggerHashChange: () => {
-          for (const cb of listeners.hashchange || []) {
-            cb();
-          }
-        },
+        unitButtons,
         cleanup,
       };
     }
@@ -861,67 +914,103 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     for (const c of cases) {
       await AsyncStorage.clear();
 
-      // 1. Valid initial hash -> visible button with ?d= URL that imports cleanly
-      const validDom = mountSharePageDom(c.shareType, c.validHash);
+      // 1. Valid ?d= query param (including extra tracking params) -> visible button with ?d= URL that imports cleanly
+      const validDom = mountSharePageDom(
+        c.shareType,
+        `?utm_source=ig&d=${c.validPayload}&fbclid=abc123`
+      );
       try {
         sharePage.initPage();
+        expect(validDom.listeners.hashchange).toBeUndefined();
         expect(validDom.previewEl.innerHTML).toContain(c.expectedName);
         expect(validDom.openWrapEl.hidden).toBe(false);
         expect(validDom.storeBadgesEl.hidden).toBe(false);
         const generatedHref = validDom.openBtnEl.getAttribute("href");
-        expect(generatedHref).toBe(
-          `interval://${c.shareType}?d=${c.validHash.slice(1)}`
-        );
+        expect(generatedHref).toBe(`interval://${c.shareType}?d=${c.validPayload}`);
         const imported = await importFromUri(generatedHref!);
         expect(imported.ok).toBe(true);
+
+        // Verify interactive lbs/kg toggling for Weight Lifting Workouts
+        if (c.shareType === "workout") {
+          expect(validDom.previewEl.innerHTML).toContain("200 lbs");
+          validDom.unitButtons.kg.click();
+          expect(validDom.previewEl.innerHTML).toContain("90.7 kg");
+          validDom.unitButtons.lbs.click();
+          expect(validDom.previewEl.innerHTML).toContain("200 lbs");
+        }
       } finally {
         validDom.cleanup();
       }
 
-      // 2. Missing initial hash -> hidden button, empty state + store badges visible, then hashchange to valid & corrupted
-      const dynamicDom = mountSharePageDom(c.shareType, "");
+      // 2. Missing ?d= -> hidden button, missing state + store badges visible
+      const missingDom = mountSharePageDom(c.shareType, "");
       try {
         sharePage.initPage();
-        expect(dynamicDom.previewEl.innerHTML).toContain("empty-state");
-        expect(dynamicDom.openWrapEl.hidden).toBe(true);
-        expect(dynamicDom.storeBadgesEl.hidden).toBe(false);
-
-        // Navigate to valid hash via hashchange -> button appears with ?d= href
-        dynamicDom.mockWindow.location.hash = c.validHash;
-        dynamicDom.triggerHashChange();
-        expect(dynamicDom.previewEl.innerHTML).toContain(c.expectedName);
-        expect(dynamicDom.openWrapEl.hidden).toBe(false);
-        expect(dynamicDom.openBtnEl.getAttribute("href")).toBe(
-          `interval://${c.shareType}?d=${c.validHash.slice(1)}`
+        expect(missingDom.previewEl.innerHTML).toContain("empty-state");
+        expect(missingDom.previewEl.innerHTML).toContain(
+          "Ready to import a shared workout?"
         );
-
-        // Navigate to truncated/corrupted hash via hashchange -> button hides again, error state + badges remain visible
-        dynamicDom.mockWindow.location.hash = c.validHash.slice(
-          0,
-          Math.floor(c.validHash.length / 2)
-        );
-        dynamicDom.triggerHashChange();
-        expect(dynamicDom.previewEl.innerHTML).toContain("empty-state");
-        expect(dynamicDom.openWrapEl.hidden).toBe(true);
-        expect(dynamicDom.storeBadgesEl.hidden).toBe(false);
+        expect(missingDom.openWrapEl.hidden).toBe(true);
+        expect(missingDom.storeBadgesEl.hidden).toBe(false);
       } finally {
-        dynamicDom.cleanup();
+        missingDom.cleanup();
       }
 
-      // 3. Corrupted initial hash -> hidden button, error state + store badges visible
+      // 3. Hash-only URL (#v2.<valid> without ?d=) -> treated as missing, hidden button, store badges visible
+      const hashOnlyDom = mountSharePageDom(c.shareType, "", `#${c.validPayload}`);
+      try {
+        sharePage.initPage();
+        expect(hashOnlyDom.previewEl.innerHTML).toContain("empty-state");
+        expect(hashOnlyDom.previewEl.innerHTML).toContain(
+          "Ready to import a shared workout?"
+        );
+        expect(hashOnlyDom.openWrapEl.hidden).toBe(true);
+        expect(hashOnlyDom.storeBadgesEl.hidden).toBe(false);
+      } finally {
+        hashOnlyDom.cleanup();
+      }
+
+      // 4. Truncated ?d= -> error state, hidden button, store badges visible
+      const truncatedDom = mountSharePageDom(
+        c.shareType,
+        `?d=${c.validPayload.slice(0, Math.floor(c.validPayload.length / 2))}`
+      );
+      try {
+        sharePage.initPage();
+        expect(truncatedDom.previewEl.innerHTML).toContain("empty-state");
+        expect(truncatedDom.previewEl.innerHTML).toContain(
+          "Hmm, this workout link looks incomplete"
+        );
+        expect(truncatedDom.openWrapEl.hidden).toBe(true);
+        expect(truncatedDom.storeBadgesEl.hidden).toBe(false);
+      } finally {
+        truncatedDom.cleanup();
+      }
+
+      // 5. Corrupted ?d= -> error state, hidden button, store badges visible
       const corruptedDom = mountSharePageDom(
         c.shareType,
-        "#v2.!!!corrupted!!!"
+        "?d=v2.!!!corrupted!!!"
       );
       try {
         sharePage.initPage();
         expect(corruptedDom.previewEl.innerHTML).toContain("empty-state");
+        expect(corruptedDom.previewEl.innerHTML).toContain(
+          "Hmm, this workout link looks incomplete"
+        );
         expect(corruptedDom.openWrapEl.hidden).toBe(true);
         expect(corruptedDom.storeBadgesEl.hidden).toBe(false);
       } finally {
         corruptedDom.cleanup();
       }
     }
+
+    const sharePageSource = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "share-page.js"),
+      "utf8"
+    );
+    expect(sharePageSource).not.toContain("hashchange");
+    expect(sharePageSource).not.toContain("location.hash");
   });
 
   it("renders generated Timer and Weight Lifting Workout Share Page previews cleanly without any AI badge while keeping codec decoding backward-compatible", () => {
@@ -940,10 +1029,10 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
         { id: "i2", name: "Rest", duration: 10, color: "#3B82F6" },
       ],
     };
-    const timerFragment = buildTimerShareLink(generatedTimer).slice(
-      buildTimerShareLink(generatedTimer).indexOf("#")
-    );
-    const decodedTimer = codec.decodeShareFragment("timer", timerFragment);
+    const timerPayload = new URL(
+      buildTimerShareLink(generatedTimer)
+    ).searchParams.get("d");
+    const decodedTimer = codec.decodeSharePayload("timer", timerPayload);
     expect(decodedTimer).not.toBeNull();
     expect(decodedTimer.isAiGenerated).toBe(true);
 
@@ -961,10 +1050,10 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
         },
       ],
     };
-    const workoutFragment = buildLiftingWorkoutShareLink(generatedWorkout).slice(
-      buildLiftingWorkoutShareLink(generatedWorkout).indexOf("#")
-    );
-    const decodedWorkout = codec.decodeShareFragment("workout", workoutFragment);
+    const workoutPayload = new URL(
+      buildLiftingWorkoutShareLink(generatedWorkout)
+    ).searchParams.get("d");
+    const decodedWorkout = codec.decodeSharePayload("workout", workoutPayload);
     expect(decodedWorkout).not.toBeNull();
     expect(decodedWorkout.isAiGenerated).toBe(true);
 
@@ -972,7 +1061,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       const timerHtml = sharePage.renderPreviewHtml("timer", decodedTimer, {
         lang,
         unit: "lbs",
-        hasFragment: true,
+        hasPayload: true,
       });
       expect(timerHtml).toContain("Generated Tabata");
       expect(timerHtml).toContain("Work");
@@ -982,7 +1071,7 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       const workoutHtml = sharePage.renderPreviewHtml("workout", decodedWorkout, {
         lang,
         unit: "lbs",
-        hasFragment: true,
+        hasPayload: true,
       });
       expect(workoutHtml).toContain("Generated Upper");
       expect(workoutHtml).toContain("Overhead Press");
@@ -1067,6 +1156,9 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
       expect(html).not.toContain("Explore Interval");
       expect(html).not.toContain("brand.homeLink");
       expect(html).toContain('data-i18n="share.privacyNote"');
+      const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+      expect(normalizedHtml).toContain(i18n.TRANSLATIONS.en["share.privacyNote"]);
+      expect(normalizedHtml).not.toMatch(/never sent to a server/i);
       expect(normalizedHtml).toContain('<a class="brand-link" href="/">');
       expect(html).not.toMatch(/http-equiv=["']refresh["']/i);
       expect(html).not.toMatch(/window\.location\s*=/);

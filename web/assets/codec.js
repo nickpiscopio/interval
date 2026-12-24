@@ -334,14 +334,11 @@
     };
   }
 
-  function decompressV2Fragment(rawFragment) {
-    if (typeof rawFragment !== "string") {
+  function decompressV2Payload(rawPayload) {
+    if (typeof rawPayload !== "string") {
       return null;
     }
-    var trimmed = rawFragment.trim();
-    if (trimmed.charAt(0) === "#") {
-      trimmed = trimmed.slice(1);
-    }
+    var trimmed = rawPayload.trim();
     if (trimmed.indexOf(VERSION_PREFIX) !== 0) {
       return null;
     }
@@ -362,8 +359,8 @@
     }
   }
 
-  function decodeShareFragment(type, rawFragment) {
-    var parsed = decompressV2Fragment(rawFragment);
+  function decodeSharePayload(type, rawPayload) {
+    var parsed = decompressV2Payload(rawPayload);
     if (!parsed) {
       return null;
     }
@@ -409,7 +406,7 @@
     INTERVAL_COLOR_PALETTE: INTERVAL_COLOR_PALETTE,
     BAND_COLORS: BAND_COLORS,
     BAND_COLOR_HEX: BAND_COLOR_HEX,
-    decodeShareFragment: decodeShareFragment,
+    decodeSharePayload: decodeSharePayload,
     lbsToKg: lbsToKg,
     formatDuration: formatDuration,
   };

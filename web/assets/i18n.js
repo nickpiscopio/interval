@@ -47,7 +47,7 @@
       "share.openInApp": "Already have Interval? Open it",
       "share.openInAppHint": "Opens directly in Interval and saves a copy to your library.",
       "share.desktopHint": "Viewing on desktop? Send this link to your phone to import it straight into Interval.",
-      "share.privacyNote": "Your workout is decoded right in your browser — never sent to a server.",
+      "share.privacyNote": "Your workout is decoded right in your browser — no account required and no workouts stored on any server.",
 
       "share.errorTitle": "Hmm, this workout link looks incomplete",
       "share.errorBody": "Some messaging apps trim very long links. Ask your friend to share the link again, or download Interval to build your own workouts.",
@@ -139,7 +139,7 @@
       "share.openInApp": "¿Ya tienes Interval? Ábrelo",
       "share.openInAppHint": "Se abre directo en Interval y guarda una copia en tu biblioteca.",
       "share.desktopHint": "¿Lo ves en computadora? Envía este enlace a tu teléfono para importarlo directo en Interval.",
-      "share.privacyNote": "Tu entrenamiento se decodifica en tu navegador — nunca se envía a un servidor.",
+      "share.privacyNote": "Tu entrenamiento se decodifica directamente en tu navegador — sin crear cuenta y sin guardar entrenamientos en ningún servidor.",
 
       "share.errorTitle": "Mmm, este enlace parece estar incompleto",
       "share.errorBody": "Algunas apps de mensajería recortan enlaces muy largos. Pídele a tu amigo que lo comparta de nuevo o descarga Interval para crear los tuyos.",
@@ -231,7 +231,7 @@
       "share.openInApp": "Vous avez déjà Interval ? Ouvrir",
       "share.openInAppHint": "S'ouvre directement dans Interval et enregistre une copie.",
       "share.desktopHint": "Sur ordinateur ? Envoyez ce lien à votre téléphone pour l'importer directement dans Interval.",
-      "share.privacyNote": "Votre séance est décodée localement dans votre navigateur — jamais envoyée à un serveur.",
+      "share.privacyNote": "Votre séance est décodée directement dans votre navigateur — sans compte requis et sans stockage sur aucun serveur.",
 
       "share.errorTitle": "Oups, ce lien de séance semble incomplet",
       "share.errorBody": "Certaines messageries coupent les liens très longs. Demandez à votre ami de le partager à nouveau, ou téléchargez Interval pour créer vos propres séances.",

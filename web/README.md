@@ -2,7 +2,7 @@
 
 Zero-build static website for **Interval** hosting Universal Links (iOS), App Links (Android), themed Share Pages (`/timer/`, `/workout/`, `/routine/`), the Landing Page (`/`), and a custom `404.html`.
 
-All shared workout payloads live in the URL fragment (`#v2.<payload>`) and are decoded 100% client-side in the browser using vendored `fflate`—zero backend, zero accounts, and zero workout data sent to any server.
+All shared workout payloads live in the `?d=v2.<payload>` query parameter and are decoded client-side in the browser using vendored `fflate`—zero backend, no accounts, and no server-side workout storage.
 
 ## Deploying to Cloudflare Pages
 
