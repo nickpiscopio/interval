@@ -812,6 +812,7 @@ export default function CreateTimerScreen({
     onSave: (context) =>
       persistTimerDraft({ silent: false, onDiscard: context?.onDiscard }),
     autoSaveOnBack: true,
+    onBackExit: isDoneMode ? handleDonePress : undefined,
   });
 
   useEditorAutoSaveOnBackground({
@@ -825,6 +826,10 @@ export default function CreateTimerScreen({
       persistDraft: persistTimerDraft,
       allowNextExit,
       navigation,
+      getReturnFocus: () => ({
+        targetTab: "workouts",
+        highlightItemId: persistedTimerIdRef.current ?? editTimer?.id ?? undefined,
+      }),
     });
   }
 

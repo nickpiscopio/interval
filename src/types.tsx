@@ -38,8 +38,16 @@ declare global {
   }
 }
 
+export type RootReturnFocusTab = "routines" | "workouts";
+
+export interface RootReturnFocusParams {
+  targetTab?: RootReturnFocusTab;
+  highlightItemId?: string;
+  highlightToken?: number;
+}
+
 export type RootStackParamList = {
-  Root: undefined;
+  Root: RootReturnFocusParams | undefined;
   AddWorkoutChooser: undefined;
   CreateTimer: { timer?: Timer; doneMode?: boolean } | undefined;
   CreateLiftingWorkout:
