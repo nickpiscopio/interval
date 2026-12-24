@@ -2392,3 +2392,51 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
     expect(script).toMatch(/\bexit\s+1\b/);
   });
 });
+
+describe("Static Web Companion — Deployment Documentation & ADR-0072", () => {
+  it("documents GitHub Actions Direct Upload setup, required secrets/variable, and completed Android SHA-256 status in web/README.md", () => {
+    const readmePath = path.join(WEB_ROOT, "README.md");
+    const content = fs.readFileSync(readmePath, "utf8");
+
+    // GitHub Actions Direct Upload workflow & one-time Cloudflare setup
+    expect(content).toMatch(/GitHub Actions/i);
+    expect(content).toMatch(/Direct Upload/i);
+    expect(content).toContain(".github/workflows/deploy-web.yml");
+    expect(content).toContain("Cloudflare Pages: Edit");
+    expect(content).toMatch(/Account ID/i);
+    expect(content).toMatch(/custom domain/i);
+
+    // Required GitHub repository secrets and optional project-name variable
+    expect(content).toContain("CLOUDFLARE_API_TOKEN");
+    expect(content).toContain("CLOUDFLARE_ACCOUNT_ID");
+    expect(content).toContain("CLOUDFLARE_PAGES_PROJECT_NAME");
+
+    // Pre-release checklist accurately reflects completed Android Play App Signing SHA-256
+    expect(content).toMatch(/Android Play App Signing SHA-256.*Complete/i);
+    expect(content).not.toMatch(/currently ships with a placeholder all-zeros/i);
+    expect(content).toContain("verify-app-links");
+  });
+
+  it("records ADR-0072 documenting GitHub Actions Direct Upload to Cloudflare Pages, alternatives, and irreversibility constraint", () => {
+    const adrPath = path.join(
+      REPO_ROOT,
+      "docs",
+      "adr",
+      "0072-cloudflare-pages-direct-upload-web-deployment.md"
+    );
+    expect(fs.existsSync(adrPath)).toBe(true);
+
+    const adr = fs.readFileSync(adrPath, "utf8");
+    expect(adr).toMatch(/\*\*Status:\*\*\s*Accepted/);
+    expect(adr).toMatch(/GitHub Actions/i);
+    expect(adr).toMatch(/Direct Upload/i);
+    expect(adr).toContain("Cloudflare Pages");
+    expect(adr).toMatch(/Git integration/i);
+    expect(adr).toMatch(/Workers Static Assets/i);
+    expect(adr).toContain(".github/workflows/deploy-web.yml");
+    expect(adr).toContain("scripts/stage-and-validate-web.js");
+    expect(adr).toMatch(
+      /cannot (?:switch|convert).*Git-connected.*Direct Upload|irreversib/i
+    );
+  });
+});
