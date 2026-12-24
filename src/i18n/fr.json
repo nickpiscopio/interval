@@ -740,12 +740,13 @@
       ]
     },
     "bench_dips": {
-      "name": "Dips pour Triceps",
+      "name": "Dips sur Banc",
+      "description": "Exercice accessible au poids du corps ciblant les triceps à l'aide d'un banc stable.",
       "instructions": [
-        "Assis au bord d'une chaise, mains de chaque côté des hanches.",
-        "Avancez le bassin dans le vide, en appui sur les mains.",
-        "Pliez les coudes à 90 degrés en descendant le bassin.",
-        "Poussez sur la paume des mains pour tendre les bras."
+        "Placez les mains à largeur d'épaules sur le bord d'un banc, jambes tendues devant vous.",
+        "Descendez le corps en fléchissant les coudes vers l'arrière jusqu'à environ 90 degrés.",
+        "Gardez les hanches proches du banc et les épaules basses.",
+        "Poussez dans les paumes pour revenir en haut."
       ]
     },
     "shoulder_taps": {
@@ -1851,16 +1852,6 @@
         "Descendez en squat complet en gardant les genoux alignés sur les orteils.",
         "Remontez en poussant contre la tension croissante de la bande."
       ]
-    },
-    "bench_dips": {
-      "name": "Dips sur Banc",
-      "description": "Exercice accessible au poids du corps ciblant les triceps à l'aide d'un banc stable.",
-      "instructions": [
-        "Placez les mains à largeur d'épaules sur le bord d'un banc, jambes tendues devant vous.",
-        "Descendez le corps en fléchissant les coudes vers l'arrière jusqu'à environ 90 degrés.",
-        "Gardez les hanches proches du banc et les épaules basses.",
-        "Poussez dans les paumes pour revenir en haut."
-      ]
     }
   },
   "exercisePicker": {
@@ -2233,7 +2224,16 @@
     "unitKg": "kg",
     "legalSectionLabel": "À Propos et Mentions Légales",
     "legalDisclaimerRow": "Avis Légal et Médical",
-    "legalDisclaimerSubtitle": "Consulter les conditions et l'avis médical"
+    "legalDisclaimerSubtitle": "Consulter les conditions et l'avis médical",
+    "bodyMeasurementsLabel": "Mensurations",
+    "bodyMeasurementsDescription": "Utilisé pour estimer votre pourcentage de masse grasse hors ligne (méthode de l'US Navy).",
+    "biologicalSexLabel": "Sexe biologique",
+    "sexMale": "Homme",
+    "sexFemale": "Femme",
+    "heightLabel": "Taille",
+    "heightFeetPlaceholder": "pi",
+    "heightInchesPlaceholder": "po",
+    "heightCmPlaceholder": "cm"
   },
   "addWorkoutChooser": {
     "title": "Ajouter un Entraînement",
@@ -2330,7 +2330,7 @@
     "latestValue": "Dernier : %{value}",
     "peakValue": "Record : %{value}",
     "exerciseProgressionTitle": "Progression par Exercice",
-    "exerciseProgressionSubtitle": "Poids maximal de travail par séance",
+    "exerciseProgressionSubtitle": "Poids maximal et tendance 1RM estimé",
     "selectExerciseLabel": "Exercice",
     "bodyWeightTitle": "Poids Corporel",
     "bodyWeightSubtitle": "Suivez votre poids physique dans le temps",
@@ -2381,7 +2381,40 @@
     "emptyBodyWeightSubtitle": "Ajoutez votre première pesée pour comparer l'évolution de votre poids et de vos séances.",
     "startLiftingCta": "Démarrer la Musculation",
     "noDataInRange": "Aucune donnée sur cette période.",
-    "showAll": "Tout Afficher"
+    "showAll": "Tout Afficher",
+    "peakEst1RM": "1RM Est. Max : %{value}",
+    "legendMaxWeight": "Poids Max",
+    "legendEst1RMAvg": "Moy. 1RM Est.",
+    "tooltipMaxWeight": "Poids Max : %{value}",
+    "tooltipDailyEst1RM": "1RM Est. du Jour : %{value}",
+    "tooltipRollingAvgEst1RM": "Moy. 3 Séances : %{value}",
+    "tooltipNotAvailable": "N/D",
+    "bodyFatTitle": "Masse grasse estimée (%)",
+    "bodyFatSubtitle": "Méthode des mensurations US Navy",
+    "logBodyFatShort": "Ajouter",
+    "logBodyFat": "Enregistrer la masse grasse",
+    "editBodyFatTitle": "Modifier la masse grasse",
+    "emptyBodyFatTitle": "Estimez votre masse grasse",
+    "emptyBodyFatSubtitle": "Enregistrez vos mensurations hors ligne avec la méthode US Navy pour suivre votre composition corporelle.",
+    "bodyFatProfileLabel": "Profil",
+    "bodyFatProfileEdit": "Modifier",
+    "bodyFatProfileDone": "Terminé",
+    "neckInputLabel": "Cou (%{unit})",
+    "waistInputLabel": "Tour de taille (%{unit})",
+    "hipInputLabel": "Hanches (%{unit})",
+    "bodyFatSaveEntry": "Enregistrer l'estimation",
+    "bodyFatUpdateEntry": "Mettre à jour l'estimation",
+    "deleteBodyFatMessage": "Supprimer l'entrée de masse grasse du %{date} ?",
+    "bodyFatErrors": {
+      "selectSex": "Sélectionnez le sexe biologique.",
+      "invalidHeight": "Entrez une taille valide supérieure à 0.",
+      "invalidNeck": "Entrez un tour de cou supérieur à 0.",
+      "invalidWaist": "Entrez un tour de taille supérieur à 0.",
+      "invalidHip": "Entrez un tour de hanches supérieur à 0.",
+      "waistMustExceedNeck": "Le tour de taille doit être supérieur au tour de cou.",
+      "waistHipMustExceedNeck": "La somme taille plus hanches doit être supérieure au tour de cou.",
+      "outOfRange": "Ces mensurations donnent une estimation irréaliste. Vérifiez vos valeurs."
+    }
   },
   "deload": {
     "promptTitle": "Bon Retour ! Faire une Décharge ?",

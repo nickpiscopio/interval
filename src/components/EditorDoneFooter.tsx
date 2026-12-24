@@ -8,27 +8,45 @@ import Colors from "../constants/Colors";
 import Spacing, { TOUCH_TARGET } from "../constants/Spacing";
 import { PRIMARY_FAB_SIZE } from "../hooks/useCollapsibleEditorHeader";
 import { t } from "../i18n";
+import type { RootReturnFocusParams, RootReturnFocusTab } from "../types";
 
 export const DEFAULT_DONE_FOOTER_CONTENT_HEIGHT =
   Spacing.sm + TOUCH_TARGET.cta;
+
+let lastHighlightToken = 0;
+
+export function createHighlightToken(): number {
+  const now = Date.now();
+  lastHighlightToken = now > lastHighlightToken ? now : lastHighlightToken + 1;
+  return lastHighlightToken;
+}
 
 export interface EditorDoneFooterNavigationLike {
   canGoBack?: () => boolean;
   popToTop?: () => void;
   goBack: () => void;
+  navigate?: (name: "Root", params?: RootReturnFocusParams) => void;
   dispatch?: (action: any) => void;
 }
 
+export interface EditorReturnFocusTarget {
+  targetTab: RootReturnFocusTab;
+  highlightItemId?: string;
+}
+
 export function navigateToEditorRoot(
-  navigation: EditorDoneFooterNavigationLike
+  navigation: EditorDoneFooterNavigationLike,
+  returnParams?: RootReturnFocusParams
 ): void {
   if (typeof navigation.canGoBack === "function" && !navigation.canGoBack()) {
     navigation.dispatch?.(
       CommonActions.reset({
         index: 0,
-        routes: [{ name: "Root" }],
+        routes: [returnParams ? { name: "Root", params: returnParams } : { name: "Root" }],
       })
     );
+  } else if (returnParams && typeof navigation.navigate === "function") {
+    navigation.navigate("Root", returnParams);
   } else if (typeof navigation.popToTop === "function") {
     navigation.popToTop();
   } else {
@@ -41,6 +59,7 @@ export async function executeEditorDonePress({
   persistDraft,
   allowNextExit,
   navigation,
+  getReturnFocus,
 }: {
   hasUnsavedChanges: boolean;
   persistDraft: (options: {
@@ -49,11 +68,22 @@ export async function executeEditorDonePress({
   }) => Promise<unknown>;
   allowNextExit: () => void;
   navigation: EditorDoneFooterNavigationLike;
+  getReturnFocus?: () => EditorReturnFocusTarget | undefined;
 }): Promise<void> {
   Keyboard.dismiss();
   const exitToRoot = () => {
     allowNextExit();
-    navigateToEditorRoot(navigation);
+    const focus = getReturnFocus?.();
+    const returnParams: RootReturnFocusParams | undefined = focus?.targetTab
+      ? {
+          targetTab: focus.targetTab,
+          ...(focus.highlightItemId
+            ? { highlightItemId: focus.highlightItemId }
+            : {}),
+          highlightToken: createHighlightToken(),
+        }
+      : undefined;
+    navigateToEditorRoot(navigation, returnParams);
   };
   if (hasUnsavedChanges) {
     const saved = await persistDraft({

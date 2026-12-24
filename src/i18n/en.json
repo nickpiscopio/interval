@@ -740,12 +740,13 @@
       ]
     },
     "bench_dips": {
-      "name": "Tricep Dips",
+      "name": "Bench Dips",
+      "description": "Accessible bodyweight pressing exercise targeting the triceps using a sturdy bench.",
       "instructions": [
-        "Sit on the edge of a chair or bench with hands next to hips.",
-        "Slide hips forward off the edge, supporting weight on hands.",
-        "Bend elbows to 90 degrees, lowering hips toward floor.",
-        "Press through palms to lockout arms at the top."
+        "Place hands shoulder-width apart on the edge of a bench with legs extended forward.",
+        "Lower your body by bending elbows straight back to about 90 degrees.",
+        "Keep hips close to the bench and shoulders away from ears.",
+        "Press through your palms to return to the top."
       ]
     },
     "shoulder_taps": {
@@ -1851,16 +1852,6 @@
         "Sit hips back and down into a full squat with knees tracking over toes.",
         "Drive upward against the increasing band tension to stand tall."
       ]
-    },
-    "bench_dips": {
-      "name": "Bench Dips",
-      "description": "Accessible bodyweight pressing exercise targeting the triceps using a sturdy bench.",
-      "instructions": [
-        "Place hands shoulder-width apart on the edge of a bench with legs extended forward.",
-        "Lower your body by bending elbows straight back to about 90 degrees.",
-        "Keep hips close to the bench and shoulders away from ears.",
-        "Press through your palms to return to the top."
-      ]
     }
   },
   "exercisePicker": {
@@ -2233,7 +2224,16 @@
     "unitKg": "kg",
     "legalSectionLabel": "About & Legal",
     "legalDisclaimerRow": "Legal & Medical Disclaimer",
-    "legalDisclaimerSubtitle": "Review terms and medical disclaimer"
+    "legalDisclaimerSubtitle": "Review terms and medical disclaimer",
+    "bodyMeasurementsLabel": "Body Measurements",
+    "bodyMeasurementsDescription": "Used for offline U.S. Navy body fat percentage estimates.",
+    "biologicalSexLabel": "Biological Sex",
+    "sexMale": "Male",
+    "sexFemale": "Female",
+    "heightLabel": "Height",
+    "heightFeetPlaceholder": "ft",
+    "heightInchesPlaceholder": "in",
+    "heightCmPlaceholder": "cm"
   },
   "addWorkoutChooser": {
     "title": "Add Workout",
@@ -2330,7 +2330,7 @@
     "latestValue": "Latest: %{value}",
     "peakValue": "Peak: %{value}",
     "exerciseProgressionTitle": "Exercise Progression",
-    "exerciseProgressionSubtitle": "Max working weight per session",
+    "exerciseProgressionSubtitle": "Max weight and estimated 1RM trend",
     "selectExerciseLabel": "Exercise",
     "bodyWeightTitle": "Body Weight",
     "bodyWeightSubtitle": "Track your physical weight over time",
@@ -2381,7 +2381,40 @@
     "emptyBodyWeightSubtitle": "Log your first weigh-in to correlate body weight trends with your training.",
     "startLiftingCta": "Start Lifting Workout",
     "noDataInRange": "No entries in this time range.",
-    "showAll": "Show All"
+    "showAll": "Show All",
+    "peakEst1RM": "Peak Est. 1RM: %{value}",
+    "legendMaxWeight": "Max Weight",
+    "legendEst1RMAvg": "Est. 1RM Avg",
+    "tooltipMaxWeight": "Max Weight: %{value}",
+    "tooltipDailyEst1RM": "Daily Est. 1RM: %{value}",
+    "tooltipRollingAvgEst1RM": "3-Session Avg: %{value}",
+    "tooltipNotAvailable": "N/A",
+    "bodyFatTitle": "Body Fat % Estimate",
+    "bodyFatSubtitle": "U.S. Navy circumference method",
+    "logBodyFatShort": "Log",
+    "logBodyFat": "Log Body Fat",
+    "editBodyFatTitle": "Edit Body Fat",
+    "emptyBodyFatTitle": "Estimate Your Body Fat %",
+    "emptyBodyFatSubtitle": "Log tape measurements offline using the U.S. Navy method to track body composition over time.",
+    "bodyFatProfileLabel": "Profile",
+    "bodyFatProfileEdit": "Edit",
+    "bodyFatProfileDone": "Done",
+    "neckInputLabel": "Neck (%{unit})",
+    "waistInputLabel": "Waist (%{unit})",
+    "hipInputLabel": "Hip (%{unit})",
+    "bodyFatSaveEntry": "Save Estimate",
+    "bodyFatUpdateEntry": "Update Estimate",
+    "deleteBodyFatMessage": "Remove the body fat entry for %{date}?",
+    "bodyFatErrors": {
+      "selectSex": "Select biological sex.",
+      "invalidHeight": "Enter a valid height greater than 0.",
+      "invalidNeck": "Enter a neck measurement greater than 0.",
+      "invalidWaist": "Enter a waist measurement greater than 0.",
+      "invalidHip": "Enter a hip measurement greater than 0.",
+      "waistMustExceedNeck": "Waist measurement must be larger than neck measurement.",
+      "waistHipMustExceedNeck": "Waist plus hip must be larger than neck measurement.",
+      "outOfRange": "Measurements produced an unrealistic body fat estimate. Check your numbers."
+    }
   },
   "deload": {
     "promptTitle": "Welcome Back! Time to Deload?",

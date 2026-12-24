@@ -8,11 +8,15 @@ import React, {
   ReactNode,
 } from "react";
 import { EquipmentType } from "../model/Exercise";
+import { BodyFatSex } from "../services/bodyFatService";
 import { WeightUnit } from "../utils/weightUnits";
 import {
   DEFAULT_USER_PREFERENCES,
   UserPreferences,
   getUserPreferences,
+  setBodyFatProfilePreference,
+  setBodyFatSexPreference,
+  setHeightCmPreference,
   setSelectedEquipmentPreference,
   setWeightUnitPreference,
 } from "../services/preferencesService";
@@ -21,9 +25,17 @@ export interface PreferencesContextValue {
   preferences: UserPreferences;
   weightUnit: WeightUnit;
   selectedEquipment: EquipmentType[];
+  bodyFatSex: BodyFatSex | undefined;
+  heightCm: number | undefined;
   isLoaded: boolean;
   setWeightUnit: (unit: WeightUnit) => Promise<void>;
   setSelectedEquipment: (equipment: EquipmentType[]) => Promise<void>;
+  setBodyFatSex: (sex: BodyFatSex) => Promise<void>;
+  setHeightCm: (heightCm: number | undefined) => Promise<void>;
+  setBodyFatProfile: (profile: {
+    bodyFatSex?: BodyFatSex;
+    heightCm?: number;
+  }) => Promise<void>;
   refreshPreferences: () => Promise<void>;
 }
 
@@ -110,13 +122,53 @@ function usePreferencesState(enabled: boolean): PreferencesContextValue {
     [enqueueUpdate]
   );
 
+  const setBodyFatSex = useCallback(
+    (sex: BodyFatSex) =>
+      enqueueUpdate(
+        (prev) => ({ ...prev, bodyFatSex: sex }),
+        () => setBodyFatSexPreference(sex)
+      ),
+    [enqueueUpdate]
+  );
+
+  const setHeightCm = useCallback(
+    (heightCm: number | undefined) =>
+      enqueueUpdate(
+        (prev) => ({ ...prev, heightCm }),
+        () => setHeightCmPreference(heightCm)
+      ),
+    [enqueueUpdate]
+  );
+
+  const setBodyFatProfile = useCallback(
+    (profile: { bodyFatSex?: BodyFatSex; heightCm?: number }) =>
+      enqueueUpdate(
+        (prev) => ({
+          ...prev,
+          ...(profile.bodyFatSex !== undefined
+            ? { bodyFatSex: profile.bodyFatSex }
+            : {}),
+          ...(profile.heightCm !== undefined
+            ? { heightCm: profile.heightCm }
+            : {}),
+        }),
+        () => setBodyFatProfilePreference(profile)
+      ),
+    [enqueueUpdate]
+  );
+
   return {
     preferences,
     weightUnit: preferences.weightUnit,
     selectedEquipment: preferences.selectedEquipment,
+    bodyFatSex: preferences.bodyFatSex,
+    heightCm: preferences.heightCm,
     isLoaded,
     setWeightUnit,
     setSelectedEquipment,
+    setBodyFatSex,
+    setHeightCm,
+    setBodyFatProfile,
     refreshPreferences,
   };
 }

@@ -1,8 +1,18 @@
-import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { BottomSheetFrame } from "./BottomSheetFrame";
+import {
+  BottomSheetFrame,
+  useBottomSheetFrameScrollPadding,
+} from "./BottomSheetFrame";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import FontSize, {
@@ -10,31 +20,129 @@ import FontSize, {
   VERTICAL_CENTER_TEXT_STYLE,
 } from "../constants/FontSize";
 import { WeightUnit } from "../utils/weightUnits";
+import {
+  BodyFatSex,
+  cmToFeetAndInches,
+  feetAndInchesToCm,
+} from "../services/bodyFatService";
 import { logEvent } from "../services/analyticsService";
 import { t } from "../i18n";
 
 export interface SettingsBottomSheetProps {
   visible: boolean;
   weightUnit: WeightUnit;
+  bodyFatSex?: BodyFatSex;
+  heightCm?: number;
   acceptedDate?: string | null;
   onChangeWeightUnit: (unit: WeightUnit) => void;
+  onChangeBodyFatSex?: (sex: BodyFatSex) => void;
+  onChangeHeightCm?: (heightCm: number | undefined) => void;
   onOpenLegalReview: () => void;
   onClose: () => void;
+}
+
+function formatCmInput(heightCm?: number): string {
+  if (!heightCm || !Number.isFinite(heightCm) || heightCm <= 0) {
+    return "";
+  }
+  const rounded = Math.round(heightCm * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 export function SettingsBottomSheet({
   visible,
   weightUnit,
+  bodyFatSex,
+  heightCm,
   acceptedDate,
   onChangeWeightUnit,
+  onChangeBodyFatSex,
+  onChangeHeightCm,
   onOpenLegalReview,
   onClose,
 }: SettingsBottomSheetProps) {
+  const scrollPadding = useBottomSheetFrameScrollPadding();
+
+  const [feetInput, setFeetInput] = useState("");
+  const [inchesInput, setInchesInput] = useState("");
+  const [cmInput, setCmInput] = useState("");
+
+  useEffect(() => {
+    if (!visible) return;
+    if (heightCm && Number.isFinite(heightCm) && heightCm > 0) {
+      const { feet, inches } = cmToFeetAndInches(heightCm);
+      setFeetInput(String(feet));
+      setInchesInput(
+        Number.isInteger(inches) ? String(inches) : inches.toFixed(1)
+      );
+      setCmInput(formatCmInput(heightCm));
+    } else {
+      setFeetInput("");
+      setInchesInput("");
+      setCmInput("");
+    }
+  }, [visible, weightUnit, heightCm]);
+
   function handleSelectUnit(nextUnit: WeightUnit) {
     if (nextUnit === weightUnit) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void logEvent("weight_unit_changed", { unit: nextUnit });
     onChangeWeightUnit(nextUnit);
+  }
+
+  function handleSelectSex(nextSex: BodyFatSex) {
+    if (nextSex === bodyFatSex) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onChangeBodyFatSex?.(nextSex);
+  }
+
+  function commitImperialHeight(nextFeet: string, nextInches: string) {
+    const trimmedFeet = nextFeet.trim();
+    const trimmedInches = nextInches.trim();
+    if (!trimmedFeet && !trimmedInches) {
+      onChangeHeightCm?.(undefined);
+      return;
+    }
+    const parsedFeet = trimmedFeet ? Number(trimmedFeet.replace(",", ".")) : 0;
+    const parsedInches = trimmedInches
+      ? Number(trimmedInches.replace(",", "."))
+      : 0;
+    if (
+      !Number.isFinite(parsedFeet) ||
+      !Number.isFinite(parsedInches) ||
+      parsedFeet < 0 ||
+      parsedInches < 0 ||
+      parsedInches >= 12
+    ) {
+      return;
+    }
+    const totalCm = feetAndInchesToCm(parsedFeet, parsedInches);
+    if (totalCm > 0) {
+      onChangeHeightCm?.(totalCm);
+    }
+  }
+
+  function handleChangeFeet(text: string) {
+    setFeetInput(text);
+    commitImperialHeight(text, inchesInput);
+  }
+
+  function handleChangeInches(text: string) {
+    setInchesInput(text);
+    commitImperialHeight(feetInput, text);
+  }
+
+  function handleChangeCm(text: string) {
+    setCmInput(text);
+    const trimmed = text.trim();
+    if (!trimmed) {
+      onChangeHeightCm?.(undefined);
+      return;
+    }
+    const parsed = Number(trimmed.replace(",", "."));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      onChangeHeightCm?.(Math.round(parsed * 100) / 100);
+    }
   }
 
   function handleOpenLegal() {
@@ -48,9 +156,13 @@ export function SettingsBottomSheet({
   }
 
   return (
-    <BottomSheetFrame visible={visible} onClose={handleClose}>
+    <BottomSheetFrame visible={visible} onClose={handleClose} scrollable>
       {visible && (
-        <>
+        <BottomSheetScrollView
+          contentContainerStyle={scrollPadding}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {/* Header Row */}
           <View testID="settings-sheet-header" style={styles.headerRow}>
             <Text accessibilityRole="header" style={styles.title}>
@@ -64,13 +176,19 @@ export function SettingsBottomSheet({
               activeOpacity={0.7}
               onPress={handleClose}
             >
-              <Ionicons name="close" size={24} color={Colors.textScale.secondary} />
+              <Ionicons
+                name="close"
+                size={24}
+                color={Colors.textScale.secondary}
+              />
             </TouchableOpacity>
           </View>
 
           {/* Weight Unit Section */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>{t("settings.weightUnitLabel")}</Text>
+            <Text style={styles.sectionLabel}>
+              {t("settings.weightUnitLabel")}
+            </Text>
             <Text style={styles.sectionDescription}>
               {t("settings.weightUnitDescription")}
             </Text>
@@ -127,6 +245,114 @@ export function SettingsBottomSheet({
             </View>
           </View>
 
+          {/* Body Measurements Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
+              {t("settings.bodyMeasurementsLabel")}
+            </Text>
+            <Text style={styles.sectionDescription}>
+              {t("settings.bodyMeasurementsDescription")}
+            </Text>
+
+            <Text style={styles.subFieldLabel}>
+              {t("settings.biologicalSexLabel")}
+            </Text>
+            <View
+              testID="settings-sex-toggle"
+              style={[styles.segmentedControl, styles.sexToggleSpacing]}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t("settings.biologicalSexLabel")}
+            >
+              <TouchableOpacity
+                testID="settings-sex-male"
+                accessibilityRole="radio"
+                accessibilityLabel={t("settings.sexMale")}
+                accessibilityState={{ selected: bodyFatSex === "male" }}
+                style={[
+                  styles.segmentOption,
+                  bodyFatSex === "male" && styles.segmentOptionActive,
+                ]}
+                activeOpacity={0.8}
+                onPress={() => handleSelectSex("male")}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    bodyFatSex === "male" && styles.segmentTextActive,
+                  ]}
+                >
+                  {t("settings.sexMale")}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                testID="settings-sex-female"
+                accessibilityRole="radio"
+                accessibilityLabel={t("settings.sexFemale")}
+                accessibilityState={{ selected: bodyFatSex === "female" }}
+                style={[
+                  styles.segmentOption,
+                  bodyFatSex === "female" && styles.segmentOptionActive,
+                ]}
+                activeOpacity={0.8}
+                onPress={() => handleSelectSex("female")}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    bodyFatSex === "female" && styles.segmentTextActive,
+                  ]}
+                >
+                  {t("settings.sexFemale")}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.subFieldLabel}>{t("settings.heightLabel")}</Text>
+            {weightUnit === "lbs" ? (
+              <View style={styles.imperialHeightRow}>
+                <View style={styles.heightFieldWrap}>
+                  <TextInput
+                    testID="settings-height-feet"
+                    accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightFeetPlaceholder")})`}
+                    style={styles.textInput}
+                    value={feetInput}
+                    onChangeText={handleChangeFeet}
+                    placeholder={t("settings.heightFeetPlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                  />
+                </View>
+                <View style={styles.heightFieldWrap}>
+                  <TextInput
+                    testID="settings-height-inches"
+                    accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightInchesPlaceholder")})`}
+                    style={styles.textInput}
+                    value={inchesInput}
+                    onChangeText={handleChangeInches}
+                    placeholder={t("settings.heightInchesPlaceholder")}
+                    placeholderTextColor={Colors.textScale.muted}
+                    keyboardType="decimal-pad"
+                    returnKeyType="done"
+                  />
+                </View>
+              </View>
+            ) : (
+              <TextInput
+                testID="settings-height-cm"
+                accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightCmPlaceholder")})`}
+                style={styles.textInput}
+                value={cmInput}
+                onChangeText={handleChangeCm}
+                placeholder={t("settings.heightCmPlaceholder")}
+                placeholderTextColor={Colors.textScale.muted}
+                keyboardType="decimal-pad"
+                returnKeyType="done"
+              />
+            )}
+          </View>
+
           {/* About & Legal Section */}
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>
@@ -165,7 +391,7 @@ export function SettingsBottomSheet({
               />
             </TouchableOpacity>
           </View>
-        </>
+        </BottomSheetScrollView>
       )}
     </BottomSheetFrame>
   );
@@ -201,6 +427,13 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },
+  subFieldLabel: {
+    fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
+    fontFamily: FONT_FAMILY.bold,
+    color: Colors.textScale.secondary,
+    marginBottom: Spacing.inputLabelGap,
+  },
   sectionDescription: {
     fontSize: FontSize.sm,
     fontFamily: FONT_FAMILY.regular,
@@ -214,6 +447,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     padding: Spacing.xs,
     gap: Spacing.xs,
+  },
+  sexToggleSpacing: {
+    marginBottom: Spacing.sm,
   },
   segmentOption: {
     flex: 1,
@@ -235,6 +471,25 @@ const styles = StyleSheet.create({
   },
   segmentTextActive: {
     color: Colors.textScale.inverse,
+  },
+  imperialHeightRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  heightFieldWrap: {
+    flex: 1,
+  },
+  textInput: {
+    minHeight: TOUCH_TARGET.min,
+    backgroundColor: Colors.surface.screen,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: Colors.borderInput,
+    paddingHorizontal: Spacing.md,
+    fontFamily: FONT_FAMILY.medium,
+    fontSize: FontSize.sm,
+    color: Colors.textScale.primary,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   actionCard: {
     flexDirection: "row",

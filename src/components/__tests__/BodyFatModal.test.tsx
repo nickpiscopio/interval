@@ -1,0 +1,124 @@
+import React from "react";
+import { render, fireEvent } from "@testing-library/react-native";
+import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
+
+function buildProps(overrides?: Partial<BodyFatModalProps>): BodyFatModalProps {
+  return {
+    visible: true,
+    mode: "create",
+    weightUnit: "lbs",
+    hasSavedProfile: false,
+    sex: undefined,
+    heightFeetInput: "",
+    heightInchesInput: "",
+    heightCmInput: "",
+    neckInput: "",
+    waistInput: "",
+    hipInput: "",
+    dateInput: "2026-04-15",
+    error: null,
+    isSaving: false,
+    onChangeSex: jest.fn(),
+    onChangeHeightFeet: jest.fn(),
+    onChangeHeightInches: jest.fn(),
+    onChangeHeightCm: jest.fn(),
+    onChangeNeck: jest.fn(),
+    onChangeWaist: jest.fn(),
+    onChangeHip: jest.fn(),
+    onChangeDate: jest.fn(),
+    onPressToday: jest.fn(),
+    onSave: jest.fn(),
+    onClose: jest.fn(),
+    ...overrides,
+  };
+}
+
+describe("BodyFatModal", () => {
+  it("expands sex and height inputs on first log when no profile is saved", () => {
+    const onChangeSex = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <BodyFatModal {...buildProps({ hasSavedProfile: false, onChangeSex })} />
+    );
+
+    expect(getByTestId("body-fat-modal")).toBeTruthy();
+    expect(getByTestId("body-fat-sex-male")).toBeTruthy();
+    expect(getByTestId("body-fat-sex-female")).toBeTruthy();
+    expect(getByTestId("input-body-fat-height-feet")).toBeTruthy();
+    expect(getByTestId("input-body-fat-height-inches")).toBeTruthy();
+    expect(queryByTestId("input-body-fat-hip")).toBeNull();
+
+    fireEvent.press(getByTestId("body-fat-sex-male"));
+    expect(onChangeSex).toHaveBeenCalledWith("male");
+  });
+
+  it("shows hip input only when sex is female and respects kg metric units", () => {
+    const { getByTestId, queryByTestId, getByText } = render(
+      <BodyFatModal
+        {...buildProps({
+          weightUnit: "kg",
+          hasSavedProfile: false,
+          sex: "female",
+          heightCmInput: "165",
+        })}
+      />
+    );
+
+    expect(getByTestId("input-body-fat-height-cm")).toBeTruthy();
+    expect(queryByTestId("input-body-fat-height-feet")).toBeNull();
+    expect(getByTestId("input-body-fat-hip")).toBeTruthy();
+    expect(getByText("Neck (cm)")).toBeTruthy();
+    expect(getByText("Waist (cm)")).toBeTruthy();
+    expect(getByText("Hip (cm)")).toBeTruthy();
+  });
+
+  it("collapses saved profile into a compact summary row with an Edit toggle on subsequent logs", () => {
+    const { getByTestId, queryByTestId, getByText } = render(
+      <BodyFatModal
+        {...buildProps({
+          weightUnit: "lbs",
+          hasSavedProfile: true,
+          sex: "male",
+          heightFeetInput: "5",
+          heightInchesInput: "10",
+        })}
+      />
+    );
+
+    expect(getByTestId("body-fat-profile-summary")).toBeTruthy();
+    expect(getByText("Male · 5'10\"")).toBeTruthy();
+    expect(queryByTestId("body-fat-sex-male")).toBeNull();
+
+    fireEvent.press(getByTestId("btn-toggle-body-fat-profile"));
+    expect(getByTestId("body-fat-sex-male")).toBeTruthy();
+    expect(getByTestId("input-body-fat-height-feet")).toBeTruthy();
+  });
+
+  it("renders validation errors, triggers save and close callbacks, and toggles inline calendar", () => {
+    const onSave = jest.fn();
+    const onClose = jest.fn();
+    const { getByTestId, getByText, queryByTestId } = render(
+      <BodyFatModal
+        {...buildProps({
+          mode: "edit",
+          error: "Waist measurement must be larger than neck measurement.",
+          onSave,
+          onClose,
+        })}
+      />
+    );
+
+    expect(getByText("Edit Body Fat")).toBeTruthy();
+    expect(getByTestId("body-fat-form-error")).toBeTruthy();
+
+    fireEvent.press(getByTestId("input-body-fat-date"));
+    expect(getByTestId("body-fat-inline-calendar")).toBeTruthy();
+    fireEvent.press(getByTestId("input-body-fat-date"));
+    expect(queryByTestId("body-fat-inline-calendar")).toBeNull();
+
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(getByTestId("body-fat-modal-close-btn"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

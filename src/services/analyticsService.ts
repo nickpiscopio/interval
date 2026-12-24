@@ -171,6 +171,14 @@ export interface AnalyticsEventMap {
     mode: "create" | "edit";
     unit: "lbs" | "kg";
   };
+  body_fat_logged: {
+    mode: "create" | "edit";
+    sex: "male" | "female";
+    unit: "lbs" | "kg";
+  };
+  body_fat_deleted: {
+    unit: "lbs" | "kg";
+  };
   deload_applied: {
     source: "inactivity_prompt" | "staleness_prompt" | "manual";
     deload_percent: number;

@@ -643,6 +643,7 @@ export default function CreateLiftingWorkoutScreen({
         await persistWorkout({ silent: false, onDiscard: context?.onDiscard })
       ),
     autoSaveOnBack: true,
+    onBackExit: isDoneMode ? handleDonePress : undefined,
   });
 
   useEditorAutoSaveOnBackground({
@@ -813,6 +814,12 @@ export default function CreateLiftingWorkoutScreen({
       persistDraft: persistWorkout,
       allowNextExit,
       navigation,
+      getReturnFocus: () => ({
+        targetTab: "workouts",
+        highlightItemId:
+          persistedWorkoutIdRef.current ??
+          (isEditMode ? editWorkout?.id : undefined),
+      }),
     });
   }
 

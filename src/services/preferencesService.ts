@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { EquipmentType } from "../model/Exercise";
 import { WeightUnit } from "../utils/weightUnits";
+import { BodyFatSex } from "./bodyFatService";
 import { recordNonFatalError } from "./crashlyticsService";
 
 export const USER_PREFERENCES_KEY = "@interval_user_preferences";
@@ -26,6 +27,8 @@ export const DEFAULT_SELECTED_EQUIPMENT: EquipmentType[] = [
 export interface UserPreferences {
   weightUnit: WeightUnit;
   selectedEquipment: EquipmentType[];
+  bodyFatSex?: BodyFatSex;
+  heightCm?: number;
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
@@ -35,6 +38,17 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
 
 function normalizeWeightUnit(value: unknown): WeightUnit {
   return value === "kg" ? "kg" : "lbs";
+}
+
+function normalizeBodyFatSex(value: unknown): BodyFatSex | undefined {
+  return value === "male" || value === "female" ? value : undefined;
+}
+
+function normalizeHeightCm(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return undefined;
+  }
+  return Math.round(value * 100) / 100;
 }
 
 function normalizeSelectedEquipment(value: unknown): EquipmentType[] {
@@ -67,9 +81,13 @@ function normalizePreferences(raw: unknown): UserPreferences {
     };
   }
   const candidate = raw as Partial<UserPreferences>;
+  const bodyFatSex = normalizeBodyFatSex(candidate.bodyFatSex);
+  const heightCm = normalizeHeightCm(candidate.heightCm);
   return {
     weightUnit: normalizeWeightUnit(candidate.weightUnit),
     selectedEquipment: normalizeSelectedEquipment(candidate.selectedEquipment),
+    ...(bodyFatSex !== undefined ? { bodyFatSex } : {}),
+    ...(heightCm !== undefined ? { heightCm } : {}),
   };
 }
 
@@ -121,5 +139,41 @@ export async function setSelectedEquipmentPreference(
   return saveUserPreferences({
     ...current,
     selectedEquipment: normalizeSelectedEquipment(selectedEquipment),
+  });
+}
+
+export async function setBodyFatSexPreference(
+  bodyFatSex: BodyFatSex | undefined
+): Promise<UserPreferences> {
+  const current = await getUserPreferences();
+  return saveUserPreferences({
+    ...current,
+    bodyFatSex: normalizeBodyFatSex(bodyFatSex),
+  });
+}
+
+export async function setHeightCmPreference(
+  heightCm: number | undefined
+): Promise<UserPreferences> {
+  const current = await getUserPreferences();
+  return saveUserPreferences({
+    ...current,
+    heightCm: normalizeHeightCm(heightCm),
+  });
+}
+
+export async function setBodyFatProfilePreference(profile: {
+  bodyFatSex?: BodyFatSex;
+  heightCm?: number;
+}): Promise<UserPreferences> {
+  const current = await getUserPreferences();
+  return saveUserPreferences({
+    ...current,
+    ...(profile.bodyFatSex !== undefined
+      ? { bodyFatSex: normalizeBodyFatSex(profile.bodyFatSex) }
+      : {}),
+    ...(profile.heightCm !== undefined
+      ? { heightCm: normalizeHeightCm(profile.heightCm) }
+      : {}),
   });
 }

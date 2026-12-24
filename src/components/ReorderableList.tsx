@@ -529,6 +529,8 @@ function ReorderableListInner<T>(
             y: Math.max(0, layout.y - viewOffset),
             animated,
           });
+        } else if (index <= 0) {
+          scrollViewRef.current?.scrollTo({ y: 0, animated });
         } else {
           scrollViewRef.current?.scrollToEnd({ animated });
         }

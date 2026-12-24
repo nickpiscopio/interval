@@ -20,10 +20,15 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import ReorderableList, {
+  ReorderableListRef,
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
+import {
+  CardHighlightOverlay,
+  RETURN_HIGHLIGHT_DURATION_MS,
+} from "../components/CardHighlightOverlay";
 
-import { RootStackScreenProps } from "../types";
+import { RootReturnFocusTab, RootStackScreenProps } from "../types";
 import { Timer } from "../model/Timer";
 import { generateLiftingId, LiftingWorkout } from "../model/LiftingWorkout";
 import { ResolvedRoutineSlot, Routine } from "../model/Routine";
@@ -120,6 +125,7 @@ const TAB_SCREEN_NAME: Record<RootTab, RootTabScreen> = {
 
 export default function SelectTimerScreen({
   navigation,
+  route,
 }: RootStackScreenProps<"Root">) {
   const { showAlert } = useAlert();
   const [activeTab, setActiveTab] = useState<RootTab>("workouts");
@@ -141,6 +147,20 @@ export default function SelectTimerScreen({
   const [selectedRoutineIds, setSelectedRoutineIds] = useState<string[]>([]);
   const [isReorderMode, setIsReorderMode] = useState<boolean>(false);
   const [tabSlotWidth, setTabSlotWidth] = useState(0);
+  const [pendingReturnFocus, setPendingReturnFocus] = useState<{
+    targetTab: RootReturnFocusTab;
+    itemId: string;
+    token: number;
+  } | null>(null);
+  const [highlightedItem, setHighlightedItem] = useState<{
+    targetTab: RootReturnFocusTab;
+    itemId: string;
+    token: number;
+  } | null>(null);
+  const [routineScrollRequest, setRoutineScrollRequest] = useState<{
+    routineId: string;
+    token: number;
+  } | null>(null);
   const isSelectionActive =
     activeTab === "workouts" && !isReorderMode && selectedWorkoutKeys.length > 0;
   const isRoutineSelectionActive =
@@ -174,6 +194,11 @@ export default function SelectTimerScreen({
   const isAwaitingRecoveryRef = React.useRef(false);
   const loadRequestIdRef = React.useRef(0);
   const userSelectedTabRef = React.useRef(false);
+  const workoutListRef = React.useRef<ReorderableListRef>(null);
+  const lastHandledReturnKeyRef = React.useRef<string | null>(null);
+  const highlightClearTimeoutRef = React.useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const activeTabProgress = useSharedValue(TAB_INDEX.workouts);
   const tabSlotWidthShared = useSharedValue(0);
 
@@ -242,6 +267,135 @@ export default function SelectTimerScreen({
   }, [isFocused]);
 
   useEffect(() => {
+    return () => {
+      if (highlightClearTimeoutRef.current !== null) {
+        clearTimeout(highlightClearTimeoutRef.current);
+        highlightClearTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  const activateReturnHighlight = React.useCallback(
+    (target: {
+      targetTab: RootReturnFocusTab;
+      itemId: string;
+      token: number;
+    }) => {
+      if (highlightClearTimeoutRef.current !== null) {
+        clearTimeout(highlightClearTimeoutRef.current);
+      }
+      setHighlightedItem(target);
+      highlightClearTimeoutRef.current = setTimeout(() => {
+        highlightClearTimeoutRef.current = null;
+        setHighlightedItem((current) =>
+          current?.token === target.token ? null : current
+        );
+      }, RETURN_HIGHLIGHT_DURATION_MS);
+    },
+    []
+  );
+
+  const returnTargetTab = route?.params?.targetTab;
+  const returnHighlightItemId = route?.params?.highlightItemId;
+  const returnHighlightToken = route?.params?.highlightToken;
+
+  useEffect(() => {
+    if (returnTargetTab !== "routines" && returnTargetTab !== "workouts") {
+      return;
+    }
+    const token = returnHighlightToken ?? 0;
+    const requestKey = `${returnTargetTab}:${returnHighlightItemId ?? ""}:${token}`;
+    if (lastHandledReturnKeyRef.current === requestKey) {
+      return;
+    }
+    lastHandledReturnKeyRef.current = requestKey;
+    userSelectedTabRef.current = true;
+
+    if (isSelectionActive || isRoutineSelectionActive || isReorderMode) {
+      exitSelectionMode();
+    }
+    if (activeTab !== returnTargetTab) {
+      activeTabProgress.value = withSpring(
+        TAB_INDEX[returnTargetTab],
+        TAB_INDICATOR_SPRING_CONFIG
+      );
+      scrollShadow.reset();
+      setActiveTab(returnTargetTab);
+      trackRootTabScreen(TAB_SCREEN_NAME[returnTargetTab]);
+    }
+
+    if (returnHighlightItemId) {
+      setPendingReturnFocus({
+        targetTab: returnTargetTab,
+        itemId: returnHighlightItemId,
+        token: returnHighlightToken ?? Date.now(),
+      });
+    }
+  }, [
+    returnTargetTab,
+    returnHighlightItemId,
+    returnHighlightToken,
+    activeTab,
+    activeTabProgress,
+    isSelectionActive,
+    isRoutineSelectionActive,
+    isReorderMode,
+    scrollShadow,
+  ]);
+
+  useEffect(() => {
+    if (!pendingReturnFocus) {
+      return;
+    }
+
+    if (pendingReturnFocus.targetTab === "workouts") {
+      if (activeTab !== "workouts" || loading) {
+        return;
+      }
+      const targetIndex = unifiedWorkouts.findIndex(
+        (item) => item.id === pendingReturnFocus.itemId
+      );
+      if (targetIndex < 0) {
+        return;
+      }
+      workoutListRef.current?.scrollToIndex({
+        index: targetIndex,
+        animated: true,
+        viewOffset: headerHeight + Spacing.sm,
+      });
+      activateReturnHighlight(pendingReturnFocus);
+      setPendingReturnFocus(null);
+      return;
+    }
+
+    if (pendingReturnFocus.targetTab === "routines") {
+      if (activeTab !== "routines") {
+        return;
+      }
+      const hasRoutine = routines.some(
+        (item) => item.id === pendingReturnFocus.itemId
+      );
+      if (!hasRoutine) {
+        return;
+      }
+      setRoutineScrollRequest({
+        routineId: pendingReturnFocus.itemId,
+        token: pendingReturnFocus.token,
+      });
+      activateReturnHighlight(pendingReturnFocus);
+      setPendingReturnFocus(null);
+    }
+  }, [
+    pendingReturnFocus,
+    activeTab,
+    loading,
+    unifiedWorkouts,
+    routines,
+    headerHeight,
+    activateReturnHighlight,
+  ]);
+
+  useEffect(() => {
     return subscribeKilledSessionRecovery((result) => {
       if (
         result.status === "recovered" &&
@@ -253,7 +407,7 @@ export default function SelectTimerScreen({
     });
   }, []);
 
-  const { weightUnit, setWeightUnit } = usePreferences();
+  const { weightUnit, setWeightUnit, bodyFatSex, heightCm, setBodyFatSex, setHeightCm } = usePreferences();
 
   async function refreshHomeData() {
     const startTime = Date.now();
@@ -818,6 +972,9 @@ export default function SelectTimerScreen({
     ({ item, drag, isActive }: ReorderableListRenderItemParams<UnifiedWorkoutItem>) => {
       const isSelected =
         isSelectionActive && selectedWorkoutKeys.includes(item.key);
+      const isHighlighted =
+        highlightedItem?.targetTab === "workouts" &&
+        highlightedItem.itemId === item.id;
 
       if (item.kind === "lifting") {
         const workout = item.workout;
@@ -978,6 +1135,12 @@ export default function SelectTimerScreen({
                 pointerEvents="none"
               />
             )}
+            {isHighlighted && (
+              <CardHighlightOverlay
+                testID={`workout-card-highlight-${workout.id}`}
+                token={highlightedItem?.token}
+              />
+            )}
           </TouchableOpacity>
         );
       }
@@ -1119,10 +1282,22 @@ export default function SelectTimerScreen({
               pointerEvents="none"
             />
           )}
+          {isHighlighted && (
+            <CardHighlightOverlay
+              testID={`workout-card-highlight-${timer.id}`}
+              token={highlightedItem?.token}
+            />
+          )}
         </TouchableOpacity>
       );
     },
-    [isSelectionActive, selectedWorkoutKeys, isReorderMode, navigation]
+    [
+      isSelectionActive,
+      selectedWorkoutKeys,
+      isReorderMode,
+      highlightedItem,
+      navigation,
+    ]
   );
 
   const bottomDockOffset = Math.max(insets.bottom, 12) + 64;
@@ -1147,6 +1322,14 @@ export default function SelectTimerScreen({
           selectedRoutineIds={selectedRoutineIds}
           onLongPressRoutine={handleLongPressRoutine}
           onToggleSelectRoutine={toggleSelectRoutine}
+          highlightedRoutineId={
+            highlightedItem?.targetTab === "routines"
+              ? highlightedItem.itemId
+              : null
+          }
+          highlightToken={highlightedItem?.token ?? 0}
+          scrollToRoutineId={routineScrollRequest?.routineId ?? null}
+          scrollToRoutineToken={routineScrollRequest?.token ?? 0}
         />
       ) : activeTab === "workouts" ? (
         loading ? (
@@ -1163,6 +1346,7 @@ export default function SelectTimerScreen({
           />
         ) : (
           <ReorderableList
+            ref={workoutListRef}
             testID="timer-reorderable-list"
             data={unifiedWorkouts}
             keyExtractor={(item) => item.key}
@@ -1599,9 +1783,17 @@ export default function SelectTimerScreen({
       <SettingsBottomSheet
         visible={showSettings}
         weightUnit={weightUnit}
+        bodyFatSex={bodyFatSex}
+        heightCm={heightCm}
         acceptedDate={legalAcceptedDate}
         onChangeWeightUnit={(unit) => {
           void setWeightUnit(unit);
+        }}
+        onChangeBodyFatSex={(sex) => {
+          void setBodyFatSex(sex);
+        }}
+        onChangeHeightCm={(nextHeightCm) => {
+          void setHeightCm(nextHeightCm);
         }}
         onOpenLegalReview={() => {
           setShowSettings(false);

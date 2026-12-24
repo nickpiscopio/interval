@@ -7,6 +7,8 @@ import {
   MEASURE_FALLBACK_TIMEOUT_MS,
 } from "../EditorKebabMenu";
 import { EditorFabRow } from "../EditorFabRow";
+import { executeEditorDonePress, navigateToEditorRoot } from "../EditorDoneFooter";
+import { CommonActions } from "@react-navigation/native";
 import {
   FAB_ROW_GAP,
   PRIMARY_FAB_SIZE,
@@ -384,5 +386,97 @@ describe("EditorFabRow", () => {
 
     fireEvent.press(addFab);
     expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("EditorDoneFooter return focus navigation", () => {
+  it("navigates to Root with return focus params when stack can go back, and resets to Root with params when stack cannot go back", () => {
+    const returnParams = {
+      targetTab: "workouts" as const,
+      highlightItemId: "timer_42",
+      highlightToken: 12345,
+    };
+
+    const navWithBack = {
+      canGoBack: jest.fn(() => true),
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+      goBack: jest.fn(),
+      dispatch: jest.fn(),
+    };
+
+    navigateToEditorRoot(navWithBack, returnParams);
+    expect(navWithBack.navigate).toHaveBeenCalledWith("Root", returnParams);
+    expect(navWithBack.popToTop).not.toHaveBeenCalled();
+
+    const navColdStart = {
+      canGoBack: jest.fn(() => false),
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+      goBack: jest.fn(),
+      dispatch: jest.fn(),
+    };
+
+    navigateToEditorRoot(navColdStart, returnParams);
+    expect(navColdStart.dispatch).toHaveBeenCalledWith(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: "Root", params: returnParams }],
+      })
+    );
+    expect(navColdStart.navigate).not.toHaveBeenCalled();
+  });
+
+  it("flushes pending edits before resolving return focus item ID and generates distinct highlightToken values on repeated calls", async () => {
+    let persistedId: string | undefined;
+    const persistDraft = jest.fn(async () => {
+      persistedId = "routine_saved_99";
+      return true;
+    });
+    const allowNextExit = jest.fn();
+    const navigation = {
+      canGoBack: jest.fn(() => true),
+      navigate: jest.fn(),
+      popToTop: jest.fn(),
+      goBack: jest.fn(),
+    };
+
+    await executeEditorDonePress({
+      hasUnsavedChanges: true,
+      persistDraft,
+      allowNextExit,
+      navigation,
+      getReturnFocus: () => ({
+        targetTab: "routines",
+        highlightItemId: persistedId,
+      }),
+    });
+
+    expect(persistDraft).toHaveBeenCalledTimes(1);
+    expect(allowNextExit).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      "Root",
+      expect.objectContaining({
+        targetTab: "routines",
+        highlightItemId: "routine_saved_99",
+        highlightToken: expect.any(Number),
+      })
+    );
+
+    const firstToken = navigation.navigate.mock.calls[0][1].highlightToken;
+
+    await executeEditorDonePress({
+      hasUnsavedChanges: false,
+      persistDraft,
+      allowNextExit,
+      navigation,
+      getReturnFocus: () => ({
+        targetTab: "routines",
+        highlightItemId: persistedId,
+      }),
+    });
+
+    const secondToken = navigation.navigate.mock.calls[1][1].highlightToken;
+    expect(secondToken).toBeGreaterThan(firstToken);
   });
 });

@@ -17,7 +17,14 @@ import {
   formatLocalDateKey,
   getBodyWeightLogs,
 } from "../../services/bodyWeightService";
-import { setWeightUnitPreference } from "../../services/preferencesService";
+import {
+  getUserPreferences,
+  setWeightUnitPreference,
+} from "../../services/preferencesService";
+import {
+  addBodyFatLog,
+  getBodyFatLogs,
+} from "../../services/bodyFatService";
 import { LiftingSessionLog } from "../../model/LiftingWorkout";
 import * as analyticsService from "../../services/analyticsService";
 
@@ -271,12 +278,12 @@ describe("AnalyticsTabView", () => {
     expect(getByTestId("analytics-exercise-chart")).toBeTruthy();
 
     // Default range is 3M, so only s-recent (3 days ago) is in range for volume
-    expect(getByTestId("analytics-volume-chart-point-0")).toBeTruthy();
-    expect(queryByTestId("analytics-volume-chart-point-1")).toBeNull();
+    expect(getByTestId("analytics-volume-chart-bar-0")).toBeTruthy();
+    expect(queryByTestId("analytics-volume-chart-bar-1")).toBeNull();
 
-    // Switch to ALL range -> both sessions appear
+    // Switch to ALL range -> both sessions appear as bars
     fireEvent.press(getByTestId("analytics-range-ALL"));
-    expect(getByTestId("analytics-volume-chart-point-1")).toBeTruthy();
+    expect(getByTestId("analytics-volume-chart-bar-1")).toBeTruthy();
 
     // Switch exercise to Barbell Back Squat
     fireEvent.press(
@@ -573,5 +580,342 @@ describe("AnalyticsTabView", () => {
     );
     expect(showAllTextStyle.textAlignVertical).toBe("center");
     expect(showAllTextStyle.includeFontPadding).toBe(false);
+  });
+
+  it("supports Body Fat % Card 4 first-log profile persistence, geometric validation, subsequent pre-fill, edit, and delete", async () => {
+    const { getByTestId, findByTestId, queryByTestId, getByText } =
+      renderAnalytics();
+
+    expect(await findByTestId("analytics-body-fat-empty")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-open-log-body-fat"));
+    expect(getByTestId("body-fat-modal")).toBeTruthy();
+
+    // First log expands sex and imperial height inputs
+    fireEvent.press(getByTestId("body-fat-sex-male"));
+    fireEvent.changeText(getByTestId("input-body-fat-height-feet"), "5");
+    fireEvent.changeText(getByTestId("input-body-fat-height-inches"), "10");
+
+    // Geometric violation: waist <= neck
+    fireEvent.changeText(getByTestId("input-body-fat-neck"), "16");
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "15");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+    expect(getByTestId("body-fat-form-error")).toBeTruthy();
+    expect(
+      getByText("Waist measurement must be larger than neck measurement.")
+    ).toBeTruthy();
+
+    // Valid imperial male measurements (5'10" = 177.8cm, neck 15in = 38.1cm, waist 33.5in = 85.09cm)
+    fireEvent.changeText(getByTestId("input-body-fat-neck"), "15");
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "33.5");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+
+    await waitFor(() => {
+      expect(getByTestId("analytics-body-fat-chart")).toBeTruthy();
+      expect(getByTestId("analytics-body-fat-latest-badge")).toBeTruthy();
+    });
+
+    const savedLogs = await getBodyFatLogs();
+    expect(savedLogs).toHaveLength(1);
+    expect(savedLogs[0].sex).toBe("male");
+    expect(savedLogs[0].bodyFatPercent).toBeGreaterThan(15);
+    expect(savedLogs[0].bodyFatPercent).toBeLessThan(18);
+
+    const prefs = await getUserPreferences();
+    expect(prefs.bodyFatSex).toBe("male");
+    expect(prefs.heightCm).toBeCloseTo(177.8, 1);
+
+    // Subsequent log collapses saved profile and pre-fills neck & waist from latest entry
+    fireEvent.press(getByTestId("btn-open-log-body-fat"));
+    expect(getByTestId("body-fat-profile-summary")).toBeTruthy();
+    expect(getByTestId("input-body-fat-neck").props.value).toBe("15");
+    expect(getByTestId("input-body-fat-waist").props.value).toBe("33.5");
+    fireEvent.press(getByTestId("body-fat-modal-close-btn"));
+
+    // Edit entry
+    const entryId = savedLogs[0].id;
+    const editIcon = getByTestId(`icon-edit-body-fat-${entryId}`);
+    expect(editIcon.props.iconLibrary).toBe("MaterialCommunityIcons");
+    expect(editIcon.props.children).toBe("pencil-outline");
+    expect(editIcon.props.size).toBe(20);
+
+    fireEvent.press(getByTestId(`btn-edit-body-fat-${entryId}`));
+    fireEvent.changeText(getByTestId("input-body-fat-waist"), "32");
+    fireEvent.press(getByTestId("btn-save-body-fat"));
+
+    await waitFor(async () => {
+      const updated = await getBodyFatLogs();
+      expect(updated[0].bodyFatPercent).toBeLessThan(savedLogs[0].bodyFatPercent);
+    });
+
+    // Delete entry with confirmation alert
+    fireEvent.press(getByTestId(`btn-delete-body-fat-${entryId}`));
+    await waitFor(() => {
+      expect(getByText("Delete Entry")).toBeTruthy();
+    });
+    fireEvent.press(getByText("Delete"));
+
+    await waitFor(async () => {
+      expect(await getBodyFatLogs()).toHaveLength(0);
+      expect(getByTestId("analytics-body-fat-empty")).toBeTruthy();
+    });
+    expect(queryByTestId("analytics-body-fat-chart")).toBeNull();
+  });
+
+  it("supports metric (kg) female body fat logging and shared time-range filtering", async () => {
+    await setWeightUnitPreference("kg");
+    await addBodyFatLog({
+      date: "2024-01-10",
+      sex: "female",
+      heightCm: 165,
+      neckCm: 33,
+      waistCm: 72,
+      hipCm: 96,
+    });
+
+    const { getByTestId, findByTestId, getByText } = renderAnalytics();
+
+    // Old entry outside default 3M range shows range-empty box until Show All
+    expect(await findByTestId("analytics-body-fat-range-empty")).toBeTruthy();
+    expect(getByText("Latest: 25.9%")).toBeTruthy();
+
+    fireEvent.press(getByTestId("btn-body-fat-show-all"));
+    await waitFor(() => {
+      expect(getByTestId("analytics-body-fat-chart")).toBeTruthy();
+    });
+  });
+
+  it("renders Total Lifting Volume as a bar chart with tap-to-inspect tooltips, unit conversion, and Show All recovery", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const oldTs = now - 120 * DAY_MS;
+    const recentTs = now - 45 * DAY_MS;
+    const oldDateKey = formatLocalDateKey(new Date(oldTs));
+    const recentDateKey = formatLocalDateKey(new Date(recentTs));
+
+    await setWeightUnitPreference("kg");
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-vol-1",
+        workoutId: "w1",
+        workoutName: "Pull Day",
+        completedAt: oldTs,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2204.62, // ~1000 kg
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-deadlift",
+            name: "Barbell Deadlift",
+            usedBand: false,
+            sets: [{ id: "st1", reps: 5, weightLbs: 225, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-vol-2",
+        workoutId: "w1",
+        workoutName: "Pull Day",
+        completedAt: recentTs,
+        durationSeconds: 1800,
+        totalVolumeLbs: 4409.25, // ~2000 kg
+        exercises: [
+          {
+            id: "e2",
+            exerciseId: "barbell-deadlift",
+            name: "Barbell Deadlift",
+            usedBand: false,
+            sets: [{ id: "st2", reps: 5, weightLbs: 245, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId, queryByTestId } = renderAnalytics();
+
+    // Default 3M range includes only recentTs (45 days ago)
+    const bar0 = await findByTestId("analytics-volume-chart-bar-0");
+    expect(String(bar0.props.d)).toMatch(/Q\s+[\d.]+\s+[\d.]+/);
+    expect(queryByTestId("analytics-volume-chart-bar-1")).toBeNull();
+
+    // Tap bar to inspect formatted date and converted kg volume
+    fireEvent.press(bar0);
+    const badge = getByTestId("analytics-volume-chart-selected-badge");
+    const badgeText = badge.props.children.join("");
+    expect(badgeText).toContain(formatDisplayDate(recentDateKey));
+    expect(badgeText).toContain("2,000");
+    expect(badgeText).toContain("kg");
+
+    // Re-tap dismisses tooltip
+    fireEvent.press(bar0);
+    expect(queryByTestId("analytics-volume-chart-selected-badge")).toBeNull();
+
+    // Switch to 1M -> no sessions in range -> shows range-empty state with Show All
+    fireEvent.press(getByTestId("analytics-range-1M"));
+    expect(getByTestId("analytics-volume-range-empty")).toBeTruthy();
+
+    // Tap Show All -> restores ALL range with both bars
+    fireEvent.press(getByTestId("btn-volume-show-all"));
+    expect(getByTestId("analytics-volume-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("analytics-volume-chart-bar-1")).toBeTruthy();
+
+    // Inspect older bar
+    fireEvent.press(getByTestId("analytics-volume-chart-bar-0"));
+    const oldBadgeText = getByTestId("analytics-volume-chart-selected-badge").props.children.join("");
+    expect(oldBadgeText).toContain(formatDisplayDate(oldDateKey));
+    expect(oldBadgeText).toContain("1,000");
+    expect(oldBadgeText).toContain("kg");
+  });
+
+  it("renders Exercise Progression as a combo bar + Est. 1RM line chart with legend, Peak Est. 1RM badge, unit conversion, and combined tooltip", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const d1Ts = now - 20 * DAY_MS;
+    const d2Ts = now - 10 * DAY_MS;
+    const d3Ts = now - 2 * DAY_MS;
+    const d3Key = formatLocalDateKey(new Date(d3Ts));
+
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-prog-1",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d1Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 1800,
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 180 x 5 -> Est. 1RM = 210
+            sets: [{ id: "st1", reps: 5, weightLbs: 180, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-prog-2",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d2Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2000,
+        exercises: [
+          {
+            id: "e2",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 200 x 5 -> Est. 1RM = 233.3
+            sets: [{ id: "st2", reps: 5, weightLbs: 200, completed: true }],
+          },
+        ],
+      },
+      {
+        id: "s-prog-3",
+        workoutId: "w1",
+        workoutName: "Push Day",
+        completedAt: d3Ts,
+        durationSeconds: 1800,
+        totalVolumeLbs: 2100,
+        exercises: [
+          {
+            id: "e3",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            // 210 x 5 -> Est. 1RM = 245; 3-session avg = (210 + 233.333 + 245) / 3 = 229.4
+            sets: [{ id: "st3", reps: 5, weightLbs: 210, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId, queryByTestId } = renderAnalytics();
+
+    // Combo chart renders bars, overlaid trend line, and dots
+    expect(await findByTestId("analytics-exercise-chart-bar-0")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-bar-2")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-line")).toBeTruthy();
+    expect(getByTestId("analytics-exercise-chart-point-2")).toBeTruthy();
+
+    // Compact legend distinguishes Max Weight and Est. 1RM Avg
+    const legend = getByTestId("analytics-exercise-legend");
+    expect(within(legend).getByText("Max Weight")).toBeTruthy();
+    expect(within(legend).getByText("Est. 1RM Avg")).toBeTruthy();
+
+    // Top-right badge highlights Peak Est. 1RM in lbs
+    const peakBadge = getByTestId("analytics-exercise-peak-badge");
+    expect(peakBadge.props.children).toContain("Peak Est. 1RM:");
+    expect(peakBadge.props.children).toContain("245 lbs");
+
+    // Tap day 3 -> combined tooltip shows Date, Max Weight, Daily Est. 1RM, and Rolling Avg Est. 1RM
+    fireEvent.press(getByTestId("analytics-exercise-chart-bar-2"));
+    const tooltip = getByTestId("analytics-exercise-chart-tooltip");
+    expect(within(tooltip).getByText(formatDisplayDate(d3Key))).toBeTruthy();
+    expect(within(tooltip).getByText("Max Weight: 210 lbs")).toBeTruthy();
+    expect(within(tooltip).getByText("Daily Est. 1RM: 245 lbs")).toBeTruthy();
+    expect(within(tooltip).getByText("3-Session Avg: 229.4 lbs")).toBeTruthy();
+
+    // Re-tap dismisses tooltip
+    fireEvent.press(getByTestId("analytics-exercise-chart-bar-2"));
+    expect(queryByTestId("analytics-exercise-chart-tooltip")).toBeNull();
+  });
+
+  it("converts Peak Est. 1RM badge and tooltip to kg and falls back cleanly when all sets exceed 15 reps", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const d1Ts = now - 5 * DAY_MS;
+
+    await setWeightUnitPreference("kg");
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-high-rep",
+        workoutId: "w1",
+        workoutName: "Endurance",
+        completedAt: d1Ts,
+        durationSeconds: 1200,
+        totalVolumeLbs: 2204.62,
+        exercises: [
+          {
+            id: "e-endure",
+            exerciseId: "dumbbell-curl",
+            name: "Dumbbell Curl",
+            usedBand: false,
+            // 20 reps (>15 cap) -> maxWeight ~50 kg, Est. 1RM null
+            sets: [{ id: "st-hr", reps: 20, weightLbs: 110.231, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const bar0 = await findByTestId("analytics-exercise-chart-bar-0");
+    expect(bar0).toBeTruthy();
+
+    // Badge falls back to Peak max weight in kg when no valid <=15-rep sets exist
+    const peakBadge = getByTestId("analytics-exercise-peak-badge");
+    expect(peakBadge.props.children).toBe("Peak: 50 kg");
+
+    // Tooltip shows converted kg Max Weight and N/A for Est. 1RM fields
+    fireEvent.press(bar0);
+    const tooltip = getByTestId("analytics-exercise-chart-tooltip");
+    expect(within(tooltip).getByText("Max Weight: 50 kg")).toBeTruthy();
+    expect(within(tooltip).getByText("Daily Est. 1RM: N/A")).toBeTruthy();
+    expect(within(tooltip).getByText("3-Session Avg: N/A")).toBeTruthy();
   });
 });
