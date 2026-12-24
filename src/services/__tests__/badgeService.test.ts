@@ -1191,7 +1191,7 @@ describe("badgeService", () => {
       const localized = getLocalizedBadge(badge!);
       expect(localized.id).toBe("workweek_warrior");
       expect(localized.name).toBe("5-Day Streak");
-      expect(localized.tagline).toBe("Five days straight — unstoppable!");
+      expect(localized.tagline).toBe("Five days straight, unstoppable!");
       expect(localized.description).toBe("Achieved a 5-day workout streak.");
     });
 

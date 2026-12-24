@@ -66,6 +66,7 @@ import {
   formatWeightValue,
   toCanonicalLbs,
 } from "../utils/weightUnits";
+import { AnalyticsBarChart } from "./AnalyticsBarChart";
 import { AnalyticsLineChart } from "./AnalyticsLineChart";
 import { BodyFatModal } from "./BodyFatModal";
 import { BodyWeightModal } from "./BodyWeightModal";
@@ -728,11 +729,13 @@ export function AnalyticsTabView({
             </TouchableOpacity>
           </View>
         ) : (
-          <AnalyticsLineChart
+          <AnalyticsBarChart
             testID="analytics-volume-chart"
             data={totalVolumeSeries}
             unitLabel={weightUnit}
-            lineColor={Colors.primary}
+            barColor={Colors.primary}
+            selectedBarColor={Colors.primaryDark}
+            formatDate={formatDisplayDate}
           />
         )}
       </View>

@@ -298,12 +298,12 @@ describe("i18n Localization Test Suite", () => {
     const catalogEntry = BADGE_CATALOG.find((b) => b.id === "workweek_warrior");
     expect(catalogEntry).toBeDefined();
     expect(catalogEntry?.name).toBe("5-Day Streak");
-    expect(catalogEntry?.tagline).toBe("Five days straight — unstoppable!");
+    expect(catalogEntry?.tagline).toBe("Five days straight, unstoppable!");
     expect(catalogEntry?.description).toBe("Achieved a 5-day workout streak.");
 
     expect(en.badges.workweek_warrior).toEqual({
       name: "5-Day Streak",
-      tagline: "Five days straight — unstoppable!",
+      tagline: "Five days straight, unstoppable!",
       description: "Achieved a 5-day workout streak.",
     });
 
