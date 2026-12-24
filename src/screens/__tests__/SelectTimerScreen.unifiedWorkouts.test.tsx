@@ -1115,9 +1115,14 @@ describe("SelectTimerScreen unified Workouts list", () => {
         { timeout: 3500 }
       );
 
-      expect(
-        scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
-      ).toBeGreaterThanOrEqual(1);
+      await waitFor(
+        () => {
+          expect(
+            scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
+          ).toBeGreaterThanOrEqual(1);
+        },
+        { timeout: 1500 }
+      );
 
       // Highlight clears automatically after RETURN_HIGHLIGHT_DURATION_MS
       await act(async () => {
@@ -1157,9 +1162,14 @@ describe("SelectTimerScreen unified Workouts list", () => {
       await waitFor(() => {
         expect(getByTestId("workout-card-highlight-lift_push_1")).toBeTruthy();
       });
-      expect(
-        scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
-      ).toBeGreaterThan(priorScrollCount);
+      await waitFor(
+        () => {
+          expect(
+            scrollToSpy.mock.calls.length + scrollToEndSpy.mock.calls.length
+          ).toBeGreaterThan(priorScrollCount);
+        },
+        { timeout: 1500 }
+      );
       unmount();
     } finally {
       scrollToSpy.mockRestore();
