@@ -277,7 +277,7 @@
         "v2": "Une excellente manière de commencer la semaine en force ! Le lundi n'avait aucune chance. Prêt à remettre ça demain ?"
       },
       "tuesday": {
-        "v1": "Deux jours consécutifs, un élan inarrêtable ! %{rounds} tours validés — gardons cette énergie pour demain !",
+        "v1": "Deux jours consécutifs, un élan inarrêtable ! %{rounds} tours validés. Gardons cette énergie pour demain !",
         "v2": "Triomphe du mardi ! Présent et déterminé. Hâte de voir tes exploits demain !"
       },
       "wednesday": {
@@ -293,7 +293,7 @@
         "v2": "Victoire du vendredi ! %{rounds} tours conquis comme un vrai champion. On se retrouve demain pour la suite ?"
       },
       "saturday": {
-        "v1": "Mode guerrier du week-end : ACTIVÉ ! Tu as choisi l'effort plutôt que la grasse matinée. Performance légendaire — à demain !",
+        "v1": "Mode guerrier du week-end : ACTIVÉ ! Tu as choisi l'effort plutôt que la grasse matinée. Performance légendaire, à demain !",
         "v2": "Séance de sport du samedi validée ! C'est ainsi que les champions passent leur week-end. Même heure demain ?"
       },
       "sunday": {
@@ -305,7 +305,7 @@
         "v2": "Peu de temps, gros effort ! Tu as prouvé que la régularité gagne toujours. Reviens demain pour le deuxième round !"
       },
       "endurance": {
-        "v1": "Plus de %{duration} de pure détermination ! Tu as conquis %{rounds} tours — recharge tes batteries et reviens en force demain !",
+        "v1": "Plus de %{duration} de pure détermination ! Tu as conquis %{rounds} tours. Recharge tes batteries et reviens en force demain !",
         "v2": "Endurance légendaire aujourd'hui ! %{rounds} tours intenses dans la poche. Repose-toi et à demain !"
       },
       "highRounds": {
@@ -335,7 +335,7 @@
     "instantUnlockBanner": "Succès Débloqué !",
     "instantUnlockNext": "Succès Suivant (%{remaining})",
     "shareAppTitle": "Rejoins-moi sur Interval",
-    "shareAppMessage": "🔥 Rejoins-moi sur Interval — le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}"
+    "shareAppMessage": "🔥 Rejoins-moi sur Interval, le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}"
   },
   "notFound": {
     "title": "Page Introuvable",
@@ -1893,7 +1893,7 @@
     },
     "workweek_warrior": {
       "name": "Série de 5 Jours",
-      "tagline": "Cinq jours de suite — inarrêtable !",
+      "tagline": "Cinq jours de suite, inarrêtable !",
       "description": "Vous avez atteint une série de 5 jours d'entraînement."
     },
     "sweat_monster": {
