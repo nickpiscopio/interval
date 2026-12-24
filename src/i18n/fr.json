@@ -338,9 +338,8 @@
     "shareAppMessage": "🔥 Rejoins-moi sur Interval — le minuteur HIIT le plus épuré et puissant pour vos séances !\n\nTéléchargement gratuit :\nApp Store : %{appStoreLink}\nPlay Store : %{playStoreLink}"
   },
   "notFound": {
-    "title": "Oups !",
-    "message": "Cet écran n'existe pas.",
-    "link": "Aller à l'accueil !"
+    "title": "Page Introuvable",
+    "message": "Le lien que vous avez ouvert ne correspond à aucun écran dans Interval."
   },
   "exercises": {
     "categories": {

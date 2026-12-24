@@ -17,9 +17,10 @@ import * as React from "react";
 
 import SelectTimerScreen from "../screens/SelectTimerScreen";
 import AddWorkoutChooserScreen from "../screens/AddWorkoutChooserScreen";
-import NotFoundScreen from "../screens/NotFoundScreen";
 import { RootStackParamList } from "../types";
-import LinkingConfiguration from "./LinkingConfiguration";
+import LinkingConfiguration, {
+  classifyDeepLinkUrl,
+} from "./LinkingConfiguration";
 import CreateTimerScreen from "../screens/CreateTimerScreen";
 import CreateLiftingWorkoutScreen from "../screens/CreateLiftingWorkoutScreen";
 import LiftingWorkoutScreen from "../screens/LiftingWorkoutScreen";
@@ -33,7 +34,7 @@ import AwardsScreen from "../screens/AwardsScreen";
 import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { t } from "../i18n";
-import { importFromUri, isImportUri } from "../services/importService";
+import { importFromUri } from "../services/importService";
 import {
   resetActiveRootTab,
   resolveRouteScreenName,
@@ -44,7 +45,7 @@ export default function Navigation() {
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const { showAlert } = useAlert();
   const { showToast } = useToast();
-  const pendingImportUrlRef = React.useRef<string | null>(null);
+  const pendingDeepLinkUrlRef = React.useRef<string | null>(null);
   const isMountedRef = React.useRef(true);
 
   React.useEffect(() => {
@@ -55,14 +56,25 @@ export default function Navigation() {
     };
   }, []);
 
-  const processImportUrl = React.useCallback(
+  const processDeepLinkUrl = React.useCallback(
     async (url: string) => {
-      if (!isImportUri(url)) {
+      const kind = classifyDeepLinkUrl(url);
+      if (kind !== "import" && kind !== "unrecognized") {
         return;
       }
 
       if (!navigationRef.isReady()) {
-        pendingImportUrlRef.current = url;
+        pendingDeepLinkUrlRef.current = url;
+        return;
+      }
+
+      if (kind === "unrecognized") {
+        showAlert({
+          title: t("notFound.title"),
+          message: t("notFound.message"),
+          icon: "warning",
+          buttons: [{ text: t("common.ok"), style: "default" }],
+        });
         return;
       }
 
@@ -136,18 +148,25 @@ export default function Navigation() {
 
     void Promise.resolve(Linking.getInitialURL())
       .then((initialUrl) => {
-        if (!active || !initialUrl || !isImportUri(initialUrl)) {
+        if (!active || !initialUrl) {
           return;
         }
-        void processImportUrl(initialUrl);
+        const kind = classifyDeepLinkUrl(initialUrl);
+        if (kind === "import" || kind === "unrecognized") {
+          void processDeepLinkUrl(initialUrl);
+        }
       })
       .catch(() => {
         // Swallow Linking.getInitialURL errors safely
       });
 
     const subscription = Linking.addEventListener("url", ({ url }) => {
-      if (url && isImportUri(url)) {
-        void processImportUrl(url);
+      if (!url) {
+        return;
+      }
+      const kind = classifyDeepLinkUrl(url);
+      if (kind === "import" || kind === "unrecognized") {
+        void processDeepLinkUrl(url);
       }
     });
 
@@ -155,7 +174,7 @@ export default function Navigation() {
       active = false;
       subscription?.remove();
     };
-  }, [processImportUrl]);
+  }, [processDeepLinkUrl]);
 
   const syncCurrentScreen = () => {
     const currentScreen = resolveRouteScreenName(
@@ -166,10 +185,10 @@ export default function Navigation() {
 
   const handleReady = () => {
     syncCurrentScreen();
-    const pendingUrl = pendingImportUrlRef.current;
+    const pendingUrl = pendingDeepLinkUrlRef.current;
     if (pendingUrl) {
-      pendingImportUrlRef.current = null;
-      void processImportUrl(pendingUrl);
+      pendingDeepLinkUrlRef.current = null;
+      void processDeepLinkUrl(pendingUrl);
     }
   };
 
@@ -220,7 +239,6 @@ function RootNavigator() {
       />
       <Stack.Screen name="Completion" component={CompletionScreen} />
       <Stack.Screen name="Awards" component={AwardsScreen} />
-      <Stack.Screen name="NotFound" component={NotFoundScreen} />
     </Stack.Navigator>
   );
 }

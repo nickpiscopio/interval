@@ -70,7 +70,6 @@ export type RootStackParamList = {
   Completion: CompletionRouteParams;
   Awards: undefined;
   Modal: undefined;
-  NotFound: undefined;
 };
 
 export type RootStackScreenProps<Screen extends keyof RootStackParamList> =
