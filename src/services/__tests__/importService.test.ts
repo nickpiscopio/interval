@@ -10,11 +10,8 @@ import {
 import { getLiftingWorkouts } from "../liftingService";
 import { getRoutines } from "../routineService";
 import {
-  buildLiftingWorkoutShareDeepLink,
   buildLiftingWorkoutShareLink,
-  buildRoutineShareDeepLink,
   buildRoutineShareLink,
-  buildTimerShareDeepLink,
   buildTimerShareLink,
 } from "../../utils/timerSharing";
 import { INTERVAL_COLORS } from "../../model/Interval";
@@ -80,41 +77,55 @@ describe("importService", () => {
   });
 
   describe("isImportUri", () => {
-    it("matches HTTPS Share Links, interval://<type>#... links, and legacy interval://import URLs while rejecting file://, content://, and unrelated URLs", () => {
-      expect(isImportUri(`${SHARE_BASE_URL}/timer#v2.abc`)).toBe(true);
-      expect(isImportUri(`${SHARE_BASE_URL}/workout#v2.abc`)).toBe(true);
-      expect(isImportUri(`${SHARE_BASE_URL}/routine#v2.abc`)).toBe(true);
-      expect(isImportUri(`${SHARE_BASE_URL}/timer/#v2.abc`)).toBe(true);
-      expect(isImportUri(`${SHARE_BASE_URL}/timer?fbclid=123#v2.abc`)).toBe(true);
-      expect(isImportUri(`${SHARE_BASE_URL}/workout/?utm_source=ig#v2.abc`)).toBe(true);
+    it("matches HTTPS Share Links and interval://<type> URLs (including extra slashes) while rejecting legacy interval://import, %23, file://, content://, and unrelated URLs", () => {
+      expect(isImportUri(`${SHARE_BASE_URL}/timer/?d=v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/workout/?d=v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/routine/?d=v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer?d=v2.abc`)).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer?fbclid=123&d=v2.abc`)).toBe(
+        true
+      );
+      expect(
+        isImportUri(`${SHARE_BASE_URL}/workout/?utm_source=ig&d=v2.abc`)
+      ).toBe(true);
       expect(isImportUri(`${SHARE_BASE_URL}/timer`)).toBe(true);
-      expect(isImportUri("interval://timer#v2.abc")).toBe(true);
-      expect(isImportUri("interval://timer?fbclid=123#v2.abc")).toBe(true);
-      expect(isImportUri("interval://workout#v2.abc")).toBe(true);
-      expect(isImportUri("interval://routine#v2.abc")).toBe(true);
+      expect(isImportUri(`${SHARE_BASE_URL}/timer/`)).toBe(true);
       expect(isImportUri("interval://timer?d=v2.abc")).toBe(true);
-      expect(isImportUri("interval://workout/?utm_source=chrome&d=v2.abc")).toBe(true);
+      expect(
+        isImportUri("interval://workout/?utm_source=chrome&d=v2.abc")
+      ).toBe(true);
       expect(isImportUri("interval://routine?d=v2.abc&fbclid=123")).toBe(true);
-      expect(isImportUri("interval://timer%23v2.abc")).toBe(true);
-      expect(isImportUri("interval://workout/%23v2.abc")).toBe(true);
-      expect(isImportUri("interval://routine?fbclid=1%23v2.abc")).toBe(true);
+      expect(isImportUri("interval:///timer?d=v2.abc")).toBe(true);
+      expect(isImportUri("interval:///workout/?d=v2.abc")).toBe(true);
       expect(isImportUri("interval://timer")).toBe(true);
       expect(isImportUri("interval://workout/")).toBe(true);
       expect(isImportUri("interval://routine?utm_source=ig")).toBe(true);
-      expect(isImportUri("interval://timer%23")).toBe(true);
       expect(isImportUri("INTERVAL://WORKOUT/")).toBe(true);
-      expect(isImportUri("interval://import?timer=abc")).toBe(true);
-      expect(isImportUri("interval://import?lifting=abc")).toBe(true);
-      expect(isImportUri("interval://import?routine=abc")).toBe(true);
-      expect(isImportUri("exp://127.0.0.1:8081/--/import?timer=abc")).toBe(true);
 
+      // Removed legacy formats must NOT match as import URIs
+      expect(isImportUri("interval://import?timer=abc")).toBe(false);
+      expect(isImportUri("interval://import?lifting=abc")).toBe(false);
+      expect(isImportUri("interval://import?routine=abc")).toBe(false);
+      expect(isImportUri("exp://127.0.0.1:8081/--/import?timer=abc")).toBe(
+        false
+      );
+      expect(isImportUri("interval://timer%23v2.abc")).toBe(false);
+      expect(isImportUri("interval://workout/%23v2.abc")).toBe(false);
+      expect(isImportUri("interval://timer%23")).toBe(false);
+
+      // Unrelated URLs
       expect(isImportUri("file:///tmp/Workout.interval")).toBe(false);
-      expect(isImportUri("content://com.android.providers.downloads/document/42")).toBe(false);
-      expect(isImportUri("https://evil.example.com/timer#v2.abc")).toBe(false);
+      expect(
+        isImportUri("content://com.android.providers.downloads/document/42")
+      ).toBe(false);
+      expect(isImportUri("https://evil.example.com/timer/?d=v2.abc")).toBe(
+        false
+      );
       expect(isImportUri(null)).toBe(false);
       expect(isImportUri(undefined)).toBe(false);
       expect(isImportUri("")).toBe(false);
       expect(isImportUri("interval://")).toBe(false);
+      expect(isImportUri("interval:///")).toBe(false);
       expect(isImportUri("interval://selecttimer")).toBe(false);
       expect(isImportUri("interval://unknown")).toBe(false);
       expect(isImportUri("interval://timer/extra")).toBe(false);
@@ -122,9 +133,10 @@ describe("importService", () => {
     });
   });
 
-  describe("importFromUri (HTTPS Share Links, interval://<type>#v2, and legacy interval://import)", () => {
-    it("auto-saves a HIIT Timer from an HTTPS Share Link and logs timer_imported", async () => {
+  describe("importFromUri (canonical ?d=v2.<payload> HTTPS and custom-scheme links)", () => {
+    it("auto-saves a HIIT Timer from a canonical trailing-slash HTTPS Share Link and logs timer_imported", async () => {
       const shareLink = buildTimerShareLink(sampleTimer);
+      expect(shareLink.startsWith(`${SHARE_BASE_URL}/timer/?d=v2.`)).toBe(true);
       const result = await importFromUri(shareLink);
       expect(result.ok).toBe(true);
       if (!result.ok || result.type !== "timer") return;
@@ -133,9 +145,13 @@ describe("importService", () => {
       expect(result.timer.id).not.toBe(sampleTimer.id);
       expect(result.timer.createdAt).toBeGreaterThan(0);
       expect(result.timer.color).toBe(INTERVAL_COLORS.orange);
-      expect(Object.values(INTERVAL_COLORS)).toContain(result.timer.intervals[0].color);
+      expect(Object.values(INTERVAL_COLORS)).toContain(
+        result.timer.intervals[0].color
+      );
 
-      const stored = JSON.parse((await AsyncStorage.getItem(TIMERS_STORAGE_KEY)) || "[]");
+      const stored = JSON.parse(
+        (await AsyncStorage.getItem(TIMERS_STORAGE_KEY)) || "[]"
+      );
       expect(stored).toHaveLength(1);
       expect(stored[0].id).toBe(result.timer.id);
 
@@ -146,34 +162,35 @@ describe("importService", () => {
       );
     });
 
-    it("imports HTTPS Share Links and interval:// links cleanly when tracking query params appear before #", async () => {
+    it("imports HTTPS Share Links cleanly when omitting the trailing slash or including tracking query params", async () => {
       const timerShareLink = buildTimerShareLink(sampleTimer);
-      const timerFragment = timerShareLink.split("#")[1];
-      const httpsWithQuery = `${SHARE_BASE_URL}/timer?fbclid=123&utm_source=fb#${timerFragment}`;
+      const timerPayload = timerShareLink.split("?d=")[1];
+      const httpsNoSlashWithTracking = `${SHARE_BASE_URL}/timer?fbclid=123&d=${timerPayload}&utm_source=fb`;
 
-      const httpsResult = await importFromUri(httpsWithQuery);
+      const httpsResult = await importFromUri(httpsNoSlashWithTracking);
       expect(httpsResult.ok).toBe(true);
       if (httpsResult.ok && httpsResult.type === "timer") {
         expect(httpsResult.timer.name).toBe("Tabata Blast");
       }
 
       const liftingShareLink = buildLiftingWorkoutShareLink(sampleLifting);
-      const liftingFragment = liftingShareLink.split("#")[1];
-      const schemeWithQuery = `interval://workout?fbclid=123#${liftingFragment}`;
+      const liftingPayload = liftingShareLink.split("?d=")[1];
+      const httpsSlashWithTracking = `${SHARE_BASE_URL}/workout/?utm_medium=sms&d=${liftingPayload}&fbclid=456`;
 
-      const schemeResult = await importFromUri(schemeWithQuery);
-      expect(schemeResult.ok).toBe(true);
-      if (schemeResult.ok && schemeResult.type === "lifting") {
-        expect(schemeResult.workout.name).toBe("Push Power");
+      const liftingResult = await importFromUri(httpsSlashWithTracking);
+      expect(liftingResult.ok).toBe(true);
+      if (liftingResult.ok && liftingResult.type === "lifting") {
+        expect(liftingResult.workout.name).toBe("Push Power");
       }
     });
 
-    it("auto-saves a Weight Lifting Workout from an interval://workout#v2 link and logs lifting_workout_imported", async () => {
-      const httpsLink = buildLiftingWorkoutShareLink(sampleLifting);
-      const fragment = httpsLink.split("#")[1];
-      const schemeLink = `interval://workout#${fragment}`;
+    it("auto-saves a Weight Lifting Workout from a canonical HTTPS Share Link and logs lifting_workout_imported", async () => {
+      const shareLink = buildLiftingWorkoutShareLink(sampleLifting);
+      expect(shareLink.startsWith(`${SHARE_BASE_URL}/workout/?d=v2.`)).toBe(
+        true
+      );
 
-      const result = await importFromUri(schemeLink);
+      const result = await importFromUri(shareLink);
       expect(result.ok).toBe(true);
       if (!result.ok || result.type !== "lifting") return;
 
@@ -193,11 +210,14 @@ describe("importService", () => {
       );
     });
 
-    it("auto-saves a Routine and its deduplicated bundled workouts from an HTTPS Share Link", async () => {
+    it("auto-saves a Routine and its deduplicated bundled workouts from a canonical HTTPS Share Link", async () => {
       const shareLink = buildRoutineShareLink(
         sampleRoutine,
         [sampleTimer],
         [sampleLifting]
+      );
+      expect(shareLink.startsWith(`${SHARE_BASE_URL}/routine/?d=v2.`)).toBe(
+        true
       );
 
       const result = await importFromUri(shareLink);
@@ -208,9 +228,13 @@ describe("importService", () => {
       expect(result.routine.headIndex).toBe(0);
       expect(result.routine.slots).toHaveLength(3);
       // Slots 0 and 2 reference the same deduplicated lifting workout
-      expect(result.routine.slots[0].workoutId).toBe(result.routine.slots[2].workoutId);
+      expect(result.routine.slots[0].workoutId).toBe(
+        result.routine.slots[2].workoutId
+      );
 
-      const storedTimers = JSON.parse((await AsyncStorage.getItem(TIMERS_STORAGE_KEY)) || "[]");
+      const storedTimers = JSON.parse(
+        (await AsyncStorage.getItem(TIMERS_STORAGE_KEY)) || "[]"
+      );
       const storedLifting = await getLiftingWorkouts();
       const storedRoutines = await getRoutines();
       expect(storedTimers).toHaveLength(1);
@@ -225,19 +249,20 @@ describe("importService", () => {
       );
     });
 
-    it("auto-saves Timer, Weight Lifting Workout, and Routine from interval://<type>?d=v2.<payload> links (including trailing slashes and tracking params)", async () => {
-      const timerPayload = buildTimerShareLink(sampleTimer).split("#")[1];
+    it("auto-saves Timer, Weight Lifting Workout, and Routine from interval://<type>?d=v2.<payload> links (including extra leading/trailing slashes and tracking params)", async () => {
+      const timerPayload = buildTimerShareLink(sampleTimer).split("?d=")[1];
       const timerResult = await importFromUri(
-        `interval://timer?d=${timerPayload}`
+        `interval:///timer?d=${timerPayload}`
       );
       expect(timerResult.ok).toBe(true);
       if (timerResult.ok && timerResult.type === "timer") {
         expect(timerResult.timer.name).toBe("Tabata Blast");
       }
 
-      const liftingPayload = buildLiftingWorkoutShareLink(sampleLifting).split("#")[1];
+      const liftingPayload =
+        buildLiftingWorkoutShareLink(sampleLifting).split("?d=")[1];
       const liftingResult = await importFromUri(
-        `interval://workout/?utm_source=chrome&d=${encodeURIComponent(liftingPayload)}&fbclid=999`
+        `interval:///workout/?utm_source=chrome&d=${encodeURIComponent(liftingPayload)}&fbclid=999`
       );
       expect(liftingResult.ok).toBe(true);
       if (liftingResult.ok && liftingResult.type === "lifting") {
@@ -248,7 +273,7 @@ describe("importService", () => {
         sampleRoutine,
         [sampleTimer],
         [sampleLifting]
-      ).split("#")[1];
+      ).split("?d=")[1];
       const routineResult = await importFromUri(
         `interval://routine?d=${routinePayload}&utm_medium=share`
       );
@@ -259,66 +284,39 @@ describe("importService", () => {
       }
     });
 
-    it("auto-saves Timer, Weight Lifting Workout, and Routine from percent-encoded interval://<type>%23v2.<payload> links", async () => {
-      const timerPayload = buildTimerShareLink(sampleTimer).split("#")[1];
-      const timerResult = await importFromUri(
-        `INTERVAL://Timer%23${timerPayload}`
-      );
-      expect(timerResult.ok).toBe(true);
-      if (timerResult.ok && timerResult.type === "timer") {
-        expect(timerResult.timer.name).toBe("Tabata Blast");
-      }
+    it("rejects removed legacy #v2., %23v2., and interval://import?... links", async () => {
+      const timerPayload = buildTimerShareLink(sampleTimer).split("?d=")[1];
 
-      const liftingPayload = buildLiftingWorkoutShareLink(sampleLifting).split("#")[1];
-      const liftingResult = await importFromUri(
-        `interval://workout/%23${liftingPayload}`
+      const httpsHash = await importFromUri(
+        `${SHARE_BASE_URL}/timer#${timerPayload}`
       );
-      expect(liftingResult.ok).toBe(true);
-      if (liftingResult.ok && liftingResult.type === "lifting") {
-        expect(liftingResult.workout.name).toBe("Push Power");
-      }
+      expect(httpsHash.ok).toBe(false);
 
-      const routinePayload = buildRoutineShareLink(
-        sampleRoutine,
-        [sampleTimer],
-        [sampleLifting]
-      ).split("#")[1];
-      const routineResult = await importFromUri(
-        `interval://routine?fbclid=1%23${routinePayload}`
+      const schemeHash = await importFromUri(`interval://timer#${timerPayload}`);
+      expect(schemeHash.ok).toBe(false);
+
+      const schemeEncodedHash = await importFromUri(
+        `interval://timer%23${timerPayload}`
       );
-      expect(routineResult.ok).toBe(true);
-      if (routineResult.ok && routineResult.type === "routine") {
-        expect(routineResult.routine.name).toBe("Weekly Split");
-      }
+      expect(schemeEncodedHash.ok).toBe(false);
+
+      const legacyImport = await importFromUri("interval://import?timer=abc");
+      expect(legacyImport.ok).toBe(false);
+      expect(await decodeImportFromUri("interval://import?lifting=abc")).toBeNull();
     });
 
-    it("supports legacy interval://import?timer=, ?lifting=, and ?routine= deep links", async () => {
-      const timerResult = await importFromUri(buildTimerShareDeepLink(sampleTimer));
-      expect(timerResult.ok).toBe(true);
-      expect(timerResult.ok && timerResult.type).toBe("timer");
-
-      const liftingResult = await importFromUri(
-        buildLiftingWorkoutShareDeepLink(sampleLifting)
-      );
-      expect(liftingResult.ok).toBe(true);
-      expect(liftingResult.ok && liftingResult.type).toBe("lifting");
-
-      const routineResult = await importFromUri(
-        buildRoutineShareDeepLink(sampleRoutine, [sampleTimer], [sampleLifting])
-      );
-      expect(routineResult.ok).toBe(true);
-      expect(routineResult.ok && routineResult.type).toBe("routine");
-    });
-
-    it("returns ok: false and records non-fatal error for truncated, malformed, or unsupported links", async () => {
+    it("returns ok: false and records non-fatal error for truncated, malformed, or empty share links", async () => {
       const validLink = buildTimerShareLink(sampleTimer);
-      const truncatedLink = validLink.slice(0, Math.floor(validLink.length * 0.6));
+      const truncatedLink = validLink.slice(
+        0,
+        Math.floor(validLink.length * 0.6)
+      );
 
       const truncatedResult = await importFromUri(truncatedLink);
       expect(truncatedResult.ok).toBe(false);
 
-      const missingFragment = await importFromUri(`${SHARE_BASE_URL}/timer`);
-      expect(missingFragment.ok).toBe(false);
+      const missingQuery = await importFromUri(`${SHARE_BASE_URL}/timer/`);
+      expect(missingQuery.ok).toBe(false);
 
       jest.clearAllMocks();
       const emptySchemeTimer = await importFromUri("interval://timer");
@@ -332,17 +330,6 @@ describe("importService", () => {
         "interval://timer?d=v2.!!!corrupt!!!"
       );
       expect(corruptSchemeQuery.ok).toBe(false);
-
-      const corruptSchemeEncoded = await importFromUri(
-        "interval://workout%23v2.truncated"
-      );
-      expect(corruptSchemeEncoded.ok).toBe(false);
-
-      const badLink = await importFromUri("interval://import?timer=!!!corrupt!!!");
-      expect(badLink.ok).toBe(false);
-
-      const decodedNull = await decodeImportFromUri("interval://import?lifting=!!!corrupt!!!");
-      expect(decodedNull).toBeNull();
 
       expect(firebaseRecordError).toHaveBeenCalled();
     });

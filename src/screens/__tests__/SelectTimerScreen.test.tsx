@@ -689,7 +689,8 @@ describe("SelectTimerScreen", () => {
     expect(message).not.toContain(PLAY_STORE_LINK);
     expect(message).not.toContain("interval://");
     expect(message).not.toContain(".interval");
-    expect(message).toContain("https://interval.plyonest.com/timer#v2.");
+    expect(message).toContain("https://interval.plyonest.com/timer/?d=v2.");
+    expect(message).not.toContain("#");
     expect(message).not.toContain("[missing");
   });
 

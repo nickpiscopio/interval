@@ -9,12 +9,14 @@ Offline `.interval` file sharing depended on `react-native-blob-util`, whose Tur
 
 ## Decision
 
-1. **HTTPS Share Links with Compressed Fragment Payloads**:
-   - Share outbound items as standard HTTPS Universal Links / App Links:
-     - `https://<domain>/timer#<payload>`
-     - `https://<domain>/workout#<payload>`
-     - `https://<domain>/routine#<payload>`
-   - Payloads are compact JSON (omitting default/empty fields), raw-deflated with pure-JS `fflate`, and base64url-encoded with a version prefix (`v2.`). Placing data after `#` keeps workouts out of server logs and avoids server request-size limits while iOS and Android pass the full URL including the fragment to the app.
+1. **Canonical Query-Parameter HTTPS Share Links (`?d=v2.<payload>`)**:
+   - Share outbound items as canonical trailing-slash HTTPS Universal Links / App Links with the compressed payload in the `d` query parameter and zero `#` fragments:
+     - `https://<domain>/timer/?d=v2.<payload>`
+     - `https://<domain>/workout/?d=v2.<payload>`
+     - `https://<domain>/routine/?d=v2.<payload>`
+   - Using a trailing slash avoids Cloudflare Pages `308` directory redirects (`/timer` → `/timer/`), and placing the payload in `?d=` prevents messaging apps, link wrappers, and mobile OS handoffs from stripping or mangling `#` fragments.
+   - Payloads are compact JSON (omitting default/empty fields), raw-deflated with pure-JS `fflate`, and base64url-encoded with a version prefix (`v2.`).
+   - Incoming share link parsing accepts `?d=v2.<payload>` uniformly across both `https://<domain>/<type>` (with or without trailing slash, ignoring unrelated tracking query parameters such as `fbclid` and `utm_*`) and `interval://<type>` (normalizing extra leading or trailing slashes such as `interval:///timer?d=...`).
    - Outbound share messages shrink to a concise localized line plus the Share Link (no inline App Store / Play Store links, since the Share Page handles downloads).
 2. **Static Web Companion (`web/`)**:
    - Host a zero-build static HTML/CSS/JS site in `web/` (Cloudflare Pages-compatible, with `_headers` serving `/.well-known/apple-app-site-association` as `application/json` without redirects).
@@ -22,11 +24,11 @@ Offline `.interval` file sharing depended on `react-native-blob-util`, whose Tur
    - Provide a Landing Page (`index.html`), three type-specific Share Pages (`/timer/`, `/workout/`, `/routine/`) with per-type Open Graph metadata and rebuilt 1200×630 PNG preview banners, and a custom `404.html`.
    - Decode `#<payload>` client-side on Share Pages to render an interactive workout preview, localized official App Store / Google Play badges (ordered for the visitor's platform), and an **"Already have Interval? Open it"** button targeting `interval://<type>?d=<payload>` (no automatic JS redirect). Hide the **"Already have Interval? Open it"** wrapper whenever no valid payload is decoded (missing, truncated, or corrupted hash), keeping visibility and target URL synced across initial load and `hashchange` while leaving the empty/error state and store download badges visible.
    - Auto-localize the site to EN, ES, and FR from browser language and respect `prefers-reduced-motion`.
-3. **Remove `.interval` File Sharing & Sunset Legacy Query Links**:
+3. **Remove `.interval` File Sharing, Fragment Parsing, and Legacy `interval://import?...` Links**:
    - Remove `.interval` file writing/reading, direct `.interval` file-sharing usage of `react-native-blob-util`, file-only `expo-sharing` usage, iOS UTI/document types, and Android file intent filters.
    - Keep `react-native-blob-util` installed as a project dependency solely to satisfy `react-native-executorch`'s required non-optional peer dependency (`>=0.24.11`) so Metro bundles cleanly and on-device SmolLM2-135M whimsical workout naming continues to work without any direct application imports of `react-native-blob-util`.
-   - Use `interval://<type>?d=<payload>` permanently for the Share Page's **"Already have Interval? Open it"** button because mobile browsers and OS intent handoffs (notably Android Chrome) can strip or percent-encode `#` fragments as `%23` on custom URL schemes. Because `interval://` is handled purely locally on-device and never traverses a web server, passing the payload via `?d=` preserves privacy while keeping public `https://` Share Links `#<payload>`-based so workout data never hits server logs. Retain backward-compatible `#<payload>` and `%23<payload>` parsing alongside `?d=<payload>` in-app, and intercept all `interval://timer`, `interval://workout`, and `interval://routine` URLs in the import guard so empty or malformed custom-scheme links display **"Unable to Import"** on Root rather than `NotFoundScreen`.
-   - Retain legacy `interval://import?timer=|lifting=|routine=|data=|t=` parsing temporarily and schedule its removal for **2027-01-23**.
+   - Use `interval://<type>?d=<payload>` for the Share Page's **"Already have Interval? Open it"** button so both HTTPS Share Links and custom-scheme handoffs share the single `?d=v2.<payload>` contract.
+   - Remove all `#v2.`, `%23v2.`, and legacy v1 `interval://import?timer=|lifting=|routine=|data=|t=` encoding, decoding, query extraction, and import-URI matching code paths completely (superseding the previously scheduled `2027-01-23` transition window). Intercept all `https://<domain>/<type>` and `interval://<type>` URLs (`timer`, `workout`, `routine`) in the import guard so empty or malformed share links display **"Unable to Import"** on Root.
 
 ## Consequences
 

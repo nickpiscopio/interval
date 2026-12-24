@@ -22,12 +22,6 @@ import {
   DecodedSharedRoutine,
   calculateTimerTotalSeconds,
   decodeShareLink,
-  decodeSharedLiftingWorkout,
-  decodeSharedRoutine,
-  decodeSharedTimer,
-  extractSharedLiftingParam,
-  extractSharedRoutineParam,
-  extractSharedTimerParam,
   isCustomSchemeShareUrl,
   isHttpsShareUrl,
   parseShareLinkParts,
@@ -57,74 +51,7 @@ export function isImportUri(url: string | null | undefined): boolean {
   if (!trimmed) {
     return false;
   }
-  if (isShareLinkCandidate(trimmed)) {
-    return true;
-  }
-  // TODO(2027-01-23): Remove legacy interval://import?... query-link matching after transition window.
-  const [beforeQuery] = trimmed.split("?");
-  const lowerPath = beforeQuery.toLowerCase();
-  if (
-    lowerPath === "interval://import" ||
-    lowerPath.endsWith("/import") ||
-    lowerPath.endsWith("/import/")
-  ) {
-    return true;
-  }
-  return false;
-}
-
-// TODO(2027-01-23): Remove legacy interval://import?... query-link decoder after transition window.
-function decodeImportDeepLink(url: string): DecodedIntervalImport | null {
-  const queryIndex = url.indexOf("?");
-  if (queryIndex === -1) {
-    return null;
-  }
-  const rawQuery = url.slice(queryIndex + 1);
-
-  const rawLifting = extractSharedLiftingParam(rawQuery);
-  if (rawLifting !== undefined) {
-    const workout = decodeSharedLiftingWorkout(rawLifting);
-    if (workout) {
-      return { type: "lifting", workout };
-    }
-    recordNonFatalError(
-      new Error("Failed to parse shared lifting workout payload"),
-      "deepLink.parseSharedLiftingWorkout"
-    );
-    return null;
-  }
-
-  const rawRoutine = extractSharedRoutineParam(rawQuery);
-  if (rawRoutine !== undefined) {
-    const routine = decodeSharedRoutine(rawRoutine);
-    if (routine) {
-      return { type: "routine", routine };
-    }
-    recordNonFatalError(
-      new Error("Failed to parse shared routine payload"),
-      "deepLink.parseSharedRoutine"
-    );
-    return null;
-  }
-
-  const rawTimer = extractSharedTimerParam(rawQuery);
-  if (rawTimer !== undefined) {
-    const timer =
-      decodeSharedTimer(rawTimer) ??
-      (rawTimer.includes(" ")
-        ? decodeSharedTimer(rawTimer.replace(/ /g, "+"))
-        : undefined);
-    if (timer) {
-      return { type: "timer", timer };
-    }
-    recordNonFatalError(
-      new Error("Failed to parse shared timer payload"),
-      "deepLink.parseSharedTimer"
-    );
-    return null;
-  }
-
-  return null;
+  return isShareLinkCandidate(trimmed);
 }
 
 export async function decodeImportFromUri(
@@ -135,20 +62,15 @@ export async function decodeImportFromUri(
   }
 
   const trimmed = url.trim();
-  if (isShareLinkCandidate(trimmed)) {
-    const decoded = decodeShareLink(trimmed);
-    if (!decoded) {
-      recordNonFatalError(
-        new Error("Malformed or truncated share link payload"),
-        "import.decodeShareLink"
-      );
-      return null;
-    }
-    return decoded;
+  const decoded = decodeShareLink(trimmed);
+  if (!decoded) {
+    recordNonFatalError(
+      new Error("Malformed or truncated share link payload"),
+      "import.decodeShareLink"
+    );
+    return null;
   }
-
-  // TODO(2027-01-23): Remove legacy interval://import?... fallback after transition window.
-  return decodeImportDeepLink(trimmed);
+  return decoded;
 }
 
 async function readStoredTimers(): Promise<Timer[]> {

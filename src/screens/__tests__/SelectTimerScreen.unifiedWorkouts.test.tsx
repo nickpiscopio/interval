@@ -581,7 +581,8 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Push Strength");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/workout#v2.`);
+      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/workout/?d=v2.`);
+      expect(sharePayload.message).not.toContain("#");
       expect(sharePayload.url).toBeUndefined();
 
       const linkMatch = sharePayload.message.match(/https:\/\/[^\s]+/);
@@ -659,7 +660,8 @@ describe("SelectTimerScreen unified Workouts list", () => {
       const sharePayload = shareSpy.mock.calls[0][0] as { title?: string; message: string; url?: string };
       expect(sharePayload.message).toContain("Hybrid Split");
       expect(sharePayload.message).not.toContain("interval://");
-      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/routine#v2.`);
+      expect(sharePayload.message).toContain(`${SHARE_BASE_URL}/routine/?d=v2.`);
+      expect(sharePayload.message).not.toContain("#");
       expect(sharePayload.url).toBeUndefined();
 
       const linkMatch = sharePayload.message.match(/https:\/\/[^\s]+/);

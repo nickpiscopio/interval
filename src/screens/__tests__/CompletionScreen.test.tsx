@@ -376,7 +376,7 @@ describe("CompletionScreen", () => {
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringMatching(/1m 20s[\s\S]*https:\/\/interval\.plyonest\.com\/timer#v2\./),
+            message: expect.stringMatching(/1m 20s[\s\S]*https:\/\/interval\.plyonest\.com\/timer\/\?d=v2\./),
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -452,7 +452,7 @@ describe("CompletionScreen", () => {
       await waitFor(() => {
         expect(shareSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            message: expect.stringMatching(/15s[\s\S]*https:\/\/interval\.plyonest\.com\/timer#v2\./),
+            message: expect.stringMatching(/15s[\s\S]*https:\/\/interval\.plyonest\.com\/timer\/\?d=v2\./),
           }),
           expect.objectContaining({
             dialogTitle: "Share Workout: Full Body Blast",
@@ -747,7 +747,8 @@ describe("CompletionScreen", () => {
       expect(message).not.toContain(PLAY_STORE_LINK);
       expect(message).not.toContain("interval://");
       expect(message).not.toContain(".interval");
-      expect(message).toContain("https://interval.plyonest.com/timer#v2.");
+      expect(message).toContain("https://interval.plyonest.com/timer/?d=v2.");
+      expect(message).not.toContain("#");
       expect(message).not.toContain("[missing");
     } finally {
       shareSpy.mockRestore();
@@ -1118,7 +1119,8 @@ describe("CompletionScreen", () => {
       expect(message).not.toContain(".interval");
       expect(message).not.toContain(APP_STORE_LINK);
       expect(message).not.toContain(PLAY_STORE_LINK);
-      expect(message).toContain("https://interval.plyonest.com/workout#v2.");
+      expect(message).toContain("https://interval.plyonest.com/workout/?d=v2.");
+      expect(message).not.toContain("#");
       expect(message).not.toContain("[missing");
 
       const statsAfter = await getUserStats();

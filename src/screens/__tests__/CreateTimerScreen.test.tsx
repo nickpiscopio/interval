@@ -19,9 +19,8 @@ import { INTERVAL_COLOR_PALETTE, INTERVAL_COLORS } from "../../model/Interval";
 import { Timer } from "../../model/Timer";
 import { UNIFIED_WORKOUT_ORDER_STORAGE_KEY } from "../../services/liftingService";
 import {
-  buildTimerShareDeepLink,
-  decodeSharedTimer,
-  extractSharedTimerParam,
+  buildTimerShareLink,
+  decodeShareLink,
 } from "../../utils/timerSharing";
 import {
   EDITOR_NAME_MAX_LINES,
@@ -1748,10 +1747,9 @@ describe("CreateTimerScreen", () => {
       ],
     };
 
-    const deepLink = buildTimerShareDeepLink(sharedSource);
-    const rawQuery = deepLink.split("?")[1] ?? "";
-    const rawParam = extractSharedTimerParam(rawQuery);
-    const parsedTimer = rawParam ? decodeSharedTimer(rawParam) : undefined;
+    const shareLink = buildTimerShareLink(sharedSource);
+    const decoded = decodeShareLink(shareLink);
+    const parsedTimer = decoded?.type === "timer" ? decoded.timer : undefined;
     expect(parsedTimer).toBeDefined();
 
     const {
