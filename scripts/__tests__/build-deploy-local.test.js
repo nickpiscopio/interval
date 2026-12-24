@@ -405,7 +405,7 @@ describe("build-deploy-local", () => {
           `--path=${iosDir}/build_2026-12-23_60.ipa`,
           "--non-interactive",
         ],
-        command: `eas submit --platform ios --profile production --path=${iosDir}/build_2026-12-23_60.ipa --non-interactive`,
+        command: `eas submit --platform ios --path=${iosDir}/build_2026-12-23_60.ipa --non-interactive`,
       });
     });
 
