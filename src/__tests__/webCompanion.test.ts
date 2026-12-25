@@ -1650,14 +1650,17 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       "exercises",
       "deloads",
       "analytics-medals",
-      "share-links",
+      "body-fat",
     ];
+
+    expect(html).not.toContain('data-feature="share-links"');
 
     const cardMatches = Array.from(
       html.matchAll(/<article[^>]*class="[^"]*feature-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)
     ).map((m) => m[0]);
     expect(cardMatches).toHaveLength(8);
     expect(cardMatches[3]).toContain('data-feature="workout-generator"');
+    expect(cardMatches[7]).toContain('data-feature="body-fat"');
 
     for (const featureId of expectedFeatures) {
       const card = cardMatches.find((c) => c.includes(`data-feature="${featureId}"`));
@@ -1676,6 +1679,8 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
 
     expect(css).toContain(".feature-grid");
     expect(css).toContain(".feature-card");
+    expect(css).toContain('.feature-card[data-feature="body-fat"]');
+    expect(css).not.toContain('.feature-card[data-feature="share-links"]');
     expect(css).not.toContain(".phone-frame");
     expect(css).not.toContain(".carousel-track");
     expect(css).not.toContain(".carousel-controls");
@@ -1735,10 +1740,28 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     expect(en["feature.exercises.desc"]).toMatch(/Exercise Library/i);
     expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
     expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
-    expect(en["feature.analytics-medals.desc"]).toMatch(/1RM/i);
+    expect(en["feature.analytics-medals.title"]).toMatch(/Estimated 1RM/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/Estimated 1RM/i);
     expect(en["feature.analytics-medals.desc"]).toMatch(/66 Achievement Medals/i);
-    expect(en["feature.share-links.title"]).toMatch(/Share Links/i);
-    expect(en["feature.share-links.desc"]).toMatch(/Share Link/i);
+    expect(i18n.TRANSLATIONS.es["feature.analytics-medals.title"]).toMatch(/1RM/i);
+    expect(i18n.TRANSLATIONS.es["feature.analytics-medals.desc"]).toMatch(/1RM estimado/i);
+    expect(i18n.TRANSLATIONS.fr["feature.analytics-medals.title"]).toMatch(/1RM/i);
+    expect(i18n.TRANSLATIONS.fr["feature.analytics-medals.desc"]).toMatch(/1RM estimé/i);
+
+    expect(en["feature.body-fat.title"]).toMatch(/Body Fat/i);
+    expect(en["feature.body-fat.title"]).toMatch(/Weight/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/Body Fat Percentage Estimate/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/U\.S\. Navy/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/Body Weight/i);
+    expect(i18n.TRANSLATIONS.es["feature.body-fat.title"]).toMatch(/Grasa Corporal/i);
+    expect(i18n.TRANSLATIONS.es["feature.body-fat.desc"]).toMatch(/Marina de EE\. UU\./i);
+    expect(i18n.TRANSLATIONS.fr["feature.body-fat.title"]).toMatch(/Masse Grasse/i);
+    expect(i18n.TRANSLATIONS.fr["feature.body-fat.desc"]).toMatch(/US Navy/i);
+
+    for (const lang of ["en", "es", "fr"] as const) {
+      expect(i18n.TRANSLATIONS[lang]["feature.share-links.title"]).toBeUndefined();
+      expect(i18n.TRANSLATIONS[lang]["feature.share-links.desc"]).toBeUndefined();
+    }
 
     // Verify applyTranslations updates both textContent and aria-label
     const textNode = {
@@ -2131,7 +2154,7 @@ describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
       "exercises",
       "deloads",
       "analytics-medals",
-      "share-links",
+      "body-fat",
     ]) {
       const card = getCardBlock(feature);
       expect(card).toContain("feature-art");
