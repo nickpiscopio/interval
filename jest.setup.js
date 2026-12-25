@@ -15,9 +15,14 @@ if (!global.window.dispatchEvent) {
 // `bottom-sheet-modal` View so tests can assert the configuration contract.
 jest.mock("@gorhom/bottom-sheet", () => {
   const React = require("react");
-  const { View, Pressable } = require("react-native");
+  const { View, Pressable, TextInput } = require("react-native");
   const actualMock = require("@gorhom/bottom-sheet/mock");
   const DismissContext = React.createContext(() => {});
+
+  const BottomSheetTextInput = React.forwardRef((props, ref) =>
+    React.createElement(TextInput, { ...props, ref })
+  );
+  BottomSheetTextInput.displayName = "BottomSheetTextInput";
 
   const BottomSheetBackdrop = ({ pressBehavior }) => {
     const onDismiss = React.useContext(DismissContext);
@@ -53,6 +58,7 @@ jest.mock("@gorhom/bottom-sheet", () => {
     ...actualMock,
     BottomSheetBackdrop,
     BottomSheetModal,
+    BottomSheetTextInput,
     BottomSheetView: ({ children, ...props }) => React.createElement(View, props, children),
   };
 });
