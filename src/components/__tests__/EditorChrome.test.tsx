@@ -308,6 +308,71 @@ describe("EditorKebabMenu", () => {
     expect(onDuplicate).toHaveBeenCalledTimes(1);
     expect(onDelete).not.toHaveBeenCalled();
   });
+
+  it("omits the Share action when onShare is not provided", () => {
+    const { getByTestId, queryByTestId, queryByText } = render(
+      <EditorKebabMenu
+        onDelete={jest.fn()}
+        deleteLabel="Delete Timer"
+        triggerTestID="btn-timer-menu"
+        menuTestID="timer-kebab-menu"
+        deleteItemTestID="btn-delete-timer"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-timer-menu"));
+
+    expect(queryByTestId("btn-menu-share")).toBeNull();
+    expect(queryByText("Share")).toBeNull();
+    expect(getByTestId("btn-delete-timer")).toBeTruthy();
+  });
+
+  it("renders Share above Duplicate and Delete with share-outline icon and vertically centered primary bold text, closes on tap, and invokes onShare", () => {
+    const onShare = jest.fn();
+    const onDuplicate = jest.fn();
+    const onDelete = jest.fn();
+    const { getByTestId, queryByTestId, getByText } = render(
+      <EditorKebabMenu
+        onShare={onShare}
+        onDuplicate={onDuplicate}
+        onDelete={onDelete}
+        deleteLabel="Delete Timer"
+        triggerTestID="btn-timer-menu"
+        menuTestID="timer-kebab-menu"
+        shareItemTestID="btn-share-timer"
+        duplicateItemTestID="btn-duplicate-timer"
+        deleteItemTestID="btn-delete-timer"
+      />
+    );
+
+    fireEvent.press(getByTestId("btn-timer-menu"));
+
+    const menuCard = getByTestId("timer-kebab-menu");
+    const menuItems = within(menuCard).getAllByRole("button");
+    expect(menuItems).toHaveLength(3);
+    expect(menuItems[0].props.testID).toBe("btn-share-timer");
+    expect(menuItems[1].props.testID).toBe("btn-duplicate-timer");
+    expect(menuItems[2].props.testID).toBe("btn-delete-timer");
+
+    const shareItem = getByTestId("btn-share-timer");
+    expect(shareItem.props.accessibilityLabel).toBe("Share");
+    expect(within(shareItem).getByTestId("icon-share-outline")).toBeTruthy();
+
+    const shareLabelStyle = StyleSheet.flatten(
+      getByText("Share").props.style
+    );
+    expect(shareLabelStyle.color).toBe(Colors.textScale.primary);
+    expect(shareLabelStyle.fontFamily).toBe("Poppins-Bold");
+    expect(shareLabelStyle.textAlignVertical).toBe("center");
+    expect(shareLabelStyle.includeFontPadding).toBe(false);
+
+    fireEvent.press(shareItem);
+
+    expect(queryByTestId("timer-kebab-menu")).toBeNull();
+    expect(onShare).toHaveBeenCalledTimes(1);
+    expect(onDuplicate).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
 });
 
 describe("EditorFabRow", () => {

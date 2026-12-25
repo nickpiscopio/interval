@@ -57,6 +57,7 @@ import {
   WorkoutColorPalette,
 } from "../components/WorkoutColorDropdown";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareLiftingWorkoutLink } from "../services/shareService";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
@@ -651,6 +652,53 @@ export default function CreateLiftingWorkoutScreen({
     onAutoSave: async () => Boolean(await persistWorkout({ silent: true })),
   });
 
+  async function handleShare() {
+    Keyboard.dismiss();
+
+    const trimmedName = workoutName.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("lifting.validationTitle"),
+        message: t("lifting.validationNameRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    const validExercises: LiftingExercise[] = exercises
+      .filter((ex) => ex.name.trim().length > 0)
+      .map((ex) => serializeDraftExercise(ex, weightUnit));
+    if (validExercises.length === 0) {
+      showAlert({
+        title: t("lifting.validationTitle"),
+        message: t("lifting.validationExercisesRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
+    const currentWorkout: LiftingWorkout = {
+      id:
+        persistedWorkoutIdRef.current ??
+        editWorkout?.id ??
+        generateLiftingId("lift"),
+      name: trimmedName,
+      createdAt:
+        persistedCreatedAtRef.current ?? editWorkout?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
+      lastPerformedAt: persistedLastPerformedAtRef.current,
+      isAiGenerated: editWorkout?.isAiGenerated ?? false,
+      deloadState: persistedDeloadStateRef.current,
+      ...(normalizedColor ? { color: normalizedColor } : {}),
+      exercises: validExercises,
+    };
+
+    await shareLiftingWorkoutLink(currentWorkout, showAlert);
+  }
+
   async function handleDuplicate() {
     if (isSavingRef.current) return;
     Keyboard.dismiss();
@@ -987,6 +1035,11 @@ export default function CreateLiftingWorkoutScreen({
 
             {isEditMode ? (
               <EditorKebabMenu
+                onShare={() => {
+                  void handleShare();
+                }}
+                shareLabel={t("common.share")}
+                shareItemTestID="btn-share-lifting-workout"
                 onDuplicate={handleDuplicate}
                 duplicateLabel={t("common.duplicate")}
                 duplicateItemTestID="btn-duplicate-lifting-workout"
