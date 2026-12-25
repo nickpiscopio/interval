@@ -188,6 +188,16 @@ export default function RoutineDetailScreen({
     });
   }
 
+  function handleEditSlot(resolved: ResolvedRoutineSlot) {
+    if (resolved.workoutType === "timer" && resolved.timer) {
+      navigation.navigate("CreateTimer", { timer: resolved.timer });
+    } else if (resolved.workoutType === "lifting" && resolved.liftingWorkout) {
+      navigation.navigate("CreateLiftingWorkout", {
+        workout: resolved.liftingWorkout,
+      });
+    }
+  }
+
   function handleLaunchSlot(resolved: ResolvedRoutineSlot) {
     if (!routine) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -343,7 +353,7 @@ export default function RoutineDetailScreen({
                   getWorkoutColorAccentStyle(workoutColor),
                 ]}
                 activeOpacity={0.8}
-                onPress={() => handleLaunchSlot(resolved)}
+                onPress={() => handleEditSlot(resolved)}
               >
                 <View style={styles.slotHeaderRow}>
                   <View style={styles.slotBody}>

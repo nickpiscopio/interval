@@ -2,6 +2,7 @@ import React from "react";
 import { Share, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useIsFocused } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
@@ -122,7 +123,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
-    // Redundant "Start next workout" button is removed; card tap & Play icon remain
+    // Redundant "Start next workout" button is removed; card tap edits & Play icon launches
     expect(queryByTestId("btn-start-next-workout")).toBeNull();
     expect(queryByTestId("primary-button-surface")).toBeNull();
     expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
@@ -158,18 +159,23 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     const timerBadgeText = within(timerBadge).getByText("HIIT Timer");
     expect(StyleSheet.flatten(timerBadgeText.props.style).color).toBe(Colors.primary);
 
-    // Launch Up Next (Lifting slot) via card tap
+    // Card tap on Weight Lifting Workout slot navigates to CreateLiftingWorkout editor
     fireEvent.press(getByTestId("routine-detail-slot-slot_upper"));
-    expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+    expect(mockNav.navigate).toHaveBeenCalledWith("CreateLiftingWorkout", {
       workout: expect.objectContaining({
         id: liftingB.id,
         name: liftingB.name,
       }),
-      routineId: "r_main",
-      routineSlotId: "slot_upper",
     });
 
-    // Launch Up Next via Play icon
+    // Card tap on Timer slot navigates to CreateTimer editor
+    mockNav.navigate.mockClear();
+    fireEvent.press(getByTestId("routine-detail-slot-slot_timer"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("CreateTimer", {
+      timer: timerA,
+    });
+
+    // Launch Up Next via Play icon with Routine context intact
     mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-start-slot-slot_upper"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
@@ -181,13 +187,105 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       routineSlotId: "slot_upper",
     });
 
-    // Launch Timer slot directly
+    // Launch Timer slot via Play icon with Routine context intact
+    mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-start-slot-slot_timer"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Timer", {
       timer: timerA,
       routineId: "r_main",
       routineSlotId: "slot_timer",
     });
+  });
+
+  it("reflects saved Timer and Weight Lifting Workout edits when returning to RoutineDetailScreen", async () => {
+    const mockUseIsFocused = useIsFocused as jest.Mock;
+    mockUseIsFocused.mockReturnValue(true);
+
+    try {
+      const routine: Routine = {
+        id: "r_edit_refresh",
+        name: "Edit Refresh Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_t", workoutType: "timer", workoutId: "t_cardio" },
+          { slotId: "slot_l", workoutType: "lifting", workoutId: "l_upper" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+      const { getByTestId, getByText, rerender } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_edit_refresh" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByText("Cardio HIIT")).toBeTruthy();
+        expect(getByText("Upper Strength")).toBeTruthy();
+      });
+
+      // Simulate navigating away to edit both workouts
+      mockUseIsFocused.mockReturnValue(false);
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ToastProvider>
+            <AlertProvider>
+              <RoutineDetailScreen
+                navigation={mockNav}
+                route={{ params: { routineId: "r_edit_refresh" } } as any}
+              />
+            </AlertProvider>
+          </ToastProvider>
+        </GestureHandlerRootView>
+      );
+
+      await AsyncStorage.setItem(
+        "@hiit_timers",
+        JSON.stringify([{ ...timerA, name: "Sprint Intervals", color: "#1ACC6C" }])
+      );
+      await saveLiftingWorkouts([
+        { ...liftingB, name: "Upper Power", color: "#8338EC" },
+        liftingC,
+      ]);
+
+      // Simulate returning to RoutineDetailScreen
+      mockUseIsFocused.mockReturnValue(true);
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ToastProvider>
+            <AlertProvider>
+              <RoutineDetailScreen
+                navigation={mockNav}
+                route={{ params: { routineId: "r_edit_refresh" } } as any}
+              />
+            </AlertProvider>
+          </ToastProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(() => {
+        expect(getByText("Sprint Intervals")).toBeTruthy();
+        expect(getByText("Upper Power")).toBeTruthy();
+      });
+
+      expect(
+        StyleSheet.flatten(getByTestId("routine-detail-slot-slot_t").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#1ACC6C",
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("routine-detail-slot-slot_l").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#8338EC",
+      });
+    } finally {
+      mockUseIsFocused.mockReturnValue(true);
+    }
   });
 
   it("emits routine_started analytics event with zero PII when launching a slot from RoutineDetailScreen", async () => {
