@@ -472,6 +472,97 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
       expect(svg).toContain(badge.expectedText);
     }
   });
+
+  it("horizontally centers the icon and two-line text block inside all 6 localized store badge SVGs", () => {
+    // Expected widest-line text widths (SF Pro / Helvetica midpoint) for each badge
+    const badgeSpecs = [
+      {
+        file: "app-store-en.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 79.2,
+      },
+      {
+        file: "app-store-es.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 77.3,
+      },
+      {
+        file: "app-store-fr.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 83.0,
+      },
+      {
+        file: "google-play-en.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+      {
+        file: "google-play-es.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+      {
+        file: "google-play-fr.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+    ];
+
+    for (const spec of badgeSpecs) {
+      const svg = fs.readFileSync(
+        path.join(WEB_ROOT, "assets", "badges", spec.file),
+        "utf8"
+      );
+
+      const viewBoxMatch = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+      expect(viewBoxMatch).not.toBeNull();
+      const viewBoxWidth = Number(viewBoxMatch![1]);
+      expect(viewBoxWidth).toBe(160);
+
+      const iconTransformMatch = svg.match(
+        /<g\b[^>]*transform="translate\(\s*([0-9.]+)\s*,\s*[0-9.]+\s*\)(?:\s*scale\(\s*([0-9.]+)\s*\))?"/
+      );
+      expect(iconTransformMatch).not.toBeNull();
+      const iconTranslateX = Number(iconTransformMatch![1]);
+      const iconScale = iconTransformMatch![2] ? Number(iconTransformMatch![2]) : 1;
+
+      const visualIconLeft = iconTranslateX + spec.iconLocalMinX * iconScale;
+      const visualIconRight = iconTranslateX + spec.iconLocalMaxX * iconScale;
+
+      const textMatches = Array.from(svg.matchAll(/<text\b[^>]*\bx="([0-9.]+)"/g));
+      expect(textMatches).toHaveLength(2);
+      const textX1 = Number(textMatches[0][1]);
+      const textX2 = Number(textMatches[1][1]);
+      expect(textX1).toBe(textX2);
+
+      const iconToTextGap = textX1 - visualIconRight;
+      expect(iconToTextGap).toBeGreaterThanOrEqual(6);
+      expect(iconToTextGap).toBeLessThanOrEqual(12);
+
+      const contentRight = textX1 + spec.textBlockWidth;
+      const leftMargin = visualIconLeft;
+      const rightMargin = viewBoxWidth - contentRight;
+      const contentCenter = (visualIconLeft + contentRight) / 2;
+
+      expect({
+        file: spec.file,
+        marginDiff: Math.round(Math.abs(leftMargin - rightMargin) * 10) / 10,
+      }).toEqual(
+        expect.objectContaining({
+          file: spec.file,
+          marginDiff: expect.any(Number),
+        })
+      );
+      expect(Math.abs(leftMargin - rightMargin)).toBeLessThanOrEqual(3);
+      expect(Math.abs(contentCenter - viewBoxWidth / 2)).toBeLessThanOrEqual(1.5);
+    }
+  });
 });
 
 describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
@@ -1123,6 +1214,30 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(heroTitleRule).not.toBeNull();
     expect(heroTitleRule![0]).toMatch(/font-weight:\s*700\s*;/);
     expect(heroTitleRule![0]).not.toMatch(/font-weight:\s*900\s*;/);
+
+    const heroTaglineRule = landingCss.match(/\.hero-tagline\s*\{[^}]*\}/);
+    expect(heroTaglineRule).not.toBeNull();
+    expect(heroTaglineRule![0]).toMatch(/font-weight:\s*500\s*;/);
+    expect(heroTaglineRule![0]).not.toMatch(/font-weight:\s*800\s*;/);
+
+    expect(css).toMatch(/font-family:\s*["']Poppins["']/);
+
+    const htmlPages = [
+      "index.html",
+      "404.html",
+      path.join("timer", "index.html"),
+      path.join("workout", "index.html"),
+      path.join("routine", "index.html"),
+    ];
+    for (const relPath of htmlPages) {
+      const html = fs.readFileSync(path.join(WEB_ROOT, relPath), "utf8");
+      const poppinsLink = html.match(
+        /fonts\.googleapis\.com\/css2\?family=Poppins:wght@([0-9;]+)/
+      );
+      expect(poppinsLink).not.toBeNull();
+      const weights = poppinsLink![1].split(";");
+      expect(weights).toEqual(expect.arrayContaining(["500", "700"]));
+    }
   });
 
   it("provides themed Share Pages (/timer/, /workout/, /routine/) with OG tags, store links, manual Open button, and zero auto-redirects", () => {
