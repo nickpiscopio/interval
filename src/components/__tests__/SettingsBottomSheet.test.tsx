@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { SettingsBottomSheet } from "../SettingsBottomSheet";
@@ -335,5 +336,50 @@ describe("SettingsBottomSheet", () => {
     fireEvent.changeText(getByTestId("settings-height-inches"), "");
     expect(getByTestId("settings-height-feet").props.value).toBe("5");
     expect(getByTestId("settings-height-inches").props.value).toBe("");
+  });
+
+  it("renders imperial and metric height fields via BottomSheetTextInput with vertical text centering", () => {
+    const imperial = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="lbs"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    const imperialInputs = imperial.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(imperialInputs.map((node) => node.props.testID)).toEqual([
+      "settings-height-feet",
+      "settings-height-inches",
+    ]);
+    for (const input of imperialInputs) {
+      const style = StyleSheet.flatten(input.props.style);
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    }
+
+    const metric = render(
+      <SettingsBottomSheet
+        visible={true}
+        weightUnit="kg"
+        acceptedDate={null}
+        onChangeWeightUnit={jest.fn()}
+        onOpenLegalReview={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+
+    const metricInputs = metric.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(metricInputs.map((node) => node.props.testID)).toEqual([
+      "settings-height-cm",
+    ]);
+    for (const input of metricInputs) {
+      const style = StyleSheet.flatten(input.props.style);
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    }
   });
 });

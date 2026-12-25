@@ -195,6 +195,7 @@ export function BottomSheetFrame({
       backgroundStyle={styles.background}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
     >
       {hasExplicitSnapPoints ? (
         <View
