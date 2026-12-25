@@ -317,6 +317,8 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
           />
         </KeyboardViewport>
         <EditorKebabMenu
+          onShare={jest.fn()}
+          shareLabel="Share Item"
           onDelete={jest.fn()}
           deleteLabel="Delete Item"
           triggerTestID="compliance-kebab-trigger"
@@ -376,8 +378,9 @@ describe("App-Wide Vertical Text Alignment Compliance", () => {
     expect(notesStyle.textAlignVertical).toBe("top");
     expect(notesStyle.includeFontPadding).toBe(false);
 
-    // EditorKebabMenu opens with vertically centered Delete label and content-hugging card
+    // EditorKebabMenu opens with vertically centered Share and Delete labels and content-hugging card
     fireEvent.press(getByTestId("compliance-kebab-trigger"));
+    expectVerticallyCentered(getByText("Share Item").props.style);
     expectVerticallyCentered(getByText("Delete Item").props.style);
     const kebabCardStyle = StyleSheet.flatten(
       getByTestId("compliance-kebab-card").props.style

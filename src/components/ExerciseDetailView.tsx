@@ -236,7 +236,9 @@ export function ExerciseDetailView({
                   activeOpacity={0.85}
                   onPress={handleCreateCustomTimer}
                 >
-                  <Ionicons name="timer-outline" size={18} color={Colors.primary} />
+                  <View style={styles.createCustomButtonIcon}>
+                    <Ionicons name="timer-outline" size={18} color={Colors.primary} />
+                  </View>
                   <Text
                     numberOfLines={2}
                     style={styles.createCustomButtonText}
@@ -253,7 +255,9 @@ export function ExerciseDetailView({
                   activeOpacity={0.85}
                   onPress={handleCreateCustomLiftingWorkout}
                 >
-                  <Ionicons name="barbell-outline" size={18} color={Colors.primary} />
+                  <View style={styles.createCustomButtonIcon}>
+                    <Ionicons name="barbell-outline" size={18} color={Colors.primary} />
+                  </View>
                   <Text
                     numberOfLines={2}
                     style={styles.createCustomButtonText}
@@ -388,17 +392,23 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     gap: Spacing.sm,
+  },
+  createCustomButtonIcon: {
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   createCustomButtonText: {
     flexShrink: 1,
     color: Colors.primary,
     fontSize: FontSize.button.title,
+    lineHeight: FontSize.lineHeight.sm,
     fontFamily: "Poppins-Bold",
     fontWeight: "700",
-    textAlign: "center",
+    textAlign: "left",
     ...VERTICAL_CENTER_TEXT_STYLE,
   },
 });

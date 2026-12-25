@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+import { AppState, Keyboard, Platform, Share, StyleSheet, TextInput } from "react-native";
 import { act, render, fireEvent, waitFor, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -2415,9 +2415,129 @@ describe("CreateRoutineScreen", () => {
 
       const menuCard = getByTestId("routine-kebab-menu");
       const menuButtons = within(menuCard).getAllByRole("button");
-      expect(menuButtons).toHaveLength(2);
-      expect(menuButtons[0].props.testID).toBe("btn-duplicate-routine");
-      expect(menuButtons[1].props.testID).toBe("btn-delete-routine");
+      expect(menuButtons).toHaveLength(3);
+      expect(menuButtons[0].props.testID).toBe("btn-share-routine");
+      expect(menuButtons[1].props.testID).toBe("btn-duplicate-routine");
+      expect(menuButtons[2].props.testID).toBe("btn-delete-routine");
+    });
+
+    it("shares the current routine via the kebab menu Share action and logs analytics on success", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.sharedAction,
+        activityType: "com.apple.UIKit.activity.Message",
+      });
+
+      try {
+        const { navigation } = createGuardNav();
+        const { getByTestId } = renderScreen({
+          navigation,
+          route: { params: { routine: baseRoutine } },
+        });
+
+        await waitFor(() => {
+          expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        });
+
+        fireEvent.changeText(
+          getByTestId("input-routine-name"),
+          "Upper Lower Split Pro"
+        );
+        fireEvent.press(getByTestId("btn-routine-menu"));
+        fireEvent.press(getByTestId("btn-share-routine"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const [shareContent, shareOptions] = shareSpy.mock.calls[0];
+        expect(shareContent.title).toBe("Share Routine: Upper Lower Split Pro");
+        expect(shareContent.message).toContain("Upper Lower Split Pro");
+        expect(shareContent.message).toContain(
+          "https://interval.plyonest.com/routine/?d="
+        );
+        expect(shareOptions).toEqual({
+          dialogTitle: "Share Routine: Upper Lower Split Pro",
+          subject: "Share Routine: Upper Lower Split Pro",
+        });
+
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "routine_shared",
+            { method: "link", slot_count: 2 }
+          );
+        });
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("handles share failures via the shared share-error handler in the Routine editor", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareError = new Error("Routine share sheet failed");
+      const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+      try {
+        const { navigation } = createGuardNav();
+        const { getByTestId, getByText } = renderScreen({
+          navigation,
+          route: { params: { routine: baseRoutine } },
+        });
+
+        await waitFor(() => {
+          expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId("btn-routine-menu"));
+        fireEvent.press(getByTestId("btn-share-routine"));
+
+        await waitFor(() => {
+          expect(getByText("Unable to Share")).toBeTruthy();
+          expect(
+            getByText("Something went wrong while sharing. Please try again.")
+          ).toBeTruthy();
+        });
+
+        expect(firebaseRecordError).toHaveBeenCalledWith(
+          expect.anything(),
+          shareError,
+          "share.routine"
+        );
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("blocks sharing and shows the validation alert when routine name is blank", async () => {
+      const shareSpy = jest.spyOn(Share, "share");
+
+      try {
+        const { navigation } = createGuardNav();
+        const { getByTestId, getByText } = renderScreen({
+          navigation,
+          route: { params: { routine: baseRoutine } },
+        });
+
+        await waitFor(() => {
+          expect(getByTestId("routine-slot-row-slot_orig_1")).toBeTruthy();
+        });
+
+        fireEvent.changeText(getByTestId("input-routine-name"), "   ");
+        fireEvent.press(getByTestId("btn-routine-menu"));
+        fireEvent.press(getByTestId("btn-share-routine"));
+
+        await waitFor(() => {
+          expect(getByText("Please enter a name for your routine.")).toBeTruthy();
+        });
+        expect(shareSpy).not.toHaveBeenCalled();
+      } finally {
+        shareSpy.mockRestore();
+      }
     });
 
     it("blocks duplication and shows the validation alert when name is blank or there are zero slots", async () => {
