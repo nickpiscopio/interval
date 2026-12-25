@@ -35,6 +35,7 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareTimerLink } from "../services/shareService";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
@@ -862,6 +863,43 @@ export default function CreateTimerScreen({
     navigation.navigate("Timer", { timer: unsavedTimer });
   }
 
+  async function shareTimer() {
+    const trimmedName = timerName.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.validationNameRequired"),
+        icon: "error",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (intervals.length === 0) {
+      showAlert({
+        title: t("common.appName"),
+        message: t("createTimer.validationIntervalRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
+    const currentTimer: Timer = {
+      id: persistedTimerIdRef.current ?? editTimer?.id ?? "temp_timer",
+      name: trimmedName,
+      rounds,
+      intervals,
+      createdAt:
+        persistedCreatedAtRef.current ?? editTimer?.createdAt ?? Date.now(),
+      isAiGenerated: isAiGenerated ? true : undefined,
+      ...(normalizedColor ? { color: normalizedColor } : {}),
+    };
+
+    await shareTimerLink(currentTimer, showAlert);
+  }
+
   // Duplicate current timer and switch editor in-place onto the copy
   async function duplicateTimer() {
     if (isSavingRef.current) return;
@@ -1290,6 +1328,11 @@ export default function CreateTimerScreen({
 
               {isEditMode ? (
                 <EditorKebabMenu
+                  onShare={() => {
+                    void shareTimer();
+                  }}
+                  shareLabel={t("common.share")}
+                  shareItemTestID="btn-share-timer"
                   onDuplicate={duplicateTimer}
                   duplicateLabel={t("common.duplicate")}
                   duplicateItemTestID="btn-duplicate-timer"

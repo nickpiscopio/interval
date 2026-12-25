@@ -36,6 +36,7 @@ import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { EmptyState } from "../components/EmptyState";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareRoutineLink } from "../services/shareService";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
@@ -111,6 +112,11 @@ export default function RoutineDetailScreen({
     if (!routine) return [];
     return resolveRoutineSlots(routine, timers, liftingWorkouts);
   }, [routine, timers, liftingWorkouts]);
+
+  async function handleShare() {
+    if (!routine) return;
+    await shareRoutineLink(routine, timers, liftingWorkouts, showAlert);
+  }
 
   async function handleDuplicate() {
     if (!routine || isDuplicatingRef.current) return;
@@ -245,6 +251,11 @@ export default function RoutineDetailScreen({
                 />
               </TouchableOpacity>
               <EditorKebabMenu
+                onShare={() => {
+                  void handleShare();
+                }}
+                shareLabel={t("common.share")}
+                shareItemTestID="btn-share-routine-detail"
                 onDuplicate={handleDuplicate}
                 duplicateLabel={t("common.duplicate")}
                 duplicateItemTestID="btn-duplicate-routine-detail"

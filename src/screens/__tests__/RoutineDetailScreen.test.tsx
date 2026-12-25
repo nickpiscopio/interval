@@ -1,9 +1,10 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Share, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 
@@ -627,10 +628,145 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-detail-kebab-menu")).toBeTruthy();
     });
 
+    expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
     expect(getByTestId("btn-duplicate-routine-detail")).toBeTruthy();
     expect(getByTestId("btn-delete-routine-detail")).toBeTruthy();
+    expect(getByText("Share")).toBeTruthy();
     expect(getByText("Duplicate")).toBeTruthy();
     expect(getByText("Delete Routine")).toBeTruthy();
+  });
+
+  it("shares the displayed routine via the kebab menu Share action and logs analytics on success", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.sharedAction,
+      activityType: "com.apple.UIKit.activity.Message",
+    });
+
+    try {
+      const routine: Routine = {
+        id: "r_share_detail",
+        name: "Hybrid Weekly",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "s1", workoutType: "timer", workoutId: "t_cardio" },
+          { slotId: "s2", workoutType: "lifting", workoutId: "l_upper" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = {
+        navigate: jest.fn(),
+        goBack: jest.fn(),
+        popToTop: jest.fn(),
+        setParams: jest.fn(),
+      };
+      const { getByTestId } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_share_detail" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-detail-menu"));
+      await waitFor(() => {
+        expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-routine-detail"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const [shareContent, shareOptions] = shareSpy.mock.calls[0];
+      expect(shareContent.title).toBe("Share Routine: Hybrid Weekly");
+      expect(shareContent.message).toContain("Hybrid Weekly");
+      expect(shareContent.message).toContain(
+        "https://interval.plyonest.com/routine/?d="
+      );
+      expect(shareOptions).toEqual({
+        dialogTitle: "Share Routine: Hybrid Weekly",
+        subject: "Share Routine: Hybrid Weekly",
+      });
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_shared",
+          { method: "link", slot_count: 2 }
+        );
+      });
+    } finally {
+      shareSpy.mockRestore();
+      (global as any).__DEV__ = originalDev;
+    }
+  });
+
+  it("handles share failures via the shared share-error handler in Routine Detail", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareError = new Error("Routine detail share failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+    try {
+      const routine: Routine = {
+        id: "r_share_err",
+        name: "Hybrid Weekly",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "s1", workoutType: "timer", workoutId: "t_cardio" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = {
+        navigate: jest.fn(),
+        goBack: jest.fn(),
+        popToTop: jest.fn(),
+        setParams: jest.fn(),
+      };
+      const { getByTestId, getByText } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_share_err" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-detail-menu"));
+      await waitFor(() => {
+        expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-routine-detail"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while sharing. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.routine"
+      );
+    } finally {
+      shareSpy.mockRestore();
+      (global as any).__DEV__ = originalDev;
+    }
   });
 
   it("duplicates the routine from the kebab menu, persists it with fresh slot IDs and headIndex 0, shows a toast, and switches to the copy", async () => {
