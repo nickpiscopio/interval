@@ -15,6 +15,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "../components/ScrollShadow";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareRoutineLink } from "../services/shareService";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
@@ -566,6 +567,50 @@ export default function CreateRoutineScreen({
     onAutoSave: () => persistRoutine({ silent: true }),
   });
 
+  async function handleShare() {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      showAlert({
+        title: t("routines.validationTitle"),
+        message: t("routines.validationNameRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    if (slots.length === 0) {
+      showAlert({
+        title: t("routines.validationTitle"),
+        message: t("routines.validationSlotsRequired"),
+        icon: "warning",
+        buttons: [{ text: t("common.ok"), style: "default" }],
+      });
+      return;
+    }
+
+    const currentRoutine: Routine = {
+      id:
+        persistedRoutineIdRef.current ??
+        existingRoutine?.id ??
+        generateRoutineId(),
+      name: trimmedName,
+      createdAt:
+        persistedCreatedAtRef.current ??
+        existingRoutine?.createdAt ??
+        Date.now(),
+      lastPerformedAt: persistedLastPerformedAtRef.current,
+      headIndex: existingRoutine?.headIndex ?? 0,
+      slots: slots.map((s) => ({
+        slotId: s.slotId,
+        workoutType: s.workoutType,
+        workoutId: s.workoutId,
+      })),
+    };
+
+    await shareRoutineLink(currentRoutine, timers, liftingWorkouts, showAlert);
+  }
+
   async function handleDuplicate() {
     if (isSavingRef.current) return;
 
@@ -941,6 +986,11 @@ export default function CreateRoutineScreen({
 
             {isEditing ? (
               <EditorKebabMenu
+                onShare={() => {
+                  void handleShare();
+                }}
+                shareLabel={t("common.share")}
+                shareItemTestID="btn-share-routine"
                 onDuplicate={handleDuplicate}
                 duplicateLabel={t("common.duplicate")}
                 duplicateItemTestID="btn-duplicate-routine"

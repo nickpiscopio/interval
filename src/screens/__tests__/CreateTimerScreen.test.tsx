@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, FlatList, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+import { AppState, FlatList, Keyboard, Platform, Share, StyleSheet, TextInput } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   render,
@@ -2528,15 +2528,113 @@ describe("CreateTimerScreen", () => {
       expect(importRender.queryByTestId("btn-timer-menu")).toBeNull();
       importRender.unmount();
 
-      // Edit mode: kebab menu shows Duplicate above Delete
+      // Edit mode: kebab menu shows Share, Duplicate, and Delete
       const { getByTestId } = renderCreateTimerScreen({ timer: baseTimer });
       fireEvent.press(getByTestId("btn-timer-menu"));
 
       const menuCard = getByTestId("timer-kebab-menu");
       const menuButtons = within(menuCard).getAllByRole("button");
-      expect(menuButtons).toHaveLength(2);
-      expect(menuButtons[0].props.testID).toBe("btn-duplicate-timer");
-      expect(menuButtons[1].props.testID).toBe("btn-delete-timer");
+      expect(menuButtons).toHaveLength(3);
+      expect(menuButtons[0].props.testID).toBe("btn-share-timer");
+      expect(menuButtons[1].props.testID).toBe("btn-duplicate-timer");
+      expect(menuButtons[2].props.testID).toBe("btn-delete-timer");
+    });
+
+    it("shares the current timer via the kebab menu Share action and logs analytics on success", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.sharedAction,
+        activityType: "com.apple.UIKit.activity.Message",
+      });
+
+      try {
+        const { getByTestId } = renderCreateTimerScreen({ timer: baseTimer });
+
+        fireEvent.changeText(
+          getByTestId("input-timer-name"),
+          "Morning Blast Pro"
+        );
+        fireEvent.press(getByTestId("btn-timer-menu"));
+        fireEvent.press(getByTestId("btn-share-timer"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const [shareContent, shareOptions] = shareSpy.mock.calls[0];
+        expect(shareContent.title).toBe("Share Timer: Morning Blast Pro");
+        expect(shareContent.message).toContain("Morning Blast Pro");
+        expect(shareContent.message).toContain("https://interval.plyonest.com/timer/?d=");
+        expect(shareOptions).toEqual({
+          dialogTitle: "Share Timer: Morning Blast Pro",
+          subject: "Share Timer: Morning Blast Pro",
+        });
+
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "timer_shared",
+            { method: "link", count: 1 }
+          );
+        });
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("handles share failures via the shared share-error handler in the Timer editor", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareError = new Error("Timer share sheet failed");
+      const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+      try {
+        const { getByTestId, getByText } = renderCreateTimerScreen({
+          timer: baseTimer,
+        });
+
+        fireEvent.press(getByTestId("btn-timer-menu"));
+        fireEvent.press(getByTestId("btn-share-timer"));
+
+        await waitFor(() => {
+          expect(getByText("Unable to Share")).toBeTruthy();
+          expect(
+            getByText("Something went wrong while sharing. Please try again.")
+          ).toBeTruthy();
+        });
+
+        expect(firebaseRecordError).toHaveBeenCalledWith(
+          expect.anything(),
+          shareError,
+          "share.timer"
+        );
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("blocks sharing and shows the validation alert when the timer name is blank", async () => {
+      const shareSpy = jest.spyOn(Share, "share");
+
+      try {
+        const { getByTestId, getByText } = renderCreateTimerScreen({
+          timer: baseTimer,
+        });
+
+        fireEvent.changeText(getByTestId("input-timer-name"), "   ");
+        fireEvent.press(getByTestId("btn-timer-menu"));
+        fireEvent.press(getByTestId("btn-share-timer"));
+
+        await waitFor(() => {
+          expect(getByText("Please enter a name for your timer.")).toBeTruthy();
+        });
+        expect(shareSpy).not.toHaveBeenCalled();
+      } finally {
+        shareSpy.mockRestore();
+      }
     });
 
     it("blocks duplication and shows the validation alert when the timer name is blank", async () => {

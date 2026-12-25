@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, BackHandler, Keyboard, Platform, StyleSheet, TextInput } from "react-native";
+import { AppState, BackHandler, Keyboard, Platform, Share, StyleSheet, TextInput } from "react-native";
 
 const ReactNative = require("react-native");
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import * as Haptics from "expo-haptics";
 import * as Reanimated from "react-native-reanimated";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../../constants/Spacing";
@@ -2844,11 +2845,16 @@ describe("CreateLiftingWorkoutScreen", () => {
       const editScreen = renderScreen(baseWorkout);
       fireEvent.press(editScreen.getByTestId("btn-lifting-menu"));
       const menu = editScreen.getByTestId("lifting-kebab-menu");
+      const shareItem = within(menu).getByTestId("btn-share-lifting-workout");
       const dupItem = within(menu).getByTestId("btn-duplicate-lifting-workout");
       const delItem = within(menu).getByTestId("btn-delete-lifting-workout");
+      expect(shareItem).toBeTruthy();
       expect(dupItem).toBeTruthy();
       expect(delItem).toBeTruthy();
       const serialized = JSON.stringify(editScreen.toJSON());
+      expect(serialized.indexOf("btn-share-lifting-workout")).toBeLessThan(
+        serialized.indexOf("btn-duplicate-lifting-workout")
+      );
       expect(serialized.indexOf("btn-duplicate-lifting-workout")).toBeLessThan(
         serialized.indexOf("btn-delete-lifting-workout")
       );
@@ -2870,6 +2876,103 @@ describe("CreateLiftingWorkoutScreen", () => {
         importScreen.queryByTestId("btn-duplicate-lifting-workout")
       ).toBeNull();
       importScreen.unmount();
+    });
+
+    it("shares the current lifting workout via the kebab menu Share action and logs analytics on success", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+        action: Share.sharedAction,
+        activityType: "com.apple.UIKit.activity.Message",
+      });
+
+      try {
+        const { getByTestId } = renderScreen(baseWorkout);
+
+        fireEvent.changeText(
+          getByTestId("lifting-workout-name-input"),
+          "Upper Push Heavy"
+        );
+        fireEvent.press(getByTestId("btn-lifting-menu"));
+        fireEvent.press(getByTestId("btn-share-lifting-workout"));
+
+        await waitFor(() => {
+          expect(shareSpy).toHaveBeenCalledTimes(1);
+        });
+
+        const [shareContent, shareOptions] = shareSpy.mock.calls[0];
+        expect(shareContent.title).toBe("Share Workout: Upper Push Heavy");
+        expect(shareContent.message).toContain("Upper Push Heavy");
+        expect(shareContent.message).toContain(
+          "https://interval.plyonest.com/workout/?d="
+        );
+        expect(shareOptions).toEqual({
+          dialogTitle: "Share Workout: Upper Push Heavy",
+          subject: "Share Workout: Upper Push Heavy",
+        });
+
+        await waitFor(() => {
+          expect(firebaseLogEvent).toHaveBeenCalledWith(
+            expect.anything(),
+            "lifting_workout_shared",
+            { method: "link", exercise_count: 1 }
+          );
+        });
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("handles share failures via the shared share-error handler in the Weight Lifting Workout editor", async () => {
+      const originalDev = (global as any).__DEV__;
+      (global as any).__DEV__ = false;
+      const shareError = new Error("Lifting share sheet failed");
+      const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+      try {
+        const { getByTestId, getByText } = renderScreen(baseWorkout);
+
+        fireEvent.press(getByTestId("btn-lifting-menu"));
+        fireEvent.press(getByTestId("btn-share-lifting-workout"));
+
+        await waitFor(() => {
+          expect(getByText("Unable to Share")).toBeTruthy();
+          expect(
+            getByText("Something went wrong while sharing. Please try again.")
+          ).toBeTruthy();
+        });
+
+        expect(firebaseRecordError).toHaveBeenCalledWith(
+          expect.anything(),
+          shareError,
+          "share.liftingWorkout"
+        );
+      } finally {
+        shareSpy.mockRestore();
+        (global as any).__DEV__ = originalDev;
+      }
+    });
+
+    it("shows the validation alert and does not share when the workout name is blank", async () => {
+      const shareSpy = jest.spyOn(Share, "share");
+
+      try {
+        const { getByTestId, getByText } = renderScreen(baseWorkout);
+
+        fireEvent.changeText(getByTestId("lifting-workout-name-input"), "   ");
+        fireEvent.press(getByTestId("btn-lifting-menu"));
+        fireEvent.press(getByTestId("btn-share-lifting-workout"));
+
+        await waitFor(() => {
+          expect(
+            getByText("Please enter a name for your lifting workout.")
+          ).toBeTruthy();
+        });
+        expect(shareSpy).not.toHaveBeenCalled();
+      } finally {
+        shareSpy.mockRestore();
+      }
     });
 
     it("shows the validation alert and does not create a copy when duplicating an invalid draft", async () => {
