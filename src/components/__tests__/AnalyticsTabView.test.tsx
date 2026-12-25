@@ -918,4 +918,78 @@ describe("AnalyticsTabView", () => {
     expect(within(tooltip).getByText("Daily Est. 1RM: N/A")).toBeTruthy();
     expect(within(tooltip).getByText("3-Session Avg: N/A")).toBeTruthy();
   });
+
+  it("extends the Exercise Progression horizontal exercise picker edge-to-edge across the card with start/end content padding", async () => {
+    const now = Date.now();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const sessions: LiftingSessionLog[] = [
+      {
+        id: "s-picker-edge",
+        workoutId: "w1",
+        workoutName: "Full Body",
+        completedAt: now - 2 * DAY_MS,
+        durationSeconds: 1800,
+        totalVolumeLbs: 3200,
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell-bench-press",
+            name: "Barbell Bench Press",
+            usedBand: false,
+            sets: [{ id: "st1", reps: 8, weightLbs: 185, completed: true }],
+          },
+          {
+            id: "e2",
+            exerciseId: "barbell-back-squat",
+            name: "Barbell Back Squat",
+            usedBand: false,
+            sets: [{ id: "st2", reps: 5, weightLbs: 225, completed: true }],
+          },
+        ],
+      },
+    ];
+    await AsyncStorage.setItem(
+      LIFTING_SESSIONS_STORAGE_KEY,
+      JSON.stringify(sessions)
+    );
+
+    const { findByTestId, getByTestId } = renderAnalytics();
+
+    const pickerScroll = await findByTestId("analytics-exercise-picker-scroll");
+    expect(pickerScroll.props.horizontal).toBe(true);
+
+    const scrollStyle = StyleSheet.flatten(pickerScroll.props.style);
+    expect(scrollStyle.marginHorizontal).toBe(-Spacing.md);
+
+    const contentStyle = StyleSheet.flatten(
+      pickerScroll.props.contentContainerStyle
+    );
+    expect(contentStyle.paddingHorizontal).toBe(Spacing.md);
+
+    // Selection and accessibility semantics remain intact
+    const squatChip = getByTestId(
+      "analytics-exercise-chip-id:barbell-back-squat"
+    );
+    const benchChip = getByTestId(
+      "analytics-exercise-chip-id:barbell-bench-press"
+    );
+    expect(squatChip.props.accessibilityRole).toBe("button");
+    expect(squatChip.props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(benchChip.props.accessibilityRole).toBe("button");
+    expect(benchChip.props.accessibilityState).toMatchObject({
+      selected: false,
+    });
+
+    fireEvent.press(benchChip);
+    expect(
+      getByTestId("analytics-exercise-chip-id:barbell-bench-press").props
+        .accessibilityState
+    ).toMatchObject({ selected: true });
+    expect(
+      getByTestId("analytics-exercise-chip-id:barbell-back-squat").props
+        .accessibilityState
+    ).toMatchObject({ selected: false });
+  });
 });
