@@ -804,8 +804,10 @@ export function AnalyticsTabView({
               {t("analytics.selectExerciseLabel")}
             </Text>
             <ScrollView
+              testID="analytics-exercise-picker-scroll"
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.exercisePickerScroll}
               contentContainerStyle={styles.exercisePickerRow}
             >
               {exerciseOptions.map((option) => {
@@ -1523,9 +1525,13 @@ const styles = StyleSheet.create({
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },
+  exercisePickerScroll: {
+    marginHorizontal: -Spacing.md,
+  },
   exercisePickerRow: {
     flexDirection: "row",
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
   exerciseChip: {
