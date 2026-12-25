@@ -181,7 +181,7 @@ export function EditorKebabMenu({
                   size={18}
                   color={Colors.textScale.primary}
                 />
-                <Text style={styles.duplicateText}>{resolvedShareLabel}</Text>
+                <Text style={styles.menuItemText}>{resolvedShareLabel}</Text>
               </TouchableOpacity>
             ) : null}
             {onDuplicate ? (
@@ -198,7 +198,7 @@ export function EditorKebabMenu({
                   size={18}
                   color={Colors.textScale.primary}
                 />
-                <Text style={styles.duplicateText}>
+                <Text style={styles.menuItemText}>
                   {resolvedDuplicateLabel}
                 </Text>
               </TouchableOpacity>
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     minHeight: TOUCH_TARGET.icon,
   },
-  duplicateText: {
+  menuItemText: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,

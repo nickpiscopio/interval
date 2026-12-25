@@ -236,15 +236,17 @@ export function ExerciseDetailView({
                   activeOpacity={0.85}
                   onPress={handleCreateCustomTimer}
                 >
-                  <View style={styles.createCustomButtonIcon}>
-                    <Ionicons name="timer-outline" size={18} color={Colors.primary} />
+                  <View style={styles.createCustomButtonContent}>
+                    <View style={styles.createCustomButtonIcon}>
+                      <Ionicons name="timer" size={18} color={Colors.primary} />
+                    </View>
+                    <Text
+                      numberOfLines={2}
+                      style={styles.createCustomButtonText}
+                    >
+                      {t("exercises.customTimer")}
+                    </Text>
                   </View>
-                  <Text
-                    numberOfLines={2}
-                    style={styles.createCustomButtonText}
-                  >
-                    {t("exercises.customTimer")}
-                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -255,15 +257,17 @@ export function ExerciseDetailView({
                   activeOpacity={0.85}
                   onPress={handleCreateCustomLiftingWorkout}
                 >
-                  <View style={styles.createCustomButtonIcon}>
-                    <Ionicons name="barbell-outline" size={18} color={Colors.primary} />
+                  <View style={styles.createCustomButtonContent}>
+                    <View style={styles.createCustomButtonIcon}>
+                      <Ionicons name="barbell" size={18} color={Colors.primary} />
+                    </View>
+                    <Text
+                      numberOfLines={2}
+                      style={styles.createCustomButtonText}
+                    >
+                      {t("exercises.customLiftingWorkout")}
+                    </Text>
                   </View>
-                  <Text
-                    numberOfLines={2}
-                    style={styles.createCustomButtonText}
-                  >
-                    {t("exercises.customLiftingWorkout")}
-                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -393,8 +397,15 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET.cta,
     borderRadius: RADIUS.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.md,
     gap: Spacing.sm,
+  },
+  createCustomButtonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    maxWidth: "100%",
   },
   createCustomButtonIcon: {
     alignItems: "center",

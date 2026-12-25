@@ -382,6 +382,43 @@ export default function CreateRoutineScreen({
     showToast(actionLabel ?? t("common.undoToast.fallback"));
   }, [popSnapshot, showToast]);
 
+  function validateDraft(options?: {
+    showAlerts?: boolean;
+    onDiscard?: () => void;
+  }): { trimmedName: string } | null {
+    const showAlerts = options?.showAlerts ?? true;
+    const buttons = options?.onDiscard
+      ? buildValidationAlertButtons(options.onDiscard)
+      : [{ text: t("common.ok"), style: "default" as const }];
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      if (showAlerts) {
+        showAlert({
+          title: t("routines.validationTitle"),
+          message: t("routines.validationNameRequired"),
+          icon: "warning",
+          buttons,
+        });
+      }
+      return null;
+    }
+
+    if (slots.length === 0) {
+      if (showAlerts) {
+        showAlert({
+          title: t("routines.validationTitle"),
+          message: t("routines.validationSlotsRequired"),
+          icon: "warning",
+          buttons,
+        });
+      }
+      return null;
+    }
+
+    return { trimmedName };
+  }
+
   async function persistRoutine(options: {
     silent: boolean;
     showValidationAlerts?: boolean;
@@ -389,34 +426,12 @@ export default function CreateRoutineScreen({
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
-    const shouldShowValidationAlerts =
-      options.showValidationAlerts ?? !options.silent;
-    const validationButtons = buildValidationAlertButtons(options.onDiscard);
-
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      if (shouldShowValidationAlerts) {
-        showAlert({
-          title: t("routines.validationTitle"),
-          message: t("routines.validationNameRequired"),
-          icon: "warning",
-          buttons: validationButtons,
-        });
-      }
-      return false;
-    }
-
-    if (slots.length === 0) {
-      if (shouldShowValidationAlerts) {
-        showAlert({
-          title: t("routines.validationTitle"),
-          message: t("routines.validationSlotsRequired"),
-          icon: "warning",
-          buttons: validationButtons,
-        });
-      }
-      return false;
-    }
+    const validated = validateDraft({
+      showAlerts: options.showValidationAlerts ?? !options.silent,
+      onDiscard: options.onDiscard,
+    });
+    if (!validated) return false;
+    const { trimmedName } = validated;
 
     isSavingRef.current = true;
     try {
@@ -568,26 +583,9 @@ export default function CreateRoutineScreen({
   });
 
   async function handleShare() {
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    if (slots.length === 0) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationSlotsRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName } = validated;
 
     const currentRoutine: Routine = {
       id:
@@ -614,26 +612,9 @@ export default function CreateRoutineScreen({
   async function handleDuplicate() {
     if (isSavingRef.current) return;
 
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    if (slots.length === 0) {
-      showAlert({
-        title: t("routines.validationTitle"),
-        message: t("routines.validationSlotsRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName } = validated;
 
     if (hasUnsavedChanges) {
       const saved = await persistRoutine({

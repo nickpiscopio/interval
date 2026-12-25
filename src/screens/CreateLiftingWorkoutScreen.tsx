@@ -529,25 +529,23 @@ export default function CreateLiftingWorkoutScreen({
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
       initialSnapshot;
 
-  async function persistWorkout(options: {
-    silent: boolean;
-    showValidationAlerts?: boolean;
+  function validateDraft(options?: {
+    showAlerts?: boolean;
     onDiscard?: () => void;
-  }): Promise<LiftingWorkout | null> {
-    if (isSavingRef.current) return null;
-
-    const shouldShowValidationAlerts =
-      options.showValidationAlerts ?? !options.silent;
-    const validationButtons = buildValidationAlertButtons(options.onDiscard);
+  }): { trimmedName: string; validExercises: LiftingExercise[] } | null {
+    const showAlerts = options?.showAlerts ?? true;
+    const buttons = options?.onDiscard
+      ? buildValidationAlertButtons(options.onDiscard)
+      : [{ text: t("common.ok"), style: "default" as const }];
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
-      if (shouldShowValidationAlerts) {
+      if (showAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
           icon: "warning",
-          buttons: validationButtons,
+          buttons,
         });
       }
       return null;
@@ -558,16 +556,33 @@ export default function CreateLiftingWorkoutScreen({
       .map((ex) => serializeDraftExercise(ex, weightUnit));
 
     if (validExercises.length === 0) {
-      if (shouldShowValidationAlerts) {
+      if (showAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
           icon: "warning",
-          buttons: validationButtons,
+          buttons,
         });
       }
       return null;
     }
+
+    return { trimmedName, validExercises };
+  }
+
+  async function persistWorkout(options: {
+    silent: boolean;
+    showValidationAlerts?: boolean;
+    onDiscard?: () => void;
+  }): Promise<LiftingWorkout | null> {
+    if (isSavingRef.current) return null;
+
+    const validated = validateDraft({
+      showAlerts: options.showValidationAlerts ?? !options.silent,
+      onDiscard: options.onDiscard,
+    });
+    if (!validated) return null;
+    const { trimmedName, validExercises } = validated;
 
     isSavingRef.current = true;
     try {
@@ -655,29 +670,9 @@ export default function CreateLiftingWorkoutScreen({
   async function handleShare() {
     Keyboard.dismiss();
 
-    const trimmedName = workoutName.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    const validExercises: LiftingExercise[] = exercises
-      .filter((ex) => ex.name.trim().length > 0)
-      .map((ex) => serializeDraftExercise(ex, weightUnit));
-    if (validExercises.length === 0) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationExercisesRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName, validExercises } = validated;
 
     const normalizedColor = normalizeWorkoutColor(workoutColor);
     const currentWorkout: LiftingWorkout = {
@@ -703,29 +698,9 @@ export default function CreateLiftingWorkoutScreen({
     if (isSavingRef.current) return;
     Keyboard.dismiss();
 
-    const trimmedName = workoutName.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    const validExercises: LiftingExercise[] = exercises
-      .filter((ex) => ex.name.trim().length > 0)
-      .map((ex) => serializeDraftExercise(ex, weightUnit));
-    if (validExercises.length === 0) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationExercisesRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName, validExercises } = validated;
 
     if (hasUnsavedChanges) {
       const savedOriginal = await persistWorkout({

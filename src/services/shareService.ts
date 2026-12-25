@@ -9,7 +9,7 @@ import {
   buildPreWorkoutShareMessage,
   buildRoutineShareMessage,
 } from "../utils/timerSharing";
-import { logEvent } from "./analyticsService";
+import { type AnalyticsEventMap, logEvent } from "./analyticsService";
 import { recordShare } from "./badgeService";
 import { recordNonFatalError } from "./crashlyticsService";
 
@@ -47,47 +47,59 @@ export function handleShareError(
   });
 }
 
-export async function shareTimerLink(
-  timer: Timer,
-  showAlert: (options: AlertOptions) => void
-): Promise<void> {
+async function shareAndRecord<E extends keyof AnalyticsEventMap>(options: {
+  title: string;
+  buildMessage: () => string;
+  eventName: E;
+  eventParams: AnalyticsEventMap[E];
+  errorContext: string;
+  showAlert: (options: AlertOptions) => void;
+}): Promise<void> {
   try {
-    const message = buildPreWorkoutShareMessage(timer);
+    const message = options.buildMessage();
     const result = await shareWorkoutLink({
-      title: t("selectTimer.shareTimerTitle", { name: timer.name }),
+      title: options.title,
       message,
     });
 
     if (result.action === Share.sharedAction) {
       await recordShare(result.activityType);
-      void logEvent("timer_shared", { method: "link", count: 1 });
+      void logEvent(options.eventName, options.eventParams);
     }
   } catch (e) {
-    handleShareError(e, "share.timer", showAlert);
+    handleShareError(e, options.errorContext, options.showAlert);
   }
+}
+
+export async function shareTimerLink(
+  timer: Timer,
+  showAlert: (options: AlertOptions) => void
+): Promise<void> {
+  await shareAndRecord({
+    title: t("selectTimer.shareTimerTitle", { name: timer.name }),
+    buildMessage: () => buildPreWorkoutShareMessage(timer),
+    eventName: "timer_shared",
+    eventParams: { method: "link", count: 1 },
+    errorContext: "share.timer",
+    showAlert,
+  });
 }
 
 export async function shareLiftingWorkoutLink(
   workout: LiftingWorkout,
   showAlert: (options: AlertOptions) => void
 ): Promise<void> {
-  try {
-    const message = buildLiftingWorkoutShareMessage(workout);
-    const result = await shareWorkoutLink({
-      title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
-      message,
-    });
-
-    if (result.action === Share.sharedAction) {
-      await recordShare(result.activityType);
-      void logEvent("lifting_workout_shared", {
-        method: "link",
-        exercise_count: workout.exercises.length,
-      });
-    }
-  } catch (e) {
-    handleShareError(e, "share.liftingWorkout", showAlert);
-  }
+  await shareAndRecord({
+    title: t("selectTimer.shareLiftingTitle", { name: workout.name }),
+    buildMessage: () => buildLiftingWorkoutShareMessage(workout),
+    eventName: "lifting_workout_shared",
+    eventParams: {
+      method: "link",
+      exercise_count: workout.exercises.length,
+    },
+    errorContext: "share.liftingWorkout",
+    showAlert,
+  });
 }
 
 export async function shareRoutineLink(
@@ -96,21 +108,16 @@ export async function shareRoutineLink(
   liftingWorkouts: LiftingWorkout[],
   showAlert: (options: AlertOptions) => void
 ): Promise<void> {
-  try {
-    const message = buildRoutineShareMessage(routine, timers, liftingWorkouts);
-    const result = await shareWorkoutLink({
-      title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
-      message,
-    });
-
-    if (result.action === Share.sharedAction) {
-      await recordShare(result.activityType);
-      void logEvent("routine_shared", {
-        method: "link",
-        slot_count: routine.slots.length,
-      });
-    }
-  } catch (e) {
-    handleShareError(e, "share.routine", showAlert);
-  }
+  await shareAndRecord({
+    title: t("selectTimer.shareRoutineTitle", { name: routine.name }),
+    buildMessage: () =>
+      buildRoutineShareMessage(routine, timers, liftingWorkouts),
+    eventName: "routine_shared",
+    eventParams: {
+      method: "link",
+      slot_count: routine.slots.length,
+    },
+    errorContext: "share.routine",
+    showAlert,
+  });
 }

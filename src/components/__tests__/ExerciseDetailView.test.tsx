@@ -130,8 +130,8 @@ describe("ExerciseDetailView Component", () => {
       expect(onBack).toHaveBeenCalledTimes(3);
     });
 
-    expect(getByTestId("icon-timer-outline")).toBeTruthy();
-    expect(getByTestId("icon-barbell-outline")).toBeTruthy();
+    expect(getByTestId("icon-timer")).toBeTruthy();
+    expect(getByTestId("icon-barbell")).toBeTruthy();
 
     const backBtn = getByTestId("exercise-detail-back-btn");
     expect(backBtn.props.style.backgroundColor).toBe("transparent");
@@ -545,12 +545,12 @@ describe("ExerciseDetailView Component", () => {
         const buttonCases = [
           {
             btnTestId: "exercise-detail-custom-timer-btn",
-            iconTestId: "icon-timer-outline",
+            iconTestId: "icon-timer",
             label: timerLabel,
           },
           {
             btnTestId: "exercise-detail-custom-lifting-btn",
-            iconTestId: "icon-barbell-outline",
+            iconTestId: "icon-barbell",
             label: liftingLabel,
           },
         ];
@@ -562,6 +562,7 @@ describe("ExerciseDetailView Component", () => {
           expect(btnStyle.justifyContent).toBe("center");
           expect(btnStyle.gap).toBe(Spacing.sm);
           expect(btnStyle.paddingHorizontal).toBe(Spacing.md);
+          expect(btnStyle.paddingVertical).toBe(Spacing.md);
           expect(btnStyle.minHeight).toBe(TOUCH_TARGET.cta);
           expect(btnStyle.borderRadius).toBe(RADIUS.md);
 
