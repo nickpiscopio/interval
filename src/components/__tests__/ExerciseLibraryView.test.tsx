@@ -1,5 +1,6 @@
 import React from "react";
-import { FlatList, StyleSheet } from "react-native";
+import { FlatList, StyleSheet, TextInput } from "react-native";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { ExerciseLibraryView } from "../ExerciseLibraryView";
@@ -834,5 +835,38 @@ describe("ExerciseLibraryView Component", () => {
     expect(getByTestId("btn-quick-add-barbell_bench_press").props.accessibilityRole).toBe(
       "button"
     );
+  });
+
+  it("uses BottomSheetTextInput for search in bottom sheet mode and standard TextInput in standalone tab mode with vertical centering", () => {
+    const sheetWithClose = render(
+      <ExerciseLibraryView onClose={jest.fn()} onSelect={jest.fn()} />
+    );
+    const closeInputs = sheetWithClose.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(closeInputs).toHaveLength(1);
+    const closeStyle = StyleSheet.flatten(closeInputs[0].props.style);
+    expect(closeStyle.includeFontPadding).toBe(false);
+    expect(closeStyle.textAlignVertical).toBe("center");
+
+    const sheetWithBack = render(
+      <ExerciseLibraryView onBack={jest.fn()} onSelect={jest.fn()} />
+    );
+    const backInputs = sheetWithBack.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(backInputs).toHaveLength(1);
+    const backStyle = StyleSheet.flatten(backInputs[0].props.style);
+    expect(backStyle.includeFontPadding).toBe(false);
+    expect(backStyle.textAlignVertical).toBe("center");
+
+    const standalone = render(
+      <ExerciseLibraryView
+        onStartQuickRoutine={jest.fn()}
+        onCreateCustomTimer={jest.fn()}
+      />
+    );
+    expect(standalone.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const standaloneInputs = standalone.UNSAFE_queryAllByType(TextInput);
+    expect(standaloneInputs).toHaveLength(1);
+    const standaloneStyle = StyleSheet.flatten(standaloneInputs[0].props.style);
+    expect(standaloneStyle.includeFontPadding).toBe(false);
+    expect(standaloneStyle.textAlignVertical).toBe("center");
   });
 });
