@@ -1,9 +1,11 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Share, StyleSheet } from "react-native";
 import { render, fireEvent, waitFor, act, within } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useIsFocused } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
+import { recordError as firebaseRecordError } from "@react-native-firebase/crashlytics";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
 
@@ -121,7 +123,7 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     expect(queryByTestId("icon-mode-edit")).toBeNull();
     expect(queryByTestId("icon-create-outline")).toBeNull();
 
-    // Redundant "Start next workout" button is removed; card tap & Play icon remain
+    // Redundant "Start next workout" button is removed; card tap edits & Play icon launches
     expect(queryByTestId("btn-start-next-workout")).toBeNull();
     expect(queryByTestId("primary-button-surface")).toBeNull();
     expect(getByTestId("btn-start-slot-slot_upper")).toBeTruthy();
@@ -157,18 +159,23 @@ describe("RoutineDetailScreen & Circular Execution", () => {
     const timerBadgeText = within(timerBadge).getByText("HIIT Timer");
     expect(StyleSheet.flatten(timerBadgeText.props.style).color).toBe(Colors.primary);
 
-    // Launch Up Next (Lifting slot) via card tap
+    // Card tap on Weight Lifting Workout slot navigates to CreateLiftingWorkout editor
     fireEvent.press(getByTestId("routine-detail-slot-slot_upper"));
-    expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
+    expect(mockNav.navigate).toHaveBeenCalledWith("CreateLiftingWorkout", {
       workout: expect.objectContaining({
         id: liftingB.id,
         name: liftingB.name,
       }),
-      routineId: "r_main",
-      routineSlotId: "slot_upper",
     });
 
-    // Launch Up Next via Play icon
+    // Card tap on Timer slot navigates to CreateTimer editor
+    mockNav.navigate.mockClear();
+    fireEvent.press(getByTestId("routine-detail-slot-slot_timer"));
+    expect(mockNav.navigate).toHaveBeenCalledWith("CreateTimer", {
+      timer: timerA,
+    });
+
+    // Launch Up Next via Play icon with Routine context intact
     mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-start-slot-slot_upper"));
     expect(mockNav.navigate).toHaveBeenCalledWith("LiftingWorkout", {
@@ -180,13 +187,105 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       routineSlotId: "slot_upper",
     });
 
-    // Launch Timer slot directly
+    // Launch Timer slot via Play icon with Routine context intact
+    mockNav.navigate.mockClear();
     fireEvent.press(getByTestId("btn-start-slot-slot_timer"));
     expect(mockNav.navigate).toHaveBeenCalledWith("Timer", {
       timer: timerA,
       routineId: "r_main",
       routineSlotId: "slot_timer",
     });
+  });
+
+  it("reflects saved Timer and Weight Lifting Workout edits when returning to RoutineDetailScreen", async () => {
+    const mockUseIsFocused = useIsFocused as jest.Mock;
+    mockUseIsFocused.mockReturnValue(true);
+
+    try {
+      const routine: Routine = {
+        id: "r_edit_refresh",
+        name: "Edit Refresh Split",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "slot_t", workoutType: "timer", workoutId: "t_cardio" },
+          { slotId: "slot_l", workoutType: "lifting", workoutId: "l_upper" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = { navigate: jest.fn(), goBack: jest.fn() };
+      const { getByTestId, getByText, rerender } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_edit_refresh" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByText("Cardio HIIT")).toBeTruthy();
+        expect(getByText("Upper Strength")).toBeTruthy();
+      });
+
+      // Simulate navigating away to edit both workouts
+      mockUseIsFocused.mockReturnValue(false);
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ToastProvider>
+            <AlertProvider>
+              <RoutineDetailScreen
+                navigation={mockNav}
+                route={{ params: { routineId: "r_edit_refresh" } } as any}
+              />
+            </AlertProvider>
+          </ToastProvider>
+        </GestureHandlerRootView>
+      );
+
+      await AsyncStorage.setItem(
+        "@hiit_timers",
+        JSON.stringify([{ ...timerA, name: "Sprint Intervals", color: "#1ACC6C" }])
+      );
+      await saveLiftingWorkouts([
+        { ...liftingB, name: "Upper Power", color: "#8338EC" },
+        liftingC,
+      ]);
+
+      // Simulate returning to RoutineDetailScreen
+      mockUseIsFocused.mockReturnValue(true);
+      rerender(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <ToastProvider>
+            <AlertProvider>
+              <RoutineDetailScreen
+                navigation={mockNav}
+                route={{ params: { routineId: "r_edit_refresh" } } as any}
+              />
+            </AlertProvider>
+          </ToastProvider>
+        </GestureHandlerRootView>
+      );
+
+      await waitFor(() => {
+        expect(getByText("Sprint Intervals")).toBeTruthy();
+        expect(getByText("Upper Power")).toBeTruthy();
+      });
+
+      expect(
+        StyleSheet.flatten(getByTestId("routine-detail-slot-slot_t").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#1ACC6C",
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("routine-detail-slot-slot_l").props.style)
+      ).toMatchObject({
+        borderLeftWidth: 6,
+        borderLeftColor: "#8338EC",
+      });
+    } finally {
+      mockUseIsFocused.mockReturnValue(true);
+    }
   });
 
   it("emits routine_started analytics event with zero PII when launching a slot from RoutineDetailScreen", async () => {
@@ -627,10 +726,145 @@ describe("RoutineDetailScreen & Circular Execution", () => {
       expect(getByTestId("routine-detail-kebab-menu")).toBeTruthy();
     });
 
+    expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
     expect(getByTestId("btn-duplicate-routine-detail")).toBeTruthy();
     expect(getByTestId("btn-delete-routine-detail")).toBeTruthy();
+    expect(getByText("Share")).toBeTruthy();
     expect(getByText("Duplicate")).toBeTruthy();
     expect(getByText("Delete Routine")).toBeTruthy();
+  });
+
+  it("shares the displayed routine via the kebab menu Share action and logs analytics on success", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareSpy = jest.spyOn(Share, "share").mockResolvedValueOnce({
+      action: Share.sharedAction,
+      activityType: "com.apple.UIKit.activity.Message",
+    });
+
+    try {
+      const routine: Routine = {
+        id: "r_share_detail",
+        name: "Hybrid Weekly",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "s1", workoutType: "timer", workoutId: "t_cardio" },
+          { slotId: "s2", workoutType: "lifting", workoutId: "l_upper" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = {
+        navigate: jest.fn(),
+        goBack: jest.fn(),
+        popToTop: jest.fn(),
+        setParams: jest.fn(),
+      };
+      const { getByTestId } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_share_detail" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-detail-menu"));
+      await waitFor(() => {
+        expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-routine-detail"));
+
+      await waitFor(() => {
+        expect(shareSpy).toHaveBeenCalledTimes(1);
+      });
+
+      const [shareContent, shareOptions] = shareSpy.mock.calls[0];
+      expect(shareContent.title).toBe("Share Routine: Hybrid Weekly");
+      expect(shareContent.message).toContain("Hybrid Weekly");
+      expect(shareContent.message).toContain(
+        "https://interval.plyonest.com/routine/?d="
+      );
+      expect(shareOptions).toEqual({
+        dialogTitle: "Share Routine: Hybrid Weekly",
+        subject: "Share Routine: Hybrid Weekly",
+      });
+
+      await waitFor(() => {
+        expect(firebaseLogEvent).toHaveBeenCalledWith(
+          expect.anything(),
+          "routine_shared",
+          { method: "link", slot_count: 2 }
+        );
+      });
+    } finally {
+      shareSpy.mockRestore();
+      (global as any).__DEV__ = originalDev;
+    }
+  });
+
+  it("handles share failures via the shared share-error handler in Routine Detail", async () => {
+    const originalDev = (global as any).__DEV__;
+    (global as any).__DEV__ = false;
+    const shareError = new Error("Routine detail share failed");
+    const shareSpy = jest.spyOn(Share, "share").mockRejectedValueOnce(shareError);
+
+    try {
+      const routine: Routine = {
+        id: "r_share_err",
+        name: "Hybrid Weekly",
+        createdAt: 1000,
+        headIndex: 0,
+        slots: [
+          { slotId: "s1", workoutType: "timer", workoutId: "t_cardio" },
+        ],
+      };
+      await upsertRoutine(routine);
+
+      const mockNav: any = {
+        navigate: jest.fn(),
+        goBack: jest.fn(),
+        popToTop: jest.fn(),
+        setParams: jest.fn(),
+      };
+      const { getByTestId, getByText } = renderWithProviders(
+        <RoutineDetailScreen
+          navigation={mockNav}
+          route={{ params: { routineId: "r_share_err" } } as any}
+        />
+      );
+
+      await waitFor(() => {
+        expect(getByTestId("btn-routine-detail-menu")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-routine-detail-menu"));
+      await waitFor(() => {
+        expect(getByTestId("btn-share-routine-detail")).toBeTruthy();
+      });
+
+      fireEvent.press(getByTestId("btn-share-routine-detail"));
+
+      await waitFor(() => {
+        expect(getByText("Unable to Share")).toBeTruthy();
+        expect(
+          getByText("Something went wrong while sharing. Please try again.")
+        ).toBeTruthy();
+      });
+
+      expect(firebaseRecordError).toHaveBeenCalledWith(
+        expect.anything(),
+        shareError,
+        "share.routine"
+      );
+    } finally {
+      shareSpy.mockRestore();
+      (global as any).__DEV__ = originalDev;
+    }
   });
 
   it("duplicates the routine from the kebab menu, persists it with fresh slot IDs and headIndex 0, shows a toast, and switches to the copy", async () => {

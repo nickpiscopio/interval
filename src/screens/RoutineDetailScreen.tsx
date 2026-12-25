@@ -36,6 +36,7 @@ import { useAlert } from "../context/AlertContext";
 import { useToast } from "../context/ToastContext";
 import { EmptyState } from "../components/EmptyState";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareRoutineLink } from "../services/shareService";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { getWorkoutColorAccentStyle } from "../components/WorkoutColorDropdown";
@@ -112,6 +113,11 @@ export default function RoutineDetailScreen({
     return resolveRoutineSlots(routine, timers, liftingWorkouts);
   }, [routine, timers, liftingWorkouts]);
 
+  async function handleShare() {
+    if (!routine) return;
+    await shareRoutineLink(routine, timers, liftingWorkouts, showAlert);
+  }
+
   async function handleDuplicate() {
     if (!routine || isDuplicatingRef.current) return;
     isDuplicatingRef.current = true;
@@ -182,6 +188,16 @@ export default function RoutineDetailScreen({
     });
   }
 
+  function handleEditSlot(resolved: ResolvedRoutineSlot) {
+    if (resolved.workoutType === "timer" && resolved.timer) {
+      navigation.navigate("CreateTimer", { timer: resolved.timer });
+    } else if (resolved.workoutType === "lifting" && resolved.liftingWorkout) {
+      navigation.navigate("CreateLiftingWorkout", {
+        workout: resolved.liftingWorkout,
+      });
+    }
+  }
+
   function handleLaunchSlot(resolved: ResolvedRoutineSlot) {
     if (!routine) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -245,6 +261,11 @@ export default function RoutineDetailScreen({
                 />
               </TouchableOpacity>
               <EditorKebabMenu
+                onShare={() => {
+                  void handleShare();
+                }}
+                shareLabel={t("common.share")}
+                shareItemTestID="btn-share-routine-detail"
                 onDuplicate={handleDuplicate}
                 duplicateLabel={t("common.duplicate")}
                 duplicateItemTestID="btn-duplicate-routine-detail"
@@ -332,7 +353,7 @@ export default function RoutineDetailScreen({
                   getWorkoutColorAccentStyle(workoutColor),
                 ]}
                 activeOpacity={0.8}
-                onPress={() => handleLaunchSlot(resolved)}
+                onPress={() => handleEditSlot(resolved)}
               >
                 <View style={styles.slotHeaderRow}>
                   <View style={styles.slotBody}>

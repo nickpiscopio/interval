@@ -35,6 +35,7 @@ import ReorderableList, {
   ReorderableListRenderItemParams,
 } from "../components/ReorderableList";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareTimerLink } from "../services/shareService";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
@@ -704,6 +705,43 @@ export default function CreateTimerScreen({
     setEditingInterval(null);
   }
 
+  function validateDraft(options?: {
+    showAlerts?: boolean;
+    onDiscard?: () => void;
+  }): { trimmedName: string } | null {
+    const showAlerts = options?.showAlerts ?? true;
+    const buttons = options?.onDiscard
+      ? buildValidationAlertButtons(options.onDiscard)
+      : [{ text: t("common.ok"), style: "default" as const }];
+
+    const trimmedName = timerName.trim();
+    if (!trimmedName) {
+      if (showAlerts) {
+        showAlert({
+          title: t("common.appName"),
+          message: t("createTimer.validationNameRequired"),
+          icon: "error",
+          buttons,
+        });
+      }
+      return null;
+    }
+
+    if (intervals.length === 0) {
+      if (showAlerts) {
+        showAlert({
+          title: t("common.appName"),
+          message: t("createTimer.validationIntervalRequired"),
+          icon: "warning",
+          buttons,
+        });
+      }
+      return null;
+    }
+
+    return { trimmedName };
+  }
+
   // Persist Timer draft silently (background) or with toast (back press)
   async function persistTimerDraft(options: {
     silent: boolean;
@@ -712,34 +750,12 @@ export default function CreateTimerScreen({
   }): Promise<boolean> {
     if (isSavingRef.current) return false;
 
-    const shouldShowValidationAlerts =
-      options.showValidationAlerts ?? !options.silent;
-    const validationButtons = buildValidationAlertButtons(options.onDiscard);
-
-    const trimmedName = timerName.trim();
-    if (!trimmedName) {
-      if (shouldShowValidationAlerts) {
-        showAlert({
-          title: t("common.appName"),
-          message: t("createTimer.validationNameRequired"),
-          icon: "error",
-          buttons: validationButtons,
-        });
-      }
-      return false;
-    }
-
-    if (intervals.length === 0) {
-      if (shouldShowValidationAlerts) {
-        showAlert({
-          title: t("common.appName"),
-          message: t("createTimer.validationIntervalRequired"),
-          icon: "warning",
-          buttons: validationButtons,
-        });
-      }
-      return false;
-    }
+    const validated = validateDraft({
+      showAlerts: options.showValidationAlerts ?? !options.silent,
+      onDiscard: options.onDiscard,
+    });
+    if (!validated) return false;
+    const { trimmedName } = validated;
 
     isSavingRef.current = true;
     try {
@@ -862,30 +878,33 @@ export default function CreateTimerScreen({
     navigation.navigate("Timer", { timer: unsavedTimer });
   }
 
+  async function shareTimer() {
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName } = validated;
+
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
+    const currentTimer: Timer = {
+      id: persistedTimerIdRef.current ?? editTimer?.id ?? "temp_timer",
+      name: trimmedName,
+      rounds,
+      intervals,
+      createdAt:
+        persistedCreatedAtRef.current ?? editTimer?.createdAt ?? Date.now(),
+      isAiGenerated: isAiGenerated ? true : undefined,
+      ...(normalizedColor ? { color: normalizedColor } : {}),
+    };
+
+    await shareTimerLink(currentTimer, showAlert);
+  }
+
   // Duplicate current timer and switch editor in-place onto the copy
   async function duplicateTimer() {
     if (isSavingRef.current) return;
 
-    const trimmedName = timerName.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("common.appName"),
-        message: t("createTimer.validationNameRequired"),
-        icon: "error",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    if (intervals.length === 0) {
-      showAlert({
-        title: t("common.appName"),
-        message: t("createTimer.validationIntervalRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName } = validated;
 
     if (hasUnsavedChanges) {
       const saved = await persistTimerDraft({
@@ -1290,6 +1309,11 @@ export default function CreateTimerScreen({
 
               {isEditMode ? (
                 <EditorKebabMenu
+                  onShare={() => {
+                    void shareTimer();
+                  }}
+                  shareLabel={t("common.share")}
+                  shareItemTestID="btn-share-timer"
                   onDuplicate={duplicateTimer}
                   duplicateLabel={t("common.duplicate")}
                   duplicateItemTestID="btn-duplicate-timer"

@@ -3,11 +3,13 @@ import {
   Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import {
+  BottomSheetScrollView,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "../constants/Colors";
 import FontSize, {
@@ -396,7 +398,7 @@ export function BodyFatModal({
                   {weightUnit === "lbs" ? (
                     <View style={styles.twoColRow}>
                       <View style={styles.colItem}>
-                        <TextInput
+                        <BottomSheetTextInput
                           testID="input-body-fat-height-feet"
                           accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightFeetPlaceholder")})`}
                           style={styles.textInput}
@@ -409,7 +411,7 @@ export function BodyFatModal({
                         />
                       </View>
                       <View style={styles.colItem}>
-                        <TextInput
+                        <BottomSheetTextInput
                           testID="input-body-fat-height-inches"
                           accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightInchesPlaceholder")})`}
                           style={styles.textInput}
@@ -423,7 +425,7 @@ export function BodyFatModal({
                       </View>
                     </View>
                   ) : (
-                    <TextInput
+                    <BottomSheetTextInput
                       testID="input-body-fat-height-cm"
                       accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightCmPlaceholder")})`}
                       style={styles.textInput}
@@ -445,7 +447,7 @@ export function BodyFatModal({
                 <Text style={styles.inputLabel}>
                   {t("analytics.neckInputLabel", { unit: unitLabel })}
                 </Text>
-                <TextInput
+                <BottomSheetTextInput
                   testID="input-body-fat-neck"
                   accessibilityLabel={t("analytics.neckInputLabel", {
                     unit: unitLabel,
@@ -464,7 +466,7 @@ export function BodyFatModal({
                 <Text style={styles.inputLabel}>
                   {t("analytics.waistInputLabel", { unit: unitLabel })}
                 </Text>
-                <TextInput
+                <BottomSheetTextInput
                   testID="input-body-fat-waist"
                   accessibilityLabel={t("analytics.waistInputLabel", {
                     unit: unitLabel,
@@ -486,7 +488,7 @@ export function BodyFatModal({
                 <Text style={styles.inputLabel}>
                   {t("analytics.hipInputLabel", { unit: unitLabel })}
                 </Text>
-                <TextInput
+                <BottomSheetTextInput
                   testID="input-body-fat-hip"
                   accessibilityLabel={t("analytics.hipInputLabel", {
                     unit: unitLabel,

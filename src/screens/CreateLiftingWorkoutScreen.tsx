@@ -57,6 +57,7 @@ import {
   WorkoutColorPalette,
 } from "../components/WorkoutColorDropdown";
 import { EditorKebabMenu } from "../components/EditorKebabMenu";
+import { shareLiftingWorkoutLink } from "../services/shareService";
 import { EditorFabRow } from "../components/EditorFabRow";
 import {
   EditorDoneFooter,
@@ -528,25 +529,23 @@ export default function CreateLiftingWorkoutScreen({
     serializeLiftingDraft(workoutName, exercises, workoutColor) !==
       initialSnapshot;
 
-  async function persistWorkout(options: {
-    silent: boolean;
-    showValidationAlerts?: boolean;
+  function validateDraft(options?: {
+    showAlerts?: boolean;
     onDiscard?: () => void;
-  }): Promise<LiftingWorkout | null> {
-    if (isSavingRef.current) return null;
-
-    const shouldShowValidationAlerts =
-      options.showValidationAlerts ?? !options.silent;
-    const validationButtons = buildValidationAlertButtons(options.onDiscard);
+  }): { trimmedName: string; validExercises: LiftingExercise[] } | null {
+    const showAlerts = options?.showAlerts ?? true;
+    const buttons = options?.onDiscard
+      ? buildValidationAlertButtons(options.onDiscard)
+      : [{ text: t("common.ok"), style: "default" as const }];
 
     const trimmedName = workoutName.trim();
     if (!trimmedName) {
-      if (shouldShowValidationAlerts) {
+      if (showAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationNameRequired"),
           icon: "warning",
-          buttons: validationButtons,
+          buttons,
         });
       }
       return null;
@@ -557,16 +556,33 @@ export default function CreateLiftingWorkoutScreen({
       .map((ex) => serializeDraftExercise(ex, weightUnit));
 
     if (validExercises.length === 0) {
-      if (shouldShowValidationAlerts) {
+      if (showAlerts) {
         showAlert({
           title: t("lifting.validationTitle"),
           message: t("lifting.validationExercisesRequired"),
           icon: "warning",
-          buttons: validationButtons,
+          buttons,
         });
       }
       return null;
     }
+
+    return { trimmedName, validExercises };
+  }
+
+  async function persistWorkout(options: {
+    silent: boolean;
+    showValidationAlerts?: boolean;
+    onDiscard?: () => void;
+  }): Promise<LiftingWorkout | null> {
+    if (isSavingRef.current) return null;
+
+    const validated = validateDraft({
+      showAlerts: options.showValidationAlerts ?? !options.silent,
+      onDiscard: options.onDiscard,
+    });
+    if (!validated) return null;
+    const { trimmedName, validExercises } = validated;
 
     isSavingRef.current = true;
     try {
@@ -651,33 +667,40 @@ export default function CreateLiftingWorkoutScreen({
     onAutoSave: async () => Boolean(await persistWorkout({ silent: true })),
   });
 
+  async function handleShare() {
+    Keyboard.dismiss();
+
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName, validExercises } = validated;
+
+    const normalizedColor = normalizeWorkoutColor(workoutColor);
+    const currentWorkout: LiftingWorkout = {
+      id:
+        persistedWorkoutIdRef.current ??
+        editWorkout?.id ??
+        generateLiftingId("lift"),
+      name: trimmedName,
+      createdAt:
+        persistedCreatedAtRef.current ?? editWorkout?.createdAt ?? Date.now(),
+      updatedAt: Date.now(),
+      lastPerformedAt: persistedLastPerformedAtRef.current,
+      isAiGenerated: editWorkout?.isAiGenerated ?? false,
+      deloadState: persistedDeloadStateRef.current,
+      ...(normalizedColor ? { color: normalizedColor } : {}),
+      exercises: validExercises,
+    };
+
+    await shareLiftingWorkoutLink(currentWorkout, showAlert);
+  }
+
   async function handleDuplicate() {
     if (isSavingRef.current) return;
     Keyboard.dismiss();
 
-    const trimmedName = workoutName.trim();
-    if (!trimmedName) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationNameRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
-
-    const validExercises: LiftingExercise[] = exercises
-      .filter((ex) => ex.name.trim().length > 0)
-      .map((ex) => serializeDraftExercise(ex, weightUnit));
-    if (validExercises.length === 0) {
-      showAlert({
-        title: t("lifting.validationTitle"),
-        message: t("lifting.validationExercisesRequired"),
-        icon: "warning",
-        buttons: [{ text: t("common.ok"), style: "default" }],
-      });
-      return;
-    }
+    const validated = validateDraft();
+    if (!validated) return;
+    const { trimmedName, validExercises } = validated;
 
     if (hasUnsavedChanges) {
       const savedOriginal = await persistWorkout({
@@ -987,6 +1010,11 @@ export default function CreateLiftingWorkoutScreen({
 
             {isEditMode ? (
               <EditorKebabMenu
+                onShare={() => {
+                  void handleShare();
+                }}
+                shareLabel={t("common.share")}
+                shareItemTestID="btn-share-lifting-workout"
                 onDuplicate={handleDuplicate}
                 duplicateLabel={t("common.duplicate")}
                 duplicateItemTestID="btn-duplicate-lifting-workout"

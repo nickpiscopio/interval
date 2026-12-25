@@ -142,29 +142,9 @@ describe("Static Web Companion — Universal Linking & Cloudflare Pages", () => 
     expect(content).toContain("Content-Type: application/json");
   });
 
-  it("includes a deployment and pre-release checklist README referencing SHARE_DOMAIN and SHA-256 swap", () => {
+  it("does not include an internal README.md in web/ so every tracked file is a production static asset", () => {
     const readmePath = path.join(WEB_ROOT, "README.md");
-    expect(fs.existsSync(readmePath)).toBe(true);
-
-    const content = fs.readFileSync(readmePath, "utf8");
-    expect(content).toContain("Cloudflare Pages");
-    expect(content).toContain(SHARE_DOMAIN);
-    expect(content).toContain(
-      `curl -i ${SHARE_BASE_URL}/.well-known/apple-app-site-association`
-    );
-    expect(content).toContain(
-      `curl -i ${SHARE_BASE_URL}/.well-known/assetlinks.json`
-    );
-    expect(content).not.toContain("interval-app.pages.dev");
-    expect(content).not.toContain("<your-domain>");
-    expect(content).toContain("assetlinks.json");
-    expect(content).toContain("SHA-256");
-    expect(content).toContain("N2GZ9B2SHK");
-    expect(content).toContain("?d=v2.<payload>");
-    expect(content).toMatch(/decoded.*in the browser/i);
-    expect(content).toMatch(/no server-side workout storage/i);
-    expect(content).not.toContain("#v2.");
-    expect(content).not.toMatch(/zero workout data sent to any server/i);
+    expect(fs.existsSync(readmePath)).toBe(false);
   });
 });
 
@@ -470,6 +450,97 @@ describe("Static Web Companion — i18n & Localized Official Store Badges", () =
       expect(svg).toContain("<svg");
       expect(svg).toContain("</svg>");
       expect(svg).toContain(badge.expectedText);
+    }
+  });
+
+  it("horizontally centers the icon and two-line text block inside all 6 localized store badge SVGs", () => {
+    // Expected widest-line text widths (SF Pro / Helvetica midpoint) for each badge
+    const badgeSpecs = [
+      {
+        file: "app-store-en.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 79.2,
+      },
+      {
+        file: "app-store-es.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 77.3,
+      },
+      {
+        file: "app-store-fr.svg",
+        iconLocalMinX: 2.51,
+        iconLocalMaxX: 22.0,
+        textBlockWidth: 83.0,
+      },
+      {
+        file: "google-play-en.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+      {
+        file: "google-play-es.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+      {
+        file: "google-play-fr.svg",
+        iconLocalMinX: 1.0,
+        iconLocalMaxX: 23.5,
+        textBlockWidth: 89.9,
+      },
+    ];
+
+    for (const spec of badgeSpecs) {
+      const svg = fs.readFileSync(
+        path.join(WEB_ROOT, "assets", "badges", spec.file),
+        "utf8"
+      );
+
+      const viewBoxMatch = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+      expect(viewBoxMatch).not.toBeNull();
+      const viewBoxWidth = Number(viewBoxMatch![1]);
+      expect(viewBoxWidth).toBe(160);
+
+      const iconTransformMatch = svg.match(
+        /<g\b[^>]*transform="translate\(\s*([0-9.]+)\s*,\s*[0-9.]+\s*\)(?:\s*scale\(\s*([0-9.]+)\s*\))?"/
+      );
+      expect(iconTransformMatch).not.toBeNull();
+      const iconTranslateX = Number(iconTransformMatch![1]);
+      const iconScale = iconTransformMatch![2] ? Number(iconTransformMatch![2]) : 1;
+
+      const visualIconLeft = iconTranslateX + spec.iconLocalMinX * iconScale;
+      const visualIconRight = iconTranslateX + spec.iconLocalMaxX * iconScale;
+
+      const textMatches = Array.from(svg.matchAll(/<text\b[^>]*\bx="([0-9.]+)"/g));
+      expect(textMatches).toHaveLength(2);
+      const textX1 = Number(textMatches[0][1]);
+      const textX2 = Number(textMatches[1][1]);
+      expect(textX1).toBe(textX2);
+
+      const iconToTextGap = textX1 - visualIconRight;
+      expect(iconToTextGap).toBeGreaterThanOrEqual(6);
+      expect(iconToTextGap).toBeLessThanOrEqual(12);
+
+      const contentRight = textX1 + spec.textBlockWidth;
+      const leftMargin = visualIconLeft;
+      const rightMargin = viewBoxWidth - contentRight;
+      const contentCenter = (visualIconLeft + contentRight) / 2;
+
+      expect({
+        file: spec.file,
+        marginDiff: Math.round(Math.abs(leftMargin - rightMargin) * 10) / 10,
+      }).toEqual(
+        expect.objectContaining({
+          file: spec.file,
+          marginDiff: expect.any(Number),
+        })
+      );
+      expect(Math.abs(leftMargin - rightMargin)).toBeLessThanOrEqual(3);
+      expect(Math.abs(contentCenter - viewBoxWidth / 2)).toBeLessThanOrEqual(1.5);
     }
   });
 });
@@ -1123,6 +1194,30 @@ describe("Static Web Companion — Share Pages, Renderer, Styles & 404", () => {
     expect(heroTitleRule).not.toBeNull();
     expect(heroTitleRule![0]).toMatch(/font-weight:\s*700\s*;/);
     expect(heroTitleRule![0]).not.toMatch(/font-weight:\s*900\s*;/);
+
+    const heroTaglineRule = landingCss.match(/\.hero-tagline\s*\{[^}]*\}/);
+    expect(heroTaglineRule).not.toBeNull();
+    expect(heroTaglineRule![0]).toMatch(/font-weight:\s*500\s*;/);
+    expect(heroTaglineRule![0]).not.toMatch(/font-weight:\s*800\s*;/);
+
+    expect(css).toMatch(/font-family:\s*["']Poppins["']/);
+
+    const htmlPages = [
+      "index.html",
+      "404.html",
+      path.join("timer", "index.html"),
+      path.join("workout", "index.html"),
+      path.join("routine", "index.html"),
+    ];
+    for (const relPath of htmlPages) {
+      const html = fs.readFileSync(path.join(WEB_ROOT, relPath), "utf8");
+      const poppinsLink = html.match(
+        /fonts\.googleapis\.com\/css2\?family=Poppins:wght@([0-9;]+)/
+      );
+      expect(poppinsLink).not.toBeNull();
+      const weights = poppinsLink![1].split(";");
+      expect(weights).toEqual(expect.arrayContaining(["500", "700"]));
+    }
   });
 
   it("provides themed Share Pages (/timer/, /workout/, /routine/) with OG tags, store links, manual Open button, and zero auto-redirects", () => {
@@ -1535,14 +1630,17 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       "exercises",
       "deloads",
       "analytics-medals",
-      "share-links",
+      "body-fat",
     ];
+
+    expect(html).not.toContain('data-feature="share-links"');
 
     const cardMatches = Array.from(
       html.matchAll(/<article[^>]*class="[^"]*feature-card[^"]*"[^>]*>[\s\S]*?<\/article>/g)
     ).map((m) => m[0]);
     expect(cardMatches).toHaveLength(8);
     expect(cardMatches[3]).toContain('data-feature="workout-generator"');
+    expect(cardMatches[7]).toContain('data-feature="body-fat"');
 
     for (const featureId of expectedFeatures) {
       const card = cardMatches.find((c) => c.includes(`data-feature="${featureId}"`));
@@ -1561,6 +1659,8 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
 
     expect(css).toContain(".feature-grid");
     expect(css).toContain(".feature-card");
+    expect(css).toContain('.feature-card[data-feature="body-fat"]');
+    expect(css).not.toContain('.feature-card[data-feature="share-links"]');
     expect(css).not.toContain(".phone-frame");
     expect(css).not.toContain(".carousel-track");
     expect(css).not.toContain(".carousel-controls");
@@ -1620,10 +1720,28 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
     expect(en["feature.exercises.desc"]).toMatch(/Exercise Library/i);
     expect(en["feature.exercises.desc"]).toMatch(/Physical Therapy/i);
     expect(en["feature.deloads.desc"]).toMatch(/Deload/i);
-    expect(en["feature.analytics-medals.desc"]).toMatch(/1RM/i);
+    expect(en["feature.analytics-medals.title"]).toMatch(/Estimated 1RM/i);
+    expect(en["feature.analytics-medals.desc"]).toMatch(/Estimated 1RM/i);
     expect(en["feature.analytics-medals.desc"]).toMatch(/66 Achievement Medals/i);
-    expect(en["feature.share-links.title"]).toMatch(/Share Links/i);
-    expect(en["feature.share-links.desc"]).toMatch(/Share Link/i);
+    expect(i18n.TRANSLATIONS.es["feature.analytics-medals.title"]).toMatch(/1RM/i);
+    expect(i18n.TRANSLATIONS.es["feature.analytics-medals.desc"]).toMatch(/1RM estimado/i);
+    expect(i18n.TRANSLATIONS.fr["feature.analytics-medals.title"]).toMatch(/1RM/i);
+    expect(i18n.TRANSLATIONS.fr["feature.analytics-medals.desc"]).toMatch(/1RM estimé/i);
+
+    expect(en["feature.body-fat.title"]).toMatch(/Body Fat/i);
+    expect(en["feature.body-fat.title"]).toMatch(/Weight/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/Body Fat Percentage Estimate/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/U\.S\. Navy/i);
+    expect(en["feature.body-fat.desc"]).toMatch(/Body Weight/i);
+    expect(i18n.TRANSLATIONS.es["feature.body-fat.title"]).toMatch(/Grasa Corporal/i);
+    expect(i18n.TRANSLATIONS.es["feature.body-fat.desc"]).toMatch(/Marina de EE\. UU\./i);
+    expect(i18n.TRANSLATIONS.fr["feature.body-fat.title"]).toMatch(/Masse Grasse/i);
+    expect(i18n.TRANSLATIONS.fr["feature.body-fat.desc"]).toMatch(/US Navy/i);
+
+    for (const lang of ["en", "es", "fr"] as const) {
+      expect(i18n.TRANSLATIONS[lang]["feature.share-links.title"]).toBeUndefined();
+      expect(i18n.TRANSLATIONS[lang]["feature.share-links.desc"]).toBeUndefined();
+    }
 
     // Verify applyTranslations updates both textContent and aria-label
     const textNode = {
@@ -2016,7 +2134,7 @@ describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
       "exercises",
       "deloads",
       "analytics-medals",
-      "share-links",
+      "body-fat",
     ]) {
       const card = getCardBlock(feature);
       expect(card).toContain("feature-art");
@@ -2089,6 +2207,13 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
     }
   });
 
+  it("validates the real Static Web Companion directly in place with --validate-only", () => {
+    const result = runCli(["--validate-only", WEB_ROOT]);
+
+    expect(result.status).toBe(0);
+    expect(fs.existsSync(path.join(WEB_ROOT, "README.md"))).toBe(false);
+  });
+
   it("stages the real Static Web Companion into a clean directory, excludes README.md and stray dotfiles, preserves .well-known, and passes validation", () => {
     const outDir = path.join(makeTempDir("interval-web-stage-"), "staged");
     const result = runCli(["--source", WEB_ROOT, "--out", outDir]);
@@ -2154,22 +2279,19 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
     (missingRelPath) => {
       const fixtureDir = createValidWebFixture();
       fs.rmSync(path.join(fixtureDir, missingRelPath));
-      const outDir = path.join(makeTempDir("interval-web-missing-"), "staged");
 
-      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+      const result = runCli(["--validate-only", fixtureDir]);
 
       expect(result.status).not.toBe(0);
       expect(result.stderr + result.stdout).toContain(missingRelPath);
     }
   );
 
-  it("fails validation when internal README.md is present in the staged directory", () => {
-    const outDir = path.join(makeTempDir("interval-web-readme-leak-"), "staged");
-    const stageResult = runCli(["--source", WEB_ROOT, "--out", outDir]);
-    expect(stageResult.status).toBe(0);
+  it("fails validation when internal README.md is present in the web directory", () => {
+    const fixtureDir = createValidWebFixture();
+    fs.writeFileSync(path.join(fixtureDir, "README.md"), "# Leaked internal docs\n");
 
-    fs.writeFileSync(path.join(outDir, "README.md"), "# Leaked internal docs\n");
-    const validateResult = runCli(["--validate-only", outDir]);
+    const validateResult = runCli(["--validate-only", fixtureDir]);
 
     expect(validateResult.status).not.toBe(0);
     expect(validateResult.stderr + validateResult.stdout).toMatch(/README\.md/i);
@@ -2181,9 +2303,8 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
   ])("fails validation when %s contains invalid JSON", (manifestRelPath) => {
     const fixtureDir = createValidWebFixture();
     fs.writeFileSync(path.join(fixtureDir, manifestRelPath), "{ not valid json");
-    const outDir = path.join(makeTempDir("interval-web-bad-json-"), "staged");
 
-    const result = runCli(["--source", fixtureDir, "--out", outDir]);
+    const result = runCli(["--validate-only", fixtureDir]);
 
     expect(result.status).not.toBe(0);
     expect(result.stderr + result.stdout).toContain(manifestRelPath);
@@ -2209,8 +2330,7 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
       manifest[0].target.sha256_cert_fingerprints = fingerprints;
       fs.writeFileSync(assetLinksPath, JSON.stringify(manifest, null, 2));
 
-      const outDir = path.join(makeTempDir("interval-web-bad-sha-"), "staged");
-      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+      const result = runCli(["--validate-only", fixtureDir]);
 
       expect(result.status).not.toBe(0);
       expect(result.stderr + result.stdout).toMatch(/SHA-256|sha256_cert_fingerprints/i);
@@ -2243,9 +2363,8 @@ describe("Static Web Companion — Staging & Pre-Deploy Validation Utility", () 
     (_label, headersContent, expectedMention) => {
       const fixtureDir = createValidWebFixture();
       fs.writeFileSync(path.join(fixtureDir, "_headers"), headersContent);
-      const outDir = path.join(makeTempDir("interval-web-bad-headers-"), "staged");
 
-      const result = runCli(["--source", fixtureDir, "--out", outDir]);
+      const result = runCli(["--validate-only", fixtureDir]);
 
       expect(result.status).not.toBe(0);
       expect(result.stderr + result.stdout).toContain(expectedMention);
@@ -2286,7 +2405,7 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
     return yaml.load(fs.readFileSync(WORKFLOW_PATH, "utf8")) as ParsedWorkflow;
   }
 
-  it("triggers only on pushes to master touching web/** or the workflow itself plus manual dispatch, with serialized concurrency and minimal permissions", () => {
+  it("triggers on every push to master (without a paths filter) plus manual dispatch, with serialized concurrency and minimal permissions", () => {
     const workflow = loadWorkflow();
     const on = workflow.on ?? {};
 
@@ -2296,9 +2415,7 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
 
     const push = on.push as { branches?: string[]; paths?: string[] };
     expect(push.branches).toEqual(["master"]);
-    expect(push.paths).toEqual(
-      expect.arrayContaining(["web/**", WORKFLOW_REL_PATH])
-    );
+    expect(push).not.toHaveProperty("paths");
 
     expect(typeof workflow.concurrency?.group).toBe("string");
     expect(workflow.concurrency?.group?.trim().length).toBeGreaterThan(0);
@@ -2310,7 +2427,7 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
     });
   });
 
-  it("stages and validates without installing npm dependencies, then deploys the staged directory via cloudflare/wrangler-action@v3 to master", () => {
+  it("validates web in place without installing npm dependencies or staging, then deploys web directly via cloudflare/wrangler-action@v3 to master", () => {
     const workflow = loadWorkflow();
     const jobs = Object.values(workflow.jobs ?? {});
     expect(jobs.length).toBeGreaterThan(0);
@@ -2321,31 +2438,28 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
     expect(allRunScripts).not.toMatch(
       /\b(npm\s+(ci|install)|yarn(\s+install)?|pnpm\s+install|bun\s+install)\b/i
     );
+    expect(allRunScripts).not.toMatch(/--out\s+/);
 
-    const stageStepIndex = steps.findIndex(
+    const validateStepIndex = steps.findIndex(
       (step) =>
         typeof step.run === "string" &&
-        /node\s+scripts\/stage-and-validate-web\.js\s+--out\s+\S+/.test(step.run)
+        /node\s+scripts\/stage-and-validate-web\.js\s+--validate-only\s+web\b/.test(
+          step.run
+        )
     );
-    expect(stageStepIndex).toBeGreaterThanOrEqual(0);
-
-    const stageMatch = steps[stageStepIndex].run!.match(
-      /node\s+scripts\/stage-and-validate-web\.js\s+--out\s+([^\s'"]+)/
-    );
-    expect(stageMatch).not.toBeNull();
-    const stagedDir = stageMatch![1];
+    expect(validateStepIndex).toBeGreaterThanOrEqual(0);
 
     const deployStepIndex = steps.findIndex(
       (step) => step.uses === "cloudflare/wrangler-action@v3"
     );
-    expect(deployStepIndex).toBeGreaterThan(stageStepIndex);
+    expect(deployStepIndex).toBeGreaterThan(validateStepIndex);
 
     const deployWith = steps[deployStepIndex].with ?? {};
     expect(deployWith.apiToken).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
     expect(deployWith.accountId).toBe("${{ secrets.CLOUDFLARE_ACCOUNT_ID }}");
 
     const command = String(deployWith.command ?? "");
-    expect(command).toContain(`pages deploy ${stagedDir}`);
+    expect(command).toMatch(/\bpages deploy web\b/);
     expect(command).toMatch(
       /--project-name=["']?\$\{\{\s*vars\.CLOUDFLARE_PAGES_PROJECT_NAME\s*\|\|\s*'interval'\s*\}\}["']?/
     );
@@ -2394,30 +2508,7 @@ describe("Static Web Companion — GitHub Actions Cloudflare Pages Workflow", ()
 });
 
 describe("Static Web Companion — Deployment Documentation & ADR-0072", () => {
-  it("documents GitHub Actions Direct Upload setup, required secrets/variable, and completed Android SHA-256 status in web/README.md", () => {
-    const readmePath = path.join(WEB_ROOT, "README.md");
-    const content = fs.readFileSync(readmePath, "utf8");
-
-    // GitHub Actions Direct Upload workflow & one-time Cloudflare setup
-    expect(content).toMatch(/GitHub Actions/i);
-    expect(content).toMatch(/Direct Upload/i);
-    expect(content).toContain(".github/workflows/deploy-web.yml");
-    expect(content).toContain("Cloudflare Pages: Edit");
-    expect(content).toMatch(/Account ID/i);
-    expect(content).toMatch(/custom domain/i);
-
-    // Required GitHub repository secrets and optional project-name variable
-    expect(content).toContain("CLOUDFLARE_API_TOKEN");
-    expect(content).toContain("CLOUDFLARE_ACCOUNT_ID");
-    expect(content).toContain("CLOUDFLARE_PAGES_PROJECT_NAME");
-
-    // Pre-release checklist accurately reflects completed Android Play App Signing SHA-256
-    expect(content).toMatch(/Android Play App Signing SHA-256.*Complete/i);
-    expect(content).not.toMatch(/currently ships with a placeholder all-zeros/i);
-    expect(content).toContain("verify-app-links");
-  });
-
-  it("records ADR-0072 documenting GitHub Actions Direct Upload to Cloudflare Pages, alternatives, and irreversibility constraint", () => {
+  it("records ADR-0072 documenting direct-from-web validation, every-merge-to-master deployment, alternatives, and irreversibility constraint", () => {
     const adrPath = path.join(
       REPO_ROOT,
       "docs",
@@ -2435,6 +2526,10 @@ describe("Static Web Companion — Deployment Documentation & ADR-0072", () => {
     expect(adr).toMatch(/Workers Static Assets/i);
     expect(adr).toContain(".github/workflows/deploy-web.yml");
     expect(adr).toContain("scripts/stage-and-validate-web.js");
+    expect(adr).toMatch(/--validate-only\s+web/);
+    expect(adr).toMatch(/pages deploy web/);
+    expect(adr).toMatch(/every push.*master|every merge.*master/i);
+    expect(adr).not.toMatch(/touching `web\/\*\*`/i);
     expect(adr).toMatch(
       /cannot (?:switch|convert).*Git-connected.*Direct Upload|irreversib/i
     );

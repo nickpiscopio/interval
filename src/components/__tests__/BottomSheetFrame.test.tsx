@@ -308,5 +308,17 @@ describe("BottomSheetFrame", () => {
     );
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("enables interactive keyboard behavior, blur restore, and Android adjustResize mode", () => {
+    const utils = render(
+      <BottomSheetFrame visible onClose={jest.fn()}>
+        <Text>keyboard sheet</Text>
+      </BottomSheetFrame>
+    );
+    const props = sheetProps(utils);
+    expect(props.keyboardBehavior).toBe("interactive");
+    expect(props.keyboardBlurBehavior).toBe("restore");
+    expect(props.android_keyboardInputMode).toBe("adjustResize");
+  });
 });
 

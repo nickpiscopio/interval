@@ -20,10 +20,13 @@ export const MEASURE_FALLBACK_TIMEOUT_MS = 100;
 export interface EditorKebabMenuProps {
   onDelete: () => void;
   deleteLabel: string;
+  onShare?: () => void;
+  shareLabel?: string;
   onDuplicate?: () => void;
   duplicateLabel?: string;
   triggerTestID?: string;
   menuTestID?: string;
+  shareItemTestID?: string;
   duplicateItemTestID?: string;
   deleteItemTestID?: string;
   accessibilityLabel?: string;
@@ -32,10 +35,13 @@ export interface EditorKebabMenuProps {
 export function EditorKebabMenu({
   onDelete,
   deleteLabel,
+  onShare,
+  shareLabel,
   onDuplicate,
   duplicateLabel,
   triggerTestID = "btn-editor-menu",
   menuTestID = "editor-kebab-menu",
+  shareItemTestID = "btn-menu-share",
   duplicateItemTestID = "btn-menu-duplicate",
   deleteItemTestID = "btn-menu-delete",
   accessibilityLabel,
@@ -102,6 +108,11 @@ export function EditorKebabMenu({
     setIsOpen(false);
   }, [clearMeasureFallbackTimer]);
 
+  const handleSharePress = useCallback(() => {
+    handleClose();
+    onShare?.();
+  }, [handleClose, onShare]);
+
   const handleDuplicatePress = useCallback(() => {
     handleClose();
     onDuplicate?.();
@@ -112,6 +123,7 @@ export function EditorKebabMenu({
     onDelete();
   }, [handleClose, onDelete]);
 
+  const resolvedShareLabel = shareLabel ?? t("common.share");
   const resolvedDuplicateLabel = duplicateLabel ?? t("common.duplicate");
 
   const fallbackMenuTop =
@@ -155,6 +167,23 @@ export function EditorKebabMenu({
             testID={menuTestID}
             style={[styles.menuCard, { top: menuTop, right: Spacing.screen }]}
           >
+            {onShare ? (
+              <TouchableOpacity
+                testID={shareItemTestID}
+                accessibilityRole="button"
+                accessibilityLabel={resolvedShareLabel}
+                style={styles.menuItem}
+                activeOpacity={0.7}
+                onPress={handleSharePress}
+              >
+                <Ionicons
+                  name="share-outline"
+                  size={18}
+                  color={Colors.textScale.primary}
+                />
+                <Text style={styles.menuItemText}>{resolvedShareLabel}</Text>
+              </TouchableOpacity>
+            ) : null}
             {onDuplicate ? (
               <TouchableOpacity
                 testID={duplicateItemTestID}
@@ -169,7 +198,7 @@ export function EditorKebabMenu({
                   size={18}
                   color={Colors.textScale.primary}
                 />
-                <Text style={styles.duplicateText}>
+                <Text style={styles.menuItemText}>
                   {resolvedDuplicateLabel}
                 </Text>
               </TouchableOpacity>
@@ -224,7 +253,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     minHeight: TOUCH_TARGET.icon,
   },
-  duplicateText: {
+  menuItemText: {
     fontSize: FontSize.sm,
     fontFamily: FontSize.fontFamily.bold,
     color: Colors.textScale.primary,

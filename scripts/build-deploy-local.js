@@ -4,6 +4,9 @@ const path = require("path");
 
 const DEFAULT_BUILDS_ROOT_DIR = "./dist/builds";
 const APP_JSON_FILENAME = "app.json";
+const RELEASE_NOTES_FILENAME = "release-notes.json";
+const MAX_RELEASE_NOTES_BULLETS = 5;
+const REQUIRED_RELEASE_NOTE_LOCALES = ["en", "es"];
 
 const PLATFORM_CONFIG = {
   android: {
@@ -98,6 +101,128 @@ function readAppConfig(rootDir) {
   } catch (error) {
     throw new Error(`Invalid JSON in ${APP_JSON_FILENAME}: ${error.message}`);
   }
+}
+
+function validateReleaseNotes(rawNotes) {
+  if (!rawNotes || typeof rawNotes !== "object" || Array.isArray(rawNotes)) {
+    throw new Error(
+      `Invalid ${RELEASE_NOTES_FILENAME}: expected a JSON object with "en" and "es" arrays`
+    );
+  }
+
+  const normalized = {};
+
+  for (const locale of REQUIRED_RELEASE_NOTE_LOCALES) {
+    const entries = rawNotes[locale];
+    if (!Array.isArray(entries)) {
+      throw new Error(
+        `Invalid ${RELEASE_NOTES_FILENAME}: "${locale}" must be an array of 1 to ${MAX_RELEASE_NOTES_BULLETS} bullet strings`
+      );
+    }
+    if (entries.length === 0) {
+      throw new Error(
+        `Invalid ${RELEASE_NOTES_FILENAME}: "${locale}" must contain at least 1 bullet entry`
+      );
+    }
+    if (entries.length > MAX_RELEASE_NOTES_BULLETS) {
+      throw new Error(
+        `Invalid ${RELEASE_NOTES_FILENAME}: "${locale}" has ${entries.length} bullets, maximum allowed is ${MAX_RELEASE_NOTES_BULLETS}`
+      );
+    }
+
+    normalized[locale] = entries.map((entry) => {
+      if (typeof entry !== "string" || entry.trim().length === 0) {
+        throw new Error(
+          `Invalid ${RELEASE_NOTES_FILENAME}: "${locale}" entries must be non-empty strings`
+        );
+      }
+      return entry.trim();
+    });
+  }
+
+  return normalized;
+}
+
+function readReleaseNotes(rootDir = path.resolve(__dirname, "..")) {
+  const releaseNotesPath = path.join(rootDir, RELEASE_NOTES_FILENAME);
+  if (!fs.existsSync(releaseNotesPath)) {
+    throw new Error(
+      `Missing required release notes file: ${RELEASE_NOTES_FILENAME}`
+    );
+  }
+
+  const rawReleaseNotes = fs.readFileSync(releaseNotesPath, "utf8");
+  let parsed;
+  try {
+    parsed = JSON.parse(rawReleaseNotes);
+  } catch (error) {
+    throw new Error(
+      `Invalid JSON in ${RELEASE_NOTES_FILENAME}: ${error.message}`
+    );
+  }
+
+  return validateReleaseNotes(parsed);
+}
+
+function formatBulletList(entries) {
+  return entries.map((entry) => `- ${entry}`).join("\n");
+}
+
+function formatReleaseNotes(releaseNotes, platform) {
+  const validated = validateReleaseNotes(releaseNotes);
+
+  if (platform === "android") {
+    return [
+      "<en-US>",
+      formatBulletList(validated.en),
+      "</en-US>",
+      "<es-ES>",
+      formatBulletList(validated.es),
+      "</es-ES>",
+    ].join("\n");
+  }
+
+  if (platform === "ios") {
+    return formatBulletList(validated.en);
+  }
+
+  if (platform === "all") {
+    return [
+      "Release Notes (Android):",
+      formatReleaseNotes(validated, "android"),
+      "",
+      "Release Notes (iOS):",
+      formatReleaseNotes(validated, "ios"),
+    ].join("\n");
+  }
+
+  throw new Error(
+    `Unsupported platform "${platform}": expected "android", "ios", or "all"`
+  );
+}
+
+function writeReleaseNotes(stdout, releaseNotes, platform) {
+  if (platform === "all") {
+    stdout.write(`\n${formatReleaseNotes(releaseNotes, "all")}\n`);
+    return;
+  }
+
+  const label = platform === "android" ? "Android" : "iOS";
+  stdout.write(
+    `\nRelease Notes (${label}):\n${formatReleaseNotes(releaseNotes, platform)}\n`
+  );
+}
+
+async function withReleaseNotes(
+  { printReleaseNotes = true, rootDir, stdout, platform },
+  action
+) {
+  const releaseNotes = printReleaseNotes ? readReleaseNotes(rootDir) : null;
+  const result = await action();
+  if (releaseNotes) {
+    writeReleaseNotes(stdout, releaseNotes, platform);
+  }
+  return result;
 }
 
 function createLocalBuildCommand({
@@ -200,6 +325,7 @@ async function runLocalBuild({
   now = new Date(),
   outputDir,
   prefix,
+  printReleaseNotes = true,
   spawnProcess = spawn,
   stdout = process.stdout,
   stderr = process.stderr,
@@ -211,66 +337,78 @@ async function runLocalBuild({
     outputDir,
   });
 
-  if (!fs.existsSync(buildSpec.outputDir)) {
-    fs.mkdirSync(buildSpec.outputDir, { recursive: true });
-  }
+  return withReleaseNotes(
+    { printReleaseNotes, rootDir, stdout, platform },
+    async () => {
+      if (!fs.existsSync(buildSpec.outputDir)) {
+        fs.mkdirSync(buildSpec.outputDir, { recursive: true });
+      }
 
-  const startMessage = `Starting local ${platform} build: ${buildSpec.command}\n`;
-  stdout.write(prefix ? `${prefix} ${startMessage}` : startMessage);
+      const startMessage = `Starting local ${platform} build: ${buildSpec.command}\n`;
+      stdout.write(prefix ? `${prefix} ${startMessage}` : startMessage);
 
-  await spawnEasCommand({
-    args: buildSpec.args,
-    label: `${platform} build`,
-    prefix,
-    spawnProcess,
-    stdout,
-    stderr,
-  });
+      await spawnEasCommand({
+        args: buildSpec.args,
+        label: `${platform} build`,
+        prefix,
+        spawnProcess,
+        stdout,
+        stderr,
+      });
 
-  return buildSpec;
+      return buildSpec;
+    }
+  );
 }
 
 async function runLocalBuildAll({
   rootDir = path.resolve(__dirname, ".."),
   now = new Date(),
   buildsRootDir = DEFAULT_BUILDS_ROOT_DIR,
+  printReleaseNotes = true,
   spawnProcess = spawn,
   stdout = process.stdout,
   stderr = process.stderr,
 } = {}) {
-  const platforms = ["android", "ios"];
-  const settled = await Promise.allSettled(
-    platforms.map((platform) =>
-      runLocalBuild({
-        platform,
-        rootDir,
-        now,
-        outputDir: `${buildsRootDir}/${platform}`,
-        prefix: `[${platform}]`,
-        spawnProcess,
-        stdout,
-        stderr,
-      })
-    )
-  );
+  return withReleaseNotes(
+    { printReleaseNotes, rootDir, stdout, platform: "all" },
+    async () => {
+      const platforms = ["android", "ios"];
+      const settled = await Promise.allSettled(
+        platforms.map((platform) =>
+          runLocalBuild({
+            platform,
+            rootDir,
+            now,
+            outputDir: `${buildsRootDir}/${platform}`,
+            prefix: `[${platform}]`,
+            printReleaseNotes: false,
+            spawnProcess,
+            stdout,
+            stderr,
+          })
+        )
+      );
 
-  const failures = [];
-  const results = {};
+      const failures = [];
+      const results = {};
 
-  settled.forEach((outcome, index) => {
-    const platform = platforms[index];
-    if (outcome.status === "fulfilled") {
-      results[platform] = outcome.value;
-    } else {
-      failures.push(`${platform}: ${outcome.reason.message}`);
+      settled.forEach((outcome, index) => {
+        const platform = platforms[index];
+        if (outcome.status === "fulfilled") {
+          results[platform] = outcome.value;
+        } else {
+          failures.push(`${platform}: ${outcome.reason.message}`);
+        }
+      });
+
+      if (failures.length > 0) {
+        throw new Error(`Parallel local build failed (${failures.join("; ")})`);
+      }
+
+      return results;
     }
-  });
-
-  if (failures.length > 0) {
-    throw new Error(`Parallel local build failed (${failures.join("; ")})`);
-  }
-
-  return results;
+  );
 }
 
 const ARTIFACT_NAME_PATTERN = /^build_(\d{4}-\d{2}-\d{2})_(\d+)\.[^.]+$/;
@@ -370,9 +508,11 @@ function createLocalDeployCommand({ platform, outputDir, artifactPath } = {}) {
 
 async function runLocalDeploy({
   platform,
+  rootDir = path.resolve(__dirname, ".."),
   outputDir,
   artifactPath,
   prefix,
+  printReleaseNotes = true,
   spawnProcess = spawn,
   stdout = process.stdout,
   stderr = process.stderr,
@@ -383,19 +523,24 @@ async function runLocalDeploy({
     artifactPath,
   });
 
-  const startMessage = `Starting ${platform} deploy: ${deploySpec.command}\n`;
-  stdout.write(prefix ? `${prefix} ${startMessage}` : startMessage);
+  return withReleaseNotes(
+    { printReleaseNotes, rootDir, stdout, platform },
+    async () => {
+      const startMessage = `Starting ${platform} deploy: ${deploySpec.command}\n`;
+      stdout.write(prefix ? `${prefix} ${startMessage}` : startMessage);
 
-  await spawnEasCommand({
-    args: deploySpec.args,
-    label: `${platform} deploy`,
-    prefix,
-    spawnProcess,
-    stdout,
-    stderr,
-  });
+      await spawnEasCommand({
+        args: deploySpec.args,
+        label: `${platform} deploy`,
+        prefix,
+        spawnProcess,
+        stdout,
+        stderr,
+      });
 
-  return deploySpec;
+      return deploySpec;
+    }
+  );
 }
 
 async function runBuildAndDeploy({
@@ -404,81 +549,99 @@ async function runBuildAndDeploy({
   now = new Date(),
   outputDir,
   prefix,
+  printReleaseNotes = true,
   spawnProcess = spawn,
   stdout = process.stdout,
   stderr = process.stderr,
 } = {}) {
-  const build = await runLocalBuild({
-    platform,
-    rootDir,
-    now,
-    outputDir,
-    prefix,
-    spawnProcess,
-    stdout,
-    stderr,
-  });
+  return withReleaseNotes(
+    { printReleaseNotes, rootDir, stdout, platform },
+    async () => {
+      const build = await runLocalBuild({
+        platform,
+        rootDir,
+        now,
+        outputDir,
+        prefix,
+        printReleaseNotes: false,
+        spawnProcess,
+        stdout,
+        stderr,
+      });
 
-  const deploy = await runLocalDeploy({
-    platform,
-    artifactPath: build.outputPath,
-    prefix,
-    spawnProcess,
-    stdout,
-    stderr,
-  });
+      const deploy = await runLocalDeploy({
+        platform,
+        rootDir,
+        artifactPath: build.outputPath,
+        prefix,
+        printReleaseNotes: false,
+        spawnProcess,
+        stdout,
+        stderr,
+      });
 
-  return { build, deploy };
+      return { build, deploy };
+    }
+  );
 }
 
 async function runBuildAndDeployAll({
   rootDir = path.resolve(__dirname, ".."),
   now = new Date(),
   buildsRootDir = DEFAULT_BUILDS_ROOT_DIR,
+  printReleaseNotes = true,
   spawnProcess = spawn,
   stdout = process.stdout,
   stderr = process.stderr,
 } = {}) {
-  const build = await runLocalBuildAll({
-    rootDir,
-    now,
-    buildsRootDir,
-    spawnProcess,
-    stdout,
-    stderr,
-  });
-
-  const platforms = ["android", "ios"];
-  const settled = await Promise.allSettled(
-    platforms.map((platform) =>
-      runLocalDeploy({
-        platform,
-        artifactPath: build[platform].outputPath,
-        prefix: `[${platform}]`,
+  return withReleaseNotes(
+    { printReleaseNotes, rootDir, stdout, platform: "all" },
+    async () => {
+      const build = await runLocalBuildAll({
+        rootDir,
+        now,
+        buildsRootDir,
+        printReleaseNotes: false,
         spawnProcess,
         stdout,
         stderr,
-      })
-    )
-  );
+      });
 
-  const failures = [];
-  const deploy = {};
+      const platforms = ["android", "ios"];
+      const settled = await Promise.allSettled(
+        platforms.map((platform) =>
+          runLocalDeploy({
+            platform,
+            rootDir,
+            artifactPath: build[platform].outputPath,
+            prefix: `[${platform}]`,
+            printReleaseNotes: false,
+            spawnProcess,
+            stdout,
+            stderr,
+          })
+        )
+      );
 
-  settled.forEach((outcome, index) => {
-    const platform = platforms[index];
-    if (outcome.status === "fulfilled") {
-      deploy[platform] = outcome.value;
-    } else {
-      failures.push(`${platform}: ${outcome.reason.message}`);
+      const failures = [];
+      const deploy = {};
+
+      settled.forEach((outcome, index) => {
+        const platform = platforms[index];
+        if (outcome.status === "fulfilled") {
+          deploy[platform] = outcome.value;
+        } else {
+          failures.push(`${platform}: ${outcome.reason.message}`);
+        }
+      });
+
+      if (failures.length > 0) {
+        throw new Error(`Parallel deploy failed (${failures.join("; ")})`);
+      }
+
+      return { build, deploy };
     }
-  });
-
-  if (failures.length > 0) {
-    throw new Error(`Parallel deploy failed (${failures.join("; ")})`);
-  }
-
-  return { build, deploy };
+  );
 }
 
 const VALID_ACTIONS = new Set(["build", "deploy", "build-and-deploy"]);
@@ -555,12 +718,16 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_BUILDS_ROOT_DIR,
+  MAX_RELEASE_NOTES_BULLETS,
   PLATFORM_CONFIG,
+  RELEASE_NOTES_FILENAME,
   createLocalBuildCommand,
   createLocalDeployCommand,
   formatLocalDate,
+  formatReleaseNotes,
   parseCliArgs,
   readAppConfig,
+  readReleaseNotes,
   resolveBuildNumber,
   resolveLatestArtifact,
   runBuildAndDeploy,
@@ -569,4 +736,5 @@ module.exports = {
   runLocalBuild,
   runLocalBuildAll,
   runLocalDeploy,
+  validateReleaseNotes,
 };

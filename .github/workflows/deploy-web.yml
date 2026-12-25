@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - master
-    paths:
-      - "web/**"
-      - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
 concurrency:
@@ -30,15 +27,15 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Stage and validate Static Web Companion
-        run: node scripts/stage-and-validate-web.js --out /tmp/web-dist
+      - name: Validate Static Web Companion
+        run: node scripts/stage-and-validate-web.js --validate-only web
 
       - name: Deploy Static Web Companion to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy /tmp/web-dist --project-name="${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'interval' }}" --branch=master
+          command: pages deploy web --project-name="${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME || 'interval' }}" --branch=master
 
       - name: Smoke check live Universal Links and App Links manifests
         shell: bash

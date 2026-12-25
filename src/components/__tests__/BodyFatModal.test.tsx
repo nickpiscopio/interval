@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet } from "react-native";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent } from "@testing-library/react-native";
 import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
 import Colors from "../../constants/Colors";
@@ -160,5 +161,53 @@ describe("BodyFatModal", () => {
       getByTestId("body-fat-calendar-day-2026-04-15").props.style
     );
     expect(dayCellStyle.minHeight).toBe(TOUCH_TARGET.icon);
+  });
+
+  it("renders all height and circumference fields via BottomSheetTextInput with vertical text centering", () => {
+    const imperial = render(
+      <BodyFatModal
+        {...buildProps({
+          weightUnit: "lbs",
+          hasSavedProfile: false,
+          sex: "female",
+        })}
+      />
+    );
+
+    const imperialInputs = imperial.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(imperialInputs.map((node) => node.props.testID)).toEqual([
+      "input-body-fat-height-feet",
+      "input-body-fat-height-inches",
+      "input-body-fat-neck",
+      "input-body-fat-waist",
+      "input-body-fat-hip",
+    ]);
+    for (const input of imperialInputs) {
+      const style = StyleSheet.flatten(input.props.style);
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    }
+
+    const metric = render(
+      <BodyFatModal
+        {...buildProps({
+          weightUnit: "kg",
+          hasSavedProfile: false,
+          sex: "male",
+        })}
+      />
+    );
+
+    const metricInputs = metric.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(metricInputs.map((node) => node.props.testID)).toEqual([
+      "input-body-fat-height-cm",
+      "input-body-fat-neck",
+      "input-body-fat-waist",
+    ]);
+    for (const input of metricInputs) {
+      const style = StyleSheet.flatten(input.props.style);
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    }
   });
 });
