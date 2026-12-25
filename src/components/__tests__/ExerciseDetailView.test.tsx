@@ -4,8 +4,9 @@ import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { ExerciseDetailView } from "../ExerciseDetailView";
 import { Exercise } from "../../model/Exercise";
 import Colors from "../../constants/Colors";
-import FontSize from "../../constants/FontSize";
+import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
+import { getLocale, setLocale } from "../../i18n";
 
 describe("ExerciseDetailView Component", () => {
   const mockExercise: Exercise = {
@@ -500,5 +501,93 @@ describe("ExerciseDetailView Component", () => {
     expect(muscleTagStyle.color).toBe(Colors.neutralAction.text);
     expect(muscleTagStyle.color).not.toBe(Colors.primary);
     expect(bodyPartTagStyle.fontSize).toBe(muscleTagStyle.fontSize);
+  });
+
+  it("keeps Custom Timer and Custom Lifting Workout icons cleanly paired beside wrapped labels with balanced horizontal padding across EN, ES, and FR", () => {
+    const originalLocale = getLocale();
+    const localeCases: Array<{
+      locale: "en" | "es" | "fr";
+      timerLabel: string;
+      liftingLabel: string;
+    }> = [
+      {
+        locale: "en",
+        timerLabel: "Custom Timer",
+        liftingLabel: "Custom Lifting Workout",
+      },
+      {
+        locale: "es",
+        timerLabel: "Temporizador Personalizado",
+        liftingLabel: "Entrenamiento de Pesas",
+      },
+      {
+        locale: "fr",
+        timerLabel: "Minuteur Personnalisé",
+        liftingLabel: "Musculation Personnalisée",
+      },
+    ];
+
+    try {
+      for (const { locale, timerLabel, liftingLabel } of localeCases) {
+        setLocale(locale);
+
+        const { getByTestId, getByText, unmount } = render(
+          <ExerciseDetailView
+            exercise={mockExercise}
+            mode="library"
+            onBack={jest.fn()}
+            onStartQuickRoutine={jest.fn()}
+            onCreateCustomTimer={jest.fn()}
+            onCreateCustomLiftingWorkout={jest.fn()}
+          />
+        );
+
+        const buttonCases = [
+          {
+            btnTestId: "exercise-detail-custom-timer-btn",
+            iconTestId: "icon-timer-outline",
+            label: timerLabel,
+          },
+          {
+            btnTestId: "exercise-detail-custom-lifting-btn",
+            iconTestId: "icon-barbell-outline",
+            label: liftingLabel,
+          },
+        ];
+
+        for (const { btnTestId, iconTestId, label } of buttonCases) {
+          const btnStyle = StyleSheet.flatten(getByTestId(btnTestId).props.style);
+          expect(btnStyle.flexDirection).toBe("row");
+          expect(btnStyle.alignItems).toBe("center");
+          expect(btnStyle.justifyContent).toBe("center");
+          expect(btnStyle.gap).toBe(Spacing.sm);
+          expect(btnStyle.paddingHorizontal).toBe(Spacing.md);
+          expect(btnStyle.minHeight).toBe(TOUCH_TARGET.cta);
+          expect(btnStyle.borderRadius).toBe(RADIUS.md);
+
+          const icon = getByTestId(iconTestId);
+          expect(icon).toBeTruthy();
+
+          const labelNode = getByText(label);
+          expect(labelNode.props.numberOfLines).toBe(2);
+          const labelStyle = StyleSheet.flatten(labelNode.props.style);
+          expect(labelStyle.flexShrink).toBe(1);
+          expect(labelStyle.textAlign).toBe("left");
+          expect(labelStyle.lineHeight).toBe(FontSize.lineHeight.sm);
+          expect(labelStyle.fontFamily).toBe("Poppins-Bold");
+          expect(labelStyle.fontWeight).toBe("700");
+          expect(labelStyle.includeFontPadding).toBe(
+            VERTICAL_CENTER_TEXT_STYLE.includeFontPadding
+          );
+          expect(labelStyle.textAlignVertical).toBe(
+            VERTICAL_CENTER_TEXT_STYLE.textAlignVertical
+          );
+        }
+
+        unmount();
+      }
+    } finally {
+      setLocale(originalLocale);
+    }
   });
 });
