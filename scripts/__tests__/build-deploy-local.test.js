@@ -7,7 +7,9 @@ const { PassThrough } = require("stream");
 const {
   createLocalBuildCommand,
   createLocalDeployCommand,
+  formatReleaseNotes,
   parseCliArgs,
+  readReleaseNotes,
   resolveLatestArtifact,
   runBuildAndDeploy,
   runBuildAndDeployAll,
@@ -17,6 +19,14 @@ const {
   runLocalDeploy,
 } = require("../build-deploy-local");
 
+const DEFAULT_RELEASE_NOTES = {
+  en: ["Improved bottom sheet keyboard handling", "Added Share action to editor menus"],
+  es: [
+    "Se mejoró el teclado en los paneles inferiores",
+    "Se agregó la opción Compartir en los menús del editor",
+  ],
+};
+
 function createFakeChildProcess() {
   const child = new EventEmitter();
   child.stdout = new PassThrough();
@@ -24,7 +34,17 @@ function createFakeChildProcess() {
   return child;
 }
 
-function createFixtureRepo(appJson) {
+function captureStream() {
+  const chunks = [];
+  const stream = new PassThrough();
+  stream.on("data", (chunk) => chunks.push(chunk.toString("utf8")));
+  return {
+    stream,
+    read: () => chunks.join(""),
+  };
+}
+
+function createFixtureRepo(appJson, releaseNotes = DEFAULT_RELEASE_NOTES) {
   const rootDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "interval-build-deploy-test-")
   );
@@ -33,6 +53,16 @@ function createFixtureRepo(appJson) {
     fs.writeFileSync(
       path.join(rootDir, "app.json"),
       typeof appJson === "string" ? appJson : JSON.stringify(appJson, null, 2),
+      "utf8"
+    );
+  }
+
+  if (releaseNotes !== null) {
+    fs.writeFileSync(
+      path.join(rootDir, "release-notes.json"),
+      typeof releaseNotes === "string"
+        ? releaseNotes
+        : JSON.stringify(releaseNotes, null, 2),
       "utf8"
     );
   }
@@ -405,7 +435,7 @@ describe("build-deploy-local", () => {
           `--path=${iosDir}/build_2026-12-23_60.ipa`,
           "--non-interactive",
         ],
-        command: `eas submit --platform ios --path=${iosDir}/build_2026-12-23_60.ipa --non-interactive`,
+        command: `eas submit --platform ios --profile production --path=${iosDir}/build_2026-12-23_60.ipa --non-interactive`,
       });
     });
 
@@ -766,6 +796,624 @@ describe("build-deploy-local", () => {
       expect(scripts["deploy-ios"]).toBeUndefined();
       expect(scripts["deploy-android-local"]).toBeUndefined();
       expect(scripts["deploy-ios-local"]).toBeUndefined();
+    });
+  });
+
+  describe("readReleaseNotes", () => {
+    it("reads and validates en and es bullet arrays from release-notes.json", () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(null, {
+          en: ["  First English bullet  ", "Second English bullet"],
+          es: ["Primer punto en español", "  Segundo punto en español  "],
+        })
+      );
+
+      expect(readReleaseNotes(rootDir)).toEqual({
+        en: ["First English bullet", "Second English bullet"],
+        es: ["Primer punto en español", "Segundo punto en español"],
+      });
+    });
+
+    it("reads the repository root release-notes.json successfully", () => {
+      const repoRoot = path.resolve(__dirname, "..", "..");
+      const notes = readReleaseNotes(repoRoot);
+
+      expect(notes.en.length).toBeGreaterThanOrEqual(1);
+      expect(notes.en.length).toBeLessThanOrEqual(5);
+      expect(notes.es.length).toBeGreaterThanOrEqual(1);
+      expect(notes.es.length).toBeLessThanOrEqual(5);
+    });
+
+    it("throws a descriptive error when release-notes.json is missing", () => {
+      const rootDir = trackTempDir(createFixtureRepo(null, null));
+
+      expect(() => readReleaseNotes(rootDir)).toThrow(
+        /Missing required release notes file.*release-notes\.json/i
+      );
+    });
+
+    it("throws a descriptive error when release-notes.json contains invalid JSON", () => {
+      const rootDir = trackTempDir(createFixtureRepo(null, "{ not valid json"));
+
+      expect(() => readReleaseNotes(rootDir)).toThrow(
+        /Invalid JSON in release-notes\.json/i
+      );
+    });
+
+    it("throws a descriptive error when a locale array is missing or empty", () => {
+      const missingEsDir = trackTempDir(
+        createFixtureRepo(null, { en: ["One bullet"] })
+      );
+      const emptyEnDir = trackTempDir(
+        createFixtureRepo(null, { en: [], es: ["Un punto"] })
+      );
+
+      expect(() => readReleaseNotes(missingEsDir)).toThrow(/es/i);
+      expect(() => readReleaseNotes(emptyEnDir)).toThrow(/en/i);
+    });
+
+    it("throws a descriptive error when a locale contains empty or non-string entries", () => {
+      const blankEntryDir = trackTempDir(
+        createFixtureRepo(null, { en: ["Valid", "   "], es: ["Válido"] })
+      );
+      const nonStringDir = trackTempDir(
+        createFixtureRepo(null, { en: ["Valid"], es: [123] })
+      );
+
+      expect(() => readReleaseNotes(blankEntryDir)).toThrow(/non-empty string/i);
+      expect(() => readReleaseNotes(nonStringDir)).toThrow(/non-empty string/i);
+    });
+
+    it("throws a descriptive error when a locale exceeds 5 bullet entries", () => {
+      const tooManyEnDir = trackTempDir(
+        createFixtureRepo(null, {
+          en: ["1", "2", "3", "4", "5", "6"],
+          es: ["1"],
+        })
+      );
+      const tooManyEsDir = trackTempDir(
+        createFixtureRepo(null, {
+          en: ["1"],
+          es: ["1", "2", "3", "4", "5", "6"],
+        })
+      );
+
+      expect(() => readReleaseNotes(tooManyEnDir)).toThrow(/en.*5/i);
+      expect(() => readReleaseNotes(tooManyEsDir)).toThrow(/es.*5/i);
+    });
+  });
+
+  describe("formatReleaseNotes", () => {
+    it("formats Android release notes with <en-US> and <es-ES> XML blocks", () => {
+      const formatted = formatReleaseNotes(
+        {
+          en: ["First change", "Second change"],
+          es: ["Primer cambio", "Segundo cambio"],
+        },
+        "android"
+      );
+
+      expect(formatted).toBe(
+        [
+          "<en-US>",
+          "- First change",
+          "- Second change",
+          "</en-US>",
+          "<es-ES>",
+          "- Primer cambio",
+          "- Segundo cambio",
+          "</es-ES>",
+        ].join("\n")
+      );
+    });
+
+    it("formats iOS release notes with English bullets only and no XML tags", () => {
+      const formatted = formatReleaseNotes(
+        {
+          en: ["First change", "Second change"],
+          es: ["Primer cambio", "Segundo cambio"],
+        },
+        "ios"
+      );
+
+      expect(formatted).toBe("- First change\n- Second change");
+      expect(formatted).not.toContain("<en-US>");
+      expect(formatted).not.toContain("<es-ES>");
+    });
+
+    it("formats all-platform release notes with clearly labeled Android and iOS blocks", () => {
+      const formatted = formatReleaseNotes(
+        {
+          en: ["First change"],
+          es: ["Primer cambio"],
+        },
+        "all"
+      );
+
+      expect(formatted).toBe(
+        [
+          "Release Notes (Android):",
+          "<en-US>",
+          "- First change",
+          "</en-US>",
+          "<es-ES>",
+          "- Primer cambio",
+          "</es-ES>",
+          "",
+          "Release Notes (iOS):",
+          "- First change",
+        ].join("\n")
+      );
+    });
+
+    it("rejects invalid release notes or unsupported platform", () => {
+      expect(() =>
+        formatReleaseNotes(
+          { en: ["1", "2", "3", "4", "5", "6"], es: ["1"] },
+          "ios"
+        )
+      ).toThrow(/en.*5/i);
+
+      expect(() =>
+        formatReleaseNotes({ en: ["One"], es: ["Uno"] }, "web")
+      ).toThrow(/Unsupported platform/i);
+    });
+  });
+
+  describe("end-of-run release notes output", () => {
+    it("prints Android XML release notes at the very end of runLocalBuild", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 } } },
+          { en: ["Added Share"], es: ["Se agregó Compartir"] }
+        )
+      );
+      const outputDir = path.join(rootDir, "dist", "builds", "android");
+      const stdout = captureStream();
+      const spawnProcess = () => {
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          stdout.stream.write("Build finished log\n");
+          child.emit("close", 0);
+        });
+        return child;
+      };
+
+      await runLocalBuild({
+        platform: "android",
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        outputDir,
+        spawnProcess,
+        stdout: stdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const output = stdout.read();
+      const expectedBlock = [
+        "Release Notes (Android):",
+        "<en-US>",
+        "- Added Share",
+        "</en-US>",
+        "<es-ES>",
+        "- Se agregó Compartir",
+        "</es-ES>",
+      ].join("\n");
+
+      expect(output.trimEnd().endsWith(expectedBlock)).toBe(true);
+      expect(output.indexOf("Build finished log")).toBeLessThan(
+        output.indexOf(expectedBlock)
+      );
+    });
+
+    it("prints English-only bullets at the very end of iOS runLocalBuild", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { ios: { buildNumber: "61" } } },
+          { en: ["Added Share"], es: ["Se agregó Compartir"] }
+        )
+      );
+      const outputDir = path.join(rootDir, "dist", "builds", "ios");
+      const stdout = captureStream();
+      const spawnProcess = () => {
+        const child = createFakeChildProcess();
+        process.nextTick(() => child.emit("close", 0));
+        return child;
+      };
+
+      await runLocalBuild({
+        platform: "ios",
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        outputDir,
+        spawnProcess,
+        stdout: stdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const output = stdout.read();
+      expect(output.trimEnd().endsWith("Release Notes (iOS):\n- Added Share")).toBe(
+        true
+      );
+      expect(output).not.toContain("<en-US>");
+      expect(output).not.toContain("<es-ES>");
+    });
+
+    it("fails fast without spawning eas when release notes are invalid in runLocalBuild", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 } } },
+          { en: ["1", "2", "3", "4", "5", "6"], es: ["1"] }
+        )
+      );
+      const outputDir = path.join(rootDir, "dist", "builds", "android");
+      const spawnProcess = jest.fn();
+
+      await expect(
+        runLocalBuild({
+          platform: "android",
+          rootDir,
+          now: new Date(2026, 11, 23, 10, 0, 0),
+          outputDir,
+          spawnProcess,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+        })
+      ).rejects.toThrow(/en.*5/i);
+
+      expect(spawnProcess).not.toHaveBeenCalled();
+    });
+
+    it("prints platform release notes at the very end of runLocalDeploy for Android and iOS", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(null, {
+          en: ["Fixed keyboard"],
+          es: ["Se corrigió el teclado"],
+        })
+      );
+      const androidDir = path.join(rootDir, "dist", "builds", "android");
+      const iosDir = path.join(rootDir, "dist", "builds", "ios");
+      fs.mkdirSync(androidDir, { recursive: true });
+      fs.mkdirSync(iosDir, { recursive: true });
+      fs.writeFileSync(path.join(androidDir, "build_2026-12-23_60.aab"), "aab");
+      fs.writeFileSync(path.join(iosDir, "build_2026-12-23_60.ipa"), "ipa");
+
+      const okSpawn = () => {
+        const child = createFakeChildProcess();
+        process.nextTick(() => child.emit("close", 0));
+        return child;
+      };
+
+      const androidStdout = captureStream();
+      await runLocalDeploy({
+        platform: "android",
+        rootDir,
+        outputDir: androidDir,
+        spawnProcess: okSpawn,
+        stdout: androidStdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const androidOutput = androidStdout.read();
+      expect(
+        androidOutput.trimEnd().endsWith(
+          [
+            "Release Notes (Android):",
+            "<en-US>",
+            "- Fixed keyboard",
+            "</en-US>",
+            "<es-ES>",
+            "- Se corrigió el teclado",
+            "</es-ES>",
+          ].join("\n")
+        )
+      ).toBe(true);
+
+      const iosStdout = captureStream();
+      await runLocalDeploy({
+        platform: "ios",
+        rootDir,
+        outputDir: iosDir,
+        spawnProcess: okSpawn,
+        stdout: iosStdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const iosOutput = iosStdout.read();
+      expect(
+        iosOutput.trimEnd().endsWith("Release Notes (iOS):\n- Fixed keyboard")
+      ).toBe(true);
+      expect(iosOutput).not.toContain("<en-US>");
+    });
+
+    it("fails fast without spawning eas when release notes are missing in runLocalDeploy", async () => {
+      const rootDir = trackTempDir(createFixtureRepo(null, null));
+      const iosDir = path.join(rootDir, "dist", "builds", "ios");
+      fs.mkdirSync(iosDir, { recursive: true });
+      fs.writeFileSync(path.join(iosDir, "build_2026-12-23_60.ipa"), "ipa");
+      const spawnProcess = jest.fn();
+
+      await expect(
+        runLocalDeploy({
+          platform: "ios",
+          rootDir,
+          outputDir: iosDir,
+          spawnProcess,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+        })
+      ).rejects.toThrow(/Missing required release notes file/i);
+
+      expect(spawnProcess).not.toHaveBeenCalled();
+    });
+
+    it("prints both Android and iOS release notes once at the very end of runLocalBuildAll", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 }, ios: { buildNumber: "61" } } },
+          { en: ["Unified update"], es: ["Actualización unificada"] }
+        )
+      );
+      const buildsRootDir = path.join(rootDir, "dist", "builds");
+      const stdout = captureStream();
+      const spawnProcess = (_cmd, args) => {
+        const platform = args[args.indexOf("--platform") + 1];
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          child.stdout.write(`Finished ${platform} build\n`);
+          child.stdout.end();
+          child.stderr.end();
+          child.emit("close", 0);
+        });
+        return child;
+      };
+
+      await runLocalBuildAll({
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        buildsRootDir,
+        spawnProcess,
+        stdout: stdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const output = stdout.read();
+      const expectedCombined = [
+        "Release Notes (Android):",
+        "<en-US>",
+        "- Unified update",
+        "</en-US>",
+        "<es-ES>",
+        "- Actualización unificada",
+        "</es-ES>",
+        "",
+        "Release Notes (iOS):",
+        "- Unified update",
+      ].join("\n");
+
+      expect(output.trimEnd().endsWith(expectedCombined)).toBe(true);
+      expect(output.match(/Release Notes \(Android\):/g)).toHaveLength(1);
+      expect(output.match(/Release Notes \(iOS\):/g)).toHaveLength(1);
+      expect(output.indexOf("[ios] Finished ios build")).toBeLessThan(
+        output.indexOf(expectedCombined)
+      );
+    });
+
+    it("prints release notes once at the very end of runBuildAndDeploy (not between build and deploy)", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 }, ios: { buildNumber: "61" } } },
+          { en: ["Single run note"], es: ["Nota única"] }
+        )
+      );
+      const androidOutDir = path.join(rootDir, "dist", "builds", "android");
+      const iosOutDir = path.join(rootDir, "dist", "builds", "ios");
+
+      const makeSpawn = () => (_cmd, args) => {
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          if (args[0] === "build") {
+            const outputArg = args.find((arg) => arg.startsWith("--output="));
+            fs.writeFileSync(outputArg.slice("--output=".length), "binary");
+          }
+          child.emit("close", 0);
+        });
+        return child;
+      };
+
+      const androidStdout = captureStream();
+      await runBuildAndDeploy({
+        platform: "android",
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        outputDir: androidOutDir,
+        spawnProcess: makeSpawn(),
+        stdout: androidStdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const androidOutput = androidStdout.read();
+      expect(androidOutput.match(/Release Notes \(Android\):/g)).toHaveLength(1);
+      expect(androidOutput.indexOf("Starting android deploy:")).toBeLessThan(
+        androidOutput.indexOf("Release Notes (Android):")
+      );
+      expect(
+        androidOutput.trimEnd().endsWith(
+          [
+            "Release Notes (Android):",
+            "<en-US>",
+            "- Single run note",
+            "</en-US>",
+            "<es-ES>",
+            "- Nota única",
+            "</es-ES>",
+          ].join("\n")
+        )
+      ).toBe(true);
+
+      const iosStdout = captureStream();
+      await runBuildAndDeploy({
+        platform: "ios",
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        outputDir: iosOutDir,
+        spawnProcess: makeSpawn(),
+        stdout: iosStdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const iosOutput = iosStdout.read();
+      expect(iosOutput.match(/Release Notes \(iOS\):/g)).toHaveLength(1);
+      expect(iosOutput.indexOf("Starting ios deploy:")).toBeLessThan(
+        iosOutput.indexOf("Release Notes (iOS):")
+      );
+      expect(
+        iosOutput.trimEnd().endsWith("Release Notes (iOS):\n- Single run note")
+      ).toBe(true);
+      expect(iosOutput).not.toContain("<en-US>");
+    });
+
+    it("prints both Android and iOS release notes once at the very end of runBuildAndDeployAll", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 }, ios: { buildNumber: "61" } } },
+          { en: ["All platforms note"], es: ["Nota para todas las plataformas"] }
+        )
+      );
+      const buildsRootDir = path.join(rootDir, "dist", "builds");
+      const stdout = captureStream();
+
+      const spawnProcess = (_cmd, args) => {
+        const subcommand = args[0];
+        const platform = args[args.indexOf("--platform") + 1];
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          if (subcommand === "build") {
+            const outputArg = args.find((arg) => arg.startsWith("--output="));
+            fs.writeFileSync(outputArg.slice("--output=".length), "binary");
+          }
+          child.stdout.write(`Done ${subcommand} ${platform}\n`);
+          child.stdout.end();
+          child.stderr.end();
+          child.emit("close", 0);
+        });
+        return child;
+      };
+
+      await runBuildAndDeployAll({
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        buildsRootDir,
+        spawnProcess,
+        stdout: stdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const output = stdout.read();
+      const expectedCombined = [
+        "Release Notes (Android):",
+        "<en-US>",
+        "- All platforms note",
+        "</en-US>",
+        "<es-ES>",
+        "- Nota para todas las plataformas",
+        "</es-ES>",
+        "",
+        "Release Notes (iOS):",
+        "- All platforms note",
+      ].join("\n");
+
+      expect(output.match(/Release Notes \(Android\):/g)).toHaveLength(1);
+      expect(output.match(/Release Notes \(iOS\):/g)).toHaveLength(1);
+      expect(output.indexOf("[ios] Done submit ios")).toBeLessThan(
+        output.indexOf(expectedCombined)
+      );
+      expect(output.trimEnd().endsWith(expectedCombined)).toBe(true);
+    });
+
+    it("does not print release notes when deploy fails in runBuildAndDeployAll", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 }, ios: { buildNumber: "61" } } },
+          { en: ["Should not print"], es: ["No debe imprimirse"] }
+        )
+      );
+      const buildsRootDir = path.join(rootDir, "dist", "builds");
+      const stdout = captureStream();
+
+      const spawnProcess = (_cmd, args) => {
+        const subcommand = args[0];
+        const platform = args[args.indexOf("--platform") + 1];
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          if (subcommand === "build") {
+            const outputArg = args.find((arg) => arg.startsWith("--output="));
+            fs.writeFileSync(outputArg.slice("--output=".length), "binary");
+          }
+          child.emit("close", subcommand === "submit" && platform === "ios" ? 1 : 0);
+        });
+        return child;
+      };
+
+      await expect(
+        runBuildAndDeployAll({
+          rootDir,
+          now: new Date(2026, 11, 23, 10, 0, 0),
+          buildsRootDir,
+          spawnProcess,
+          stdout: stdout.stream,
+          stderr: new PassThrough(),
+        })
+      ).rejects.toThrow(/Parallel deploy failed/i);
+
+      expect(stdout.read()).not.toContain("Release Notes");
+    });
+
+    it("outputs formatted release notes at the end when invoked through runCli", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(
+          { expo: { android: { versionCode: 60 } } },
+          { en: ["CLI note"], es: ["Nota CLI"] }
+        )
+      );
+      const outputDir = path.join(rootDir, "dist", "builds", "android");
+      const stdout = captureStream();
+      const spawnProcess = (_cmd, args) => {
+        const child = createFakeChildProcess();
+        process.nextTick(() => {
+          if (args[0] === "build") {
+            const outputArg = args.find((arg) => arg.startsWith("--output="));
+            fs.writeFileSync(outputArg.slice("--output=".length), "binary");
+          }
+          child.emit("close", 0);
+        });
+        return child;
+      };
+
+      await runCli(["build-and-deploy", "--platform", "android"], {
+        rootDir,
+        now: new Date(2026, 11, 23, 10, 0, 0),
+        outputDir,
+        spawnProcess,
+        stdout: stdout.stream,
+        stderr: new PassThrough(),
+      });
+
+      const output = stdout.read();
+      expect(output.match(/Release Notes \(Android\):/g)).toHaveLength(1);
+      expect(
+        output.trimEnd().endsWith(
+          [
+            "Release Notes (Android):",
+            "<en-US>",
+            "- CLI note",
+            "</en-US>",
+            "<es-ES>",
+            "- Nota CLI",
+            "</es-ES>",
+          ].join("\n")
+        )
+      ).toBe(true);
     });
   });
 });
