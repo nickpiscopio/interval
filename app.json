@@ -2,7 +2,7 @@
   "expo": {
     "name": "Interval",
     "slug": "interval",
-    "version": "2026.12.24",
+    "version": "2026.12.25",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "interval",
@@ -22,7 +22,7 @@
       "googleServicesFile": "./firebase/GoogleService-Info.plist",
       "supportsTablet": true,
       "bundleIdentifier": "com.plyonest.interval",
-      "buildNumber": "63",
+      "buildNumber": "64",
       "associatedDomains": [
         "applinks:interval.plyonest.com"
       ],
@@ -37,7 +37,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.plyonest.interval",
-      "versionCode": 63,
+      "versionCode": 64,
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
