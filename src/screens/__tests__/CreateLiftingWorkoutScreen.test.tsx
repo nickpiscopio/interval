@@ -1315,7 +1315,7 @@ describe("CreateLiftingWorkoutScreen", () => {
             androidView.getByTestId("create-lifting-keyboard-viewport").props
               .style
           )
-        ).toMatchObject({ paddingBottom: 256 });
+        ).toMatchObject({ paddingBottom: 290 });
         androidView.unmount();
       } finally {
         Object.defineProperty(Platform, "OS", {
