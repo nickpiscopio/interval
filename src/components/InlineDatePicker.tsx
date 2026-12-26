@@ -346,6 +346,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontFamily: FONT_FAMILY.bold,
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },
@@ -359,6 +360,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     color: Colors.primary,
     marginBottom: Spacing.inputLabelGap,
+    ...VERTICAL_CENTER_TEXT_STYLE,
   },
   dateFieldButton: {
     minHeight: TOUCH_TARGET.min,

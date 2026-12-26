@@ -93,6 +93,7 @@ export function BodyWeightModal({
               testID="body-weight-modal-close-btn"
               accessibilityRole="button"
               accessibilityLabel={t("common.close")}
+              accessibilityState={{ disabled: isSaving }}
               style={styles.closeButton}
               activeOpacity={0.7}
               onPress={onClose}
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: -Spacing.sm,
+    marginRight: -10,
   },
   fieldsStack: {
     width: "100%",
@@ -188,6 +189,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontFamily: FONT_FAMILY.bold,
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },

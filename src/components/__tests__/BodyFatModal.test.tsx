@@ -140,10 +140,10 @@ describe("BodyFatModal", () => {
       />
     );
 
-    const closeBtnStyle = StyleSheet.flatten(
-      getByTestId("body-fat-modal-close-btn").props.style
-    );
-    expect(closeBtnStyle.marginRight).toBe(-Spacing.sm);
+    const closeBtn = getByTestId("body-fat-modal-close-btn");
+    expect(closeBtn.props.accessibilityState).toEqual({ disabled: false });
+    const closeBtnStyle = StyleSheet.flatten(closeBtn.props.style);
+    expect(closeBtnStyle.marginRight).toBe(-10);
 
     const summaryValueStyle = StyleSheet.flatten(
       getByText("Male · 5'10\"").props.style

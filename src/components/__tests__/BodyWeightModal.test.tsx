@@ -79,10 +79,11 @@ describe("BodyWeightModal", () => {
     const closeBtn = getByTestId("body-weight-modal-close-btn");
     expect(closeBtn.props.accessibilityRole).toBe("button");
     expect(closeBtn.props.accessibilityLabel).toBe("Close");
+    expect(closeBtn.props.accessibilityState).toEqual({ disabled: false });
     const closeBtnStyle = StyleSheet.flatten(closeBtn.props.style);
     expect(closeBtnStyle.width).toBe(TOUCH_TARGET.icon);
     expect(closeBtnStyle.height).toBe(TOUCH_TARGET.icon);
-    expect(closeBtnStyle.marginRight).toBe(-Spacing.sm);
+    expect(closeBtnStyle.marginRight).toBe(-10);
 
     // No Cancel button
     expect(queryByText("Cancel")).toBeNull();

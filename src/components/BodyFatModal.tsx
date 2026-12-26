@@ -151,6 +151,7 @@ export function BodyFatModal({
               testID="body-fat-modal-close-btn"
               accessibilityRole="button"
               accessibilityLabel={t("common.close")}
+              accessibilityState={{ disabled: isSaving }}
               style={styles.closeButton}
               activeOpacity={0.7}
               onPress={onClose}
@@ -433,7 +434,7 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET.icon,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: -Spacing.sm,
+    marginRight: -10,
   },
   fieldsStack: {
     width: "100%",
@@ -528,13 +529,14 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontFamily: FONT_FAMILY.bold,
     fontSize: FontSize.xs,
+    lineHeight: FontSize.lineHeight.xs,
     color: Colors.textScale.secondary,
     marginBottom: Spacing.inputLabelGap,
   },
   textInput: {
     minHeight: TOUCH_TARGET.min,
     backgroundColor: Colors.surface.screen,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: Colors.borderInput,
     paddingHorizontal: Spacing.md,
