@@ -6,6 +6,7 @@ import FontSize, { VERTICAL_CENTER_TEXT_STYLE } from "../../constants/FontSize";
 import { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import { ALERT_MODAL_ANIMATION } from "../../hooks/useAnimatedAlertModal";
 import { BodyWeightModal } from "../BodyWeightModal";
+import { RootKeyboardViewport } from "../RootKeyboardViewport";
 
 describe("BodyWeightModal", () => {
   const baseProps = {
@@ -265,6 +266,110 @@ describe("BodyWeightModal", () => {
           cb({ endCoordinates: { height: 0, screenY: 844 } })
         );
       });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      androidView.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
+  });
+
+  it("clears the keyboard independently inside RootKeyboardViewport without being suppressed by isRootManaged", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      // iOS: RootKeyboardViewport and native <Modal> KeyboardViewport both clear the keyboard
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosView = render(
+        <RootKeyboardViewport testID="root-kv-body-weight-ios">
+          <BodyWeightModal {...baseProps} />
+        </RootKeyboardViewport>
+      );
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 290, screenY: 554 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("root-kv-body-weight-ios").props.style
+        )
+      ).toMatchObject({ paddingBottom: 290 });
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+      ).toMatchObject({ paddingBottom: 290 });
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          iosView.getByTestId("root-kv-body-weight-ios").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
+      expect(
+        StyleSheet.flatten(iosView.getByTestId("body-weight-modal").props.style)
+          .paddingBottom ?? 0
+      ).toBe(0);
+      iosView.unmount();
+
+      // Android: RootKeyboardViewport subtracts bottom inset (34), while native <Modal> clears full keyboard height
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidView = render(
+        <RootKeyboardViewport testID="root-kv-body-weight-android">
+          <BodyWeightModal {...baseProps} />
+        </RootKeyboardViewport>
+      );
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 270, screenY: 574 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("root-kv-body-weight-android").props.style
+        )
+      ).toMatchObject({ paddingBottom: 236 });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("body-weight-modal").props.style
+        )
+      ).toMatchObject({ paddingBottom: 270 });
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          androidView.getByTestId("root-kv-body-weight-android").props.style
+        ).paddingBottom ?? 0
+      ).toBe(0);
       expect(
         StyleSheet.flatten(
           androidView.getByTestId("body-weight-modal").props.style

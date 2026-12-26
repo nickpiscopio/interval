@@ -222,7 +222,7 @@ function RootNavigator() {
       screenOptions={{
         headerShown: false,
         presentation: "card",
-        gestureEnabled: true,
+        gestureEnabled: false,
         cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
         cardStyle: { backgroundColor: "#F9FAFB" },
       }}

@@ -31,6 +31,8 @@ export interface UseKeyboardViewportOptions {
   mode?: KeyboardViewportMode;
   /** Optional vertical offset subtracted from keyboardHeight when computing padding. */
   verticalOffset?: number;
+  /** Safe-area bottom inset subtracted on Android edge-to-edge screens when verticalOffset <= 0. */
+  bottomInset?: number;
   /** Extra breathing room (px) kept below a focused input when scrolling it into view. */
   extraScrollHeight?: number;
   /** Whether keyboard listeners are active. Defaults to true. */
@@ -51,19 +53,46 @@ export interface KeyboardViewportState {
 
 export const DEFAULT_EXTRA_SCROLL_PADDING = 24;
 
+export function resolveEffectiveVerticalOffset({
+  platform,
+  mode,
+  verticalOffset = 0,
+  bottomInset = 0,
+}: {
+  platform: typeof Platform.OS;
+  mode: KeyboardViewportMode;
+  verticalOffset?: number;
+  bottomInset?: number;
+}): number {
+  if (platform === "android" && mode === "screen" && verticalOffset <= 0) {
+    return Math.max(0, bottomInset);
+  }
+  return verticalOffset;
+}
+
 export function resolveKeyboardBottomPadding({
+  platform,
+  mode,
   keyboardHeight,
   verticalOffset = 0,
+  bottomInset = 0,
 }: {
   platform: typeof Platform.OS;
   mode: KeyboardViewportMode;
   keyboardHeight: number;
   verticalOffset?: number;
+  bottomInset?: number;
 }): number {
   if (keyboardHeight <= 0) {
     return 0;
   }
-  return Math.max(0, keyboardHeight - verticalOffset);
+  const effectiveVerticalOffset = resolveEffectiveVerticalOffset({
+    platform,
+    mode,
+    verticalOffset,
+    bottomInset,
+  });
+  return Math.max(0, keyboardHeight - effectiveVerticalOffset);
 }
 
 export function computeKeyboardScrollOffset({
@@ -95,6 +124,7 @@ export function useKeyboardViewport(
   const {
     mode = "screen",
     verticalOffset = 0,
+    bottomInset = 0,
     extraScrollHeight = DEFAULT_EXTRA_SCROLL_PADDING,
     enabled = true,
     scrollTargetRef,
@@ -154,6 +184,9 @@ export function useKeyboardViewport(
 
   const scheduleScrollToFocusedInput = useCallback(
     (overrideKeyboardTopY?: number, onlyIfFocusChanged = false) => {
+      if (!scrollTargetRef) {
+        return;
+      }
       cancelScheduledScroll();
       const run = () => {
         pendingScrollFrameRef.current = null;
@@ -172,7 +205,7 @@ export function useKeyboardViewport(
         run();
       }
     },
-    [cancelScheduledScroll, scrollToFocusedInput]
+    [scrollTargetRef, cancelScheduledScroll, scrollToFocusedInput]
   );
 
   const notifyInputFocus = useCallback(() => {
@@ -240,6 +273,7 @@ export function useKeyboardViewport(
     mode,
     keyboardHeight,
     verticalOffset,
+    bottomInset,
   });
 
   return {

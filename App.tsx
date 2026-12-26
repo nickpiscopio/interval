@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 
 import ErrorBoundary from "./src/components/ErrorBoundary";
+import { RootKeyboardViewport } from "./src/components/RootKeyboardViewport";
 import useCachedResources from "./src/hooks/useCachedResources";
 import Navigation from "./src/navigation";
 import { AlertProvider } from "./src/context/AlertContext";
@@ -128,18 +129,20 @@ export default function App() {
         onLayout={handleRootLayout}
       >
         <SafeAreaProvider>
-          <BottomSheetModalProvider>
-            <PreferencesProvider>
-              <AlertProvider>
-                <ToastProvider>
-                  <AchievementAlertProvider>
-                    <Navigation />
-                    <StatusBar style="dark" />
-                  </AchievementAlertProvider>
-                </ToastProvider>
-              </AlertProvider>
-            </PreferencesProvider>
-          </BottomSheetModalProvider>
+          <RootKeyboardViewport testID="root-keyboard-viewport">
+            <BottomSheetModalProvider>
+              <PreferencesProvider>
+                <AlertProvider>
+                  <ToastProvider>
+                    <AchievementAlertProvider>
+                      <Navigation />
+                      <StatusBar style="dark" />
+                    </AchievementAlertProvider>
+                  </ToastProvider>
+                </AlertProvider>
+              </PreferencesProvider>
+            </BottomSheetModalProvider>
+          </RootKeyboardViewport>
         </SafeAreaProvider>
       </GestureHandlerRootView>
     </ErrorBoundary>

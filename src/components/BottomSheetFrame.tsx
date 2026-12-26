@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Spacing, { RADIUS, SHADOWS } from "../constants/Spacing";
 import Colors from "../constants/Colors";
+import { useRootKeyboardViewport } from "./RootKeyboardViewport";
 
 export const SHEET_MAX_HEIGHT_RATIO = 0.9;
 
@@ -104,6 +105,7 @@ export function BottomSheetFrame({
   children,
 }: BottomSheetFrameProps) {
   const insets = useSafeAreaInsets();
+  const { bottomClearance } = useRootKeyboardViewport();
   const sheetRef = useRef<BottomSheetModal>(null);
   const backReportedRef = useRef(false);
   const isDismissingProgrammatically = useRef(false);
@@ -174,8 +176,11 @@ export function BottomSheetFrame({
   const hasExplicitSnapPoints = Boolean(
     memoizedSnapPoints && memoizedSnapPoints.length > 0
   );
-  const maxDynamicHeight =
-    Dimensions.get("window").height * SHEET_MAX_HEIGHT_RATIO;
+  const availableViewportHeight = Math.max(
+    0,
+    Dimensions.get("window").height - bottomClearance
+  );
+  const maxDynamicHeight = availableViewportHeight * SHEET_MAX_HEIGHT_RATIO;
   const bottomPadding = noPadding ? insets.bottom : insets.bottom + Spacing.md;
 
   return (
@@ -193,9 +198,8 @@ export function BottomSheetFrame({
       onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       backgroundStyle={styles.background}
-      keyboardBehavior="interactive"
-      keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
+      keyboardBehavior="extend"
+      keyboardBlurBehavior="none"
     >
       {hasExplicitSnapPoints ? (
         <View
