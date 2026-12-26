@@ -83,6 +83,8 @@
       "landing.footerCtaTitle": "Ready to train on your terms?",
       "landing.footerCtaSubtitle": "Free forever and 100% offline on iOS & Android.",
       "landing.footerPrivacy": "Interval: Built for athletes who just want to press start.",
+      "landing.productHuntLabel": "Find us on Product Hunt",
+      "landing.productHuntAriaLabel": "View Interval on Product Hunt",
 
       "feature.timers.title": "Colorful HIIT Timers",
       "feature.timers.desc": "Build crisp Timers with 7 bold Interval colors, Interval Sounds, a tap-to-jump Interval Timeline, and hands-free Voice Control.",
@@ -190,6 +192,8 @@
       "landing.footerCtaTitle": "¿Listo para entrenar a tu ritmo?",
       "landing.footerCtaSubtitle": "Gratis para siempre y 100% sin conexión en iOS y Android.",
       "landing.footerPrivacy": "Interval: Hecho para atletas que solo quieren darle a iniciar.",
+      "landing.productHuntLabel": "Encuéntranos en Product Hunt",
+      "landing.productHuntAriaLabel": "Ver Interval en Product Hunt",
 
       "feature.timers.title": "Temporizadores HIIT Coloridos",
       "feature.timers.desc": "Crea Temporizadores con 7 colores de Intervalo, Sonidos de Intervalo, Línea de Tiempo táctil y Control por Voz manos libres.",
@@ -297,6 +301,8 @@
       "landing.footerCtaTitle": "Prêt à vous entraîner sans limites ?",
       "landing.footerCtaSubtitle": "Gratuit pour toujours et 100 % hors ligne sur iOS et Android.",
       "landing.footerPrivacy": "Interval : Conçu pour les athlètes qui veulent simplement lancer leur séance.",
+      "landing.productHuntLabel": "Retrouvez-nous sur Product Hunt",
+      "landing.productHuntAriaLabel": "Voir Interval sur Product Hunt",
 
       "feature.timers.title": "Minuteurs HIIT Colorés",
       "feature.timers.desc": "Créez des Minuteurs avec 7 couleurs d'Intervalle, des Sons d'Intervalle, une Chronologie tactile et le Contrôle Vocal mains libres.",

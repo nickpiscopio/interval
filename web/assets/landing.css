@@ -1,6 +1,9 @@
 /* Interval — Playful Landing Page & Whimsical 8-Card Illustrated Showcase */
 
 .landing-body {
+  --landing-grid-max: 1920px;
+  --landing-grid-gutter: clamp(16px, 3vw, 64px);
+  --landing-card-gap: clamp(16px, 1.8vw, 28px);
   background: #f8fafc;
   color: var(--text-primary);
   overflow-x: hidden;
@@ -10,7 +13,7 @@
 .landing-hero {
   position: relative;
   overflow: hidden;
-  padding: 22px 20px 88px;
+  padding: 22px 0 88px;
   background: linear-gradient(135deg, #1a6ccc 0%, #0ea5e9 46%, #1acc6c 100%);
   color: #ffffff;
 }
@@ -109,8 +112,10 @@
 .landing-nav {
   position: relative;
   z-index: 2;
-  max-width: 1120px;
+  width: 100%;
+  max-width: var(--landing-grid-max);
   margin: 0 auto 40px;
+  padding: 0 var(--landing-grid-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -152,6 +157,7 @@
   z-index: 2;
   max-width: 760px;
   margin: 0 auto;
+  padding: 0 var(--landing-grid-gutter);
   text-align: center;
 }
 
@@ -228,15 +234,16 @@
 .showcase-section {
   position: relative;
   z-index: 2;
-  max-width: 1180px;
+  width: 100%;
+  max-width: var(--landing-grid-max);
   margin: 12px auto 0;
-  padding: 28px 20px 64px;
+  padding: 28px var(--landing-grid-gutter) 64px;
 }
 
 .showcase-header {
   text-align: center;
-  max-width: 680px;
-  margin: 0 auto 36px;
+  max-width: 720px;
+  margin: 0 auto 40px;
 }
 
 .showcase-eyebrow {
@@ -273,11 +280,12 @@
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
+  gap: var(--landing-card-gap);
 }
 
 .feature-card {
   position: relative;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -456,14 +464,15 @@
 
 /* Bottom CTA & Footer */
 .landing-bottom-cta {
-  max-width: 920px;
+  width: 100%;
+  max-width: var(--landing-grid-max);
   margin: 0 auto 56px;
-  padding: 0 16px;
+  padding: 0 var(--landing-grid-gutter);
 }
 
 .bottom-cta-card {
   border-radius: 30px;
-  padding: 36px 24px;
+  padding: clamp(32px, 4vw, 52px) clamp(20px, 3vw, 48px);
   background: linear-gradient(135deg, #1a6ccc 0%, #8338ec 55%, #06b6d4 100%);
   color: #ffffff;
   text-align: center;
@@ -471,29 +480,105 @@
 }
 
 .bottom-cta-card h2 {
-  margin: 0 0 8px;
-  font-size: clamp(24px, 4vw, 34px);
+  margin: 0 auto 8px;
+  max-width: 680px;
+  font-size: clamp(24px, 4vw, 36px);
   font-weight: 800;
 }
 
 .bottom-cta-card p {
-  margin: 0 0 22px;
+  margin: 0 auto 24px;
+  max-width: 580px;
   font-size: 15px;
   opacity: 0.94;
 }
 
 .landing-footer {
-  text-align: center;
-  padding: 0 16px 40px;
+  width: 100%;
+  max-width: var(--landing-grid-max);
+  margin: 0 auto;
+  padding: 0 var(--landing-grid-gutter) 44px;
   font-size: 13px;
   color: var(--text-secondary);
 }
 
+.landing-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(226, 232, 240, 0.92);
+}
+
+.landing-footer-copy {
+  margin: 0;
+}
+
+.product-hunt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px 18px 10px 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  border: 1px solid rgba(218, 85, 47, 0.24);
+  color: var(--text-heading);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.product-hunt-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(218, 85, 47, 0.55);
+  box-shadow: 0 8px 20px rgba(218, 85, 47, 0.14);
+}
+
+.product-hunt-link:focus-visible {
+  outline: 3px solid #da552f;
+  outline-offset: 3px;
+}
+
+.product-hunt-mark {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
 /* Responsive Breakpoints */
+@media (min-width: 1440px) {
+  .feature-card {
+    padding: 20px 20px 26px;
+  }
+
+  .feature-title {
+    font-size: 18px;
+  }
+
+  .feature-desc {
+    font-size: 14px;
+  }
+}
+
 @media (max-width: 1024px) {
   .feature-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
+  }
+}
+
+@media (max-width: 768px) {
+  .landing-footer-inner {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
   }
 }
 
@@ -522,6 +607,7 @@
 
   .lang-btn,
   .store-badge-link,
+  .product-hunt-link,
   .feature-card,
   .art-float,
   .art-spin,
@@ -534,6 +620,7 @@
     animation: none !important;
   }
 
+  .product-hunt-link:hover,
   .feature-card:hover,
   .feature-card:focus-within,
   .feature-card:active {
