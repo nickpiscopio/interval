@@ -41,14 +41,18 @@ export function getBottomSheetFrameScrollPadding(
 /**
  * Hook variant of `getBottomSheetFrameScrollPadding` reading the current
  * safe-area bottom inset for `BottomSheetScrollView`'s `contentContainerStyle`.
+ * Omits `insets.bottom` while the root keyboard viewport reports the soft
+ * keyboard visible so only standard bottom breathing room sits above the keyboard.
  */
 export function useBottomSheetFrameScrollPadding(
   noPadding = false
 ): ViewStyle {
   const insets = useSafeAreaInsets();
+  const { isKeyboardVisible } = useRootKeyboardViewport();
+  const effectiveBottomInset = isKeyboardVisible ? 0 : insets.bottom;
   return useMemo(
-    () => getBottomSheetFrameScrollPadding(insets.bottom, noPadding),
-    [insets.bottom, noPadding]
+    () => getBottomSheetFrameScrollPadding(effectiveBottomInset, noPadding),
+    [effectiveBottomInset, noPadding]
   );
 }
 
@@ -105,7 +109,7 @@ export function BottomSheetFrame({
   children,
 }: BottomSheetFrameProps) {
   const insets = useSafeAreaInsets();
-  const { bottomClearance } = useRootKeyboardViewport();
+  const { bottomClearance, isKeyboardVisible } = useRootKeyboardViewport();
   const sheetRef = useRef<BottomSheetModal>(null);
   const backReportedRef = useRef(false);
   const isDismissingProgrammatically = useRef(false);
@@ -181,7 +185,10 @@ export function BottomSheetFrame({
     Dimensions.get("window").height - bottomClearance
   );
   const maxDynamicHeight = availableViewportHeight * SHEET_MAX_HEIGHT_RATIO;
-  const bottomPadding = noPadding ? insets.bottom : insets.bottom + Spacing.md;
+  const effectiveBottomInset = isKeyboardVisible ? 0 : insets.bottom;
+  const bottomPadding = noPadding
+    ? effectiveBottomInset
+    : effectiveBottomInset + Spacing.md;
 
   return (
     <BottomSheetModal

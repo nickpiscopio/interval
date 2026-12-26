@@ -428,5 +428,183 @@ describe("BottomSheetFrame", () => {
       addListenerSpy.mockRestore();
     }
   });
+
+  it("omits insets.bottom in BottomSheetFrame and useBottomSheetFrameScrollPadding while keyboard is visible and restores on hide", () => {
+    const originalOS = Platform.OS;
+    const keyboardListeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        keyboardListeners[eventName] = keyboardListeners[eventName] ?? [];
+        keyboardListeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            keyboardListeners[eventName] = (
+              keyboardListeners[eventName] ?? []
+            ).filter((fn) => fn !== cb);
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    function ScrollableBody({ noPadding = false }: { noPadding?: boolean }) {
+      const scrollPadding = useBottomSheetFrameScrollPadding(noPadding);
+      return (
+        <BottomSheetScrollView
+          testID="sheet-scroll"
+          contentContainerStyle={scrollPadding}
+        >
+          <Text>scrollable keyboard body</Text>
+        </BottomSheetScrollView>
+      );
+    }
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+
+      // 1. Default padded BottomSheetFrame
+      const paddedUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()}>
+            <Text>padded sheet</Text>
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+      expect(
+        StyleSheet.flatten(paddedUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+
+      act(() => {
+        (keyboardListeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(paddedUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(Spacing.md);
+
+      act(() => {
+        (keyboardListeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(paddedUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+      paddedUtils.unmount();
+
+      // 2. noPadding BottomSheetFrame
+      const noPaddingUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()} noPadding>
+            <Text>no padding sheet</Text>
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+      expect(
+        StyleSheet.flatten(noPaddingUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(34);
+
+      act(() => {
+        (keyboardListeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(noPaddingUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(0);
+
+      act(() => {
+        (keyboardListeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(noPaddingUtils.getByTestId("bottom-sheet-content").props.style)
+          .paddingBottom
+      ).toBe(34);
+      noPaddingUtils.unmount();
+
+      // 3. Scrollable sheet using useBottomSheetFrameScrollPadding (padded and noPadding)
+      const scrollableUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()} scrollable>
+            <ScrollableBody />
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+      expect(
+        StyleSheet.flatten(scrollableUtils.getByTestId("sheet-scroll").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+
+      act(() => {
+        (keyboardListeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(scrollableUtils.getByTestId("sheet-scroll").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(Spacing.md);
+
+      act(() => {
+        (keyboardListeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(scrollableUtils.getByTestId("sheet-scroll").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+      scrollableUtils.unmount();
+
+      const scrollableNoPadUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()} scrollable>
+            <ScrollableBody noPadding />
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+      expect(
+        StyleSheet.flatten(
+          scrollableNoPadUtils.getByTestId("sheet-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34);
+
+      act(() => {
+        (keyboardListeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          scrollableNoPadUtils.getByTestId("sheet-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(0);
+
+      act(() => {
+        (keyboardListeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          scrollableNoPadUtils.getByTestId("sheet-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34);
+      scrollableNoPadUtils.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
+  });
 });
 

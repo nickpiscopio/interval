@@ -2,13 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-} from "@gorhom/bottom-sheet";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import {
@@ -346,7 +344,7 @@ export function SettingsBottomSheet({
             {weightUnit === "lbs" ? (
               <View style={styles.imperialHeightRow}>
                 <View style={styles.heightFieldWrap}>
-                  <BottomSheetTextInput
+                  <TextInput
                     testID="settings-height-feet"
                     accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightFeetPlaceholder")})`}
                     style={styles.textInput}
@@ -359,7 +357,7 @@ export function SettingsBottomSheet({
                   />
                 </View>
                 <View style={styles.heightFieldWrap}>
-                  <BottomSheetTextInput
+                  <TextInput
                     testID="settings-height-inches"
                     accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightInchesPlaceholder")})`}
                     style={styles.textInput}
@@ -373,7 +371,7 @@ export function SettingsBottomSheet({
                 </View>
               </View>
             ) : (
-              <BottomSheetTextInput
+              <TextInput
                 testID="settings-height-cm"
                 accessibilityLabel={`${t("settings.heightLabel")} (${t("settings.heightCmPlaceholder")})`}
                 style={styles.textInput}

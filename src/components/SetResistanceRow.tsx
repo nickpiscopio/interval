@@ -48,7 +48,7 @@ export interface SetResistanceRowProps {
   bandPickerTestID: string;
   bandColorTestIDPrefix: string;
   removeButtonTestID: string;
-  /** Optional TextInput replacement (e.g. BottomSheetTextInput inside @gorhom/bottom-sheet). */
+  /** Optional TextInput replacement component (defaults to React Native TextInput). */
   TextInputComponent?: React.ComponentType<any>;
 }
 

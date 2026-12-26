@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent } from "@testing-library/react-native";
 import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
@@ -163,7 +163,7 @@ describe("BodyFatModal", () => {
     expect(dayCellStyle.minHeight).toBe(TOUCH_TARGET.icon);
   });
 
-  it("renders all height and circumference fields via BottomSheetTextInput with vertical text centering", () => {
+  it("renders all height and circumference fields via standard TextInput (zero BottomSheetTextInput) with vertical text centering", () => {
     const imperial = render(
       <BodyFatModal
         {...buildProps({
@@ -174,7 +174,8 @@ describe("BodyFatModal", () => {
       />
     );
 
-    const imperialInputs = imperial.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(imperial.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const imperialInputs = imperial.UNSAFE_queryAllByType(TextInput);
     expect(imperialInputs.map((node) => node.props.testID)).toEqual([
       "input-body-fat-height-feet",
       "input-body-fat-height-inches",
@@ -198,7 +199,8 @@ describe("BodyFatModal", () => {
       />
     );
 
-    const metricInputs = metric.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(metric.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const metricInputs = metric.UNSAFE_queryAllByType(TextInput);
     expect(metricInputs.map((node) => node.props.testID)).toEqual([
       "input-body-fat-height-cm",
       "input-body-fat-neck",

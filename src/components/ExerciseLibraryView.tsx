@@ -10,7 +10,6 @@ import {
   BackHandler,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
 import { ScrollShadow } from "./ScrollShadow";
 import { useScrollShadow } from "../hooks/useScrollShadow";
@@ -78,7 +77,6 @@ export function ExerciseLibraryView({
   const listRef = useRef<FlatList<Exercise>>(null);
   const isInitialMountRef = useRef(true);
   const isSheetMode = Boolean(onBack || onClose);
-  const SearchTextInput = isSheetMode ? BottomSheetTextInput : TextInput;
 
   useEffect(() => {
     if (!isSheetMode || !selectedExercise) return;
@@ -269,7 +267,7 @@ export function ExerciseLibraryView({
         style={[styles.searchContainer, isSheetMode && styles.searchContainerSheet]}
       >
         <Ionicons name="search" size={18} color={Colors.textScale.muted} style={styles.searchIcon} />
-        <SearchTextInput
+        <TextInput
           accessibilityLabel={
             onSelect
               ? t("exercisePicker.searchPlaceholder", { defaultValue: "Search exercises..." })

@@ -837,11 +837,12 @@ describe("ExerciseLibraryView Component", () => {
     );
   });
 
-  it("uses BottomSheetTextInput for search in bottom sheet mode and standard TextInput in standalone tab mode with vertical centering", () => {
+  it("uses standard TextInput (zero BottomSheetTextInput) for search in both bottom sheet mode and standalone tab mode with vertical centering", () => {
     const sheetWithClose = render(
       <ExerciseLibraryView onClose={jest.fn()} onSelect={jest.fn()} />
     );
-    const closeInputs = sheetWithClose.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(sheetWithClose.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const closeInputs = sheetWithClose.UNSAFE_queryAllByType(TextInput);
     expect(closeInputs).toHaveLength(1);
     const closeStyle = StyleSheet.flatten(closeInputs[0].props.style);
     expect(closeStyle.includeFontPadding).toBe(false);
@@ -850,7 +851,8 @@ describe("ExerciseLibraryView Component", () => {
     const sheetWithBack = render(
       <ExerciseLibraryView onBack={jest.fn()} onSelect={jest.fn()} />
     );
-    const backInputs = sheetWithBack.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(sheetWithBack.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const backInputs = sheetWithBack.UNSAFE_queryAllByType(TextInput);
     expect(backInputs).toHaveLength(1);
     const backStyle = StyleSheet.flatten(backInputs[0].props.style);
     expect(backStyle.includeFontPadding).toBe(false);

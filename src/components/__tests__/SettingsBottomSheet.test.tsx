@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
@@ -338,7 +338,7 @@ describe("SettingsBottomSheet", () => {
     expect(getByTestId("settings-height-inches").props.value).toBe("");
   });
 
-  it("renders imperial and metric height fields via BottomSheetTextInput with vertical text centering", () => {
+  it("renders imperial and metric height fields via standard TextInput (zero BottomSheetTextInput) with vertical text centering", () => {
     const imperial = render(
       <SettingsBottomSheet
         visible={true}
@@ -350,7 +350,8 @@ describe("SettingsBottomSheet", () => {
       />
     );
 
-    const imperialInputs = imperial.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(imperial.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const imperialInputs = imperial.UNSAFE_queryAllByType(TextInput);
     expect(imperialInputs.map((node) => node.props.testID)).toEqual([
       "settings-height-feet",
       "settings-height-inches",
@@ -372,7 +373,8 @@ describe("SettingsBottomSheet", () => {
       />
     );
 
-    const metricInputs = metric.UNSAFE_queryAllByType(BottomSheetTextInput);
+    expect(metric.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const metricInputs = metric.UNSAFE_queryAllByType(TextInput);
     expect(metricInputs.map((node) => node.props.testID)).toEqual([
       "settings-height-cm",
     ]);

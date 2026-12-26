@@ -1,5 +1,5 @@
 import React from "react";
-import { BackHandler, Dimensions, Keyboard, StyleSheet } from "react-native";
+import { BackHandler, Dimensions, Keyboard, StyleSheet, TextInput } from "react-native";
 import * as GestureHandler from "react-native-gesture-handler";
 import {
   render as rtlRender,
@@ -313,7 +313,7 @@ describe("ExerciseDetailsBottomSheet", () => {
     });
   });
 
-  it("uses BottomSheetScrollView and BottomSheetTextInput directly under dynamic sizing while preserving keyboard interaction", () => {
+  it("uses BottomSheetScrollView and standard TextInput (zero BottomSheetTextInput) directly under dynamic sizing while preserving keyboard interaction", () => {
     const setRowSpy = jest.spyOn(SetResistanceRowModule, "SetResistanceRow");
     const dismissSpy = jest.spyOn(Keyboard, "dismiss");
 
@@ -345,16 +345,17 @@ describe("ExerciseDetailsBottomSheet", () => {
       expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBe(true);
       expect(scrollView.props.scrollEnabled).not.toBe(false);
 
-      // SetResistanceRow receives BottomSheetTextInput for per-set weight and reps inputs
+      // SetResistanceRow uses default standard TextInput (not BottomSheetTextInput)
       expect(setRowSpy).toHaveBeenCalled();
       for (const [rowProps] of setRowSpy.mock.calls) {
-        expect(rowProps.TextInputComponent).toBe(BottomSheetTextInput);
+        expect(rowProps.TextInputComponent).toBeUndefined();
       }
 
-      // Name, notes, and set inputs render via BottomSheetTextInput and preserve keyboard interaction
-      const bsInputs = UNSAFE_queryAllByType(BottomSheetTextInput);
-      const bsInputTestIDs = bsInputs.map((node) => node.props.testID);
-      expect(bsInputTestIDs).toEqual(
+      // Zero BottomSheetTextInput; name, notes, and set inputs render via standard TextInput
+      expect(UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+      const inputs = UNSAFE_queryAllByType(TextInput);
+      const inputTestIDs = inputs.map((node) => node.props.testID);
+      expect(inputTestIDs).toEqual(
         expect.arrayContaining([
           "exercise-details-name-input",
           "exercise-details-notes-input",

@@ -3,12 +3,12 @@ import {
   StyleSheet,
   View,
   Text,
+  TextInput,
   ScrollView,
   TouchableOpacity,
   BackHandler,
   Keyboard,
 } from "react-native";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer, AudioPlayer, setAudioModeAsync } from "expo-audio";
 
@@ -317,7 +317,7 @@ export function EditIntervalModal({
                   </Text>
                 </TouchableOpacity>
               </View>
-              <BottomSheetTextInput
+              <TextInput
                 key={`interval-name-${interval.id}-${nameInputKey}`}
                 testID="edit-interval-name-input"
                 accessibilityLabel={t("createTimer.intervalNameLabel")}
@@ -345,7 +345,7 @@ export function EditIntervalModal({
                   {t("common.duration")}
                 </Text>
               </View>
-              <BottomSheetTextInput
+              <TextInput
                 testID="edit-interval-duration-input"
                 accessibilityLabel={t("common.duration")}
                 style={styles.timeInput}

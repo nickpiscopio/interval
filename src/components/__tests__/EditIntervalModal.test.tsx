@@ -2,7 +2,8 @@ import React from "react";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { EditIntervalModal } from "../EditIntervalModal";
 import { Interval } from "../../model/Interval";
-import { StyleSheet, BackHandler } from "react-native";
+import { StyleSheet, BackHandler, TextInput } from "react-native";
+import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -918,6 +919,31 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
 
     expect(getByText("Add to Timer")).toBeTruthy();
     expect(queryByText("Add to Workout")).toBeNull();
+  });
+
+  it("renders interval name and duration fields via standard TextInput (zero BottomSheetTextInput) with vertical text centering", () => {
+    const utils = render(
+      <EditIntervalModal
+        visible={true}
+        interval={interval}
+        onClose={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+        onDuplicate={jest.fn()}
+      />
+    );
+
+    expect(utils.UNSAFE_queryAllByType(BottomSheetTextInput)).toHaveLength(0);
+    const inputs = utils.UNSAFE_queryAllByType(TextInput);
+    expect(inputs.map((node) => node.props.testID)).toEqual([
+      "edit-interval-name-input",
+      "edit-interval-duration-input",
+    ]);
+    for (const input of inputs) {
+      const style = styleOf(input);
+      expect(style.includeFontPadding).toBe(false);
+      expect(style.textAlignVertical).toBe("center");
+    }
   });
 });
 
