@@ -516,6 +516,15 @@
   margin: 0;
 }
 
+.landing-footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.linkedin-link,
 .product-hunt-link {
   display: inline-flex;
   align-items: center;
@@ -524,7 +533,6 @@
   padding: 10px 18px 10px 12px;
   border-radius: var(--radius-pill);
   background: #ffffff;
-  border: 1px solid rgba(218, 85, 47, 0.24);
   color: var(--text-heading);
   font-size: 13.5px;
   font-weight: 700;
@@ -532,6 +540,10 @@
   text-decoration: none;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.product-hunt-link {
+  border: 1px solid rgba(218, 85, 47, 0.24);
 }
 
 .product-hunt-link:hover {
@@ -545,7 +557,23 @@
   outline-offset: 3px;
 }
 
-.product-hunt-mark {
+.linkedin-link {
+  border: 1px solid rgba(10, 102, 194, 0.24);
+}
+
+.linkedin-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 102, 194, 0.55);
+  box-shadow: 0 8px 20px rgba(10, 102, 194, 0.14);
+}
+
+.linkedin-link:focus-visible {
+  outline: 3px solid #0a66c2;
+  outline-offset: 3px;
+}
+
+.product-hunt-mark,
+.linkedin-mark {
   display: block;
   width: 24px;
   height: 24px;
@@ -580,6 +608,10 @@
     justify-content: center;
     text-align: center;
   }
+
+  .landing-footer-links {
+    justify-content: center;
+  }
 }
 
 @media (max-width: 560px) {
@@ -608,6 +640,7 @@
   .lang-btn,
   .store-badge-link,
   .product-hunt-link,
+  .linkedin-link,
   .feature-card,
   .art-float,
   .art-spin,
@@ -621,6 +654,7 @@
   }
 
   .product-hunt-link:hover,
+  .linkedin-link:hover,
   .feature-card:hover,
   .feature-card:focus-within,
   .feature-card:active {
