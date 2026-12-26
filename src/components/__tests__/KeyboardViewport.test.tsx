@@ -287,13 +287,13 @@ describe("KeyboardViewport", () => {
     expect(restoredStyle.paddingBottom ?? 0).toBe(0);
   });
 
-  it("subtracts safe-area bottom inset on Android screen mode when verticalOffset is 0, without double-subtracting when verticalOffset > 0", () => {
+  it("uses full keyboardHeight on Android screen mode when verticalOffset is 0 without subtracting bottomInset, while still honoring explicit verticalOffset > 0", () => {
     Object.defineProperty(Platform, "OS", {
       configurable: true,
       value: "android",
     });
 
-    // jest.setup.js provides safe-area insets.bottom = 34
+    // jest.setup.js provides safe-area insets.bottom = 34; edge-to-edge uses full keyboardHeight
     const defaultOffsetView = render(
       <KeyboardViewport testID="kv-android-default-inset" style={{ flex: 1 }}>
         <View />
@@ -305,10 +305,10 @@ describe("KeyboardViewport", () => {
       StyleSheet.flatten(
         defaultOffsetView.getByTestId("kv-android-default-inset").props.style
       ).paddingBottom
-    ).toBe(246);
+    ).toBe(280);
     defaultOffsetView.unmount();
 
-    // Explicit verticalOffset > 0 (e.g. measured footer that already absorbs insets.bottom) is used directly
+    // Explicit verticalOffset > 0 (e.g. measured footer) is subtracted directly
     const explicitOffsetView = render(
       <KeyboardViewport
         testID="kv-android-explicit-offset"
@@ -754,10 +754,10 @@ describe("KeyboardViewport", () => {
     );
 
     emitKeyboardEvent("keyboardDidShow", { height: 280, screenY: 544 });
-    // Root shortens by 280 - 34 = 246; screen wrapper adds 0 extra padding
+    // Root shortens by full keyboardHeight (280); screen wrapper adds 0 extra padding
     expect(
       StyleSheet.flatten(androidView.getByTestId("root-kv-android").props.style)
-    ).toMatchObject({ paddingBottom: 246 });
+    ).toMatchObject({ paddingBottom: 280 });
     expect(
       StyleSheet.flatten(androidView.getByTestId("screen-kv-android").props.style)
         .paddingBottom ?? 0
@@ -802,7 +802,49 @@ describe("KeyboardViewport", () => {
     unmount();
   });
 
-  it("resolveRootKeyboardClearance handles zero/negative keyboard heights, iOS full height, and Android edge-to-edge bottom inset", () => {
+  it("wraps children in an inner flex:1 overflow:hidden viewport container inside the keyboard-cleared outer container so absolute-fill portals shrink above the keyboard", () => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "ios",
+    });
+
+    const { getByTestId, unmount } = render(
+      <RootKeyboardViewport testID="root-kv-inner-box">
+        <View testID="portal-host-child" style={StyleSheet.absoluteFill} />
+      </RootKeyboardViewport>
+    );
+
+    const outer = getByTestId("root-kv-inner-box");
+    const inner = getByTestId("root-kv-inner-box-inner");
+
+    expect(StyleSheet.flatten(outer.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(inner.props.style)).toMatchObject({
+      flex: 1,
+      overflow: "hidden",
+    });
+    expect(inner.findByProps({ testID: "portal-host-child" })).toBeTruthy();
+
+    emitKeyboardEvent("keyboardWillShow", { height: 300, screenY: 544 });
+    expect(StyleSheet.flatten(outer.props.style)).toMatchObject({
+      flex: 1,
+      paddingBottom: 300,
+    });
+    expect(StyleSheet.flatten(inner.props.style)).toMatchObject({
+      flex: 1,
+      overflow: "hidden",
+    });
+    expect(
+      StyleSheet.flatten(inner.props.style).paddingBottom ?? 0
+    ).toBe(0);
+
+    emitKeyboardEvent("keyboardWillHide", { height: 0, screenY: 844 });
+    expect(
+      StyleSheet.flatten(outer.props.style).paddingBottom ?? 0
+    ).toBe(0);
+    unmount();
+  });
+
+  it("resolveRootKeyboardClearance handles zero/negative keyboard heights and full keyboardHeight on both iOS and Android without subtracting bottomInset", () => {
     expect(
       resolveRootKeyboardClearance({
         platform: "ios",
@@ -823,13 +865,13 @@ describe("KeyboardViewport", () => {
         keyboardHeight: 280,
         bottomInset: 34,
       })
-    ).toBe(246);
+    ).toBe(280);
     expect(
       resolveRootKeyboardClearance({
         platform: "android",
         keyboardHeight: 20,
         bottomInset: 34,
       })
-    ).toBe(0);
+    ).toBe(20);
   });
 });

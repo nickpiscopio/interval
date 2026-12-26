@@ -1598,13 +1598,13 @@ describe("CreateRoutineScreen", () => {
           cb({ endCoordinates: { height: 280, screenY: 564 } })
         );
       });
-      // On Android with no footer offset, KeyboardViewport subtracts insets.bottom (34)
+      // On Android edge-to-edge with no footer offset, KeyboardViewport uses full keyboardHeight
       expect(
         StyleSheet.flatten(
           androidView.getByTestId("create-routine-keyboard-viewport").props
             .style
         )
-      ).toMatchObject({ paddingBottom: 246 });
+      ).toMatchObject({ paddingBottom: 280 });
       act(() => {
         (listeners.keyboardDidHide ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 0, screenY: 844 } })
