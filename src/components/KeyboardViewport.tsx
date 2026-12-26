@@ -1,6 +1,5 @@
 import React, { createContext, forwardRef, useCallback, useContext } from "react";
 import {
-  Platform,
   StyleProp,
   StyleSheet,
   TextInput,
@@ -78,14 +77,11 @@ export function KeyboardViewport({
 }: KeyboardViewportProps) {
   const insets = useSafeAreaInsets();
   const { isRootManaged } = useRootKeyboardViewport();
-  const effectiveVerticalOffset =
-    Platform.OS === "android" && mode === "screen" && verticalOffset <= 0
-      ? insets.bottom
-      : verticalOffset;
 
   const state = useKeyboardViewport({
     mode,
-    verticalOffset: effectiveVerticalOffset,
+    verticalOffset,
+    bottomInset: insets.bottom,
     extraScrollHeight,
     enabled,
     scrollTargetRef,

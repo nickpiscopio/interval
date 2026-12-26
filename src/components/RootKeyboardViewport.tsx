@@ -1,13 +1,10 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import {
-  Dimensions,
-  Keyboard,
-  KeyboardEvent,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
+import React, { createContext, useContext, useMemo } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  resolveKeyboardBottomPadding,
+  useKeyboardViewport,
+} from "../hooks/useKeyboardViewport";
 
 export interface RootKeyboardViewportContextValue {
   /** True when a RootKeyboardViewport ancestor is shortening the app display port. */
@@ -46,13 +43,12 @@ export function resolveRootKeyboardClearance({
   keyboardHeight: number;
   bottomInset: number;
 }): number {
-  if (keyboardHeight <= 0) {
-    return 0;
-  }
-  if (platform === "android") {
-    return Math.max(0, keyboardHeight - Math.max(0, bottomInset));
-  }
-  return Math.max(0, keyboardHeight);
+  return resolveKeyboardBottomPadding({
+    platform,
+    mode: "screen",
+    keyboardHeight,
+    bottomInset,
+  });
 }
 
 export interface RootKeyboardViewportProps {
@@ -65,45 +61,13 @@ export function RootKeyboardViewport({
   testID = "root-keyboard-viewport",
 }: RootKeyboardViewportProps) {
   const insets = useSafeAreaInsets();
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [keyboardTopY, setKeyboardTopY] = useState(0);
-
-  useEffect(() => {
-    const handleShow = (event: KeyboardEvent) => {
-      const nextHeight = Math.max(0, event.endCoordinates?.height ?? 0);
-      const windowHeight = Dimensions.get("window").height;
-      const screenY = event.endCoordinates?.screenY;
-      const nextTopY =
-        typeof screenY === "number" && screenY > 0
-          ? screenY
-          : Math.max(0, windowHeight - nextHeight);
-
-      setKeyboardHeight((prev) => (prev !== nextHeight ? nextHeight : prev));
-      setKeyboardTopY((prev) => (prev !== nextTopY ? nextTopY : prev));
-    };
-
-    const handleHide = () => {
-      setKeyboardHeight((prev) => (prev !== 0 ? 0 : prev));
-      setKeyboardTopY((prev) => (prev !== 0 ? 0 : prev));
-    };
-
-    const showEvent =
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent =
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const showSub = Keyboard.addListener(showEvent, handleShow);
-    const hideSub = Keyboard.addListener(hideEvent, handleHide);
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  const bottomClearance = resolveRootKeyboardClearance({
-    platform: Platform.OS,
+  const {
     keyboardHeight,
+    keyboardTopY,
+    isKeyboardVisible,
+    bottomPadding: bottomClearance,
+  } = useKeyboardViewport({
+    mode: "screen",
     bottomInset: insets.bottom,
   });
 
@@ -113,9 +77,9 @@ export function RootKeyboardViewport({
       keyboardHeight,
       bottomClearance,
       keyboardTopY,
-      isKeyboardVisible: keyboardHeight > 0,
+      isKeyboardVisible,
     }),
-    [keyboardHeight, bottomClearance, keyboardTopY]
+    [keyboardHeight, bottomClearance, keyboardTopY, isKeyboardVisible]
   );
 
   return (
