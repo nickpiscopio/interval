@@ -28,6 +28,8 @@ import {
   useBottomSheetFrameScrollPadding,
 } from "./BottomSheetFrame";
 import { ExercisePickerView } from "./ExercisePickerView";
+import { KeyboardViewportFocusProvider } from "./KeyboardViewport";
+import { useBottomSheetKeyboardScroll } from "../hooks/useBottomSheetKeyboardScroll";
 import {
   SET_ROW_COL_ACTION_WIDTH,
   SET_ROW_COL_INDEX_WIDTH,
@@ -103,6 +105,9 @@ export function ExerciseDetailsBottomSheet({
         : exercise
       : null;
   const isSheetOpen = Boolean(visible && activeDraft);
+  const keyboardScroll = useBottomSheetKeyboardScroll({
+    enabled: isSheetOpen && viewMode !== "library",
+  });
 
   const draftRef = useRef<EditableExerciseDraft | null>(activeDraft);
   const initialNameRef = useRef<string>(exercise?.name ?? "");
@@ -287,13 +292,17 @@ export function ExerciseDetailsBottomSheet({
         />
       ) : (
         <BottomSheetScrollView
+          ref={keyboardScroll.scrollViewRef}
           testID="exercise-details-scroll"
           contentContainerStyle={scrollFramePadding}
+          onScroll={keyboardScroll.onScroll}
+          onTouchEnd={keyboardScroll.onTouchEnd}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <View testID="exercise-details-sheet">
+          <KeyboardViewportFocusProvider value={keyboardScroll.onInputFocus}>
+            <View testID="exercise-details-sheet">
             {/* Header Bar */}
             <View testID="exercise-details-header" style={styles.header}>
               <Text
@@ -365,6 +374,7 @@ export function ExerciseDetailsBottomSheet({
                 ]}
                 value={activeDraft.name}
                 onChangeText={handleNameChange}
+                onFocus={keyboardScroll.onInputFocus}
                 placeholder={t("lifting.exerciseNamePlaceholder")}
                 placeholderTextColor={Colors.textScale.muted}
                 returnKeyType="done"
@@ -485,6 +495,7 @@ export function ExerciseDetailsBottomSheet({
               scrollEnabled={false}
               value={activeDraft.notes}
               onChangeText={handleNotesChange}
+              onFocus={keyboardScroll.onInputFocus}
             />
           </View>
 
@@ -520,7 +531,8 @@ export function ExerciseDetailsBottomSheet({
               </TouchableOpacity>
             </View>
           )}
-          </View>
+            </View>
+          </KeyboardViewportFocusProvider>
         </BottomSheetScrollView>
       )}
     </BottomSheetFrame>

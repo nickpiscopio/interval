@@ -20,6 +20,9 @@ const noop = () => {};
 
 const KeyboardViewportFocusContext = createContext<() => void>(noop);
 
+export const KeyboardViewportFocusProvider =
+  KeyboardViewportFocusContext.Provider;
+
 export function useKeyboardViewportFocus(): () => void {
   return useContext(KeyboardViewportFocusContext);
 }

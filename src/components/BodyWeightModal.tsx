@@ -23,6 +23,7 @@ import {
 } from "./BottomSheetFrame";
 import { InlineDatePicker, resolveCanonicalDateKey } from "./InlineDatePicker";
 import { PrimaryButton } from "./PrimaryButton";
+import { useBottomSheetKeyboardScroll } from "../hooks/useBottomSheetKeyboardScroll";
 
 const BODY_WEIGHT_DATE_PICKER_TEST_IDS = {
   todayButton: "btn-body-weight-today",
@@ -64,6 +65,7 @@ export function BodyWeightModal({
   onClose,
 }: BodyWeightModalProps) {
   const scrollPadding = useBottomSheetFrameScrollPadding();
+  const keyboardScroll = useBottomSheetKeyboardScroll({ enabled: visible });
   const todayDateKey = formatLocalDateKey(new Date());
   const selectedDateKey = resolveCanonicalDateKey(dateInput, todayDateKey);
 
@@ -79,8 +81,11 @@ export function BodyWeightModal({
     <BottomSheetFrame visible={visible} onClose={onClose} scrollable>
       {visible && (
         <BottomSheetScrollView
+          ref={keyboardScroll.scrollViewRef}
           testID="body-weight-modal"
           contentContainerStyle={scrollPadding}
+          onScroll={keyboardScroll.onScroll}
+          onTouchEnd={keyboardScroll.onTouchEnd}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -120,6 +125,7 @@ export function BodyWeightModal({
                 style={styles.textInput}
                 value={weightInput}
                 onChangeText={onChangeWeight}
+                onFocus={keyboardScroll.onInputFocus}
                 placeholder={t("analytics.weightPlaceholder")}
                 placeholderTextColor={Colors.textScale.muted}
                 keyboardType="decimal-pad"

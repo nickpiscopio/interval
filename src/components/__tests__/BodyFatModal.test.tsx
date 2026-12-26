@@ -1,8 +1,17 @@
 import React from "react";
-import { Keyboard, Modal, StyleSheet, TextInput } from "react-native";
+import {
+  Dimensions,
+  Keyboard,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+} from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
-import { render, fireEvent } from "@testing-library/react-native";
+import { act, render, fireEvent } from "@testing-library/react-native";
 import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
+import { RootKeyboardViewport } from "../RootKeyboardViewport";
 import Colors from "../../constants/Colors";
 import Spacing, { TOUCH_TARGET } from "../../constants/Spacing";
 
@@ -288,6 +297,139 @@ describe("BodyFatModal", () => {
     } finally {
       dismissSpy.mockRestore();
       jest.useRealTimers();
+    }
+  });
+
+  it("auto-scrolls obscured measurement fields above keyboardTopY on keyboard open and focus transition without adding bottom whitespace", () => {
+    const originalOS = Platform.OS;
+    const originalCurrentlyFocusedInput = TextInput.State.currentlyFocusedInput;
+    const originalRaf = global.requestAnimationFrame;
+    const originalCancelRaf = global.cancelAnimationFrame;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const pendingRafs = new Map<number, FrameRequestCallback>();
+    let rafId = 1;
+
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(jest.fn());
+    const dimsSpy = jest.spyOn(Dimensions, "get").mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      global.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+        const id = rafId++;
+        pendingRafs.set(id, cb);
+        return id;
+      });
+      global.cancelAnimationFrame = jest.fn((id: number) => {
+        pendingRafs.delete(id);
+      });
+
+      const waistField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 590 + 48 = 638; keyboardTopY = 544; extra = 24 -> offset = 118
+            cb(200, 590, 160, 48);
+          }
+        ),
+      };
+      const hipField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 630 + 48 = 678; keyboardTopY = 544; extra = 24; currentOffset = 50 -> offset = 208
+            cb(16, 630, 358, 48);
+          }
+        ),
+      };
+
+      let focusedField = waistField;
+      TextInput.State.currentlyFocusedInput = jest.fn(
+        () => focusedField
+      ) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+      const { getByTestId } = render(
+        <RootKeyboardViewport>
+          <BodyFatModal {...buildProps({ sex: "female" })} />
+        </RootKeyboardViewport>
+      );
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("body-fat-modal").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34 + Spacing.md);
+
+      // Keyboard opens -> drops insets.bottom and scrolls waist into view
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          getByTestId("body-fat-modal").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(Spacing.md);
+
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 118, animated: true });
+
+      // Focus transitions to hip input while keyboard stays open
+      scrollToSpy.mockClear();
+      fireEvent.scroll(getByTestId("body-fat-modal"), {
+        nativeEvent: { contentOffset: { x: 0, y: 50 } },
+      });
+      focusedField = hipField;
+      fireEvent(getByTestId("input-body-fat-hip"), "focus");
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 208, animated: true });
+
+      // Keyboard hides -> restores resting safe-area bottom padding
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          getByTestId("body-fat-modal").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34 + Spacing.md);
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      TextInput.State.currentlyFocusedInput = originalCurrentlyFocusedInput;
+      global.requestAnimationFrame = originalRaf;
+      global.cancelAnimationFrame = originalCancelRaf;
+      addListenerSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      dimsSpy.mockRestore();
     }
   });
 });

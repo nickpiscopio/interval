@@ -1,9 +1,17 @@
 import React from "react";
-import { StyleSheet, TextInput } from "react-native";
+import {
+  Dimensions,
+  Keyboard,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+} from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import { SettingsBottomSheet } from "../SettingsBottomSheet";
+import { RootKeyboardViewport } from "../RootKeyboardViewport";
 import Colors from "../../constants/Colors";
 import Spacing, { RADIUS } from "../../constants/Spacing";
 import FontSize, { FONT_FAMILY } from "../../constants/FontSize";
@@ -382,6 +390,146 @@ describe("SettingsBottomSheet", () => {
       const style = StyleSheet.flatten(input.props.style);
       expect(style.includeFontPadding).toBe(false);
       expect(style.textAlignVertical).toBe("center");
+    }
+  });
+
+  it("auto-scrolls obscured height fields above keyboardTopY and drops/restores bottom safe-area padding cleanly", () => {
+    const originalOS = Platform.OS;
+    const originalCurrentlyFocusedInput = TextInput.State.currentlyFocusedInput;
+    const originalRaf = global.requestAnimationFrame;
+    const originalCancelRaf = global.cancelAnimationFrame;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const pendingRafs = new Map<number, FrameRequestCallback>();
+    let rafId = 1;
+
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(jest.fn());
+    const dimsSpy = jest.spyOn(Dimensions, "get").mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      global.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+        const id = rafId++;
+        pendingRafs.set(id, cb);
+        return id;
+      });
+      global.cancelAnimationFrame = jest.fn((id: number) => {
+        pendingRafs.delete(id);
+      });
+
+      const feetField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 600 + 48 = 648; keyboardTopY = 544; extra = 24 -> offset = 128
+            cb(16, 600, 170, 48);
+          }
+        ),
+      };
+      const inchesField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 620 + 48 = 668; keyboardTopY = 544; extra = 24; currentOffset = 25 -> offset = 173
+            cb(200, 620, 170, 48);
+          }
+        ),
+      };
+
+      let focusedField = feetField;
+      TextInput.State.currentlyFocusedInput = jest.fn(
+        () => focusedField
+      ) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+      const { getByTestId } = render(
+        <RootKeyboardViewport>
+          <SettingsBottomSheet
+            visible={true}
+            weightUnit="lbs"
+            acceptedDate={null}
+            onChangeWeightUnit={jest.fn()}
+            onOpenLegalReview={jest.fn()}
+            onClose={jest.fn()}
+          />
+        </RootKeyboardViewport>
+      );
+
+      expect(
+        StyleSheet.flatten(
+          getByTestId("settings-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34 + Spacing.md);
+
+      // Keyboard opens -> drops insets.bottom and scrolls feet input into view
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          getByTestId("settings-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(Spacing.md);
+
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 128, animated: true });
+
+      // Focus transitions to inches input while keyboard stays open
+      scrollToSpy.mockClear();
+      fireEvent.scroll(getByTestId("settings-scroll"), {
+        nativeEvent: { contentOffset: { x: 0, y: 25 } },
+      });
+      focusedField = inchesField;
+      fireEvent(getByTestId("settings-height-inches"), "focus");
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 173, animated: true });
+
+      // Keyboard hides -> restores resting safe-area bottom padding
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(
+          getByTestId("settings-scroll").props.contentContainerStyle
+        ).paddingBottom
+      ).toBe(34 + Spacing.md);
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      TextInput.State.currentlyFocusedInput = originalCurrentlyFocusedInput;
+      global.requestAnimationFrame = originalRaf;
+      global.cancelAnimationFrame = originalCancelRaf;
+      addListenerSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      dimsSpy.mockRestore();
     }
   });
 });
