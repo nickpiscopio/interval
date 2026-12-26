@@ -2,7 +2,10 @@ import React from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+  GestureHandlerRootView,
+  PanGestureHandler,
+} from "react-native-gesture-handler";
 import { logEvent as firebaseLogEvent } from "@react-native-firebase/analytics";
 import {
   recordError as firebaseRecordError,
@@ -820,5 +823,38 @@ describe("Navigation Root Stack", () => {
       expect(queryByText("Unable to Import")).toBeNull();
       fireEvent.press(getByText("OK"));
     }
+  });
+
+  it("disables horizontal swipe-to-go-back gestures on stack screens while preserving in-screen header back navigation", async () => {
+    const { getByText, getByTestId, UNSAFE_getAllByType } = render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AlertProvider>
+          <Navigation />
+        </AlertProvider>
+      </GestureHandlerRootView>
+    );
+
+    await waitFor(
+      () => {
+        expect(getByText("Let's Workout! ⚡️")).toBeTruthy();
+      },
+      { timeout: 3500 }
+    );
+
+    fireEvent.press(getByTestId("btn-add-workout"));
+    await waitFor(() => {
+      expect(getByTestId("header-back-button")).toBeTruthy();
+    });
+
+    const panHandlers = UNSAFE_getAllByType(PanGestureHandler);
+    expect(panHandlers.length).toBeGreaterThan(0);
+    panHandlers.forEach((handler) => {
+      expect(handler.props.enabled).toBe(false);
+    });
+
+    fireEvent.press(getByTestId("header-back-button"));
+    await waitFor(() => {
+      expect(getByTestId("btn-achievements")).toBeTruthy();
+    });
   });
 });
