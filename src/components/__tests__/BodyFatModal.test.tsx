@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, TextInput } from "react-native";
+import { Keyboard, Modal, StyleSheet, TextInput } from "react-native";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { render, fireEvent } from "@testing-library/react-native";
 import { BodyFatModal, BodyFatModalProps } from "../BodyFatModal";
@@ -210,6 +210,84 @@ describe("BodyFatModal", () => {
       const style = StyleSheet.flatten(input.props.style);
       expect(style.includeFontPadding).toBe(false);
       expect(style.textAlignVertical).toBe("center");
+    }
+  });
+
+  it("supports inline calendar keyboard dismissal, prev/next month navigation, future-date blocking, Today shortcut, canonical YYYY-MM-DD emission, and reset on reopen/mode change", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 3, 20, 12, 0, 0)); // April 20, 2026
+    const dismissSpy = jest.spyOn(Keyboard, "dismiss");
+
+    try {
+      const onChangeDate = jest.fn();
+      const onPressToday = jest.fn();
+      const {
+        getByTestId,
+        queryByTestId,
+        UNSAFE_queryAllByType,
+        rerender,
+      } = render(
+        <BodyFatModal
+          {...buildProps({
+            dateInput: "2026-04-15",
+            onChangeDate,
+            onPressToday,
+          })}
+        />
+      );
+
+      fireEvent.press(getByTestId("input-body-fat-date"));
+      expect(dismissSpy).toHaveBeenCalledTimes(1);
+      expect(getByTestId("body-fat-inline-calendar")).toBeTruthy();
+      expect(UNSAFE_queryAllByType(Modal)).toHaveLength(0);
+      expect(getByTestId("body-fat-calendar-month-label").props.children).toBe(
+        "April 2026"
+      );
+
+      // Future date (April 21, 2026) is blocked
+      const futureDay = getByTestId("body-fat-calendar-day-2026-04-21");
+      expect(futureDay.props.accessibilityState).toMatchObject({
+        disabled: true,
+      });
+      fireEvent.press(futureDay);
+      expect(onChangeDate).not.toHaveBeenCalled();
+
+      // Navigate prev/next months
+      fireEvent.press(getByTestId("body-fat-calendar-prev-month"));
+      expect(getByTestId("body-fat-calendar-month-label").props.children).toBe(
+        "March 2026"
+      );
+      fireEvent.press(getByTestId("body-fat-calendar-next-month"));
+      expect(getByTestId("body-fat-calendar-month-label").props.children).toBe(
+        "April 2026"
+      );
+
+      // Today shortcut triggers callback
+      fireEvent.press(getByTestId("btn-body-fat-today"));
+      expect(onPressToday).toHaveBeenCalledTimes(1);
+
+      // Select valid past date emits canonical YYYY-MM-DD and collapses calendar
+      fireEvent.press(getByTestId("body-fat-calendar-day-2026-04-10"));
+      expect(onChangeDate).toHaveBeenCalledWith("2026-04-10");
+      expect(queryByTestId("body-fat-inline-calendar")).toBeNull();
+
+      // Reopen calendar then switch mode -> collapses cleanly
+      fireEvent.press(getByTestId("input-body-fat-date"));
+      expect(getByTestId("body-fat-inline-calendar")).toBeTruthy();
+      rerender(
+        <BodyFatModal
+          {...buildProps({
+            mode: "edit",
+            dateInput: "2026-04-10",
+            onChangeDate,
+            onPressToday,
+          })}
+        />
+      );
+      expect(queryByTestId("body-fat-inline-calendar")).toBeNull();
+    } finally {
+      dismissSpy.mockRestore();
+      jest.useRealTimers();
     }
   });
 });

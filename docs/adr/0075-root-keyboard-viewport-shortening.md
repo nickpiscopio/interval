@@ -10,7 +10,7 @@ On modern Android edge-to-edge layouts (Expo SDK 58 / React Native 0.88), the OS
 
 - Adding `android_keyboardInputMode="adjustResize"` and `keyboardBehavior="interactive"` to `@gorhom/bottom-sheet` caused text inputs inside bottom sheets (`ExerciseDetailsBottomSheet`, `EditIntervalModal`, `BodyFatModal`, and `SettingsBottomSheet`) to be covered by the soft keyboard on Android edge-to-edge devices or double-offset on iOS.
 - Repeating per-screen bottom padding across editor screens (`CreateTimerScreen`, `CreateLiftingWorkoutScreen`, `CreateRoutineScreen`) duplicated viewport clearance logic and risked double-padding once a root container shortened the display port.
-- Meanwhile, native React Native `<Modal>` overlays (such as `BodyWeightModal`) render in a separate OS window outside the root React Native view hierarchy and therefore do not inherit root container shortening.
+- Meanwhile, native React Native `<Modal>` overlays (such as `DeloadPromptModal`, `CustomAlertModal`, and `AchievementAlertProvider`) render in a separate OS window outside the root React Native view hierarchy and therefore do not inherit root container shortening.
 
 ## Decision
 
@@ -27,17 +27,17 @@ Shorten the entire application display port once at the root of the app tree whe
    - Read `bottomClearance` and `isKeyboardVisible` from `useRootKeyboardViewport()` inside `BottomSheetFrame` (`src/components/BottomSheetFrame.tsx`) and `useBottomSheetFrameScrollPadding()`.
    - Cap dynamic sizing (`maxDynamicContentSize` on `BottomSheetModal` and `maxHeight` on `BottomSheetView`) against `Math.max(0, Dimensions.get("window").height - bottomClearance) * SHEET_MAX_HEIGHT_RATIO` (90% of the shortened viewport height).
    - Omit redundant bottom safe-area inset padding (`insets.bottom`) inside `BottomSheetFrame` and `useBottomSheetFrameScrollPadding()` while `isKeyboardVisible === true` (retaining `Spacing.md` when padded or `0` when `noPadding` is set) since `RootKeyboardViewport` already clears both the bottom safe area and the soft keyboard, and restore full `insets.bottom` clearance once the keyboard hides.
-   - Use standard React Native `TextInput` (never `BottomSheetTextInput`) inside every bottom sheet hosted by `BottomSheetFrame` (`SettingsBottomSheet`, `BodyFatModal`, `ExerciseDetailsBottomSheet`, `EditIntervalModal`, `ExerciseLibraryView`, and `SetResistanceRow`). Because `BottomSheetFrame` disables sheet pan gestures and `RootKeyboardViewport` already shortens the container wrapping `BottomSheetModalProvider`, avoiding `BottomSheetTextInput` prevents `@gorhom/bottom-sheet` from setting `animatedKeyboardState.target` and executing a second internal keyboard-height subtraction (`contentHeight - keyboardHeightWithinContainer`) that would leave ~300px of blank whitespace beneath the sheet's content.
+   - Use standard React Native `TextInput` (never `BottomSheetTextInput`) inside every bottom sheet hosted by `BottomSheetFrame` (`SettingsBottomSheet`, `BodyFatModal`, `BodyWeightModal`, `ExerciseDetailsBottomSheet`, `EditIntervalModal`, `ExerciseLibraryView`, and `SetResistanceRow`). Because `BottomSheetFrame` disables sheet pan gestures and `RootKeyboardViewport` already shortens the container wrapping `BottomSheetModalProvider`, avoiding `BottomSheetTextInput` prevents `@gorhom/bottom-sheet` from setting `animatedKeyboardState.target` and executing a second internal keyboard-height subtraction (`contentHeight - keyboardHeightWithinContainer`) that would leave ~300px of blank whitespace beneath the sheet's content.
    - Remove the conflicting `android_keyboardInputMode="adjustResize"` prop.
    - Set `keyboardBehavior="extend"` and `keyboardBlurBehavior="none"` on `BottomSheetModal` so `@gorhom/bottom-sheet` keeps the sheet at its resting detent inside the shortened container without applying a second upward keyboard translation (`interactive` double-offset) or fighting the container resize animation on hide.
-   - Because `BottomSheetModalProvider` lives inside `RootKeyboardViewport`, every bottom sheet (`ExerciseDetailsBottomSheet`, `EditIntervalModal`, `BodyFatModal`, `SettingsBottomSheet`, `ExerciseLibraryView`, and all future sheets) automatically shifts above the keyboard and caps its height to the visible area above the keyboard.
+   - Because `BottomSheetModalProvider` lives inside `RootKeyboardViewport`, every bottom sheet (`ExerciseDetailsBottomSheet`, `EditIntervalModal`, `BodyFatModal`, `BodyWeightModal`, `SettingsBottomSheet`, `ExerciseLibraryView`, and all future sheets) automatically shifts above the keyboard and caps its height to the visible area above the keyboard.
 
 3. **Screen-Mode `KeyboardViewport` De-Duplication:**
    - When `KeyboardViewport` (`src/components/KeyboardViewport.tsx`) runs with `mode="screen"` inside a `RootKeyboardViewport` ancestor (`isRootManaged === true`), it omits bottom padding (`0`) so editor screens (`CreateTimerScreen`, `CreateLiftingWorkoutScreen`, `CreateRoutineScreen`) never double-pad on top of the shortened root viewport.
    - `KeyboardViewport` continues to track keyboard focus transitions (`useKeyboardViewportFocus`, `KeyboardViewportTextInput`, and `scrollTargetRef`) so scrollable editors still auto-scroll focused inputs into view above the keyboard.
 
 4. **Native `<Modal>` Independence:**
-   - Native React Native `<Modal>` dialogs (such as `BodyWeightModal`) render in a separate OS window outside `RootKeyboardViewport`.
+   - Native React Native `<Modal>` dialogs (such as `DeloadPromptModal`, `CustomAlertModal`, and `AchievementAlertProvider`) render in a separate OS window outside `RootKeyboardViewport`.
    - `KeyboardViewport` with `mode="modal"` always applies its own keyboard bottom padding regardless of `isRootManaged`, keeping centered native modals cleanly unobstructed above the soft keyboard on both iOS and Android.
 
 ## Alternatives Considered
