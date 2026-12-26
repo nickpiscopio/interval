@@ -17,6 +17,7 @@ const {
   runLocalBuild,
   runLocalBuildAll,
   runLocalDeploy,
+  validateReleaseNotes,
 } = require("../build-deploy-local");
 
 const DEFAULT_RELEASE_NOTES = {
@@ -799,6 +800,15 @@ describe("build-deploy-local", () => {
     });
   });
 
+  describe("eas.json submit configuration", () => {
+    it("configures submit.production.ios.ascAppId for non-interactive iOS submission", () => {
+      const easJsonPath = path.resolve(__dirname, "..", "..", "eas.json");
+      const easJson = JSON.parse(fs.readFileSync(easJsonPath, "utf8"));
+
+      expect(easJson.submit?.production?.ios?.ascAppId).toBe("6478241901");
+    });
+  });
+
   describe("readReleaseNotes", () => {
     it("reads and validates en and es bullet arrays from release-notes.json", () => {
       const rootDir = trackTempDir(
@@ -822,6 +832,11 @@ describe("build-deploy-local", () => {
       expect(notes.en.length).toBeLessThanOrEqual(5);
       expect(notes.es.length).toBeGreaterThanOrEqual(1);
       expect(notes.es.length).toBeLessThanOrEqual(5);
+
+      for (const locale of ["en", "es"]) {
+        const formatted = notes[locale].map((entry) => `- ${entry}`).join("\n");
+        expect([...formatted].length).toBeLessThanOrEqual(500);
+      }
     });
 
     it("throws a descriptive error when release-notes.json is missing", () => {
@@ -880,6 +895,51 @@ describe("build-deploy-local", () => {
 
       expect(() => readReleaseNotes(tooManyEnDir)).toThrow(/en.*5/i);
       expect(() => readReleaseNotes(tooManyEsDir)).toThrow(/es.*5/i);
+    });
+
+    it("accepts formatted per-locale bullet lists of exactly 500 Unicode code points including multi-byte and emoji characters", () => {
+      // Single bullet: "- " (2) + 250 "🔥" (250 code points, 500 UTF-16 code units) + 248 "a" (248) = 500 code points
+      const enEntry = "🔥".repeat(250) + "a".repeat(248);
+      // Two bullets: "- " (2) + 248 "é" + "\n" (1) + "- " (2) + 247 "ñ" = 500 code points
+      const esEntries = ["é".repeat(248), "ñ".repeat(247)];
+
+      expect([...`- ${enEntry}`]).toHaveLength(500);
+      expect(`- ${enEntry}`.length).toBe(750);
+      expect([...`- ${esEntries[0]}\n- ${esEntries[1]}`]).toHaveLength(500);
+
+      expect(
+        validateReleaseNotes({
+          en: [enEntry],
+          es: esEntries,
+        })
+      ).toEqual({
+        en: [enEntry],
+        es: esEntries,
+      });
+    });
+
+    it("throws a locale-specific error when a formatted bullet list exceeds 500 Unicode code points", () => {
+      // 501 Unicode code points for en (with astral-plane emoji)
+      const enOverLimit = "🔥".repeat(250) + "a".repeat(249);
+      // 501 Unicode code points across two bullets for es (accounting for "- " prefixes and "\n")
+      const esOverLimit = ["é".repeat(248), "ñ".repeat(248)];
+
+      expect([...`- ${enOverLimit}`]).toHaveLength(501);
+      expect([...`- ${esOverLimit[0]}\n- ${esOverLimit[1]}`]).toHaveLength(501);
+
+      expect(() =>
+        validateReleaseNotes({
+          en: [enOverLimit],
+          es: ["Corto"],
+        })
+      ).toThrow(/en.*501.*500/i);
+
+      expect(() =>
+        validateReleaseNotes({
+          en: ["Short"],
+          es: esOverLimit,
+        })
+      ).toThrow(/es.*501.*500/i);
     });
   });
 
@@ -1143,6 +1203,32 @@ describe("build-deploy-local", () => {
           stderr: new PassThrough(),
         })
       ).rejects.toThrow(/Missing required release notes file/i);
+
+      expect(spawnProcess).not.toHaveBeenCalled();
+    });
+
+    it("fails fast without spawning eas when release notes exceed 500 Unicode characters in runLocalDeploy", async () => {
+      const rootDir = trackTempDir(
+        createFixtureRepo(null, {
+          en: ["Short English note"],
+          es: ["ñ".repeat(499)],
+        })
+      );
+      const androidDir = path.join(rootDir, "dist", "builds", "android");
+      fs.mkdirSync(androidDir, { recursive: true });
+      fs.writeFileSync(path.join(androidDir, "build_2026-12-23_60.aab"), "aab");
+      const spawnProcess = jest.fn();
+
+      await expect(
+        runLocalDeploy({
+          platform: "android",
+          rootDir,
+          outputDir: androidDir,
+          spawnProcess,
+          stdout: new PassThrough(),
+          stderr: new PassThrough(),
+        })
+      ).rejects.toThrow(/es.*501.*500/i);
 
       expect(spawnProcess).not.toHaveBeenCalled();
     });
