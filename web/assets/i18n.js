@@ -85,6 +85,8 @@
       "landing.footerPrivacy": "Interval: Built for athletes who just want to press start.",
       "landing.productHuntLabel": "Find us on Product Hunt",
       "landing.productHuntAriaLabel": "View Interval on Product Hunt",
+      "landing.linkedinLabel": "Follow us on LinkedIn",
+      "landing.linkedinAriaLabel": "Follow Interval on LinkedIn",
 
       "feature.timers.title": "Colorful HIIT Timers",
       "feature.timers.desc": "Build crisp Timers with 7 bold Interval colors, Interval Sounds, a tap-to-jump Interval Timeline, and hands-free Voice Control.",
@@ -194,6 +196,8 @@
       "landing.footerPrivacy": "Interval: Hecho para atletas que solo quieren darle a iniciar.",
       "landing.productHuntLabel": "Encuéntranos en Product Hunt",
       "landing.productHuntAriaLabel": "Ver Interval en Product Hunt",
+      "landing.linkedinLabel": "Síguenos en LinkedIn",
+      "landing.linkedinAriaLabel": "Seguir a Interval en LinkedIn",
 
       "feature.timers.title": "Temporizadores HIIT Coloridos",
       "feature.timers.desc": "Crea Temporizadores con 7 colores de Intervalo, Sonidos de Intervalo, Línea de Tiempo táctil y Control por Voz manos libres.",
@@ -303,6 +307,8 @@
       "landing.footerPrivacy": "Interval : Conçu pour les athlètes qui veulent simplement lancer leur séance.",
       "landing.productHuntLabel": "Retrouvez-nous sur Product Hunt",
       "landing.productHuntAriaLabel": "Voir Interval sur Product Hunt",
+      "landing.linkedinLabel": "Suivez-nous sur LinkedIn",
+      "landing.linkedinAriaLabel": "Suivre Interval sur LinkedIn",
 
       "feature.timers.title": "Minuteurs HIIT Colorés",
       "feature.timers.desc": "Créez des Minuteurs avec 7 couleurs d'Intervalle, des Sons d'Intervalle, une Chronologie tactile et le Contrôle Vocal mains libres.",

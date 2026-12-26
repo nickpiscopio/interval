@@ -2013,6 +2013,135 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.product-hunt-link/
     );
   });
+
+  it("renders a localized LinkedIn pill link grouped with Product Hunt strictly in the Landing Page footer", () => {
+    const LINKEDIN_URL =
+      "https://www.linkedin.com/company/interval-hiit-timer-lifting";
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+
+    const headerMatch = indexHtml.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
+    const mainMatch = indexHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+    const footerMatch = indexHtml.match(
+      /<footer\b[^>]*class="[^"]*landing-footer[^"]*"[^>]*>[\s\S]*?<\/footer>/
+    );
+    expect(headerMatch).not.toBeNull();
+    expect(mainMatch).not.toBeNull();
+    expect(footerMatch).not.toBeNull();
+
+    // Strictly in Landing Page footer, never in header, main, or Share Pages
+    expect(headerMatch![0]).not.toMatch(/linkedin\.com|LinkedIn/i);
+    expect(mainMatch![0]).not.toMatch(/linkedin\.com|LinkedIn/i);
+    for (const shareRel of [
+      path.join("timer", "index.html"),
+      path.join("workout", "index.html"),
+      path.join("routine", "index.html"),
+    ]) {
+      const shareHtml = fs.readFileSync(path.join(WEB_ROOT, shareRel), "utf8");
+      expect(shareHtml).not.toMatch(/linkedin\.com|LinkedIn/i);
+    }
+
+    const footerHtml = footerMatch![0];
+    const groupMatch = footerHtml.match(
+      /<div\b[^>]*class="[^"]*landing-footer-links[^"]*"[^>]*>[\s\S]*?<\/div>/
+    );
+    expect(groupMatch).not.toBeNull();
+    const groupHtml = groupMatch![0];
+
+    // Grouped container hosts both Product Hunt and LinkedIn pills
+    expect(groupHtml).toContain("product-hunt-link");
+    const linkMatch = groupHtml.match(
+      /<a\b[^>]*class="[^"]*linkedin-link[^"]*"[^>]*>[\s\S]*?<\/a>/
+    );
+    expect(linkMatch).not.toBeNull();
+    const linkHtml = linkMatch![0];
+
+    // Exact URL, safe external link attributes, and i18n bindings
+    expect(linkHtml).toContain(`href="${LINKEDIN_URL}"`);
+    expect(linkHtml).toContain('target="_blank"');
+    expect(linkHtml).toContain('rel="noopener noreferrer"');
+    expect(linkHtml).toContain('data-i18n-aria-label="landing.linkedinAriaLabel"');
+    expect(linkHtml).toContain('data-i18n="landing.linkedinLabel"');
+    expect(linkHtml).toContain("Follow us on LinkedIn");
+
+    // Brand #0A66C2 inline SVG mark, 1:1 proportions, hidden from assistive tech
+    const svgMatch = linkHtml.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/);
+    expect(svgMatch).not.toBeNull();
+    const svgHtml = svgMatch![0];
+    expect(svgHtml).toContain('aria-hidden="true"');
+    expect(svgHtml).toContain('focusable="false"');
+    const widthMatch = svgHtml.match(/width="(\d+)"/);
+    const heightMatch = svgHtml.match(/height="(\d+)"/);
+    expect(widthMatch).not.toBeNull();
+    expect(heightMatch).not.toBeNull();
+    expect(widthMatch![1]).toBe(heightMatch![1]);
+    expect(svgHtml).toMatch(/fill="#0A66C2"/i);
+    expect(svgHtml).toMatch(/fill="#FFFFFF"/i);
+
+    // EN, ES, FR localization parity and dynamic language switching
+    expect(i18n.TRANSLATIONS.en["landing.linkedinLabel"]).toBe(
+      "Follow us on LinkedIn"
+    );
+    expect(i18n.TRANSLATIONS.en["landing.linkedinAriaLabel"]).toBe(
+      "Follow Interval on LinkedIn"
+    );
+    for (const lang of ["en", "es", "fr"] as const) {
+      const label = i18n.TRANSLATIONS[lang]["landing.linkedinLabel"];
+      const ariaLabel = i18n.TRANSLATIONS[lang]["landing.linkedinAriaLabel"];
+      expect(typeof label).toBe("string");
+      expect(typeof ariaLabel).toBe("string");
+      expect(label).toContain("LinkedIn");
+      expect(ariaLabel).toContain("LinkedIn");
+
+      const textNode = {
+        textContent: "",
+        getAttribute: (name: string) =>
+          name === "data-i18n" ? "landing.linkedinLabel" : null,
+      };
+      const ariaNode = {
+        ariaLabel: "",
+        getAttribute: (name: string) =>
+          name === "data-i18n-aria-label" ? "landing.linkedinAriaLabel" : null,
+        setAttribute(name: string, value: string) {
+          if (name === "aria-label") this.ariaLabel = value;
+        },
+      };
+      i18n.applyTranslations(lang, {
+        querySelectorAll(selector: string) {
+          if (selector === "[data-i18n]") return [textNode];
+          if (selector === "[data-i18n-aria-label]") return [ariaNode];
+          return [];
+        },
+      });
+      expect(textNode.textContent).toBe(label);
+      expect(ariaNode.ariaLabel).toBe(ariaLabel);
+    }
+
+    // Grouped wrapping container, matching pill styling, #0A66C2 accents, and reduced motion
+    expect(landingCss).toMatch(
+      /\.landing-footer-links\s*\{[^}]*display\s*:\s*flex/
+    );
+    expect(landingCss).toMatch(
+      /\.landing-footer-links\s*\{[^}]*flex-wrap\s*:\s*wrap/
+    );
+    expect(landingCss).toMatch(
+      /@media\s*\(max-width\s*:\s*768px\)\s*\{[\s\S]*?\.landing-footer-links\s*\{[^}]*justify-content\s*:\s*center/
+    );
+    expect(landingCss).toMatch(/\.linkedin-link\s*\{[^}]*rgba\(\s*10,\s*102,\s*194/i);
+    expect(landingCss).toMatch(
+      /\.linkedin-link:hover\s*\{[^}]*translateY\(-2px\)/
+    );
+    expect(landingCss).toMatch(
+      /\.linkedin-link:focus-visible\s*\{[^}]*outline\s*:[^;]*#0a66c2/i
+    );
+    expect(landingCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.linkedin-link/
+    );
+  });
 });
 
 describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
