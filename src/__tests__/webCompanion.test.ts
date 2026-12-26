@@ -1862,6 +1862,157 @@ describe("Static Web Companion — Playful Landing Page & Whimsical 8-Card Featu
       expect(source).not.toMatch(/\bIA\b/);
     }
   });
+
+  it("scales the Landing Page navigation, feature showcase grid, bottom CTA, and footer on a unified 1920px responsive grid with clean breakpoints and zero horizontal overflow", () => {
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+
+    // Unified 1920px grid token
+    expect(landingCss).toMatch(/--landing-grid-max\s*:\s*1920px\s*;/);
+    expect(landingCss).toMatch(/--landing-grid-gutter\s*:/);
+
+    // Every major Landing Page band aligns to the 1920px grid ceiling
+    for (const selector of [
+      "\\.landing-nav",
+      "\\.showcase-section",
+      "\\.landing-bottom-cta",
+      "\\.landing-footer",
+    ]) {
+      const ruleMatch = landingCss.match(
+        new RegExp(`${selector}\\s*\\{[^}]*\\}`)
+      );
+      expect(ruleMatch).not.toBeNull();
+      expect(ruleMatch![0]).toMatch(
+        /max-width\s*:\s*(?:var\(--landing-grid-max\)|1920px)\s*;/
+      );
+    }
+
+    // Horizontal overflow guards on page body and grid items
+    expect(landingCss).toMatch(/\.landing-body\s*\{[^}]*overflow-x\s*:\s*(?:hidden|clip)\s*;/);
+    expect(landingCss).toMatch(/\.feature-card\s*\{[^}]*min-width\s*:\s*0\s*;/);
+
+    // Responsive 4 -> 2 -> 1 column breakpoints
+    expect(landingCss).toMatch(
+      /\.feature-grid\s*\{[^}]*grid-template-columns\s*:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)\s*;/
+    );
+    expect(landingCss).toMatch(
+      /@media\s*\(max-width\s*:\s*1024px\)\s*\{[\s\S]*?\.feature-grid\s*\{[^}]*grid-template-columns\s*:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*;/
+    );
+    expect(landingCss).toMatch(
+      /@media\s*\(max-width\s*:\s*560px\)\s*\{[\s\S]*?\.feature-grid\s*\{[^}]*grid-template-columns\s*:\s*1fr\s*;/
+    );
+  });
+
+  it("renders a brand-compliant, localized secondary Product Hunt link strictly in the Landing Page footer", () => {
+    const PRODUCT_HUNT_URL =
+      "https://www.producthunt.com/products/interval-ultimate-hiit-timer?utm_source=other&utm_medium=social";
+    const indexHtml = fs.readFileSync(path.join(WEB_ROOT, "index.html"), "utf8");
+    const landingCss = fs.readFileSync(
+      path.join(WEB_ROOT, "assets", "landing.css"),
+      "utf8"
+    );
+    const i18n = require(path.join(WEB_ROOT, "assets", "i18n.js"));
+
+    // Extract hero, main, and footer sections
+    const headerMatch = indexHtml.match(/<header\b[^>]*>[\s\S]*?<\/header>/);
+    const mainMatch = indexHtml.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+    const footerMatch = indexHtml.match(
+      /<footer\b[^>]*class="[^"]*landing-footer[^"]*"[^>]*>[\s\S]*?<\/footer>/
+    );
+    expect(headerMatch).not.toBeNull();
+    expect(mainMatch).not.toBeNull();
+    expect(footerMatch).not.toBeNull();
+
+    // Strictly in footer, never in hero, bottom CTA, or Share Pages
+    expect(headerMatch![0]).not.toMatch(/producthunt\.com|Product Hunt/i);
+    expect(mainMatch![0]).not.toMatch(/producthunt\.com|Product Hunt/i);
+    for (const shareRel of [
+      path.join("timer", "index.html"),
+      path.join("workout", "index.html"),
+      path.join("routine", "index.html"),
+    ]) {
+      const shareHtml = fs.readFileSync(path.join(WEB_ROOT, shareRel), "utf8");
+      expect(shareHtml).not.toMatch(/producthunt\.com|Product Hunt/i);
+    }
+
+    const footerHtml = footerMatch![0];
+    const linkMatch = footerHtml.match(
+      /<a\b[^>]*class="[^"]*product-hunt-link[^"]*"[^>]*>[\s\S]*?<\/a>/
+    );
+    expect(linkMatch).not.toBeNull();
+    const linkHtml = linkMatch![0];
+
+    // Exact URL, safe external target/rel, and accessible i18n attributes
+    expect(linkHtml).toContain(`href="${PRODUCT_HUNT_URL}"`);
+    expect(linkHtml).toContain('target="_blank"');
+    expect(linkHtml).toContain('rel="noopener noreferrer"');
+    expect(linkHtml).toContain('data-i18n-aria-label="landing.productHuntAriaLabel"');
+    expect(linkHtml).toContain('data-i18n="landing.productHuntLabel"');
+    expect(linkHtml).toContain("Product Hunt");
+    expect(linkHtml).not.toContain("ProductHunt");
+
+    // Official #DA552F circular "P" SVG emblem with unmodified 1:1 proportions
+    const svgMatch = linkHtml.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/);
+    expect(svgMatch).not.toBeNull();
+    const svgHtml = svgMatch![0];
+    expect(svgHtml).toContain('viewBox="0 0 40 40"');
+    expect(svgHtml).toContain('aria-hidden="true"');
+    const widthMatch = svgHtml.match(/width="(\d+)"/);
+    const heightMatch = svgHtml.match(/height="(\d+)"/);
+    expect(widthMatch).not.toBeNull();
+    expect(heightMatch).not.toBeNull();
+    expect(widthMatch![1]).toBe(heightMatch![1]);
+    expect(svgHtml).toMatch(/<circle\b[^>]*fill="#DA552F"/i);
+    expect(svgHtml).toMatch(/<path\b[^>]*fill="#FFFFFF"/i);
+
+    // EN, ES, FR localization parity with exact "Product Hunt" capitalization
+    for (const lang of ["en", "es", "fr"] as const) {
+      const label = i18n.TRANSLATIONS[lang]["landing.productHuntLabel"];
+      const ariaLabel = i18n.TRANSLATIONS[lang]["landing.productHuntAriaLabel"];
+      expect(typeof label).toBe("string");
+      expect(typeof ariaLabel).toBe("string");
+      expect(label).toContain("Product Hunt");
+      expect(ariaLabel).toContain("Product Hunt");
+      expect(label).not.toContain("ProductHunt");
+      expect(ariaLabel).not.toContain("ProductHunt");
+
+      // Dynamic language switching updates both visible label and aria-label
+      const textNode = {
+        textContent: "",
+        getAttribute: (name: string) =>
+          name === "data-i18n" ? "landing.productHuntLabel" : null,
+      };
+      const ariaNode = {
+        ariaLabel: "",
+        getAttribute: (name: string) =>
+          name === "data-i18n-aria-label" ? "landing.productHuntAriaLabel" : null,
+        setAttribute(name: string, value: string) {
+          if (name === "aria-label") this.ariaLabel = value;
+        },
+      };
+      i18n.applyTranslations(lang, {
+        querySelectorAll(selector: string) {
+          if (selector === "[data-i18n]") return [textNode];
+          if (selector === "[data-i18n-aria-label]") return [ariaNode];
+          return [];
+        },
+      });
+      expect(textNode.textContent).toBe(label);
+      expect(ariaNode.ariaLabel).toBe(ariaLabel);
+    }
+
+    // CSS clear space, accessible focus-visible outline, and reduced motion
+    expect(landingCss).toMatch(/\.product-hunt-link\s*\{[^}]*padding\s*:/);
+    expect(landingCss).toMatch(/\.product-hunt-link\s*\{[^}]*gap\s*:/);
+    expect(landingCss).toMatch(
+      /\.product-hunt-link:focus-visible\s*\{[^}]*outline\s*:/
+    );
+    expect(landingCss).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.product-hunt-link/
+    );
+  });
 });
 
 describe("Static Web Companion — In-App Card UI Parity (ADR 0071)", () => {
