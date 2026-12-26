@@ -4,11 +4,11 @@ import {
   View,
   Text,
   TextInput,
-  ScrollView,
   TouchableOpacity,
   BackHandler,
   Keyboard,
 } from "react-native";
+import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { createAudioPlayer, AudioPlayer, setAudioModeAsync } from "expo-audio";
 
@@ -19,9 +19,13 @@ import {
 } from "../model/Interval";
 import { Exercise } from "../model/Exercise";
 import { Spacer } from "./Spacer";
-import { BottomSheetFrame } from "./BottomSheetFrame";
+import {
+  BottomSheetFrame,
+  useBottomSheetFrameScrollPadding,
+} from "./BottomSheetFrame";
 import { ExercisePickerView } from "./ExercisePickerView";
 import { SelectableChip } from "./SelectableChip";
+import { useBottomSheetKeyboardScroll } from "../hooks/useBottomSheetKeyboardScroll";
 import { recordNonFatalError } from "../services/crashlyticsService";
 import { t } from "../i18n";
 import {
@@ -80,6 +84,10 @@ export function EditIntervalModal({
   const [durationInputText, setDurationInputText] = useState<string>("00:00:30");
   const previewPlayerRef = useRef<AudioPlayer | null>(null);
   const hasClosedRef = useRef<boolean>(false);
+  const scrollFramePadding = useBottomSheetFrameScrollPadding();
+  const keyboardScroll = useBottomSheetKeyboardScroll({
+    enabled: Boolean(visible && interval && viewMode !== "library"),
+  });
 
   function releasePreview() {
     if (previewPlayerRef.current) {
@@ -248,6 +256,7 @@ export function EditIntervalModal({
       visible={visible}
       onClose={handleCloseSheet}
       snapPoints={viewMode === "library" ? ["90%"] : undefined}
+      scrollable={viewMode !== "library"}
       noPadding={viewMode === "library"}
     >
       {viewMode === "library" ? (
@@ -257,10 +266,12 @@ export function EditIntervalModal({
           pickerContext="timer"
         />
       ) : (
-        <ScrollView
+        <BottomSheetScrollView
+          ref={keyboardScroll.scrollViewRef}
           testID="edit-interval-sheet"
-          style={styles.sheetScroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={scrollFramePadding}
+          onScroll={keyboardScroll.onScroll}
+          onTouchEnd={keyboardScroll.onTouchEnd}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -324,6 +335,7 @@ export function EditIntervalModal({
                 style={styles.editorTextInput}
                 defaultValue={nameInputDefault}
                 onChangeText={handleNameChange}
+                onFocus={keyboardScroll.onInputFocus}
                 returnKeyType="done"
                 blurOnSubmit={true}
                 autoCorrect={false}
@@ -351,6 +363,7 @@ export function EditIntervalModal({
                 style={styles.timeInput}
                 value={durationInputText}
                 onChangeText={handleDurationChange}
+                onFocus={keyboardScroll.onInputFocus}
                 onBlur={handleDurationBlur}
                 placeholder="00:00:30"
                 placeholderTextColor="#9CA3AF"
@@ -432,19 +445,13 @@ export function EditIntervalModal({
               <Ionicons name="copy-outline" size={22} color={Colors.neutralAction.text} />
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </BottomSheetScrollView>
       )}
     </BottomSheetFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetScroll: {
-    flexShrink: 1,
-  },
-  scrollContent: {
-    paddingBottom: 0,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",

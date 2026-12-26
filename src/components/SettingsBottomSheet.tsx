@@ -13,6 +13,7 @@ import {
   BottomSheetFrame,
   useBottomSheetFrameScrollPadding,
 } from "./BottomSheetFrame";
+import { useBottomSheetKeyboardScroll } from "../hooks/useBottomSheetKeyboardScroll";
 import Colors from "../constants/Colors";
 import Spacing, { RADIUS, SHADOWS, TOUCH_TARGET } from "../constants/Spacing";
 import FontSize, {
@@ -62,6 +63,7 @@ export function SettingsBottomSheet({
   onClose,
 }: SettingsBottomSheetProps) {
   const scrollPadding = useBottomSheetFrameScrollPadding();
+  const keyboardScroll = useBottomSheetKeyboardScroll({ enabled: visible });
 
   const [feetInput, setFeetInput] = useState("");
   const [inchesInput, setInchesInput] = useState("");
@@ -191,7 +193,11 @@ export function SettingsBottomSheet({
     <BottomSheetFrame visible={visible} onClose={handleClose} scrollable>
       {visible && (
         <BottomSheetScrollView
+          ref={keyboardScroll.scrollViewRef}
+          testID="settings-scroll"
           contentContainerStyle={scrollPadding}
+          onScroll={keyboardScroll.onScroll}
+          onTouchEnd={keyboardScroll.onTouchEnd}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -350,6 +356,7 @@ export function SettingsBottomSheet({
                     style={styles.textInput}
                     value={feetInput}
                     onChangeText={handleChangeFeet}
+                    onFocus={keyboardScroll.onInputFocus}
                     placeholder={t("settings.heightFeetPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
                     keyboardType="number-pad"
@@ -363,6 +370,7 @@ export function SettingsBottomSheet({
                     style={styles.textInput}
                     value={inchesInput}
                     onChangeText={handleChangeInches}
+                    onFocus={keyboardScroll.onInputFocus}
                     placeholder={t("settings.heightInchesPlaceholder")}
                     placeholderTextColor={Colors.textScale.muted}
                     keyboardType="decimal-pad"
@@ -377,6 +385,7 @@ export function SettingsBottomSheet({
                 style={styles.textInput}
                 value={cmInput}
                 onChangeText={handleChangeCm}
+                onFocus={keyboardScroll.onInputFocus}
                 placeholder={t("settings.heightCmPlaceholder")}
                 placeholderTextColor={Colors.textScale.muted}
                 keyboardType="decimal-pad"

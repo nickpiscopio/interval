@@ -29,6 +29,7 @@ import {
 } from "./BottomSheetFrame";
 import { InlineDatePicker, resolveCanonicalDateKey } from "./InlineDatePicker";
 import { PrimaryButton } from "./PrimaryButton";
+import { useBottomSheetKeyboardScroll } from "../hooks/useBottomSheetKeyboardScroll";
 
 const BODY_FAT_DATE_PICKER_TEST_IDS = {
   todayButton: "btn-body-fat-today",
@@ -96,6 +97,7 @@ export function BodyFatModal({
   onClose,
 }: BodyFatModalProps) {
   const scrollPadding = useBottomSheetFrameScrollPadding();
+  const keyboardScroll = useBottomSheetKeyboardScroll({ enabled: visible });
   const todayDateKey = formatLocalDateKey(new Date());
   const selectedDateKey = resolveCanonicalDateKey(dateInput, todayDateKey);
   const [isProfileExpanded, setIsProfileExpanded] = useState(!hasSavedProfile);
@@ -137,8 +139,11 @@ export function BodyFatModal({
     <BottomSheetFrame visible={visible} onClose={onClose} scrollable>
       {visible && (
         <BottomSheetScrollView
+          ref={keyboardScroll.scrollViewRef}
           testID="body-fat-modal"
           contentContainerStyle={scrollPadding}
+          onScroll={keyboardScroll.onScroll}
+          onTouchEnd={keyboardScroll.onTouchEnd}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -283,6 +288,7 @@ export function BodyFatModal({
                           style={styles.textInput}
                           value={heightFeetInput}
                           onChangeText={onChangeHeightFeet}
+                          onFocus={keyboardScroll.onInputFocus}
                           placeholder={t("settings.heightFeetPlaceholder")}
                           placeholderTextColor={Colors.textScale.muted}
                           keyboardType="number-pad"
@@ -296,6 +302,7 @@ export function BodyFatModal({
                           style={styles.textInput}
                           value={heightInchesInput}
                           onChangeText={onChangeHeightInches}
+                          onFocus={keyboardScroll.onInputFocus}
                           placeholder={t("settings.heightInchesPlaceholder")}
                           placeholderTextColor={Colors.textScale.muted}
                           keyboardType="decimal-pad"
@@ -310,6 +317,7 @@ export function BodyFatModal({
                       style={styles.textInput}
                       value={heightCmInput}
                       onChangeText={onChangeHeightCm}
+                      onFocus={keyboardScroll.onInputFocus}
                       placeholder={t("settings.heightCmPlaceholder")}
                       placeholderTextColor={Colors.textScale.muted}
                       keyboardType="decimal-pad"
@@ -334,6 +342,7 @@ export function BodyFatModal({
                   style={styles.textInput}
                   value={neckInput}
                   onChangeText={onChangeNeck}
+                  onFocus={keyboardScroll.onInputFocus}
                   placeholder={unitLabel}
                   placeholderTextColor={Colors.textScale.muted}
                   keyboardType="decimal-pad"
@@ -353,6 +362,7 @@ export function BodyFatModal({
                   style={styles.textInput}
                   value={waistInput}
                   onChangeText={onChangeWaist}
+                  onFocus={keyboardScroll.onInputFocus}
                   placeholder={unitLabel}
                   placeholderTextColor={Colors.textScale.muted}
                   keyboardType="decimal-pad"
@@ -375,6 +385,7 @@ export function BodyFatModal({
                   style={styles.textInput}
                   value={hipInput}
                   onChangeText={onChangeHip}
+                  onFocus={keyboardScroll.onInputFocus}
                   placeholder={unitLabel}
                   placeholderTextColor={Colors.textScale.muted}
                   keyboardType="decimal-pad"

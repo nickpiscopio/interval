@@ -1,9 +1,11 @@
 import React from "react";
 import {
   BackHandler,
+  Dimensions,
   Keyboard,
   Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   TextInput,
 } from "react-native";
@@ -392,6 +394,103 @@ describe("BodyWeightModal", () => {
         value: originalOS,
       });
       addListenerSpy.mockRestore();
+    }
+  });
+
+  it("auto-scrolls the weight input into view when it falls below keyboardTopY", () => {
+    const originalOS = Platform.OS;
+    const originalCurrentlyFocusedInput = TextInput.State.currentlyFocusedInput;
+    const originalRaf = global.requestAnimationFrame;
+    const originalCancelRaf = global.cancelAnimationFrame;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const pendingRafs = new Map<number, FrameRequestCallback>();
+    let rafId = 1;
+
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(jest.fn());
+    const dimsSpy = jest.spyOn(Dimensions, "get").mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      global.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+        const id = rafId++;
+        pendingRafs.set(id, cb);
+        return id;
+      });
+      global.cancelAnimationFrame = jest.fn((id: number) => {
+        pendingRafs.delete(id);
+      });
+
+      const weightField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 580 + 48 = 628; keyboardTopY = 554; extra = 24 -> offset = 98
+            cb(16, 580, 358, 48);
+          }
+        ),
+      };
+      TextInput.State.currentlyFocusedInput = jest.fn(
+        () => weightField
+      ) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+      const { getByTestId } = render(
+        <RootKeyboardViewport>
+          <BodyWeightModal {...baseProps} />
+        </RootKeyboardViewport>
+      );
+
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 290, screenY: 554 } })
+        );
+      });
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 98, animated: true });
+
+      // Re-focusing after manual scroll triggers auto-scroll from updated offset
+      scrollToSpy.mockClear();
+      fireEvent.scroll(getByTestId("body-weight-modal"), {
+        nativeEvent: { contentOffset: { x: 0, y: 12 } },
+      });
+      fireEvent(getByTestId("input-body-weight"), "focus");
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 110, animated: true });
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      TextInput.State.currentlyFocusedInput = originalCurrentlyFocusedInput;
+      global.requestAnimationFrame = originalRaf;
+      global.cancelAnimationFrame = originalCancelRaf;
+      addListenerSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      dimsSpy.mockRestore();
     }
   });
 });

@@ -2,8 +2,17 @@ import React from "react";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { EditIntervalModal } from "../EditIntervalModal";
 import { Interval } from "../../model/Interval";
-import { StyleSheet, BackHandler, TextInput } from "react-native";
-import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import {
+  StyleSheet,
+  BackHandler,
+  Dimensions,
+  Keyboard,
+  Platform,
+  ScrollView,
+  TextInput,
+} from "react-native";
+import { BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { RootKeyboardViewport } from "../RootKeyboardViewport";
 import Spacing, { RADIUS, TOUCH_TARGET } from "../../constants/Spacing";
 import Colors from "../../constants/Colors";
 import FontSize from "../../constants/FontSize";
@@ -506,15 +515,18 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
     expect(iconStyle.transform).toEqual([{ translateY: 0 }, { translateX: -1 }]);
   });
 
-  it("relies solely on BottomSheetFrame for safe-area bottom clearance without stacking inner bottom padding or action margin", () => {
-    const { getByTestId } = renderSheet();
-    const frameContent = styleOf(getByTestId("bottom-sheet-content"));
-    // In jest.setup, insets.bottom = 34. BottomSheetFrame owns insets.bottom + Spacing.md (16) = 50.
-    expect(frameContent.paddingBottom).toBe(34 + Spacing.md);
+  it("uses BottomSheetFrame scrollable parity with useBottomSheetFrameScrollPadding() on BottomSheetScrollView and zero action margin", () => {
+    const { getByTestId, queryByTestId, UNSAFE_getAllByType } = renderSheet();
+    // Under scrollable={true}, BottomSheetFrame mounts BottomSheetScrollView directly (no bottom-sheet-content wrapper)
+    expect(queryByTestId("bottom-sheet-content")).toBeNull();
+    expect(UNSAFE_getAllByType(BottomSheetScrollView).length).toBeGreaterThanOrEqual(1);
 
     const sheet = getByTestId("edit-interval-sheet");
     const contentStyle = StyleSheet.flatten(sheet.props.contentContainerStyle) ?? {};
-    expect(contentStyle.paddingBottom ?? 0).toBe(0);
+    // In jest.setup, insets.bottom = 34. useBottomSheetFrameScrollPadding() supplies top/horizontal Spacing.md and bottom 34 + Spacing.md = 50.
+    expect(contentStyle.paddingTop).toBe(Spacing.md);
+    expect(contentStyle.paddingHorizontal).toBe(Spacing.md);
+    expect(contentStyle.paddingBottom).toBe(34 + Spacing.md);
 
     const actions = styleOf(getByTestId("edit-interval-actions"));
     expect(actions.marginBottom ?? 0).toBe(0);
@@ -943,6 +955,144 @@ describe("EditIntervalModal sheet spacing & layout refinement", () => {
       const style = styleOf(input);
       expect(style.includeFontPadding).toBe(false);
       expect(style.textAlignVertical).toBe("center");
+    }
+  });
+
+  it("auto-scrolls an obscured focused input above keyboardTopY and drops/restores bottom safe-area padding cleanly", () => {
+    const originalOS = Platform.OS;
+    const originalCurrentlyFocusedInput = TextInput.State.currentlyFocusedInput;
+    const originalRaf = global.requestAnimationFrame;
+    const originalCancelRaf = global.cancelAnimationFrame;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const pendingRafs = new Map<number, FrameRequestCallback>();
+    let rafId = 1;
+
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+    const scrollToSpy = jest
+      .spyOn(ScrollView.prototype, "scrollTo")
+      .mockImplementation(jest.fn());
+    const dimsSpy = jest.spyOn(Dimensions, "get").mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      global.requestAnimationFrame = jest.fn((cb: FrameRequestCallback) => {
+        const id = rafId++;
+        pendingRafs.set(id, cb);
+        return id;
+      });
+      global.cancelAnimationFrame = jest.fn((id: number) => {
+        pendingRafs.delete(id);
+      });
+
+      const nameField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 590 + 44 = 634; keyboardTopY = 544; extra = 24 -> offset = 114
+            cb(16, 590, 358, 44);
+          }
+        ),
+      };
+      const durationField = {
+        measureInWindow: jest.fn(
+          (cb: (x: number, y: number, w: number, h: number) => void) => {
+            // bottom = 610 + 44 = 654; keyboardTopY = 544; extra = 24; currentOffset = 20 -> offset = 154
+            cb(240, 610, 120, 44);
+          }
+        ),
+      };
+
+      let focusedField = nameField;
+      TextInput.State.currentlyFocusedInput = jest.fn(
+        () => focusedField
+      ) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+      const { getByTestId } = render(
+        <RootKeyboardViewport>
+          <EditIntervalModal
+            visible={true}
+            interval={interval}
+            onClose={jest.fn()}
+            onUpdate={jest.fn()}
+            onDelete={jest.fn()}
+            onDuplicate={jest.fn()}
+          />
+        </RootKeyboardViewport>
+      );
+
+      // Resting padding includes safe-area bottom inset
+      expect(
+        StyleSheet.flatten(getByTestId("edit-interval-sheet").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+
+      // Keyboard opens -> drops insets.bottom and auto-scrolls obscured focused input
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("edit-interval-sheet").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(Spacing.md);
+
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 114, animated: true });
+
+      // Focus transitions to duration input while keyboard is open
+      scrollToSpy.mockClear();
+      fireEvent.scroll(getByTestId("edit-interval-sheet"), {
+        nativeEvent: { contentOffset: { x: 0, y: 20 } },
+      });
+      focusedField = durationField;
+      fireEvent(getByTestId("edit-interval-duration-input"), "focus");
+      act(() => {
+        Array.from(pendingRafs.values()).forEach((cb) => cb(Date.now()));
+        pendingRafs.clear();
+      });
+      expect(scrollToSpy).toHaveBeenCalledWith({ y: 154, animated: true });
+
+      // Keyboard hides -> restores resting safe-area bottom padding
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("edit-interval-sheet").props.contentContainerStyle)
+          .paddingBottom
+      ).toBe(34 + Spacing.md);
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      TextInput.State.currentlyFocusedInput = originalCurrentlyFocusedInput;
+      global.requestAnimationFrame = originalRaf;
+      global.cancelAnimationFrame = originalCancelRaf;
+      addListenerSpy.mockRestore();
+      scrollToSpy.mockRestore();
+      dimsSpy.mockRestore();
     }
   });
 });
