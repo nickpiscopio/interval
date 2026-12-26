@@ -1,7 +1,7 @@
 import React from "react";
-import { BackHandler, Dimensions, ScrollView, StyleSheet, Text } from "react-native";
+import { BackHandler, Dimensions, Keyboard, Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { BottomSheetScrollView, BottomSheetView } from "@gorhom/bottom-sheet";
-import { render, fireEvent } from "@testing-library/react-native";
+import { act, render, fireEvent } from "@testing-library/react-native";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const SafeAreaContext = require("react-native-safe-area-context");
 import {
@@ -9,6 +9,7 @@ import {
   getBottomSheetFrameScrollPadding,
   useBottomSheetFrameScrollPadding,
 } from "../BottomSheetFrame";
+import { RootKeyboardViewport } from "../RootKeyboardViewport";
 import Spacing from "../../constants/Spacing";
 
 type BackListener = () => boolean | null | undefined;
@@ -309,16 +310,123 @@ describe("BottomSheetFrame", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("enables interactive keyboard behavior, blur restore, and Android adjustResize mode", () => {
+  it("delegates keyboard clearance to RootKeyboardViewport without interactive double-offsetting or Android adjustResize", () => {
     const utils = render(
       <BottomSheetFrame visible onClose={jest.fn()}>
         <Text>keyboard sheet</Text>
       </BottomSheetFrame>
     );
     const props = sheetProps(utils);
-    expect(props.keyboardBehavior).toBe("interactive");
-    expect(props.keyboardBlurBehavior).toBe("restore");
-    expect(props.android_keyboardInputMode).toBe("adjustResize");
+    expect(props.keyboardBehavior).toBe("extend");
+    expect(props.keyboardBlurBehavior).toBe("none");
+    expect(props.android_keyboardInputMode).toBeUndefined();
+  });
+
+  it("caps dynamic max height against the shortened RootKeyboardViewport height on iOS and Android and restores on hide", () => {
+    const originalOS = Platform.OS;
+    const keyboardListeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        keyboardListeners[eventName] = keyboardListeners[eventName] ?? [];
+        keyboardListeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            keyboardListeners[eventName] = (
+              keyboardListeners[eventName] ?? []
+            ).filter((fn) => fn !== cb);
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+    jest.spyOn(Dimensions, "get").mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+
+    try {
+      // iOS: full keyboardHeight (300) shortens available viewport to 544 -> 90% = 489.6
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const iosUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()}>
+            <Text>ios dynamic sheet</Text>
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+
+      expect(sheetProps(iosUtils).maxDynamicContentSize).toBeCloseTo(844 * 0.9);
+
+      act(() => {
+        (keyboardListeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 300, screenY: 544 } })
+        );
+      });
+
+      expect(sheetProps(iosUtils).maxDynamicContentSize).toBeCloseTo(544 * 0.9);
+      expect(
+        StyleSheet.flatten(
+          iosUtils.getByTestId("bottom-sheet-content").props.style
+        ).maxHeight
+      ).toBeCloseTo(544 * 0.9);
+
+      act(() => {
+        (keyboardListeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+
+      expect(sheetProps(iosUtils).maxDynamicContentSize).toBeCloseTo(844 * 0.9);
+      expect(
+        StyleSheet.flatten(
+          iosUtils.getByTestId("bottom-sheet-content").props.style
+        ).maxHeight
+      ).toBeCloseTo(844 * 0.9);
+      iosUtils.unmount();
+
+      // Android: keyboardHeight (280) - insets.bottom (34) = 246 -> available 598 -> 90% = 538.2
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const androidUtils = render(
+        <RootKeyboardViewport>
+          <BottomSheetFrame visible onClose={jest.fn()} scrollable>
+            <BottomSheetScrollView testID="sheet-scroll">
+              <Text>android scrollable sheet</Text>
+            </BottomSheetScrollView>
+          </BottomSheetFrame>
+        </RootKeyboardViewport>
+      );
+
+      act(() => {
+        (keyboardListeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+
+      expect(sheetProps(androidUtils).maxDynamicContentSize).toBeCloseTo(
+        598 * 0.9
+      );
+
+      act(() => {
+        (keyboardListeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+
+      expect(sheetProps(androidUtils).maxDynamicContentSize).toBeCloseTo(
+        844 * 0.9
+      );
+      androidUtils.unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
   });
 });
 

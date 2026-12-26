@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, Keyboard, Platform, StyleSheet } from "react-native";
 import { render, waitFor, act, fireEvent } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SplashScreen from "expo-splash-screen";
@@ -547,5 +547,114 @@ describe("App startup", () => {
     const stats = await getUserStats();
     expect(stats.totalWorkouts).toBe(0);
     expect(await getUnpresentedBadgeUnlocks()).toEqual([]);
+  });
+
+  it("shortens the root keyboard viewport on iOS keyboardWillShow and restores it on keyboardWillHide", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+      const { getByTestId, unmount } = render(<App />);
+
+      const initialStyle = StyleSheet.flatten(
+        getByTestId("root-keyboard-viewport").props.style
+      );
+      expect(initialStyle.paddingBottom ?? 0).toBe(0);
+
+      act(() => {
+        (listeners.keyboardWillShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 310, screenY: 534 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("root-keyboard-viewport").props.style)
+      ).toMatchObject({ paddingBottom: 310 });
+
+      act(() => {
+        (listeners.keyboardWillHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("root-keyboard-viewport").props.style)
+          .paddingBottom ?? 0
+      ).toBe(0);
+
+      unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
+  });
+
+  it("shortens the root keyboard viewport on Android keyboardDidShow accounting for bottom safe-area inset and restores on keyboardDidHide", () => {
+    const originalOS = Platform.OS;
+    const listeners: Record<string, ((e: any) => void)[]> = {};
+    const addListenerSpy = jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((eventName: string, cb: (e: any) => void) => {
+        listeners[eventName] = listeners[eventName] ?? [];
+        listeners[eventName].push(cb);
+        return {
+          remove: jest.fn(() => {
+            listeners[eventName] = (listeners[eventName] ?? []).filter(
+              (fn) => fn !== cb
+            );
+          }),
+        } as unknown as ReturnType<typeof Keyboard.addListener>;
+      });
+
+    try {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: "android",
+      });
+      const { getByTestId, unmount } = render(<App />);
+
+      // jest.setup.js mocks safe-area insets.bottom = 34; 280 - 34 = 246
+      act(() => {
+        (listeners.keyboardDidShow ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 280, screenY: 564 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("root-keyboard-viewport").props.style)
+      ).toMatchObject({ paddingBottom: 246 });
+
+      act(() => {
+        (listeners.keyboardDidHide ?? []).forEach((cb) =>
+          cb({ endCoordinates: { height: 0, screenY: 844 } })
+        );
+      });
+      expect(
+        StyleSheet.flatten(getByTestId("root-keyboard-viewport").props.style)
+          .paddingBottom ?? 0
+      ).toBe(0);
+
+      unmount();
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        configurable: true,
+        value: originalOS,
+      });
+      addListenerSpy.mockRestore();
+    }
   });
 });

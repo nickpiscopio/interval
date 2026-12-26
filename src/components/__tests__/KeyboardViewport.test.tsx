@@ -14,6 +14,10 @@ import {
   useKeyboardViewportFocus,
 } from "../KeyboardViewport";
 import {
+  RootKeyboardViewport,
+  resolveRootKeyboardClearance,
+} from "../RootKeyboardViewport";
+import {
   KeyboardScrollTarget,
   computeKeyboardScrollOffset,
   resolveKeyboardBottomPadding,
@@ -681,5 +685,151 @@ describe("KeyboardViewport", () => {
     );
     expect(notesStyle.textAlignVertical).toBe("top");
     expect(notesStyle.includeFontPadding).toBe(false);
+  });
+
+  it("omits duplicate bottom padding in screen mode when inside RootKeyboardViewport while preserving auto-scroll to focused input", () => {
+    const scrollToOffset = jest.fn();
+    const scrollTargetRef = createRef<KeyboardScrollTarget>();
+    (scrollTargetRef as { current: KeyboardScrollTarget | null }).current = {
+      scrollToOffset,
+      getScrollOffset: () => 20,
+    };
+
+    TextInput.State.currentlyFocusedInput = jest.fn(() => ({
+      measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => {
+        // Input bottom = 600 + 44 = 644; overlap = (644 + 24) - 544 = 124; nextOffset = 20 + 124 = 144
+        cb(16, 600, 358, 44);
+      },
+    })) as unknown as typeof TextInput.State.currentlyFocusedInput;
+
+    // iOS
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+    const iosView = render(
+      <RootKeyboardViewport testID="root-kv-ios">
+        <KeyboardViewport
+          testID="screen-kv-ios"
+          mode="screen"
+          style={{ flex: 1, paddingBottom: 12 }}
+          scrollTargetRef={scrollTargetRef}
+          extraScrollHeight={24}
+        >
+          <KeyboardViewportTextInput testID="screen-input-ios" />
+        </KeyboardViewport>
+      </RootKeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardWillShow", { height: 300, screenY: 544 });
+    expect(
+      StyleSheet.flatten(iosView.getByTestId("root-kv-ios").props.style)
+    ).toMatchObject({ paddingBottom: 300 });
+    expect(
+      StyleSheet.flatten(iosView.getByTestId("screen-kv-ios").props.style)
+    ).toMatchObject({ paddingBottom: 12 });
+
+    flushAnimationFrames();
+    expect(scrollToOffset).toHaveBeenCalledWith({
+      offset: 144,
+      animated: true,
+    });
+    iosView.unmount();
+
+    // Android
+    scrollToOffset.mockClear();
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "android",
+    });
+    const androidView = render(
+      <RootKeyboardViewport testID="root-kv-android">
+        <KeyboardViewport
+          testID="screen-kv-android"
+          mode="screen"
+          style={{ flex: 1 }}
+          scrollTargetRef={scrollTargetRef}
+          extraScrollHeight={24}
+        >
+          <KeyboardViewportTextInput testID="screen-input-android" />
+        </KeyboardViewport>
+      </RootKeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardDidShow", { height: 280, screenY: 544 });
+    // Root shortens by 280 - 34 = 246; screen wrapper adds 0 extra padding
+    expect(
+      StyleSheet.flatten(androidView.getByTestId("root-kv-android").props.style)
+    ).toMatchObject({ paddingBottom: 246 });
+    expect(
+      StyleSheet.flatten(androidView.getByTestId("screen-kv-android").props.style)
+        .paddingBottom ?? 0
+    ).toBe(0);
+
+    flushAnimationFrames();
+    expect(scrollToOffset).toHaveBeenCalledWith({
+      offset: 144,
+      animated: true,
+    });
+    androidView.unmount();
+  });
+
+  it("keeps modal-mode bottom padding active inside RootKeyboardViewport for native Modal dialogs", () => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "android",
+    });
+
+    const { getByTestId, unmount } = render(
+      <RootKeyboardViewport testID="root-kv-for-modal">
+        <KeyboardViewport
+          testID="modal-kv-inside-root"
+          mode="modal"
+          style={{ flex: 1 }}
+        >
+          <View />
+        </KeyboardViewport>
+      </RootKeyboardViewport>
+    );
+
+    emitKeyboardEvent("keyboardDidShow", { height: 280, screenY: 564 });
+    expect(
+      StyleSheet.flatten(getByTestId("modal-kv-inside-root").props.style)
+    ).toMatchObject({ paddingBottom: 280 });
+
+    emitKeyboardEvent("keyboardDidHide", { height: 0, screenY: 844 });
+    expect(
+      StyleSheet.flatten(getByTestId("modal-kv-inside-root").props.style)
+        .paddingBottom ?? 0
+    ).toBe(0);
+    unmount();
+  });
+
+  it("resolveRootKeyboardClearance handles zero/negative keyboard heights, iOS full height, and Android edge-to-edge bottom inset", () => {
+    expect(
+      resolveRootKeyboardClearance({
+        platform: "ios",
+        keyboardHeight: 0,
+        bottomInset: 34,
+      })
+    ).toBe(0);
+    expect(
+      resolveRootKeyboardClearance({
+        platform: "ios",
+        keyboardHeight: 300,
+        bottomInset: 34,
+      })
+    ).toBe(300);
+    expect(
+      resolveRootKeyboardClearance({
+        platform: "android",
+        keyboardHeight: 280,
+        bottomInset: 34,
+      })
+    ).toBe(246);
+    expect(
+      resolveRootKeyboardClearance({
+        platform: "android",
+        keyboardHeight: 20,
+        bottomInset: 34,
+      })
+    ).toBe(0);
   });
 });

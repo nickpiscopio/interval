@@ -15,6 +15,7 @@ import {
   KeyboardViewportMode,
   useKeyboardViewport,
 } from "../hooks/useKeyboardViewport";
+import { useRootKeyboardViewport } from "./RootKeyboardViewport";
 
 const noop = () => {};
 
@@ -76,6 +77,7 @@ export function KeyboardViewport({
   testID,
 }: KeyboardViewportProps) {
   const insets = useSafeAreaInsets();
+  const { isRootManaged } = useRootKeyboardViewport();
   const effectiveVerticalOffset =
     Platform.OS === "android" && mode === "screen" && verticalOffset <= 0
       ? insets.bottom
@@ -95,9 +97,15 @@ export function KeyboardViewport({
       ? flattenedStyle.paddingBottom
       : 0;
 
+  // When RootKeyboardViewport already shortens the root display port, screen-mode
+  // wrappers omit duplicate bottom padding while preserving auto-scroll-to-focused-input.
+  // Modal-mode wrappers keep their own padding because native <Modal> renders outside the root view.
+  const appliedBottomPadding =
+    mode === "screen" && isRootManaged ? 0 : state.bottomPadding;
+
   const adjustedStyle: ViewStyle | null =
-    state.bottomPadding > 0
-      ? { paddingBottom: basePaddingBottom + state.bottomPadding }
+    appliedBottomPadding > 0
+      ? { paddingBottom: basePaddingBottom + appliedBottomPadding }
       : null;
 
   return (
