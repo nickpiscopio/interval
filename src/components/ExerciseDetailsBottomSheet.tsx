@@ -291,7 +291,6 @@ export function ExerciseDetailsBottomSheet({
           contentContainerStyle={scrollFramePadding}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          automaticallyAdjustKeyboardInsets={true}
           showsVerticalScrollIndicator={false}
         >
           <View testID="exercise-details-sheet">

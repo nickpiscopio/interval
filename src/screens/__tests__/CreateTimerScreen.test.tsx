@@ -2011,7 +2011,7 @@ describe("CreateTimerScreen", () => {
         StyleSheet.flatten(
           androidView.getByTestId("create-timer-keyboard-viewport").props.style
         )
-      ).toMatchObject({ paddingBottom: 246 });
+      ).toMatchObject({ paddingBottom: 280 });
       act(() => {
         (listeners.keyboardDidHide ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 0, screenY: 844 } })

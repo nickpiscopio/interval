@@ -31,7 +31,7 @@ export interface UseKeyboardViewportOptions {
   mode?: KeyboardViewportMode;
   /** Optional vertical offset subtracted from keyboardHeight when computing padding. */
   verticalOffset?: number;
-  /** Safe-area bottom inset subtracted on Android edge-to-edge screens when verticalOffset <= 0. */
+  /** Retained for caller compatibility; full keyboardHeight is used on both iOS and Android edge-to-edge layouts. */
   bottomInset?: number;
   /** Extra breathing room (px) kept below a focused input when scrolling it into view. */
   extraScrollHeight?: number;
@@ -54,20 +54,14 @@ export interface KeyboardViewportState {
 export const DEFAULT_EXTRA_SCROLL_PADDING = 24;
 
 export function resolveEffectiveVerticalOffset({
-  platform,
-  mode,
   verticalOffset = 0,
-  bottomInset = 0,
 }: {
   platform: typeof Platform.OS;
   mode: KeyboardViewportMode;
   verticalOffset?: number;
   bottomInset?: number;
 }): number {
-  if (platform === "android" && mode === "screen" && verticalOffset <= 0) {
-    return Math.max(0, bottomInset);
-  }
-  return verticalOffset;
+  return Math.max(0, verticalOffset);
 }
 
 export function resolveKeyboardBottomPadding({

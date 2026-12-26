@@ -385,7 +385,7 @@ describe("BottomSheetFrame", () => {
       ).toBeCloseTo(844 * 0.9);
       iosUtils.unmount();
 
-      // Android: keyboardHeight (280) - insets.bottom (34) = 246 -> available 598 -> 90% = 538.2
+      // Android: full keyboardHeight (280) without subtracting insets.bottom -> available 564 -> 90% = 507.6
       Object.defineProperty(Platform, "OS", {
         configurable: true,
         value: "android",
@@ -407,7 +407,7 @@ describe("BottomSheetFrame", () => {
       });
 
       expect(sheetProps(androidUtils).maxDynamicContentSize).toBeCloseTo(
-        598 * 0.9
+        564 * 0.9
       );
 
       act(() => {

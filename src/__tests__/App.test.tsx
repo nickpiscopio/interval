@@ -604,7 +604,7 @@ describe("App startup", () => {
     }
   });
 
-  it("shortens the root keyboard viewport on Android keyboardDidShow accounting for bottom safe-area inset and restores on keyboardDidHide", () => {
+  it("shortens the root keyboard viewport on Android keyboardDidShow by full keyboardHeight and restores on keyboardDidHide", () => {
     const originalOS = Platform.OS;
     const listeners: Record<string, ((e: any) => void)[]> = {};
     const addListenerSpy = jest
@@ -628,7 +628,7 @@ describe("App startup", () => {
       });
       const { getByTestId, unmount } = render(<App />);
 
-      // jest.setup.js mocks safe-area insets.bottom = 34; 280 - 34 = 246
+      // Edge-to-edge Android uses full keyboardHeight (280) without subtracting insets.bottom
       act(() => {
         (listeners.keyboardDidShow ?? []).forEach((cb) =>
           cb({ endCoordinates: { height: 280, screenY: 564 } })
@@ -636,7 +636,7 @@ describe("App startup", () => {
       });
       expect(
         StyleSheet.flatten(getByTestId("root-keyboard-viewport").props.style)
-      ).toMatchObject({ paddingBottom: 246 });
+      ).toMatchObject({ paddingBottom: 280 });
 
       act(() => {
         (listeners.keyboardDidHide ?? []).forEach((cb) =>

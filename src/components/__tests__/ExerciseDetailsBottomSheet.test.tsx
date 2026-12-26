@@ -336,13 +336,13 @@ describe("ExerciseDetailsBottomSheet", () => {
         testID: "exercise-details-scroll",
         keyboardShouldPersistTaps: "handled",
         keyboardDismissMode: "on-drag",
-        automaticallyAdjustKeyboardInsets: true,
       });
+      expect(bsScrollView.props.automaticallyAdjustKeyboardInsets).toBeUndefined();
 
       const scrollView = getByTestId("exercise-details-scroll");
       expect(scrollView.props.keyboardShouldPersistTaps).toBe("handled");
       expect(scrollView.props.keyboardDismissMode).toBe("on-drag");
-      expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBe(true);
+      expect(scrollView.props.automaticallyAdjustKeyboardInsets).toBeUndefined();
       expect(scrollView.props.scrollEnabled).not.toBe(false);
 
       // SetResistanceRow uses default standard TextInput (not BottomSheetTextInput)
@@ -676,7 +676,7 @@ describe("ExerciseDetailsBottomSheet", () => {
     });
   });
 
-  it("enables automaticallyAdjustKeyboardInsets on BottomSheetScrollView for keyboard avoidance", () => {
+  it("does not enable automaticallyAdjustKeyboardInsets on BottomSheetScrollView so iOS avoids redundant keyboard scroll insets", () => {
     const { getByTestId } = render(
       <ExerciseDetailsBottomSheet
         visible={true}
@@ -689,7 +689,7 @@ describe("ExerciseDetailsBottomSheet", () => {
 
     expect(
       getByTestId("exercise-details-scroll").props.automaticallyAdjustKeyboardInsets
-    ).toBe(true);
+    ).toBeUndefined();
   });
 
   it("normalizes header title vertical metrics and optically nudges the checkmark icon in both editor and 2-line perform modes", () => {

@@ -11,7 +11,7 @@ export interface RootKeyboardViewportContextValue {
   isRootManaged: boolean;
   /** Raw soft keyboard height reported by React Native Keyboard events (0 when hidden). */
   keyboardHeight: number;
-  /** Active bottom clearance applied to shorten the root viewport (accounts for Android bottom inset). */
+  /** Active bottom clearance applied to shorten the root viewport (full soft keyboard height on iOS and Android). */
   bottomClearance: number;
   /** Screen Y coordinate of the top edge of the soft keyboard (0 when hidden). */
   keyboardTopY: number;
@@ -91,7 +91,9 @@ export function RootKeyboardViewport({
           bottomClearance > 0 ? { paddingBottom: bottomClearance } : null,
         ]}
       >
-        {children}
+        <View testID={`${testID}-inner`} style={styles.innerViewport}>
+          {children}
+        </View>
       </View>
     </RootKeyboardViewportContext.Provider>
   );
@@ -100,6 +102,10 @@ export function RootKeyboardViewport({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  innerViewport: {
+    flex: 1,
+    overflow: "hidden",
   },
 });
 
