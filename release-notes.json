@@ -1,14 +1,14 @@
 {
   "en": [
-    "Added Share option to Timer, Weight Lifting Workout, Routine, and Routine Detail menus.",
-    "Improved keyboard handling so bottom sheets stay visible when entering body measurements and settings.",
-    "Made tapping a workout card in Routine Detail open the editor for consistency with the Workouts screen.",
-    "Smoothed edge-to-edge scrolling on the Analytics exercise progression picker and refined Exercise Detail button alignment."
+    "Added Share to Timer, Weight Lifting Workout, Routine, and Routine Detail menus.",
+    "Improved keyboard handling so bottom sheets stay visible when entering measurements and settings.",
+    "Tapping a workout card in Routine Detail now opens the editor, matching the Workouts screen.",
+    "Smoothed Analytics exercise picker scrolling and refined Exercise Detail button alignment."
   ],
   "es": [
-    "Se agregó la opción Compartir en los menús de Temporizador, Entrenamiento de Pesas, Rutina y Detalle de Rutina.",
-    "Se mejoró el manejo del teclado para que los paneles inferiores permanezcan visibles al ingresar medidas corporales y ajustes.",
-    "Ahora tocar una tarjeta de entrenamiento en el Detalle de Rutina abre el editor, igual que en la pantalla de Entrenamientos.",
-    "Se suavizó el desplazamiento de borde a borde en el selector de ejercicios de Análisis y se refinó la alineación de botones en el Detalle de Ejercicio."
+    "Se agregó Compartir en los menús de Temporizador, Entrenamiento de Pesas, Rutina y Detalle de Rutina.",
+    "Se mejoró el teclado para mantener visibles los paneles inferiores al ingresar medidas y ajustes.",
+    "Tocar un entrenamiento en Detalle de Rutina ahora abre el editor, igual que en Entrenamientos.",
+    "Se suavizó el selector de ejercicios en Análisis y se refinó la alineación de botones en Detalle de Ejercicio."
   ]
 }

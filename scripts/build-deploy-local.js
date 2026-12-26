@@ -6,6 +6,7 @@ const DEFAULT_BUILDS_ROOT_DIR = "./dist/builds";
 const APP_JSON_FILENAME = "app.json";
 const RELEASE_NOTES_FILENAME = "release-notes.json";
 const MAX_RELEASE_NOTES_BULLETS = 5;
+const MAX_RELEASE_NOTES_CHARS_PER_LOCALE = 500;
 const REQUIRED_RELEASE_NOTE_LOCALES = ["en", "es"];
 
 const PLATFORM_CONFIG = {
@@ -138,6 +139,13 @@ function validateReleaseNotes(rawNotes) {
       }
       return entry.trim();
     });
+
+    const formattedLength = [...formatBulletList(normalized[locale])].length;
+    if (formattedLength > MAX_RELEASE_NOTES_CHARS_PER_LOCALE) {
+      throw new Error(
+        `Invalid ${RELEASE_NOTES_FILENAME}: "${locale}" formatted release notes are ${formattedLength} Unicode characters, maximum allowed is ${MAX_RELEASE_NOTES_CHARS_PER_LOCALE}`
+      );
+    }
   }
 
   return normalized;
@@ -719,6 +727,7 @@ if (require.main === module) {
 module.exports = {
   DEFAULT_BUILDS_ROOT_DIR,
   MAX_RELEASE_NOTES_BULLETS,
+  MAX_RELEASE_NOTES_CHARS_PER_LOCALE,
   PLATFORM_CONFIG,
   RELEASE_NOTES_FILENAME,
   createLocalBuildCommand,
